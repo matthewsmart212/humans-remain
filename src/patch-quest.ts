@@ -322,15 +322,18 @@ function walkTowards(w:World,state:PatchQuestState,r:Runtime,target:Vec,speed:nu
   // Filter the actual displacement so clipping a corner or taking the last
   // short step to a waypoint doesn't change gait for a single tick.
   r.groundSpeed+=(moved/STEP-r.groundSpeed)*(1-Math.exp(-STEP*12));
-  const catchUp=Math.max(0,Math.min(1,(r.groundSpeed-285)/(440-285)));
-  const stride=160+40*catchUp;
+  // The painted boots cover a shorter ground stride than the old catch-up
+  // clock. Keep each sheet's stride fixed as speed changes: acceleration
+  // changes cadence, while the next shared footfall selects the other gait.
+  const stride=state.running?128:104;
   const previous=state.gaitDistance??state.walkDistance,halfCycle=PATCH_WALK_CYCLE_DISTANCE/2;
   state.walkDistance=(state.walkDistance+moved)%PATCH_WALK_CYCLE_DISTANCE;
   state.gaitDistance=(previous+moved*PATCH_WALK_CYCLE_DISTANCE/stride)%PATCH_WALK_CYCLE_DISTANCE;
   // Both sheets plant the same foot at each half-cycle. Keep the phase on
   // a turn, and switch sheets at a shared footfall as he accelerates/brakes.
+  // A wider speed band keeps a small startup catch-up from flashing the run.
   if(Math.floor(previous/halfCycle)!==Math.floor(state.gaitDistance/halfCycle))
-   state.running=r.groundSpeed>(state.running?305:340);
+   state.running=r.groundSpeed>(state.running?305:355);
  }
 }
 function routeTowards(w:World,state:PatchQuestState,r:Runtime,target:Vec,speed:number,direct=clearSegment(w,state.position,target)){

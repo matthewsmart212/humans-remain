@@ -1,7 +1,7 @@
 import {PATCH_ROBOT_CELL,PATCH_ROBOT_FRAMES,PATCH_WALK_CYCLE_DISTANCE,PATCH_WALK_PHASES} from './patch-art';
 import atlas from './patch-rescue-frames.json';
-import walkLamps from './patch-rescue-walk-v2.json';
-import runLamps from './patch-rescue-run-v2.json';
+import walkLamps from './patch-rescue-walk-v3.json';
+import runLamps from './patch-rescue-run-v3.json';
 import type {Direction} from './survival-engine';
 
 export type PatchSpriteMode='damaged'|'idle'|'walk'|'run';

@@ -14,8 +14,8 @@ if(previews)fs.mkdirSync(previews,{recursive:true});
 const targets=process.argv.includes('--browser-only')?['browser']:['browser','native'];
 const directions=['down','down-right','right','up-right','up','up-left','left','down-left'];
 const metadata=JSON.parse(fs.readFileSync('src/patch-rescue-frames.json','utf8'));
-const lamps={walk:JSON.parse(fs.readFileSync('src/patch-rescue-walk-v2.json','utf8')),
- run:JSON.parse(fs.readFileSync('src/patch-rescue-run-v2.json','utf8'))};
+const lamps={walk:JSON.parse(fs.readFileSync('src/patch-rescue-walk-v3.json','utf8')),
+ run:JSON.parse(fs.readFileSync('src/patch-rescue-run-v3.json','utf8'))};
 const gaitKeys={walk:'patchWalk',run:'patchRun'};
 const phases=24,cellWidth=156,cellHeight=168,columns=12;
 const crop=[24,12,208,224],rasterScale=cellWidth/crop[2];

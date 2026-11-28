@@ -298,6 +298,10 @@ public/survival/expedition-menu-v2/loading-panel.webp -filter -diff -merge
 /public/survival/patch-v6/*.webp -filter -diff -merge -text
 /public/survival/patch-rescue-v1/*.webp -filter -diff -merge -text
 /public/survival/patch-rescue-v2/*.webp -filter -diff -merge -text
+/public/survival/patch-rescue-v3/*.webp -filter -diff -merge -text
+/artwork-archive/patch-locomotion-v3/*.webp -filter -diff -merge -text
+/docs/qa/patch-locomotion-v3/*.webp -filter -diff -merge -text
+/docs/qa/patch-locomotion-v3/*.mp4 -filter -diff -merge -text
 /docs/qa/patch-rescue-v1/*.webp -filter -diff -merge -text
 /docs/qa/patch-rescue-v1/*.gif -filter -diff -merge -text
 /docs/qa/patch-rescue-v1/*.mp4 -filter -diff -merge -text

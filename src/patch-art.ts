@@ -15,7 +15,7 @@ export const PATCH_STATION_ANCHOR=[.5,.90] as const;
 export const PATCH_LOCKER_ANCHOR=[.5,.9] as const;
 export const PATCH_IMAGES={
  patchRobot:'/survival/patch-rescue-v1/robot.webp',patchDamaged:'/survival/patch-rescue-v1/damaged.webp',
- patchWalk:'/survival/patch-rescue-v2/walk.webp',patchRun:'/survival/patch-rescue-v2/run.webp',
+ patchWalk:'/survival/patch-rescue-v3/walk.webp',patchRun:'/survival/patch-rescue-v3/run.webp',
 };
 export const PATCH_PORTRAIT='/survival/patch-rescue-v1/portrait.webp';
 export const PATCH_SCENERY_IMAGE='/survival/patch-v6/scenery.webp';

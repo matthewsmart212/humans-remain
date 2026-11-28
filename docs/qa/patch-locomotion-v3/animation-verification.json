@@ -1,0 +1,273 @@
+{
+  "passed": true,
+  "results": [
+    {
+      "target": "browser",
+      "skiaVersion": "2.6.2",
+      "walkFrames": 192,
+      "runFrames": 192,
+      "legFrames": 384,
+      "gaitMiB": 38.390625,
+      "motionQuality": [
+        {
+          "mode": "walk",
+          "direction": "down",
+          "adjacent": 6.737053571428571,
+          "threePhases": 12.197966269841272,
+          "seam": 4.961904761904762
+        },
+        {
+          "mode": "walk",
+          "direction": "down-right",
+          "adjacent": 7.733637152777777,
+          "threePhases": 13.47157738095238,
+          "seam": 5.699032738095238
+        },
+        {
+          "mode": "walk",
+          "direction": "right",
+          "adjacent": 8.886061507936507,
+          "threePhases": 15.376289682539683,
+          "seam": 4.402901785714286
+        },
+        {
+          "mode": "walk",
+          "direction": "up-right",
+          "adjacent": 7.147154017857143,
+          "threePhases": 12.529898313492064,
+          "seam": 7.300520833333334
+        },
+        {
+          "mode": "walk",
+          "direction": "up",
+          "adjacent": 7.177089533730161,
+          "threePhases": 13.886408730158728,
+          "seam": 6.6813988095238095
+        },
+        {
+          "mode": "walk",
+          "direction": "up-left",
+          "adjacent": 8.076457093253968,
+          "threePhases": 14.594184027777779,
+          "seam": 5.28266369047619
+        },
+        {
+          "mode": "walk",
+          "direction": "left",
+          "adjacent": 8.149274553571429,
+          "threePhases": 14.05363963293651,
+          "seam": 3.889955357142857
+        },
+        {
+          "mode": "walk",
+          "direction": "down-left",
+          "adjacent": 7.010956101190476,
+          "threePhases": 12.431863839285713,
+          "seam": 5.942113095238096
+        },
+        {
+          "mode": "run",
+          "direction": "down",
+          "adjacent": 8.079017857142858,
+          "threePhases": 13.794624255952378,
+          "seam": 8.218973214285715
+        },
+        {
+          "mode": "run",
+          "direction": "down-right",
+          "adjacent": 8.838058035714287,
+          "threePhases": 14.005375744047619,
+          "seam": 9.100744047619047
+        },
+        {
+          "mode": "run",
+          "direction": "right",
+          "adjacent": 11.783767361111112,
+          "threePhases": 18.195665922619046,
+          "seam": 12.87172619047619
+        },
+        {
+          "mode": "run",
+          "direction": "up-right",
+          "adjacent": 8.064124503968253,
+          "threePhases": 13.524001736111112,
+          "seam": 10.773065476190476
+        },
+        {
+          "mode": "run",
+          "direction": "up",
+          "adjacent": 7.760850694444444,
+          "threePhases": 13.430983382936505,
+          "seam": 11.62626488095238
+        },
+        {
+          "mode": "run",
+          "direction": "up-left",
+          "adjacent": 8.5676029265873,
+          "threePhases": 15.042392113095238,
+          "seam": 8.764211309523809
+        },
+        {
+          "mode": "run",
+          "direction": "left",
+          "adjacent": 10.092038690476189,
+          "threePhases": 15.769190228174603,
+          "seam": 11.297247023809524
+        },
+        {
+          "mode": "run",
+          "direction": "down-left",
+          "adjacent": 8.523939732142857,
+          "threePhases": 13.833178323412696,
+          "seam": 8.855431547619048
+        }
+      ],
+      "smallestAdjacentLegChange": 411,
+      "maxParityMean": 0,
+      "maxParityPixels": 0
+    },
+    {
+      "target": "native",
+      "skiaVersion": "2.14.0",
+      "walkFrames": 192,
+      "runFrames": 192,
+      "legFrames": 384,
+      "gaitMiB": 38.390625,
+      "motionQuality": [
+        {
+          "mode": "walk",
+          "direction": "down",
+          "adjacent": 6.737053571428571,
+          "threePhases": 12.197966269841272,
+          "seam": 4.961904761904762
+        },
+        {
+          "mode": "walk",
+          "direction": "down-right",
+          "adjacent": 7.733637152777777,
+          "threePhases": 13.47157738095238,
+          "seam": 5.699032738095238
+        },
+        {
+          "mode": "walk",
+          "direction": "right",
+          "adjacent": 8.886061507936507,
+          "threePhases": 15.376289682539683,
+          "seam": 4.402901785714286
+        },
+        {
+          "mode": "walk",
+          "direction": "up-right",
+          "adjacent": 7.147154017857143,
+          "threePhases": 12.529898313492064,
+          "seam": 7.300520833333334
+        },
+        {
+          "mode": "walk",
+          "direction": "up",
+          "adjacent": 7.177089533730161,
+          "threePhases": 13.886408730158728,
+          "seam": 6.6813988095238095
+        },
+        {
+          "mode": "walk",
+          "direction": "up-left",
+          "adjacent": 8.076457093253968,
+          "threePhases": 14.594184027777779,
+          "seam": 5.28266369047619
+        },
+        {
+          "mode": "walk",
+          "direction": "left",
+          "adjacent": 8.149274553571429,
+          "threePhases": 14.05363963293651,
+          "seam": 3.889955357142857
+        },
+        {
+          "mode": "walk",
+          "direction": "down-left",
+          "adjacent": 7.010956101190476,
+          "threePhases": 12.431863839285713,
+          "seam": 5.942113095238096
+        },
+        {
+          "mode": "run",
+          "direction": "down",
+          "adjacent": 8.079017857142858,
+          "threePhases": 13.794624255952378,
+          "seam": 8.218973214285715
+        },
+        {
+          "mode": "run",
+          "direction": "down-right",
+          "adjacent": 8.838058035714287,
+          "threePhases": 14.005375744047619,
+          "seam": 9.100744047619047
+        },
+        {
+          "mode": "run",
+          "direction": "right",
+          "adjacent": 11.783767361111112,
+          "threePhases": 18.195665922619046,
+          "seam": 12.87172619047619
+        },
+        {
+          "mode": "run",
+          "direction": "up-right",
+          "adjacent": 8.064124503968253,
+          "threePhases": 13.524001736111112,
+          "seam": 10.773065476190476
+        },
+        {
+          "mode": "run",
+          "direction": "up",
+          "adjacent": 7.760850694444444,
+          "threePhases": 13.430983382936505,
+          "seam": 11.62626488095238
+        },
+        {
+          "mode": "run",
+          "direction": "up-left",
+          "adjacent": 8.5676029265873,
+          "threePhases": 15.042392113095238,
+          "seam": 8.764211309523809
+        },
+        {
+          "mode": "run",
+          "direction": "left",
+          "adjacent": 10.092038690476189,
+          "threePhases": 15.769190228174603,
+          "seam": 11.297247023809524
+        },
+        {
+          "mode": "run",
+          "direction": "down-left",
+          "adjacent": 8.523939732142857,
+          "threePhases": 13.833178323412696,
+          "seam": 8.855431547619048
+        }
+      ],
+      "smallestAdjacentLegChange": 411,
+      "maxParityMean": 0,
+      "maxParityPixels": 0
+    }
+  ],
+  "checks": [
+    "eight headings and 24 distinct phases per gait",
+    "crop registration, transparent gutters and opaque limb silhouettes",
+    "smoother adjacent steps across both stride seams",
+    "player-matched visible height across all roles and headings",
+    "distance-driven phases and continuous turns",
+    "steady planted idle",
+    "essential reduced-motion locomotion",
+    "per-frame lamp registration",
+    "larger partial repair arc",
+    "browser/native offline atlas parity",
+    "shared depth and expanded culling",
+    "real repair/recruitment/command speech bubbles and timed expiry",
+    "one/two-line speech and native/web bubble rendering parity",
+    "per-frame actor projection, maximum page clearance and safe-area reply placement at four viewport sizes",
+    "two-actor camera entry/exit, atlas isolation, depth-independent zoom and reduced motion"
+  ],
+  "physicalIPhoneTested": false
+}

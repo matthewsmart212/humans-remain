@@ -256,7 +256,7 @@ try{
   const moved=Math.hypot(gait.position.x-origin.x,gait.position.y-origin.y);
   assert(Math.abs(gait.walkDistance-modulo(previousTravel+moved))<1e-6,'The ground odometer is independent of the active gait');
   const phase=gait.gaitDistance,advance=modulo(phase-previousPhase);
-  assert(advance>=moved*.55-1e-6&&advance<=moved*.71+1e-6,'The longer run stride varies continuously and does not reset the phase');
+  assert(advance>=moved*.87-1e-6&&advance<=moved*1.08+1e-6,'Calibrated foot travel preserves the phase through acceleration and braking');
   if(wasRunning!==!!gait.running){
    assert(gait.moving,'A walking/running transition happens while travelling');
    assert.notEqual(Math.floor(phase/56),Math.floor(previousPhase/56),'Both gaits switch at the same planted foot');
@@ -269,6 +269,30 @@ try{
  }
  assert.deepEqual(changes,[true,false],'One sprint produces one run and one return to walking');
  assert(!gait.moving,'Both clocks and the gait settle with the companion');
+ // Measure the real follower, rather than calling the stride calculation.
+ // A faster approach changes cadence, not the distance covered by the same
+ // painted stride. Running uses its own longer step after a shared contact.
+ const groundStride=(speed,running)=>{
+  const w=follower({x:1200,y:1000}),q=w.patchQuest;
+  q.gaitDistance=0;q.running=false;
+  let travel=0,cycles=0;
+  for(let tick=0;tick<240;tick++){
+   w.player.x=q.position.x+88+speed/4;
+   const origin={...q.position},phase=q.gaitDistance;
+   step(w);
+   if(tick<120)continue;
+   assert.equal(!!q.running,running,'The measured approach uses the intended gait');
+   travel+=Math.hypot(q.position.x-origin.x,q.position.y-origin.y);
+   cycles+=modulo(q.gaitDistance-phase)/112;
+  }
+  return travel/cycles;
+ };
+ const walkingStrides=[groundStride(240,false),groundStride(320,false)];
+ const runningStrides=[groundStride(365,true),groundStride(440,true)];
+ assert(Math.abs(walkingStrides[0]-walkingStrides[1])<.1,'Walking foot travel stays fixed at different approach speeds');
+ assert(Math.abs(runningStrides[0]-runningStrides[1])<.1,'Running foot travel stays fixed at different catch-up speeds');
+ assert(walkingStrides.every(n=>n>90&&n<118),'A walking cycle covers the shorter painted step');
+ assert(runningStrides.every(n=>n>120&&n<145),'Running covers a longer painted step without the old skating stride');
  const settled=follower();let walkedDistance=0;
  for(let i=0;i<180;i++){before={...settled.patchQuest.position};step(settled);walkedDistance+=Math.hypot(settled.patchQuest.position.x-before.x,settled.patchQuest.position.y-before.y)}
  const gap=Math.hypot(settled.player.x-settled.patchQuest.position.x,settled.player.y-settled.patchQuest.position.y);
