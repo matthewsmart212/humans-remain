@@ -1,4 +1,5 @@
 import {patchChat} from './patch-chat';
+import {drawActorGroundShadow} from './actor-ground-shadow';
 import {patchMeetingCamera,drawPatchMeeting} from './patch-meeting';
 import {patchDrawables,drawPatchFeedback,drawPatchGroundContacts,drawPatchScenery} from './patch-renderer';
 import {drawHeldPatchScanner,drawPatchScanner,heldPatchScanner} from './patch-scanner-renderer';
@@ -307,6 +308,11 @@ export function editorCamera(width:number,height:number,w:World,view:EditorView,
  const shot=followPlay&&meetingEnabled?patchMeetingCamera(w,base,lw,lh,now):{...base,meeting:0};
  return {...shot,scale:shot.scale*pixelRatio};
 }
+function drawGroundedWorker(ctx:CanvasRenderingContext2D,imgs:Record<string,HTMLImageElement>,w:World,atlas:Atlas){
+ // Keep the footprint at the ground point, outside gait, held-sprite and outline transforms.
+ if(w.survivorRole==='hunter')drawActorGroundShadow(ctx,w.player.x,w.player.y+2,26,7.5);
+ drawWorker(ctx,imgs,w,atlas);
+}
 export function drawWorldEditor(ctx:CanvasRenderingContext2D,atlas:Atlas,imgs:Record<string,HTMLImageElement>,w:World,view:EditorView,fade=0,peers:readonly import('./coop-protocol').CoopPeer[]=[]){
  const density=Math.min(2,(ctx as CanvasRenderingContext2D&{pixelRatio?:number}).pixelRatio||globalThis.devicePixelRatio||1);
  const c=editorCamera(ctx.canvas.width,ctx.canvas.height,w,view,density);
@@ -338,13 +344,13 @@ export function drawWorldEditor(ctx:CanvasRenderingContext2D,atlas:Atlas,imgs:Re
    if(Math.abs(chest.x-w.player.x)<160&&Math.abs(chest.y-w.player.y)<250)outline.covers.push({y:chest.y,draw:chest.mask});
   }
  }
- const draws:WorldDraw[]=[...patchDrawables(ctx,imgs,w,viewport,!view.playing),...groundLoot,...predatorDrawables(ctx,imgs,w,viewport),...placed,...chests,...bonfireFoodDrawables(ctx,imgs,w),...combatDrawables(ctx,imgs,w),...chickenDrawables(ctx,imgs,w,viewport),...deerDrawables(ctx,imgs,w,viewport),...rabbitDrawables(ctx,imgs,w,viewport)];if(!brutePlayerCarried(w))draws.push({y:w.player.y,draw:()=>drawWorker(ctx,imgs,scanner?{...w,player:{...w.player,equipped:null}}:w,atlas)});
+ const draws:WorldDraw[]=[...patchDrawables(ctx,imgs,w,viewport,!view.playing),...groundLoot,...predatorDrawables(ctx,imgs,w,viewport),...placed,...chests,...bonfireFoodDrawables(ctx,imgs,w),...combatDrawables(ctx,imgs,w),...chickenDrawables(ctx,imgs,w,viewport),...deerDrawables(ctx,imgs,w,viewport),...rabbitDrawables(ctx,imgs,w,viewport)];if(!brutePlayerCarried(w))draws.push({y:w.player.y,draw:()=>drawGroundedWorker(ctx,imgs,scanner?{...w,player:{...w.player,equipped:null}}:w,atlas)});
  draws.push(...bowArrowDrawables(ctx,imgs,w));
  // Co-op phase 1: visual peers only. No peer is inserted into the local simulation.
  for(const peer of peers){
   if(peer.sceneId!==(w.scene?.id||'camp'))continue;
   const other:World={...w,survivorRole:peer.role,player:{...w.player,x:peer.x,y:peer.y,direction:peer.direction,moving:peer.moving,sprinting:peer.sprinting,walkDistance:peer.walkDistance,walkBlend:peer.moving?1:0,runBlend:peer.sprinting?1:0,equipped:null,downedUntil:0,hurtUntil:0},attackReady:0,axeSwing:undefined,spearThrust:undefined,swordThrust:undefined,bowShot:undefined,bruteGrab:undefined,buildingRepair:undefined,repairHammerUntil:undefined};
-  draws.push({y:peer.y,draw:()=>drawWorker(ctx,imgs,other,atlas)});
+  draws.push({y:peer.y,draw:()=>drawGroundedWorker(ctx,imgs,other,atlas)});
  }
  if(w.scene){
   const scene=w.scene;

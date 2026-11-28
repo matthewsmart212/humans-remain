@@ -1,4 +1,5 @@
 import {PATCH_ROBOT_ANCHOR,PATCH_ROBOT_CELL,patchSilhouette,patchSpriteScale} from './patch-art';
+import {drawActorGroundShadow} from './actor-ground-shadow';
 import {drawPatchBubble} from './patch-speech-bubble';
 import {patchChat} from './patch-chat';
 import {publishPatchChatActors} from './patch-chat-bounds';
@@ -82,9 +83,8 @@ export function patchDrawables(ctx:CanvasRenderingContext2D,imgs:Record<string,H
  const frame=visibleFrame(p,imgs);if(!frame)return[];const image=imgs[frame.image];
  const scale=p.scale,visualScale=scale/.3;
  return[{y:p.y,draw:()=>{
-  ctx.save();const shadowWidth=(p.damaged?22:17)*visualScale,shadowHeight=5*visualScale;
-  ctx.fillStyle='#111c1326';ctx.beginPath();ctx.ellipse(p.x,p.y+visualScale,shadowWidth,shadowHeight,0,0,TAU);ctx.fill();
-  ctx.fillStyle='#111c1333';ctx.beginPath();ctx.ellipse(p.x,p.y+visualScale,shadowWidth*.72,shadowHeight*.65,0,0,TAU);ctx.fill();
+  drawActorGroundShadow(ctx,p.x,p.y+visualScale,(p.damaged?22:17)*visualScale,5*visualScale);
+  ctx.save();
   // Art contains the leg/arm movement. Keep the registered feet at the actor's
   // actual ground point: no rotating or bobbing a standing sprite to fake it.
   const [left,top,width,height]=frame.destination;
