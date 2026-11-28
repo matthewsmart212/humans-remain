@@ -1,7 +1,7 @@
 import type {MenuInsets,MenuRect} from './station-menu-layout';
 import type {PatchQuestState} from './patch-quest';
 import type {Vec,World} from './survival-engine';
-import {PATCH_ROBOT_SCALE} from './patch-art';
+import {patchSilhouette,patchSpriteScale} from './patch-art';
 
 /** Reserve the screen-space reply controls when framing the actors. */
 const bounds=new WeakMap<PatchQuestState,MenuRect&{safe?:MenuInsets}>();
@@ -47,7 +47,8 @@ export function publishPatchChatActors(world:World,robot:Vec,camera:{x:number;y:
   x:Math.round((feet.x-half-x)*scale),y:Math.round((feet.y-tall-y)*scale),
   width:Math.round(2*half*scale),height:Math.round((tall+3)*scale),
  });
- const patch=rect(robot,(state.servoInstalled?92:83)*PATCH_ROBOT_SCALE,(state.servoInstalled?200:158)*PATCH_ROBOT_SCALE);
+ const body=patchSilhouette(!state.servoInstalled),artScale=patchSpriteScale(world.survivorRole);
+ const patch=rect(robot,body.halfWidth*artScale,body.height*artScale);
  const survivor=rect(world.player,39,119);
  const previous=actors.get(state);
  if(previous&&sameRect(previous.patch,patch)&&sameRect(previous.survivor,survivor))return;

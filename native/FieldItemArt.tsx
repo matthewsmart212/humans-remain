@@ -55,7 +55,7 @@ const actionImages:Record<string,number>={
  '/survival/patch-ui-v1/scanner-control.webp':require('../public/survival/patch-ui-v1/scanner-control.webp'),
  '/survival/patch-v5/dispatch-slip.webp':require('../public/survival/patch-v5/dispatch-slip.webp'),
  '/survival/patch-v5/drive-rubbing.webp':require('../public/survival/patch-v5/drive-rubbing.webp'),
- '/survival/patch-v1/portrait.webp':require('../public/survival/patch-v1/portrait.webp'),
+ '/survival/patch-rescue-v1/portrait.webp':require('../public/survival/patch-rescue-v1/portrait.webp'),
  '/survival/fishing-gameplay-v2/scout-drone.webp':require('../public/survival/fishing-gameplay-v2/scout-drone.webp'),
  ...Object.fromEntries(Object.entries(BAG_IMAGES).map(([id,path])=>[path,itemImages[id as BagItemId]])),
  '/survival/fishing-gameplay-v1/reel.webp':require('../public/survival/fishing-gameplay-v1/reel.webp'),

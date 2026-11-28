@@ -1,3 +1,4 @@
+import {PATCH_PORTRAIT} from './patch-art';
 import {patchMapLead} from './patch-map';
 import {placeWaypoint,WAYPOINT_ARRIVAL_RADIUS} from './waypoint';
 import {patchRepairOffered} from './patch-quest';
@@ -7,7 +8,7 @@ import {patchJournalStage,type PatchJournal} from './patch-journal';
 export const FIELD_NOTE_ART={
  note:'/survival/patch-v4/station-sketch.webp',shelter:'/survival/patch-v5/shelter.webp',
  drive:'/survival/patch-v5/drive-rubbing.webp',dispatch:'/survival/patch-v5/dispatch-slip.webp',
- hauler:'/survival/patch-v5/hauler.webp',portrait:'/survival/patch-v1/portrait.webp',
+ hauler:'/survival/patch-v5/hauler.webp',portrait:PATCH_PORTRAIT,
 } as const;
 export function fieldNoteArt(id:string){
  switch(id){

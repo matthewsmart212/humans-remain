@@ -68,5 +68,5 @@ export function drawCampLighting(ctx:CanvasRenderingContext2D,world:World,view:L
  const lights=campLights(world);
  // Ordinary camps retain one world-space lightmap across the entire camera
  // journey. Only unusually dense maps need a smaller visible-light budget.
- (ctx as CampLightingContext).drawNightLighting(lights.length<=MAX_NIGHT_LIGHTS?lights:visibleCampLights(lights,view),amount,view,torch,bomberLights(world),amount>0?patchNightLight(world,view):undefined,scan);
+ (ctx as CampLightingContext).drawNightLighting(lights.length<=MAX_NIGHT_LIGHTS?lights:visibleCampLights(lights,view),amount,view,torch,bomberLights(world),amount>0?patchNightLight(world,view,images):undefined,scan);
 }

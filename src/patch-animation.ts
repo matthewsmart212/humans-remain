@@ -1,31 +1,33 @@
-import {PATCH_DAMAGED_LAMP,PATCH_ROBOT_CELL,PATCH_ROBOT_FRAMES,PATCH_ROBOT_LAMPS,PATCH_WALK_CYCLE_DISTANCE,PATCH_WALK_PHASES} from './patch-art';
-import walkFrames from './patch-walk-frames.json';
+import {PATCH_ROBOT_CELL,PATCH_ROBOT_FRAMES,PATCH_WALK_CYCLE_DISTANCE,PATCH_WALK_PHASES} from './patch-art';
+import atlas from './patch-rescue-frames.json';
+import walkLamps from './patch-rescue-walk-v2.json';
+import runLamps from './patch-rescue-run-v2.json';
 import type {Direction} from './survival-engine';
 
-export type PatchSpriteMode='damaged'|'idle'|'walk';
+export type PatchSpriteMode='damaged'|'idle'|'walk'|'run';
 export type PatchSpriteFrame={
- readonly image:'patchDamaged'|'patchRobot'|'patchWalk';
+ readonly image:'patchDamaged'|'patchRobot'|'patchWalk'|'patchRun';
  readonly source:readonly [number,number,number,number];
+ /** Rectangle in the original 256px foot-registered canvas. */
+ readonly destination:readonly [number,number,number,number];
  readonly lamp:readonly [number,number];
  readonly row:number;
  readonly phase:number;
- readonly registration:readonly [scale:number,offsetX:number,offsetY:number];
 };
 const cell=PATCH_ROBOT_CELL;
-// Align each painted gait row to the planted pose in that heading. Across
-// its eight frames we match median silhouette height, the ground line and
-// the weighted horizontal centre of the chassis (65%) and feet (35%).
-// One isotropic transform per heading preserves the authored leg movement.
-const planted=[1,0,0] as const;
-const gaitRegistration=[
- [.9679,-3.55,-2],[.9679,-7.95,-1.52],[.9849,1.11,-2],[1.0208,-19.23,-2],
- [.9608,-.18,-2],[.9849,7.37,-2.49],[.9727,-7.53,-2],[.9751,3.7,-2],
-] as const;
-const damaged:PatchSpriteFrame={image:'patchDamaged',source:[0,0,cell,cell],lamp:PATCH_DAMAGED_LAMP,row:0,phase:0,registration:planted};
-const idle:PatchSpriteFrame[]=PATCH_ROBOT_LAMPS.map((lamp,row)=>({image:'patchRobot',source:[row%4*cell,Math.floor(row/4)*cell,cell,cell],lamp,row,phase:0,registration:planted}));
-// Each heading owns a complete gait row. Selecting a new heading only changes
-// the row, never the phase, so turns do not repeatedly plant the same foot.
-const walk:PatchSpriteFrame[][]=walkFrames.lamps.map((lamps,row)=>lamps.map<PatchSpriteFrame>((lamp,phase)=>({image:'patchWalk',source:[phase*cell,row*cell,cell,cell],lamp:[lamp[0],lamp[1]],row,phase,registration:gaitRegistration[row]})));
+const full=[0,0,cell,cell] as const;
+const damaged:PatchSpriteFrame={image:'patchDamaged',source:full,destination:full,lamp:[atlas.damaged[0],atlas.damaged[1]],row:0,phase:0};
+const idle:PatchSpriteFrame[]=atlas.idle.map(([x,y],row)=>({image:'patchRobot',source:[row%4*cell,Math.floor(row/4)*cell,cell,cell],destination:full,lamp:[x,y],row,phase:0}));
+// Two strips of twelve per direction. Trim clear gutters and store the moving
+// artwork at ¾ resolution while retaining the original pivot and lamp coordinates.
+const motionRect=[24,12,208,224] as const;
+function gaitFrames(image:'patchWalk'|'patchRun',lights:number[][][]){
+ return lights.map((lamps,row)=>lamps.map<PatchSpriteFrame>(([x,y],phase)=>({
+  image,source:[phase%12*156,(row*2+Math.floor(phase/12))*168,156,168],
+  destination:motionRect,lamp:[x,y],row,phase,
+ })));
+}
+const strides={walk:gaitFrames('patchWalk',walkLamps),run:gaitFrames('patchRun',runLamps)};
 
 /** Ground distance, not elapsed time, drives the essential leg movement.
  * Reduced motion keeps these steps; it only suppresses decorative effects.
@@ -38,5 +40,5 @@ export function patchWalkPhase(distance:number){
 export function patchSpriteFrame(mode:PatchSpriteMode,direction:Direction,distance=0):PatchSpriteFrame{
  if(mode==='damaged')return damaged;
  const row=PATCH_ROBOT_FRAMES[direction];
- return mode==='walk'?walk[row][patchWalkPhase(distance)]:idle[row];
+ return mode==='idle'?idle[row]:strides[mode][row][patchWalkPhase(distance)];
 }

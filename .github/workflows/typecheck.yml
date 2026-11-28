@@ -102,7 +102,7 @@ jobs:
         working-directory: native
       - name: Render rare chest effects with web and native Skia
         run: node scripts/check-loot-chest-fx.mjs
-      - name: Verify Patch walking frames and scanner on web and native Skia
+      - name: Verify Patch walk and run cycles and scanner on web and native Skia
         run: |
           node scripts/check-patch-animation.mjs
           node scripts/check-patch-scan-render.mjs

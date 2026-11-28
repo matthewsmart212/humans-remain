@@ -284,7 +284,7 @@ try{
  // inks too. These are declaration/asset checks, not a device-render claim.
  const nativePanel=fs.readFileSync('native/PatchPanel.tsx','utf8');
  assert(nativePanel.includes("require('../public/survival/patch-v3/letter.webp')"));
- assert(nativePanel.includes("require('../public/survival/patch-v4/gate-memory.webp')"),'The letter keeps the illustrated memory available after homecoming');
+ assert(nativePanel.includes("require('../public/survival/patch-rescue-v1/gate-memory.webp')"),'The letter keeps the illustrated memory available after homecoming');
  for(const [name,required] of [['paragraph',7],['signatureText',7],['provenanceText',4.5]]){
   const ink=nativePanel.match(new RegExp(`${name}:\\{[^}]*color:'(#[\\da-f]{6})'`,'i'))?.[1];
   assert(ink,`Native ${name} has an explicit, inspectable ink color`);

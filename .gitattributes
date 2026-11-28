@@ -296,6 +296,11 @@ public/survival/expedition-menu-v2/loading-panel.webp -filter -diff -merge
 # Authored rescue-route scenery must load in web and offline native clients.
 /public/survival/patch-v5/*.webp -filter -diff -merge -text
 /public/survival/patch-v6/*.webp -filter -diff -merge -text
+/public/survival/patch-rescue-v1/*.webp -filter -diff -merge -text
+/public/survival/patch-rescue-v2/*.webp -filter -diff -merge -text
+/docs/qa/patch-rescue-v1/*.webp -filter -diff -merge -text
+/docs/qa/patch-rescue-v1/*.gif -filter -diff -merge -text
+/docs/qa/patch-rescue-v1/*.mp4 -filter -diff -merge -text
 /docs/qa/patch-field-trail/*.webp -filter -diff -merge -text
 
 # Patch's field panels bundle their small UI artwork directly for web and iOS.

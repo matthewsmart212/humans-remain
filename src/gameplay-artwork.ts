@@ -43,7 +43,12 @@ export function patchGameplayImages(w:World):Record<string,string>{
  const out:Record<string,string>={};
  if(w.scene||!w.layout)return out;
  const q=w.patchQuest,p=w.player;
- if(q&&Math.hypot(q.position.x-p.x,q.position.y-p.y)<2100)Object.assign(out,PATCH_IMAGES);
+ if(q&&Math.hypot(q.position.x-p.x,q.position.y-p.y)<2100){
+  // Warm both gaits for the hand-off. A first visit to his shelter just
+  // needs the injured pose, not the two full motion textures.
+  if(q.servoClaimed||q.servoInstalled)Object.assign(out,PATCH_IMAGES);
+  else out.patchDamaged=PATCH_IMAGES.patchDamaged;
+ }
  if(q?.scannerLoaned&&!q.servoClaimed||patchScenerySprites(w,{x:p.x-1500,y:p.y-1500,width:3000,height:3000}).length)
   out.patchScenery=PATCH_SCENERY_IMAGE;
  return out;

@@ -52,7 +52,7 @@ function LetterReader({world,onClose}:Pick<Props,'world'|'onClose'>){
    <div className={reverse?"patch-note-sheet patch-note-sheet--sketch":"patch-note-sheet"}>
     <div className="patch-note-provenance"><span>{memory?'As remembered by P-04':reverse?'Pencilled on the reverse':'Left with the supplies'}</span><span className="patch-note-rule" aria-hidden="true"/></div>
     {memory?<div className="patch-note-sketch patch-note-memory">
-     <img src="/survival/patch-v4/gate-memory.webp" alt="P-04 pulling an injured evacuee through the industrial gate"/>
+     <img src="/survival/patch-rescue-v1/gate-memory.webp" alt="P-04 pulling an injured evacuee through the industrial gate"/>
      <div><h3>The industrial gate</h3><p>{patchDialogueReply(world,'reclamation')}</p></div>
     </div>:reverse?<div className="patch-note-sketch">
      <img src="/survival/patch-v4/station-sketch.webp" alt="A pencil sketch of a broken-roofed shed with a chain hoist."/>

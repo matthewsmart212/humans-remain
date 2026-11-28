@@ -18,7 +18,7 @@ import StationMenu from './StationMenu';
 type Props={world:World;width:number;height:number;safe:MenuInsets;onClose:()=>void;onChange:()=>void};
 const noteParagraphs=PATCH_NOTE_TEXT.split('\n\n');
 const letterArt=require('../public/survival/patch-v3/letter.webp');
-const gateArt=require('../public/survival/patch-v4/gate-memory.webp');
+const gateArt=require('../public/survival/patch-rescue-v1/gate-memory.webp');
 
 export function PatchNoteIcon(){
  return <View accessible={false} style={s.noteIcon}>

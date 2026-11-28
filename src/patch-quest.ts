@@ -35,6 +35,8 @@ export type PatchQuestState={
  scannerOn?:boolean;
  recruited:boolean;returnedToCamp:boolean;suppliesDelivered:boolean;nameIntroduced?:boolean;
  position:Vec;direction:Direction;command:PatchCommand;moving:boolean;walkDistance:number;
+ /** Stride-adjusted clock. Earlier saves used the ground odometer as their gait. */
+ gaitDistance?:number;running?:boolean;
  /** Real walked ground preserves a way back through bridges and open gates. */
  followTrail:Vec[];homeTrail:Vec[];
 };
@@ -48,13 +50,13 @@ export type PatchStatus={title:string;line:string;objective:string;canRepair:boo
 const BODY=15,INTERACT_REACH=80,FOLLOW_GAP=88,FOLLOW_SETTLE=2,TRAIL_STEP=28;
 const point=(p:Vec):Vec=>({x:p.x,y:p.y});
 const distance=(a:Vec,b:Vec)=>Math.hypot(a.x-b.x,a.y-b.y);
-type Runtime={announceJournal?:boolean;repairOffered?:boolean;path:Vec[];routeAt:number;routeTarget?:Vec;speed:number;speech?:string;speechUntil:number;homeSample?:Vec;followSample?:Vec};
+type Runtime={announceJournal?:boolean;repairOffered?:boolean;path:Vec[];routeAt:number;routeTarget?:Vec;speed:number;groundSpeed:number;speech?:string;speechUntil:number;homeSample?:Vec;followSample?:Vec};
 // Presentation interpolates the player into a new World every frame. The
 // quest object is shared by those views and identifies this particular run.
 const runtimes=new WeakMap<PatchQuestState,Runtime>();
 function runtime(state:PatchQuestState){
  let r=runtimes.get(state);
- if(!r){r={path:[],routeAt:0,speed:0,speechUntil:0};runtimes.set(state,r)}
+ if(!r){r={path:[],routeAt:0,speed:0,groundSpeed:0,speechUntil:0};runtimes.set(state,r)}
  return r;
 }
 function say(w:World,line:string,seconds=3){
@@ -317,7 +319,18 @@ function walkTowards(w:World,state:PatchQuestState,r:Runtime,target:Vec,speed:nu
  const moved=distance(before,state.position);state.moving=moved>.01;
  if(state.moving){
   turnTowards(state,state.position.x-before.x,state.position.y-before.y);
+  // Filter the actual displacement so clipping a corner or taking the last
+  // short step to a waypoint doesn't change gait for a single tick.
+  r.groundSpeed+=(moved/STEP-r.groundSpeed)*(1-Math.exp(-STEP*12));
+  const catchUp=Math.max(0,Math.min(1,(r.groundSpeed-285)/(440-285)));
+  const stride=160+40*catchUp;
+  const previous=state.gaitDistance??state.walkDistance,halfCycle=PATCH_WALK_CYCLE_DISTANCE/2;
   state.walkDistance=(state.walkDistance+moved)%PATCH_WALK_CYCLE_DISTANCE;
+  state.gaitDistance=(previous+moved*PATCH_WALK_CYCLE_DISTANCE/stride)%PATCH_WALK_CYCLE_DISTANCE;
+  // Both sheets plant the same foot at each half-cycle. Keep the phase on
+  // a turn, and switch sheets at a shared footfall as he accelerates/brakes.
+  if(Math.floor(previous/halfCycle)!==Math.floor(state.gaitDistance/halfCycle))
+   state.running=r.groundSpeed>(state.running?305:340);
  }
 }
 function routeTowards(w:World,state:PatchQuestState,r:Runtime,target:Vec,speed:number,direct=clearSegment(w,state.position,target)){
@@ -374,7 +387,7 @@ export function stepPatchQuest(w:World,input:Vec={x:0,y:0}){
  }
  if(!state.servoInstalled||!state.recruited||state.command==='stay')return;
  const nav=navigationWorld(w),r=runtime(state);
- if(!wasMoving)r.speed=0;
+ if(!wasMoving){r.speed=0;r.groundSpeed=0;state.running=false}
  if(!state.suppliesDelivered){
   const home=homePoint(w);
   // Near the chest, finish the last few steps independently of follower gap.
@@ -420,6 +433,8 @@ export function validPatchQuest(value:unknown):value is PatchQuestState|undefine
  if(value===undefined)return true;
  if(!record(value)||value.version!==1)return false;
  if(!['noteRead','discovered','servoClaimed','servoInstalled','recruited','returnedToCamp','suppliesDelivered','moving'].every(key=>typeof value[key]==='boolean'))return false;
+ if(value.running!==undefined&&typeof value.running!=='boolean')return false;
+ if(value.gaitDistance!==undefined&&!finite(value.gaitDistance,0,PATCH_WALK_CYCLE_DISTANCE))return false;
  if(value.nameIntroduced!==undefined&&(typeof value.nameIntroduced!=='boolean'||!value.suppliesDelivered))return false;
  if(!savedPoint(value.position)||!['down','right','up','left','down-right','down-left','up-right','up-left'].includes(String(value.direction))||!['follow','stay','camp'].includes(String(value.command))||!finite(value.walkDistance,0,112))return false;
  if(!Array.isArray(value.followTrail)||value.followTrail.length>512||!value.followTrail.every(savedPoint)||!Array.isArray(value.homeTrail)||value.homeTrail.length>1024||!value.homeTrail.every(savedPoint))return false;
@@ -434,6 +449,6 @@ export function validPatchQuest(value:unknown):value is PatchQuestState|undefine
 export function restorePatchQuest(w:World){
  closePatchChat(w);
  w.patchRepair=undefined;
- if(w.patchQuest){runtimes.delete(w.patchQuest);w.patchQuest.moving=false}
+ if(w.patchQuest){runtimes.delete(w.patchQuest);w.patchQuest.moving=false;w.patchQuest.running=false}
  return ensurePatchQuest(w);
 }

@@ -1,6 +1,7 @@
 import type {AssetCollision} from './asset-collision';
 import type {CatalogueEntry} from './catalogue-model';
 import type {Direction} from './survival-engine';
+import type {SurvivorRoleId} from './survivor-roles';
 
 export const PATCH_STATION_ID='art_patch_maintenance_station';
 export const PATCH_LOCKER_ID='art_patch_service_locker';
@@ -12,7 +13,11 @@ export const PATCH_STATION_WIDTH=420;
 export const PATCH_LOCKER_WIDTH=66;
 export const PATCH_STATION_ANCHOR=[.5,.90] as const;
 export const PATCH_LOCKER_ANCHOR=[.5,.9] as const;
-export const PATCH_IMAGES={patchRobot:'/survival/patch-v1/robot.webp',patchDamaged:'/survival/patch-v1/damaged.webp',patchWalk:'/survival/patch-v2/walk.webp'};
+export const PATCH_IMAGES={
+ patchRobot:'/survival/patch-rescue-v1/robot.webp',patchDamaged:'/survival/patch-rescue-v1/damaged.webp',
+ patchWalk:'/survival/patch-rescue-v2/walk.webp',patchRun:'/survival/patch-rescue-v2/run.webp',
+};
+export const PATCH_PORTRAIT='/survival/patch-rescue-v1/portrait.webp';
 export const PATCH_SCENERY_IMAGE='/survival/patch-v6/scenery.webp';
 /** Pixel frames have transparent gutters. Track cells face right before world rotation. */
 export const PATCH_SCENERY_FRAMES={
@@ -27,15 +32,22 @@ export const PATCH_SCENERY_FRAMES={
 
 export const PATCH_ROBOT_CELL=256;
 export const PATCH_ROBOT_ANCHOR=[128,228] as const;
-// Fixed world units per atlas pixel across damaged, idle and walking art.
-export const PATCH_ROBOT_SCALE=.585;
+// Crown-to-sole heights measured on the playable sheets. Match those to
+// Patch’s solid carry handle, allowing his thin beacon to stand above the player.
+const playerStandingHeight:Record<SurvivorRoleId,number>={survivor:112,medic:112,engineer:114,hunter:118};
+const standingHandleHeight=189; // Median across the eight registered facings.
+// Extents of the painted sprites, including the beacon and swinging hands.
+const upright={height:202,halfWidth:82} as const;
+const running={height:214,halfWidth:86} as const;
+const seated={height:160,halfWidth:72} as const;
+export function patchSpriteScale(role:SurvivorRoleId='survivor'){
+ return playerStandingHeight[role]/standingHandleHeight;
+}
+export function patchSilhouette(damaged:boolean,isRunning=false){return damaged?seated:isRunning?running:upright}
 export const PATCH_ROBOT_FRAMES:Record<Direction,number>={down:0,'down-right':1,right:2,'up-right':3,up:4,'up-left':5,left:6,'down-left':7};
-export const PATCH_WALK_PHASES=8;
-// The run stores actual walked ground modulo one complete left/right stride.
+export const PATCH_WALK_PHASES=24;
+// Saved phase uses the original 112-unit clock for a complete left/right stride.
 export const PATCH_WALK_CYCLE_DISTANCE=112;
-// Caged-lamp centers measured in the registered atlas cells (never mirrored).
-export const PATCH_ROBOT_LAMPS:readonly (readonly [number,number])[]=[[114,43],[113,43],[117,43],[101,43],[132,44],[156,44],[134,42],[144,43]];
-export const PATCH_DAMAGED_LAMP=[96,81] as const;
 
 // Trace the painted masonry and pump footing, not the roof silhouette. This
 // abandoned shed is scenery; both quest interactions live on the clear ground

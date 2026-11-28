@@ -1,5 +1,5 @@
 import {patchChat} from './patch-chat';
-import {PATCH_ROBOT_SCALE} from './patch-art';
+import {patchSilhouette,patchSpriteScale} from './patch-art';
 import {patchChatBounds} from './patch-chat-bounds';
 import {conversationBubbleMetrics} from './patch-bubble-placement';
 import {patchReplyStripLayout} from './patch-reply-strip-layout';
@@ -70,9 +70,10 @@ function meetingShot(w:World,width:number,height:number,detail:number):Shot{
  const lens=.70*fitted*mix(.90,1,detail);
  // Frame the actual larger silhouettes around that lens. Both outlines are
  // measured from their registered feet in atlas pixels.
- const patchHalf=(q.servoInstalled?92:83)*PATCH_ROBOT_SCALE;
+ const body=patchSilhouette(!q.servoInstalled),scale=patchSpriteScale(w.survivorRole);
+ const patchHalf=body.halfWidth*scale;
  const left=Math.min(q.position.x-patchHalf,player.x-39),right=Math.max(q.position.x+patchHalf,player.x+39);
- const top=Math.min(q.position.y-(q.servoInstalled?200:158)*PATCH_ROBOT_SCALE,player.y-119),bottom=Math.max(q.position.y,player.y)+3;
+ const top=Math.min(q.position.y-body.height*scale,player.y-119),bottom=Math.max(q.position.y,player.y)+3;
  const controlsTop=controls?.y??patchReplyStripLayout(width,height,safe).bounds.y;
  // Reserve headroom for a full page throughout the exchange. Otherwise a
  // taller reply can force the pointer across the survivor on a short screen.

@@ -8,7 +8,7 @@ import {build} from 'esbuild';
 const temporary=fs.mkdtempSync(path.join(os.tmpdir(),'patch-quest-'));
 try{
  await build({stdin:{contents:[
-  ...['patch-scanner','patch-scanner-trail','patch-quest','patch-chat','patch-map','patch-journal','patch-placement','studio-play','survival-engine','imported-art','loot-chest','run-save','scene-travel','world-scenes','world-layout','world-assets','layout-views','field-kit','station-access','camp-gates','wildlife-population','patch-evidence'].map(id=>`export * from './src/${id}';`),
+  ...['player-presentation','patch-scanner','patch-scanner-trail','patch-quest','patch-chat','patch-map','patch-journal','patch-placement','studio-play','survival-engine','imported-art','loot-chest','run-save','scene-travel','world-scenes','world-layout','world-assets','layout-views','field-kit','station-access','camp-gates','wildlife-population','patch-evidence'].map(id=>`export * from './src/${id}';`),
   "export * from './native/run-save-store';",
  ].join('\n'),resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temporary,'model.cjs'),logLevel:'error'});
  const m=createRequire(import.meta.url)(path.join(temporary,'model.cjs'));
@@ -241,6 +241,34 @@ try{
  assert(firstStride<1&&secondStride>firstStride,'The motor takes up speed from a standstill');
  assert(Math.abs(firstStride-secondStride)<.5,'Crossing the old catch-up threshold does not abruptly switch walking speed');
  assert.equal(m.patchStatus(catching).line,'With you.');
+ // Start with the recorded stride of a pre-upgrade save. Watch the actual follower accelerate,
+ // switch sheets at both footfall boundaries, slow down, and plant its feet.
+ const changing=follower({x:1143,y:1000});
+ const gait=changing.patchQuest,changes=[];
+ delete gait.gaitDistance;delete gait.running;gait.walkDistance=105;
+ const modulo=n=>(n%112+112)%112;
+ let previousPhase=105,previousTravel=105;
+ for(let tick=0;tick<450;tick++){
+  const input=tick<340?{x:1,y:0}:{x:0,y:0};
+  const previousSample=m.samplePlayer(changing),wasRunning=!!gait.running;
+  const origin={...gait.position};
+  m.movePlayer(changing,input,tick>=120&&tick<240);step(changing);
+  const moved=Math.hypot(gait.position.x-origin.x,gait.position.y-origin.y);
+  assert(Math.abs(gait.walkDistance-modulo(previousTravel+moved))<1e-6,'The ground odometer is independent of the active gait');
+  const phase=gait.gaitDistance,advance=modulo(phase-previousPhase);
+  assert(advance>=moved*.55-1e-6&&advance<=moved*.71+1e-6,'The longer run stride varies continuously and does not reset the phase');
+  if(wasRunning!==!!gait.running){
+   assert(gait.moving,'A walking/running transition happens while travelling');
+   assert.notEqual(Math.floor(phase/56),Math.floor(previousPhase/56),'Both gaits switch at the same planted foot');
+   const beforeContact=m.presentPlayer(changing,previousSample,0).presentedPatch;
+   const afterContact=m.presentPlayer(changing,previousSample,1).presentedPatch;
+   assert.equal(!!beforeContact.running,wasRunning);assert.equal(!!afterContact.running,!!gait.running);
+   changes.push(!!gait.running);
+  }
+  previousPhase=phase;previousTravel=gait.walkDistance;
+ }
+ assert.deepEqual(changes,[true,false],'One sprint produces one run and one return to walking');
+ assert(!gait.moving,'Both clocks and the gait settle with the companion');
  const settled=follower();let walkedDistance=0;
  for(let i=0;i<180;i++){before={...settled.patchQuest.position};step(settled);walkedDistance+=Math.hypot(settled.patchQuest.position.x-before.x,settled.patchQuest.position.y-before.y)}
  const gap=Math.hypot(settled.player.x-settled.patchQuest.position.x,settled.player.y-settled.patchQuest.position.y);
@@ -350,7 +378,10 @@ try{
  const values=new Map(),store=new m.NativeRunSaveStore({async getItem(key){return values.get(key)??null},async setItem(key,value){values.set(key,value)}});
  const prepared=store.prepare(travel);assert(prepared&&!prepared.text.includes('patchRepair'));await store.save(prepared);assert.equal(store.error,'');
  assert.deepEqual(active(await store.load()).patchQuest,q);
- const raw=JSON.parse(encoded),old=structuredClone(raw);delete active(old).patchQuest;
+ const raw=JSON.parse(encoded),preGait=structuredClone(raw),old=structuredClone(raw);
+ const legacyWalker=active(preGait).patchQuest;delete legacyWalker.running;delete legacyWalker.gaitDistance;
+ assert.equal(active(m.decodeRun(JSON.stringify(preGait))).patchQuest.walkDistance,legacyWalker.walkDistance,'A previous-release walker retains its saved phase');
+ delete active(old).patchQuest;
  const migrated=active(m.decodeRun(JSON.stringify(old)));assert(migrated.patchQuest&&!migrated.patchQuest.noteRead&&!migrated.patchQuest.servoClaimed,'An older run gains fresh optional quest facts');
  // In the previous release, Patch could be told to wait on the ground now
  // occupied by the hauler. A restored companion and its trails must stay usable.
@@ -371,9 +402,9 @@ try{
  priorWorld.patchQuest.position=safeGround;
  assert.deepEqual(active(m.decodeRun(JSON.stringify(priorRoute))).patchQuest.position,safeGround,'Keep a waiting companion on undisturbed ground');
  for(const corrupt of [
-  v=>v.version=2,v=>v.position.x=NaN,v=>v.servoClaimed=false,v=>v.discovered=false,v=>v.servoInstalled=false,
+  v=>v.gaitDistance=-1,v=>v.gaitDistance=113,v=>v.running='yes',v=>v.version=2,v=>v.position.x=NaN,v=>v.servoClaimed=false,v=>v.discovered=false,v=>v.servoInstalled=false,
   v=>v.recruited=false,v=>v.returnedToCamp=false,v=>v.command='fly',v=>v.dispatchRead='true',v=>v.diagnosed=false,v=>v.footprintsFound=4,v=>v.scannerLoaned=false,v=>v.homeTrail=[{x:1e9,y:0}],v=>v.followTrail=null,
  ]){const bad=structuredClone(raw);corrupt(active(bad).patchQuest);assert.throws(()=>m.decodeRun(JSON.stringify(bad)),/Patch|patch|companion|incomplete|supported/)}
  const newRun=fresh(),newState=m.ensurePatchQuest(newRun);assert(!newState.noteRead&&!newState.servoClaimed&&!newState.suppliesDelivered);assert(!newRun.lootChests?.[m.LOOT_CHEST_ID]);
- console.log(`PASS: stage-aware atlas leads, separate conversation and repair controls, staged feedback, homecoming, journal evidence, scanner handoff, west-bank footprints, mast pickup and return (${searchSteps} search movement ticks), late note discovery, full-bag unique claims, movement/damage/release cancellation, exact six-second repair, authored bridge journey (${walked} movement ticks), physical follow/stay/return, wall-corner approach, smooth catch-up and stable tool-safe stopping, travel-driven gait, conversation pause/resume, once-only chest parcel, owner-removal paper, actual FieldKit/controller/studio-loop repair and range guards, companion gate occupancy, fresh-run reset, strict web/native round trips and transient-input omission.`);
+ console.log(`PASS: stage-aware atlas leads, separate conversation and repair controls, staged feedback, homecoming, journal evidence, scanner handoff, west-bank footprints, mast pickup and return (${searchSteps} search movement ticks), late note discovery, full-bag unique claims, movement/damage/release cancellation, exact six-second repair, authored bridge journey (${walked} movement ticks), physical follow/stay/return, wall-corner approach, smooth catch-up and stable tool-safe stopping, shared footfalls at both gait transitions, legacy stride migration, travel-driven gait, conversation pause/resume, once-only chest parcel, owner-removal paper, actual FieldKit/controller/studio-loop repair and range guards, companion gate occupancy, fresh-run reset, strict web/native round trips and transient-input omission.`);
 }finally{fs.rmSync(temporary,{recursive:true,force:true})}

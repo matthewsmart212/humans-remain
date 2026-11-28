@@ -1,3 +1,4 @@
+import {PATCH_PORTRAIT} from './patch-art';
 import {IRON_MINE_DOOR_ID} from './iron-mine-door';
 import {beginBuildingRepair,holdBuildingRepair,repairProgress,repairAnchor} from './building-repair';
 import {selectQuickItem} from './quick-items';
@@ -46,7 +47,7 @@ const stationArt={
  garden:headquartersMenuImage(potatoStageUrl(1,0)),
 };
 const patchTargets={
- robot:{label:'P-04',image:'/survival/patch-v1/portrait.webp',detail:undefined},
+ robot:{label:'P-04',image:PATCH_PORTRAIT,detail:undefined},
  cot:{label:'Dry bedroll',image:undefined,detail:'Someone kept the blanket dry'},
  spare:{label:'Spare W-6 drive',image:'/survival/patch-v5/drive-rubbing.webp',detail:'Take it back to P-04'},
  'hauler-inspect':{label:'Hauler load plate',image:'/survival/patch-v5/drive-rubbing.webp',detail:'Check the stamped number'},
