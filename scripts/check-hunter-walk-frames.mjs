@@ -275,13 +275,16 @@ checkDraw(partial,legacy,'Legacy Hunter remains visible while newer sheets load'
 Object.assign(world.player,{sprinting:false,runBlend:0});
 checkDraw(images,walk,'Returning to walking draws the Ludo walk');
 Object.assign(world.player,{moving:false,runBlend:1});
-checkDraw(images,HUNTER_ART.left.idle,'At rest the Hunter uses the planted idle pose');
-
-// At rest, north and northeast play their own atlas, and northwest reuses northeast.
+// At rest, each direction uses its matching idle atlas, mirrored on the west side.
 for(const [direction,sheet,count,mirror] of [
+ ['down','hunterDownIdle',56,false],
+ ['down-right','hunterDownRightIdle',56,false],
+ ['right','hunterRightIdle',49,false],
  ['up','hunterUpIdle',56,false],
  ['up-right','hunterUpRightIdle',49,false],
- ['up-left','hunterUpRightIdle',49,true]
+ ['up-left','hunterUpRightIdle',49,true],
+ ['left','hunterRightIdle',49,true],
+ ['down-left','hunterDownRightIdle',56,true]
 ]){
  world.player.direction=direction;
  world.tick=30;

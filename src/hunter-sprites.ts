@@ -17,7 +17,9 @@ for(const [direction,sheet] of Object.entries(SHEETS)){
  HUNTER_IMAGE_SOURCES[sheet+'Run']=`/survival/hunter-v1/run-v5/${direction}.webp`;
 }
 
-const IDLE_ATLASES:Partial<Record<keyof typeof SHEETS,number>>={up:56,'up-right':49};
+const IDLE_ATLASES:Record<keyof typeof SHEETS,number>={
+ down:56,'down-right':56,right:49,'up-right':49,up:56
+};
 const IDLE_WIDTH=283,IDLE_HEIGHT=436,IDLE_COLS=8,IDLE_FPS=24;
 for(const direction of Object.keys(IDLE_ATLASES) as (keyof typeof SHEETS)[]){
  HUNTER_IMAGE_SOURCES[SHEETS[direction]+'Idle']=`/survival/hunter-v1/idle-v1/${direction}.webp`;
@@ -25,7 +27,7 @@ for(const direction of Object.keys(IDLE_ATLASES) as (keyof typeof SHEETS)[]){
 
 export function hunterIdleSprite(direction:Direction,time:number,images:Readonly<Record<string,unknown>>):RunnerSprite|undefined{
  const view=VIEWS[direction],count=IDLE_ATLASES[view],sheet=SHEETS[view]+'Idle';
- if(!count||!images[sheet])return undefined;
+ if(!images[sheet])return undefined;
  const frame=Math.floor(time*IDLE_FPS)%count;
  return {
   sheet,
