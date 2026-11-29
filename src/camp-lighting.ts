@@ -66,7 +66,7 @@ export function visibleCampLights(lights:CampLight[],view:LightViewport):CampLig
 export type CampLightingContext=CanvasRenderingContext2D&{drawNightLighting:(lights:CampLight[],amount:number,viewport:LightViewport,torch?:TorchBeam,warningLights?:CampLight[],rescueLight?:CampLight,scan?:PatchScanFrame)=>void};
 export function drawCampLighting(ctx:CanvasRenderingContext2D,world:World,view:LightViewport,images?:Readonly<Record<string,unknown>>,scan?:PatchScanFrame){
  const amount=nightStrength(world),torch=torchBeam(world,images);if(amount<=0&&!torch)return;
- const depot=depotNightLights(world,view);
+ const depot=depotNightLights(world,view,images);
  const lights=depot.length?[...campLights(world),...depot]:campLights(world);
  // Ordinary camps retain one world-space lightmap across the entire camera
  // journey. Only unusually dense maps need a smaller visible-light budget.

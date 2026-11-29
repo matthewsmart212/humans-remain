@@ -7,7 +7,7 @@ import {build} from 'esbuild';
 
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'depot-encounter-'));
 try{
- const modules=['depot-layout','depot-encounter','depot-raid-state','studio-play','studio-combat','survival-engine','run-save','scene-travel','imported-art','patch-quest','gameplay-artwork','world-scenes'];
+ const modules=['depot-layout','depot-encounter','depot-raid-state','studio-play','studio-combat','survival-engine','run-save','scene-travel','imported-art','patch-quest','gameplay-artwork','world-scenes','wildlife-population'];
  const bundle=path.join(temp,'encounter.cjs');
  await build({stdin:{contents:modules.map(name=>"export * from './src/"+name+"';").concat("export * from './native/run-save-store';").join('\n'),resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:bundle,logLevel:'error'});
  const m=createRequire(import.meta.url)(bundle),snapshot=JSON.parse(fs.readFileSync('native/assets/world-snapshot.json','utf8'));
@@ -17,6 +17,31 @@ try{
  const place=p=>Object.assign(w.player,{x:p.x,y:p.y});
  const save=()=>m.encodeRun(new m.SceneTravel(w,{pin(){},ready(){return false},prepare:async()=>{}}));
  const restore=()=>m.decodeRun(save()).worlds.find(([id])=>id===m.CAMP_SCENE_ID)[1];
+ // Check both fresh and continued expeditions, including the respawn timer
+ // in an old run whose resident wolf has already been harvested.
+ const retired='wolf-2:0';
+ const wolfIds=world=>world.animals.filter(a=>a.predator?.kind==='wolf').map(a=>a.id);
+ const otherWolves=wolfIds(w);
+ assert(otherWolves.length>0&&!w.ecology.slots.some(s=>s.id===retired));
+ for(const point of [...m.DEPOT_PATHS.main,...m.DEPOT_PATHS.scrap,...m.DEPOT_PATHS.service,m.DEPOT_POINTS.cabinet]){
+  assert(w.animals.filter(a=>a.predator?.kind==='wolf').every(a=>m.distance(a,point)>1800),'No natural wolf lives near this depot route');
+ }
+ for(const alive of [true,false]){
+  const legacy=JSON.parse(save());
+  const camp=legacy.worlds.find(([scene])=>scene===m.CAMP_SCENE_ID)[1];
+  const oldWolf=structuredClone(camp.animals.find(a=>a.predator?.kind==='wolf'));
+  oldWolf.id=camp.serial++;
+  oldWolf.wildlife={slot:retired,group:'wolf-2'};
+  Object.assign(oldWolf,m.DEPOT_POINTS.mainGate);
+  if(alive)camp.animals.push(oldWolf);
+  camp.ecology.slots.push({id:retired,group:'wolf-2',species:'wolf',home:{x:9000,y:-3000},entityId:oldWolf.id,...(alive?{}:{missingAt:0})});
+  const loaded=m.decodeRun(JSON.stringify(legacy)).worlds.find(([scene])=>scene===m.CAMP_SCENE_ID)[1];
+  assert.deepEqual(wolfIds(loaded),otherWolves,'Only the retired resident is removed from the saved population');
+  assert(!loaded.ecology.slots.some(s=>s.id===retired));
+  loaded.tick+=(m.WILDLIFE_RETURN_SECONDS.wolf+1)*60;
+  m.stepWildlife(loaded);
+  assert(!loaded.animals.some(a=>a.wildlife?.slot===retired),'The depot wolf does not return after the respawn cooldown');
+ }
  const slot=id=>w.enemies.find(e=>e.depot===id);
  const arrow=e=>{
   w.bowArrows=[{id:w.serial++,x:e.x,y:e.y,born:m.timeOf(w),angle:0,travelled:0}];m.stepBow(w);

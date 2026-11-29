@@ -79,7 +79,19 @@ const gravelWorks={
   [11780,-1690],[11850,-1990],[11900,-2330],[11900,-2560]]),
  railApproach:lane(50,[[10825,-2550],[10950,-2725],[11100,-2930],[11275,-3075],[11510,-3160],[11840,-3230]]),
 };
-const gravel=[...Object.values(gravelWorks),...DEPOT_RAIL.map(line=>footprint(line,53))];
+const railBeds=DEPOT_RAIL.map(line=>footprint(line,79));
+const gravel=Object.values(gravelWorks);
+
+// The hall, dock and chargers sit on poured service floors. Keep their edges
+// straight at the doors, with missing corners where the slabs meet the gravel.
+const slabFloors=[
+ apron([[8785,-1280],[9030,-1300],[9325,-1200],[9310,-1145],[9075,-1165],[8990,-1135],[8760,-1210]]),
+ apron([[9450,-3065],[10445,-2980],[10420,-2675],[10255,-2590],[10185,-2585],[10135,-2565],[9720,-2600],[9510,-2605],[9420,-2670]]),
+ apron([[9665,-2295],[10485,-2190],[10452,-1938],[10205,-1945],[10130,-1980],[9630,-2040]]),
+ apron([[10570,-2640],[11085,-2690],[11100,-2500],[10990,-2390],[10830,-2340],[10620,-2390]]),
+ apron([[8540,-2710],[8800,-2760],[8905,-2580],[8800,-2415],[8500,-2450]]),
+ apron([[10615,-1740],[11005,-1700],[11050,-1530],[10950,-1470],[10605,-1510]]),
+];
 // Years of traffic compacted the entire working yard. This common layer ties the
 // original forecourt, loading apron and service loops together across repairs.
 const workingCourt=apron([[8495,-2130],[8560,-2530],[8760,-2950],[9230,-3250],[9630,-3440],
@@ -99,7 +111,8 @@ function weights(x:number,y:number){
  const irregular=26*Math.sin(x*.006-y*.008)+14*Math.sin(x*.012+y*.006);
  const pavementEdge=closest(x,y,paved)+chip*.38+irregular*.33;
  const gravelEdge=closest(x,y,gravel)+chip*.64+irregular*.39;
- const shoulderEdge=Math.min(pavementEdge-29,gravelEdge);
+ const trackEdge=closest(x,y,railBeds);
+ const shoulderEdge=Math.min(pavementEdge-29,gravelEdge,trackEdge-8);
  const roundedIsland=(Math.hypot((x-island.x)/island.rx,(y-island.y)/island.ry)-1)*island.rx;
  // Taper the two short approaches as they meet the original world roads. Leave
  // the reserved cedar and boulder island on the existing woodland floor.
@@ -123,17 +136,31 @@ function weights(x:number,y:number){
  // fence. Their uneven falloff reveals the existing woodland soil at the edge.
  const verge=entry*Math.max(smoothstep((30-vergeEdge)/53),
   smoothstep((125+irregular-rim)/103)*(.69+.11*Math.sin(x*.012+y*.007)));
- return [verge,aggregate,concrete] as const;
+ const slabEdge=closest(x,y,slabFloors)+chip*.29;
+ // On the boulevard the same slabs occasionally show through patching, tying
+ // the front gate to the hall without paving the entire yard like a plaza.
+ const exposedRoad=smoothstep((-30-pavementEdge)/48)*smoothstep((-22-distance(x,y,boulevard))/41);
+ const slabs=Math.max(.31*exposedRoad,.86*smoothstep((9-slabEdge)/25))*
+  (.91+.07*Math.sin(x*.0141-y*.006))*entry;
+ // The dark aggregate continues beneath the sleepers. Windblown grit softens
+ // its bank without erasing the ridge as it passes the old boulder island.
+ const ballast=smoothstep((13+chip*.28-trackEdge)/37)*(.84+.09*Math.cos(y*.026+x*.013));
+ return [verge,aggregate,concrete,slabs,ballast] as const;
 }
 
 const materials=[
  {key:'depotVerge',pitch:depotLength(355),angle:.18,offset:.35},
  {key:'depotSurface',pitch:depotLength(620),angle:-.35,offset:1.38},
  {key:'depotConcrete',pitch:depotLength(710),angle:.57,offset:.91},
+ {key:'depotApronSlabs',pitch:depotLength(570),angle:.095,offset:.21},
+ {key:'depotBallast',pitch:depotLength(380),angle:-.57,offset:.12},
 ] as const;
 // Static world UVs cross patch boundaries. A gentle continuous warp keeps a
 // repaired fissure or leaf drift from repeating at perfectly regular intervals.
-const projection=materials.map(m=>({...m,cos:Math.cos(m.angle),sin:Math.sin(m.angle)}));
+const projection=materials.map(m=>({
+ ...m,cos:Math.cos(m.angle),sin:Math.sin(m.angle),
+ warp:m.key==='depotApronSlabs'?0:.055,aspect:m.key==='depotApronSlabs'?1.48:1,
+}));
 const step=25,cells=20,size=step*cells;
 type GroundPatch={bounds:Region;meshes?:(DepotGroundMesh|null)[]};
 const patches:GroundPatch[]=[];
@@ -161,13 +188,56 @@ function buildPatch(patch:GroundPatch){
   }
   if(!indices.length)return null;
   const uv=positions.map(({x,y})=>({
-   x:(x*m.cos+y*m.sin)/m.pitch+.055*Math.sin(x*.0046+y*.003)+m.offset,
-   y:(-x*m.sin+y*m.cos)/m.pitch+.055*Math.cos(y*.0041-x*.002),
+   x:(x*m.cos+y*m.sin)/m.pitch+m.warp*Math.sin(x*.0046+y*.003)+m.offset,
+   y:(-x*m.sin+y*m.cos)/m.pitch*m.aspect+m.warp*Math.cos(y*.0041-x*.002),
   }));
   return {positions,indices,uv,alpha:coverage.map(w=>w[k])};
  });
 }
 
+// Curved wheel ruts share the ballast texture with the siding. They reveal the
+// underlying aggregate where service traffic has worn through gravel or dust.
+// Survey the wheelbase in plan space; the marks never affect movement or depth.
+type Station=readonly [number,number];
+function wheelRuts(from:Station,bend:Station,to:Station,gauge:number,strength:number){
+ const start=depotPoint(...from),control=depotPoint(...bend),end=depotPoint(...to);
+ const span=Math.hypot(end.x-start.x,end.y-start.y);
+ const sections=Math.max(6,Math.ceil(span/depotLength(20)));
+ const mesh:DepotGroundMesh={positions:[],uv:[],alpha:[],indices:[]};
+ for(const side of [-1,1]){
+  for(let i=0;i<=sections;i++){
+   const t=i/sections,u=1-t;
+   const x=u*u*start.x+2*u*t*control.x+t*t*end.x;
+   const y=u*u*start.y+2*u*t*control.y+t*t*end.y;
+   const dx=u*(control.x-start.x)+t*(end.x-control.x);
+   const dy=u*(control.y-start.y)+t*(end.y-control.y);
+   const len=Math.hypot(dx,dy);
+   const localWear=(.67+.19*Math.sin(t*18+side)+.12*Math.cos(t*37))*
+    smoothstep(Math.min(t,1-t)*9)*strength;
+   for(const offset of [-1,0,1]){
+    const lateral=depotLength(side*gauge*.5+offset*(11+2*Math.cos(t*17+side)));
+    const px=x-dy/len*lateral,py=y+dx/len*lateral;
+    mesh.positions.push({x:px,y:py});mesh.uv.push({x:px/depotLength(270),y:py/depotLength(270)});
+    mesh.alpha.push(offset===0?localWear:0);
+   }
+   if(i>0){
+    const a=mesh.positions.length-6;
+    mesh.indices.push(a,a+1,a+3,a+1,a+4,a+3,a+1,a+2,a+4,a+2,a+5,a+4);
+   }
+  }
+ }
+ const xs=mesh.positions.map(p=>p.x),ys=mesh.positions.map(p=>p.y);
+ const x=Math.min(...xs),y=Math.min(...ys);
+ return {mesh,bounds:{x,y,width:Math.max(...xs)-x,height:Math.max(...ys)-y}};
+}
+const wheelRoutes=[
+ wheelRuts([8750,-800],[8930,-1105],[9360,-1610],61,.64),
+ wheelRuts([9200,-1300],[9440,-1615],[9700,-1450],72,.42),
+ wheelRuts([9818,-2787],[9820,-2650],[9590,-2420],64,.53),
+ wheelRuts([10925,-2630],[10755,-2350],[10900,-2190],68,.43),
+ wheelRuts([8390,-2050],[8740,-2110],[8800,-2490],69,.55),
+ wheelRuts([10260,-1650],[10535,-1490],[10740,-1580],67,.52),
+];
 // These are exclusions from an even repeat: drains service individual bays,
 // leaks follow parked machinery and split paving collects growing weeds.
 type Mark='cover'|'grate'|'stain'|'fissure';
@@ -187,7 +257,7 @@ const details:[Mark,number,number,number,number,number][]=[
 ];
 const quadrants={cover:[0,0],grate:[1,0],stain:[0,1],fissure:[1,1]} as const;
 const marks=details.map(([kind,x,y,w,h,angle])=>({
- center:depotPoint(x,y),w:depotLength(w),h:depotLength(h),angle,frame:quadrants[kind],
+ center:depotPoint(x,y),w:depotLength(w),h:depotLength(h),angle,frame:quadrants[kind],opacity:kind==='stain'?.56:1,
 }));
 type Scatter={frame:number;center:Point;w:number;h:number;angle:number};
 const scatter:Scatter[]=[];
@@ -261,13 +331,17 @@ export function drawDepotSurface(ctx:CanvasRenderingContext2D,images:Record<stri
    if(image&&mesh)draw.drawDepotMaterial(image,mesh);
   }
  }
+ const ballast=images.depotBallast;
+ if(ballast)for(const route of wheelRoutes){
+  if(depotOverlaps(view,route.bounds))draw.drawDepotMaterial(ballast,route.mesh);
+ }
  const debris=images.depotGroundScatter;
  if(debris)drawScatter(ctx,debris,view);
  const atlas=images.depotGroundDetails;
  if(!atlas)return;
- for(const {center,w,h,angle,frame} of marks){
+ for(const {center,w,h,angle,frame,opacity} of marks){
   if(!depotOverlaps(view,{x:center.x-w*.5,y:center.y-w*.5,width:w,height:w}))continue;
-  ctx.save();ctx.translate(center.x,center.y);ctx.rotate(angle);
+  ctx.save();ctx.globalAlpha*=opacity;ctx.translate(center.x,center.y);ctx.rotate(angle);
   ctx.drawImage(atlas,frame[0]*512,frame[1]*512,512,512,-w*.5,-h*.5,w,h);ctx.restore();
  }
 }

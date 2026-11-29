@@ -6,14 +6,20 @@ import {createRequire} from 'node:module';
 import {tmpdir} from 'node:os';
 import {dirname,join,resolve} from 'node:path';
 import {build} from 'esbuild';
+import {runDepotPhoneChecks} from './depot-phone-render.mjs';
 
 const require=createRequire(import.meta.url);
 const temporary=mkdtempSync(join(tmpdir(),'depot-render-'));
-const output=resolve(process.argv[2]||'.qa/depot-render');
+// --phone walks the approach in Play, then exercises phone viewports, weather and zoom.
+// --cost repeats only three representative camera loads for a serial A/B measurement.
+const args=process.argv.slice(2).filter(arg=>arg!=='--phone'&&arg!=='--cost');
+const costOnly=process.argv.includes('--cost');
+const phone=costOnly||process.argv.includes('--phone');
+const output=resolve(args[0]||'.qa/depot-render');
 mkdirSync(output,{recursive:true});
 const modules=['authored-world','imported-art','studio-play','studio-combat','depot-encounter','camp-lighting','depot-art','depot-layout',
  'survival-engine','patch-quest','patch-scanner','player-gear','world-assets','world-ground','world-road-pilot','outdoor-terrain','editor-image-sources',
- 'gameplay-artwork','placed-world-renderer','skia-adapter'];
+ 'gameplay-artwork','weather-model','placed-world-renderer','skia-adapter'];
 const decoded=new Map();
 let adapter,font;
 try{
@@ -25,7 +31,7 @@ try{
  const kit=await require('canvaskit-wasm')({locateFile:name=>join(dirname(require.resolve('canvaskit-wasm')),name)});
  const skia=game.JsiSkApi(kit);
  adapter=game.createSkiaAdapter(skia);font=skia.Font(undefined,18);
- const saved=JSON.parse(readFileSync(process.argv[3]||'native/assets/world-snapshot.json','utf8'));
+ const saved=JSON.parse(readFileSync(args[1]||'native/assets/world-snapshot.json','utf8'));
  game.installImportedArt(saved.records);
  const layout=game.prepareAuthoredWorld(saved.layout);
  // Only seed normal session creation (wildlife and loot); the renderer sees the full authored scene.
@@ -46,7 +52,7 @@ try{
  const sources={...game.EDITOR_ENTRY_IMAGES,...game.playerMovementImagesForRole(world.survivorRole),
   ...game.WORLD_GROUND_MATERIAL_SOURCES,...game.ROAD_PILOT_IMAGES,
   ...Object.fromEntries(game.OUTDOOR_SOURCE_TILES.map(tile=>[tile.key,tile.image])),
-  ...game.requiredImages(world.layout.items.map(p=>p.assetId),world.layout.terrainImage,{animationFrames:false}),
+  ...(phone?{}:game.requiredImages(world.layout.items.map(p=>p.assetId),world.layout.terrainImage,{animationFrames:false})),
   ...game.DEPOT_IMAGES};
  // Decode on first actual canvas/image lookup. All faces use their real runtime URL, including
  // production redirects and the original imported images. No cropped or placeholder fixtures.
@@ -71,19 +77,22 @@ try{
  const views=[
   {id:'district-overview',focus:at(10000,-2400),feet:at(9130,-1440),editor:true,zoom:.30,width:1680,height:980,
    keys:['depotWorkshop','depotPier','depotFence','depotCharger','depotTower','depotGantry','depotDock','depotRailWagon',
-    'depotConcrete','depotVerge','depotGroundDetails','depotGroundScatter','depotAutumnUnderstory','depotAutumnCanopy']},
+    'depotConcrete','depotApronSlabs','depotBallast','depotVerge','depotGroundDetails','depotGroundScatter','depotAutumnUnderstory','depotAutumnCanopy']},
   {id:'main-gate',focus:at(9010,-1260),feet:at(8980,-1070),keys:['depotPier','depotFence']},
-  {id:'workshop-front',focus:at(9920,-3040),feet:at(9874,-2540),zoom:.78,keys:['depotWorkshop']},
+  {id:'workshop-front',focus:at(9920,-3040),feet:at(9874,-2540),zoom:.78,keys:['depotWorkshop','depotWorkshopSigns']},
   {id:'scrap-annex',focus:at(8770,-2485),feet:at(8695,-2195),keys:['depotCrusher','depotGantry']},
   {id:'repair-bay',bay:'closed',focus:at(9965,-3100),feet:at(9850,-3010),width:1240,
-   keys:['depotInterior','depotCabinet','depotWorkshopWings','depotReceivers','depotYardkeeper','campAxe']},
-  {id:'east-rail-apron',focus:at(11130,-2720),feet:at(10910,-2368),zoom:.88,keys:['depotRailWagon','depotDock','depotTrack']},
+   keys:['depotInterior','depotCabinet','depotWorkshopSigns','depotWorkshopWings','depotReceivers','depotYardkeeper','campAxe']},
+  {id:'east-rail-apron',focus:at(11130,-2720),feet:at(10910,-2368),zoom:.88,keys:['depotRailWagon','depotDock','depotTrack','depotBallast']},
   {id:'night-gate',focus:at(9410,-2010),feet:at(9020,-1135),night:true,zoom:.50,width:1680,height:900,
    keys:['depotPier','depotFence','depotTower','depotCharger']},
   {id:'offsite-culling',focus:at(4000,-3700),feet:at(4000,-3700),offsite:true,checkOnly:true,keys:[]},
   {id:'cleared-workshop',bay:'open',focus:at(9965,-3100),feet:p.cabinetApproach,width:1240,checkOnly:true,
    keys:['depotInteriorOpen','depotEmptyCabinet','depotWorkshopWings','depotReceivers']},
  ];
+ if(phone){
+  await runDepotPhoneChecks({game,world,images,sources,sourceKeys,output,skia,adapter,font,costOnly});
+ }else{
  const captures=[];
  for(const shot of views){
   Object.assign(world.player,shot.feet,{moving:false,direction:shot.id==='repair-bay'?'up-right':'up',equipped:null});
@@ -161,7 +170,7 @@ try{
    if(shot.offsite)assert(!castShadows.size&&!Object.keys(counts).some(k=>k.startsWith('depot')),'No depot draw was submitted off site');
    else{
     for(const key of [...shot.keys,'depotSurface'])assert(counts[key],shot.id+' must draw '+key);
-    if(shot.id==='main-gate')assert(castShadows.has('depotPier')&&castShadows.has('depotPierEast'),'Both gate pillars cast their own silhouettes');
+    if(shot.id==='main-gate')assert(castShadows.has('depotPier')&&castShadows.has('depotPierEast')&&castShadows.has('depotFence'),'The gate pillars and chain-link fence cast silhouettes');
     if(shot.id==='workshop-front')assert(castShadows.has('depotWorkshop'),'The workshop casts its own silhouette');
     if(shot.night)assert(nightSources>=3&&counts.torch,'The standard night renderer illuminates the gate and worksite');
     assert(counts.survivorBase||counts.survivorRear,shot.id+' must draw the production player');
@@ -181,6 +190,7 @@ try{
  }
  writeFileSync(join(output,'render-checks.json'),JSON.stringify({basePlacements:saved.layout.items.length,snapshotRevision:saved.revision,renderer:'drawWorldEditor, production Skia adapter on software CanvasKit',captures},null,2)+'\n');
  console.log('PASS: seven painted depot views, cleared W-6 workshop and off-site culling in '+output);
+ }
 }finally{
  for(const image of decoded.values())image.dispose();
  font?.dispose();adapter?.disposeLighting();rmSync(temporary,{recursive:true,force:true});

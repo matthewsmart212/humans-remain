@@ -26,6 +26,12 @@ export const DEPOT_POINTS={
  receiverApproach:depotPoint(9624,-2990),serviceHatch:depotPoint(9460,-3150),westRoad:depotPoint(5900,-1900),
  chargingYard:depotPoint(10060,-2190),scrapYard:depotPoint(8880,-2430),vehicleApron:depotPoint(10945,-1710),
 };
+// Shared ground pins for the sign feet and the two heavy maintenance fixtures.
+export const DEPOT_YARD_FIXTURES={
+ entranceSign:depotPoint(8660,-1194),
+ cableReel:depotPoint(9575,-2255),
+ wheelTrolley:depotPoint(10948,-2442),
+};
 export const DEPOT_PATROLS={
  'outer-west':points([[8110,-1480],[8155,-1810]]),
  'outer-east':points([[9180,-955],[9340,-675]]),
@@ -106,6 +112,9 @@ const annexes=[
  points([[10480,-3260],[10775,-3200],[10805,-3040],[10725,-2885],[10545,-2768],[10480,-2777]]),
 ];
 const fixed:Collider[]=[
+ plank(DEPOT_YARD_FIXTURES.entranceSign,82,12,'depot-works-sign'),
+ plank(DEPOT_YARD_FIXTURES.cableReel,35,19,'depot-cable-reel'),
+ plank(DEPOT_YARD_FIXTURES.wheelTrolley,46,20,'depot-wheel-trolley'),
  ...annexes.flatMap((line,i)=>edges(line,10,'depot-annex-wall-'+i+'-')),
  ...DEPOT_FENCE.flatMap((line,i)=>edges(line,9,'depot-fence-'+i+'-')),
  ...DEPOT_CAGE_RAIL.flatMap((line,i)=>edges(line,6,'depot-cage-'+i+'-')),

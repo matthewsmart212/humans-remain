@@ -7,7 +7,7 @@ import {build} from 'esbuild';
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'gameplay-art-'));
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 try{
- await build({stdin:{contents:`export * from './src/gameplay-artwork';export * from './src/editor-image-sources';export * from './src/play-spawns';export * from './src/studio-play';export * from './src/imported-art';export * from './src/authored-world';export * from './src/ironworks-data';export * from './src/depot-woodland';export * from './src/world-assets';`,resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'model.cjs'),logLevel:'error'});
+ await build({stdin:{contents:`export * from './src/gameplay-artwork';export * from './src/depot-art-stream';export * from './src/editor-image-sources';export * from './src/play-spawns';export * from './src/studio-play';export * from './src/imported-art';export * from './src/authored-world';export * from './src/ironworks-data';export * from './src/depot-woodland';export * from './src/world-assets';`,resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'model.cjs'),logLevel:'error'});
  const m=createRequire(import.meta.url)(path.join(temp,'model.cjs'));
  const snapshot=JSON.parse(fs.readFileSync('native/assets/world-snapshot.json'));m.installImportedArt(snapshot.records);
  const w=m.createCampPlaySession(m.prepareAuthoredWorld(snapshot.layout),undefined,'survival');w.animals=[];
@@ -40,6 +40,23 @@ try{
  w.ironworks={stations:{test:{level:1,fuel:30,queue:[{}],ready:0}}};assert(m.gameplayImageSources(w).furnaceFire0);
  const loaded={},prepared=m.prepareEditorMovement({loadImages:async()=>{},warmImages:async s=>Object.assign(loaded,s)},{items:[]});await prepared;
  assert(loaded.runnerCycleDown);assert(!loaded['hound-down']);assert(!loaded['runnerBow-up']);assert(!loaded.furnaceFire0,'Movement preparation must not warm unrelated animation families');
+ // A cold save on site cannot reveal a one-sided gate while its second
+ // pier is uploading. Off-site starts do not prefetch depot art.
+ const depotLoads=new Map(),depotStream=m.createDepotArtStream((sources,priority)=>{
+  const [key]=Object.keys(sources);
+  return new Promise(resolve=>depotLoads.set(key,{priority,resolve}));
+ },()=>{});
+ depotStream.request(false);await depotStream.prepareVisible();assert.equal(depotLoads.size,0);
+ depotStream.request(true);
+ for(const key of ['depotPier','depotPierEast','depotFence','depotAutumnCanopy','depotAutumnUnderstory'])assert.equal(depotLoads.get(key)?.priority,'foreground');
+ assert.equal(depotLoads.get('depotRack')?.priority,'background');
+ let playable=false;
+ const entering=depotStream.prepareVisible().then(()=>{playable=true});
+ for(const [key,job] of depotLoads)if(job.priority==='foreground'&&key!=='depotPierEast')job.resolve();
+ await tick();assert(!playable,'Both gate pillars must be uploaded before Play');
+ depotLoads.get('depotPierEast').resolve();await entering;
+ for(const job of depotLoads.values())job.resolve();
+ await tick();depotStream.dispose();
  const releases=[],loads=[],finish=new Map();
  const stream=new m.GameplayArtwork(s=>{const key=Object.keys(s)[0];loads.push(key);return new Promise((resolve,reject)=>finish.set(key,{resolve,reject}))},keys=>releases.push(...keys),new Set(['core']),100);
  const pending=stream.update({core:'/core',a:'/a'},0);const duplicate=stream.update({a:'/a'},10);assert.deepEqual(loads,['a']);finish.get('a').resolve();await Promise.all([pending,duplicate]);assert.equal(stream.stats().resident,1);

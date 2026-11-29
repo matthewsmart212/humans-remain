@@ -38,7 +38,7 @@ export const WILDLIFE_HABITATS:Habitat[]=[
  ...[[-4500,8000],[2500,-3000],[8000,1500]].map(([x,y],i)=>habitat(`boar-${i}`,'Boar territory',x,y,['boar'])),
  habitat('south-wolves','Southeastern hunting grounds',8500,7500,['wolf','wolf']),
  northWolves,
- ...[[5000,4300],[-2500,6500],[9000,-3000]].map(([x,y],i)=>habitat(`wolf-${i}`,'Lone wolf territory',x,y,['wolf'])),
+ ...[[5000,4300],[-2500,6500]].map(([x,y],i)=>habitat(`wolf-${i}`,'Lone wolf territory',x,y,['wolf'])),
 ];
 export const WILDLIFE_RETURN_SECONDS={chicken:600,rabbit:720,doe:1200,stag:1200,boar:1500,wolf:1800} as const;
 export const WOODLAND_CHEST_WOLF_PACK='woodland-chest-wolves';
@@ -98,6 +98,15 @@ export function migrateCableWorksWolfDen(w:World){
    }
   }
  }
+}
+
+/** The depot replaced the third lone-wolf territory. Saved expeditions carry
+ * both its resident and a persistent respawn slot, independent of the current habitat list. */
+export function retireDepotWolfDen(w:World){
+ if(w.scene||!w.ecology)return;
+ const retiredSlot='wolf-2:0';
+ w.ecology.slots=w.ecology.slots.filter(slot=>slot.id!==retiredSlot);
+ w.animals=w.animals.filter(a=>a.wildlife?.slot!==retiredSlot);
 }
 
 /** Keep the pack's territory attached to the authored woodland camp, even if it moves in Build. */

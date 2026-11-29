@@ -116,7 +116,7 @@ export async function createNativeRenderer(view:EditorView={...PLAY_VIEW},diagno
  const releaseImages=(keys:string[])=>{for(const key of keys)delete prepared[key];loader.release(keys);revision++};
  const streamSources={...CAMP_CHUNK_IMAGES,...RIVER_DETAIL_IMAGES};
  const streams=open('Terrain streams',()=>createTerrainArtStreams(warmImages,releaseImages,keys=>{loader.promote(Object.fromEntries(keys.map(k=>[k,streamSources[k]])));const images=new Set(keys.map(k=>loader.images[k]));for(const job of queue)if(images.has(job.image))job.priority='foreground'},diagnostics,'native'));
- const depotArt=createDepotArtStream(sources=>warmImages(sources,'background'),releaseImages);
+ const depotArt=createDepotArtStream(warmImages,releaseImages);
  const patchArt=new GameplayArtwork(sources=>warmImages(sources,'background'),releaseImages);
  let nextPatchArtUpdate=0;
  return {
@@ -126,7 +126,7 @@ export async function createNativeRenderer(view:EditorView={...PLAY_VIEW},diagno
    // Use the actual draw/culling/LOD hooks to select exactly the same artwork
    // as gameplay. Finish warming the admitted buffer before removing loading.
    const preview=this.draw(world,width,height);preview.dispose();
-   await streams.settled();
+   await Promise.all([streams.settled(),depotArt.prepareVisible()]);
   },
   textureStats:()=>({graphics:{backend:'native-skia',shaderFieldBytes:adapter.shaderFieldBytes()},camp:streams.camp.stats(),rivers:streams.rivers.stats(),artwork:{...loader.stats(),warming:queue.length,warmQueue:queue.slice(0,12).map(job=>({key:job.key,priority:job.priority,ageMs:Math.round(performance.now()-job.queuedAt)}))}}),
   draw(world:World,width:number,height:number,fade=0,peers:readonly CoopPeer[]=[]){

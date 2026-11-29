@@ -31,7 +31,7 @@ import {fitHeadquartersInterior,headquartersRefitReturnPoint} from './headquarte
 import {hitCollider} from './camp-collision';
 import {addApprovedCampPerimeter} from './camp-perimeter';
 import {requiredImages} from './world-assets';
-import {migrateCableWorksWolfDen,seedSmallholdingRabbits,seedWoodlandChestWolves} from './wildlife-population';
+import {migrateCableWorksWolfDen,retireDepotWolfDen,seedSmallholdingRabbits,seedWoodlandChestWolves} from './wildlife-population';
 
 export const RUN_SAVE_KEY='safety-last-expedition-v1';
 /** Saved camps may retain older or owner-edited assets. Prepare their own
@@ -148,6 +148,7 @@ export function decodeRun(text:string):TravelSnapshot{
     if(clear&&clear!==target)Object.assign(target,clear);
    }
    migrateCableWorksWolfDen(w);
+   retireDepotWolfDen(w);
    seedWoodlandChestWolves(w);
    seedSmallholdingRabbits(w);
    restorePatchQuest(w);

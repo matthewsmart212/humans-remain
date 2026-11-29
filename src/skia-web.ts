@@ -96,7 +96,7 @@ export async function createWebWorld(canvas:HTMLCanvasElement,showcase:WorldDraw
  const promote=(keys:string[])=>{for(const key of keys)urgentWarm.add(key);loader.promote(Object.fromEntries(keys.map(k=>[k,streamSources[k]])))};
  const streams=createTerrainArtStreams(warmImages,releaseImages,promote,diagnostics);
  const {camp,rivers}=streams;
- const depotArt=createDepotArtStream(sources=>warmImages(sources,'background'),releaseImages);
+ const depotArt=createDepotArtStream(warmImages,releaseImages);
  const gameplay=new GameplayArtwork(sources=>warmImages(sources),releaseImages,new Set(Object.keys({...(options.sources??EDITOR_ENTRY_IMAGES),...PLAYER_MOVEMENT_IMAGES,...extraImages})));
  const stopObserving=diagnostics?observeBrowserPerformance(diagnostics,canvas):undefined;
  return {
@@ -106,7 +106,7 @@ export async function createWebWorld(canvas:HTMLCanvasElement,showcase:WorldDraw
   prepareGameplay:(w:World)=>gameplay.update({...gameplayImageSources(w),...nearbyPlacedArtwork(w)},performance.now(),true),
   async prepareTerrain(w:World){
    this.draw(w);
-   await streams.settled();
+   await Promise.all([streams.settled(),depotArt.prepareVisible()]);
   },
   updateGameplay:(w:World,active:boolean)=>{void gameplay.update(active?{...gameplayImageSources(w),...nearbyPlacedArtwork(w,true)}:{}).catch(()=>{/* A later update retries interrupted optional artwork. */})},
   setActive(active:boolean){drawingSurface.setActive(active);if(!active)gameplay.clear()},
