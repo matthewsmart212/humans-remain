@@ -7,14 +7,18 @@
     "A1",
     "A2",
     "A3",
-    "A4"
+    "A4",
+    "A5",
+    "A6"
   ],
   "campAnchorUnchanged": true,
   "runtimeSourceBounds": {
-    "x": -1528,
-    "y": 0,
-    "width": 11508,
-    "height": 6206
+    "x": -7200,
+    "y": -6200,
+    "width": 20000,
+    "height": 20000
   },
-  "futureDistrictsRemainUnbuilt": true
+  "groundTiles": 256,
+  "depotAndEastSidingOpen": true,
+  "widerFactoryStatus": "planned"
 }

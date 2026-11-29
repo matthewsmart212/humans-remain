@@ -1,5 +1,5 @@
 import {RIVER_SOURCE} from './river-layout';
-import {WORLD_PLAN_BOUNDS,WORLD_PLAN_DISTRICTS,WORLD_PLAN_BATCHES,type PlanRect} from './world-master-plan';
+import {WORLD_PLAN_BOUNDS,WORLD_PLAN_DISTRICTS,WORLD_PLAN_BATCHES,districtStatusLabel,type PlanRect} from './world-master-plan';
 const get=<T extends Element>(id:string)=>document.getElementById(id) as unknown as T;
 const map=get<SVGSVGElement>('world-map');
 const unit=WORLD_PLAN_BOUNDS.width/1000;
@@ -19,7 +19,7 @@ function frame(rect:PlanRect,pad=1000){
 const extent=(points:readonly (readonly [number,number])[])=>{const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);return{x:Math.min(...xs),y:Math.min(...ys),width:Math.max(...xs)-Math.min(...xs),height:Math.max(...ys)-Math.min(...ys)}};
 function selectDistrict(id:string,focus=false){
  const district=WORLD_PLAN_DISTRICTS.find(d=>d.id===id);if(!district)return;selected=id;
- get('detail-direction').textContent=district.direction+' · '+(district.status==='built'?'Existing home base':'Ground built · content planned');
+ get('detail-direction').textContent=district.direction+' · '+districtStatusLabel(district);
  get('detail-title').textContent=district.name;get('detail-purpose').textContent=district.purpose;get('detail-ground').textContent=district.ground;
  get<HTMLButtonElement>('focus-district').hidden=false;
  document.querySelectorAll<HTMLElement>('[data-select]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.select===id)));

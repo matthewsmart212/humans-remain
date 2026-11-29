@@ -1699,8 +1699,9 @@
       ],
       "node": "factory",
       "ground": "Cool brown earth, grey gravel and worn service paving.",
-      "purpose": "Large industrial buildings and outdoor yards. Reserve space for the railway on the far east.",
+      "purpose": "The Reclamation maintenance depot and its east rail siding are open. The main gate faces south. A breach in the west fence leads through the scrapyard to the twin-gabled workshop on the north side. Further factory buildings and yards are planned.",
       "status": "planned",
+      "statusLabel": "Depot and east siding open",
       "colour": "#8b9c9b",
       "groundStatus": "built"
     },
@@ -2581,7 +2582,7 @@
     {
       "number": 4,
       "name": "Factory and scrap districts",
-      "detail": "Reserve the railway and building footprints for the factory and scrap districts."
+      "detail": "The maintenance depot occupies the first factory yard. Future work can extend the factory along the east siding and add the southeast scrap warehouse."
     },
     {
       "number": 5,

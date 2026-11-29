@@ -44,7 +44,7 @@ try{
  <g class="built-outline">${edges.map(e=>`<path d="${line(e)}"/>`).join('')}</g>
  <g id="next-batches" class="next-batches">${batches}</g><g class="district-pins">${pins}</g>
  </svg>`;
- const list=p.WORLD_PLAN_DISTRICTS.map(d=>`<button type="button" data-select="${d.id}" aria-pressed="${d.id==='camp'}"><span class="district-index" style="--district:${d.colour}">${d.number}</span><span>${escape(d.name)}<small>${escape(d.direction)} · ${d.status==='built'?'Existing home base':'Ground built · content planned'}</small></span><span class="list-arrow" aria-hidden="true">↗</span></button>`).join('');
+ const list=p.WORLD_PLAN_DISTRICTS.map(d=>`<button type="button" data-select="${d.id}" aria-pressed="${d.id==='camp'}"><span class="district-index" style="--district:${d.colour}">${d.number}</span><span>${escape(d.name)}<small>${escape(d.direction)} · ${escape(p.districtStatusLabel(d))}</small></span><span class="list-arrow" aria-hidden="true">↗</span></button>`).join('');
  const phases=p.WORLD_PLAN_PHASES.map(f=>`<li><span>${String(f.number).padStart(2,'0')}</span><div><strong>${escape(f.name)}</strong><p>${escape(f.detail)}</p></div></li>`).join('');
  const batchList=p.WORLD_PLAN_BATCHES.map(b=>`<button type="button" data-select-batch="${b.id}"><b>${b.id}</b><span>${escape(b.name)}<small>Ground complete</small></span><span aria-hidden="true">↗</span></button>`).join('');
  const ratio=(bounds.width*bounds.height/p.HOME_TERRAIN.fullSize**2).toFixed(1);
