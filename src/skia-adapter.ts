@@ -255,6 +255,15 @@ class SkiaContext{
   const paint=waterDrawPaint(shader,this.globalAlpha);
   try{this.c.drawRect({x:core.x,y:core.y,width:core.width,height:core.height},paint)}finally{paint.setShader(null)}
  }
+ drawDepotShadow(image:SkImage,bounds:{x:number;y:number;width:number;height:number},crop:readonly [number,number,number,number]|undefined,opacity:number){
+  const paint=cachedPaint('depot-cast-shadow',[],null,keep=>{
+   const shade=keep(Skia.ColorFilter.MakeBlend(Skia.Color('#262b2a'),BlendMode.SrcIn));
+   const p=keep(Skia.Paint());p.setColorFilter(shade);return p;
+  });
+  paint.setAlphaf(opacity);
+  const source=crop?{x:crop[0],y:crop[1],width:crop[2],height:crop[3]}:{x:0,y:0,width:image.width(),height:image.height()};
+  this.c.drawImageRectOptions(image,source,bounds,FilterMode.Linear,MipmapMode.None,paint);
+ }
  drawDepotMaterial(image:SkImage,mesh:DepotGroundMesh){
   let vertices=depotMeshes.get(mesh);
   if(!vertices){

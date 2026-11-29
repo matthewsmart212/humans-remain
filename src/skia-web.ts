@@ -130,7 +130,7 @@ export async function createWebWorld(canvas:HTMLCanvasElement,showcase:WorldDraw
    }
    if(tracing)stamp=performance.now();
    const c=surface.getCanvas(),ctx=new SkiaContext(c,width,height,font,canvas.dataset.skiaBackend==='software');c.save();
-   (ctx as unknown as {requestDepotArtwork:(visible:boolean)=>void}).requestDepotArtwork=depotArt.request;
+   (ctx as unknown as {requestDepotArtwork:(visible:boolean,bay?:'closed'|'open')=>void}).requestDepotArtwork=depotArt.request;
    (ctx as unknown as {requestCampArtwork:(v:TerrainView)=>void}).requestCampArtwork=v=>camp.update(v,width/v.width);
    if(options.streamRivers!==false)(ctx as unknown as {requestRiverArtwork:(v:TerrainView)=>void}).requestRiverArtwork=v=>rivers.update(v,width/v.width);
    (ctx as unknown as {riverTime:number}).riverTime=performance.now()/1000;

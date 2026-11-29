@@ -1,3 +1,4 @@
+import {drawDepotFoliage} from './depot-autumn';
 import {addDepotDrawables,drawDepotGround} from './depot-renderer';
 import {patchChat} from './patch-chat';
 import {drawActorGroundShadow} from './actor-ground-shadow';
@@ -213,6 +214,7 @@ export function placedDrawables(ctx:CanvasRenderingContext2D,imgs:Record<string,
   const sheet=imgs[assetImageKey(WOODEN_LOOT_SHEET)]||(a.id===WOODEN_LOOT_ID?imgs.depotCacheSheet:undefined);
   const scenery=imgs[assetImageKey(CAMP_SCENERY)];
   const drawBase=()=>{
+   if(drawDepotFoliage(ctx,imgs,w,p,viewport))return;
    if(a.id===ABANDONED_CAMP_ID){
     ctx.drawImage(sheet&&scenery?scenery:im,b.x,b.y,b.width,b.height);
     return;

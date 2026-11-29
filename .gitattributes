@@ -313,3 +313,4 @@ public/survival/expedition-menu-v2/loading-panel.webp -filter -diff -merge
 
 # Depot sprites stream as small ordinary WebP blobs on web and Expo.
 /public/survival/reclamation-depot-v1/*.webp -filter -diff -merge -text
+/public/survival/reclamation-depot-v2/*.webp -filter -diff -merge -text

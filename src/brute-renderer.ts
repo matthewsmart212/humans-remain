@@ -6,6 +6,7 @@ import {BRUTE_ATLAS,BRUTE_CELL,BRUTE_ANCHOR,BRUTE_DISPLAY,bruteView,bruteFrame,b
 import {drawBruteTerrain,bruteDebrisDrawables,drawBruteDust} from './brute-impact';
 import {drawBruteLandingWarning} from './brute-warning';
 import {drawWorker} from './worker-renderer';
+import {drawActorGroundShadow} from './actor-ground-shadow';
 const TAU=Math.PI*2,k=BRUTE_DISPLAY/BRUTE_CELL,clamp=(n:number)=>Math.max(0,Math.min(1,n));
 function circle(ctx:CanvasRenderingContext2D,x:number,y:number,r:number){ctx.beginPath();ctx.ellipse(x,y,r,r,0,0,TAU);ctx.closePath()}
 function sprite(ctx:CanvasRenderingContext2D,imgs:Record<string,HTMLImageElement>,direction:Direction,frame:number,arms=false){
@@ -13,6 +14,21 @@ function sprite(ctx:CanvasRenderingContext2D,imgs:Record<string,HTMLImageElement
  if(arms){for(const [x,y,w,h] of BRUTE_ATLAS.forearms?.[view.source]?.[String(frame)]??[])ctx.drawImage(sheet,sx+x,sy+y,w,h,(x-192)*k,(y-330)*k,w*k,h*k)}
  else {ctx.drawImage(sheet,sx,sy,384,384,-192*k,-330*k,BRUTE_DISPLAY,BRUTE_DISPLAY);if(frame>=14)for(const [x,y,r] of bruteEyes(direction,frame)){ctx.fillStyle='#171c1d';circle(ctx,(x-192)*k,(y-330)*k,r*k*1.4);ctx.fill()}}
  ctx.restore();
+}
+const yardkeeperColumns:Record<Direction,number>={'down':0,'down-left':1,'down-right':1,'left':2,'right':2,'up-left':3,'up-right':3,'up':4};
+// The five authored views share a pivot between the boots, including the overhead press.
+function yardkeeperSprite(ctx:CanvasRenderingContext2D,sheet:HTMLImageElement,direction:Direction,row:number){
+ const cell=288,widthScale=1.4,heightScale=1.27;
+ ctx.save();
+ if(bruteView(direction).mirror)ctx.scale(-1,1);
+ ctx.drawImage(sheet,yardkeeperColumns[direction]*cell,row*cell,cell,cell,-144*widthScale,-264*heightScale,cell*widthScale,cell*heightScale);
+ ctx.restore();
+}
+function yardkeeperPose(e:Enemy,now:number){
+ const b=e.brute!;
+ if(b.phase==='melee-windup')return 2;
+ if(b.phase==='melee-strike'||(b.phase==='slam-recover'&&now-b.since<.38)||b.phase==='stagger')return 3;
+ return e.moving?Math.floor((e.walkDistance??0)/30)%2:0;
 }
 export function bruteHeldPose(w:World,e:Enemy){
  const b=e.brute!,g=w.bruteGrab!,t=timeOf(w),grip=bruteGrip(e),physical={x:w.player.x,y:w.player.y-g.lift};
@@ -23,8 +39,11 @@ export function bruteDrawables(ctx:CanvasRenderingContext2D,imgs:Record<string,H
  const t=timeOf(w),out=w.enemies.filter(e=>e.hp>0&&e.kind==='iron-brute').map(e=>({y:e.y,draw:()=>{
   const b=e.brute,direction=b?.direction??e.motion?.direction??'down',frame=bruteFrame(e,t),lift=bruteLift(e,t,!!w.weather?.reducedMotion),held=w.bruteGrab?.enemyId===e.id&&bruteCarrying(b),rear=direction.startsWith('up');
   if(held&&rear)drawWorker(ctx,imgs,w,undefined,bruteHeldPose(w,e));
-  const offset=bruteBodyOffset(e,t,!!w.weather?.reducedMotion);ctx.save();ctx.translate(e.x+offset.x,e.y-lift+offset.y);ctx.globalAlpha=clamp((t-(e.spawnedAt??-1))/.28);if(e.flashUntil>t)ctx.filter='brightness(1.65)';sprite(ctx,imgs,direction,frame);
-  const shoe=e.depot==='yardkeeper'&&imgs.depotPressShoe;
+  const offset=bruteBodyOffset(e,t,!!w.weather?.reducedMotion);ctx.save();ctx.translate(e.x+offset.x,e.y-lift+offset.y);ctx.globalAlpha=clamp((t-(e.spawnedAt??-1))/.28);if(e.flashUntil>t)ctx.filter='brightness(1.65)';
+  const keeper=e.depot==='yardkeeper'?imgs.depotYardkeeper:undefined;
+  if(keeper)yardkeeperSprite(ctx,keeper,direction,yardkeeperPose(e,t));
+  else sprite(ctx,imgs,direction,frame);
+  const shoe=e.depot==='yardkeeper'&&!keeper&&imgs.depotPressShoe;
   if(shoe){
    const hand=bruteHand(e,frame);
    ctx.translate(hand.x-e.x,hand.y-e.y);
@@ -36,7 +55,12 @@ export function bruteDrawables(ctx:CanvasRenderingContext2D,imgs:Record<string,H
   ctx.restore();
   if(held&&!rear){drawWorker(ctx,imgs,w,undefined,bruteHeldPose(w,e));ctx.save();ctx.translate(e.x,e.y);sprite(ctx,imgs,direction,frame,true);ctx.restore()}
  }}));
- for(const e of w.effects){const age=t-e.born;if(e.type==='kill'&&e.enemyKind==='iron-brute'&&age>=0&&age<1.65)out.push({y:e.y,draw:()=>{ctx.save();ctx.translate(e.x,e.y);ctx.globalAlpha=1-clamp((age-.65)/1);sprite(ctx,imgs,e.direction??'down',age<.28?14:15);ctx.restore()}})}
+ for(const e of w.effects){const age=t-e.born;if(e.type==='kill'&&e.enemyKind==='iron-brute'&&age>=0&&age<1.65)out.push({y:e.y,draw:()=>{ctx.save();ctx.translate(e.x,e.y);ctx.globalAlpha=1-clamp((age-.65)/1);if(e.yardkeeper&&imgs.depotYardkeeper){
+   const settle=w.weather?.reducedMotion?1:clamp(age/.3);
+   ctx.rotate(.13*settle);ctx.scale(1,1-.23*settle);
+   yardkeeperSprite(ctx,imgs.depotYardkeeper,e.direction??'down',3);
+  }else sprite(ctx,imgs,e.direction??'down',age<.28?14:15);
+  ctx.restore()}})}
  // Physical earth/dust receive the world's lighting and sit beneath characters.
  if(w.effects.some(fx=>fx.type==='brute-slam'&&fx.heavy)){out.push({y:-9998,draw:()=>{drawBruteTerrain(ctx,imgs,w);drawBruteDust(ctx,w)}});out.push(...bruteDebrisDrawables(ctx,imgs,w))}return out;
 }
@@ -44,6 +68,7 @@ export function drawBruteGround(ctx:CanvasRenderingContext2D,w:World,imgs:Record
  drawBruteLandingWarning(ctx,w,imgs);
  const t=timeOf(w);ctx.save();
  for(const e of w.enemies){const b=e.brute;if(e.hp<=0||!b)continue;
+  if(e.depot==='yardkeeper'&&imgs.depotYardkeeper)drawActorGroundShadow(ctx,e.x+9,e.y-13,116,29);
   if(e.depot==='yardkeeper'&&b.phase==='melee-windup'){
    const press=YARDKEEPER_PRESS,progress=clamp((t-b.since)/press.windup);
    const start=b.angle-press.halfArc,span=press.halfArc*2;
@@ -86,12 +111,12 @@ export function drawBruteEffects(ctx:CanvasRenderingContext2D,imgs:Record<string
    const progress=clamp((t-b.since)/BRUTE.hookWindup),r=12+progress*13,halo=ctx.createRadialGradient(hand.x,hand.y,0,hand.x,hand.y,r*1.7);halo.addColorStop(0,'#ffe7aa90');halo.addColorStop(.35,'#ff862c60');halo.addColorStop(1,'#ff502000');ctx.fillStyle=halo;circle(ctx,hand.x,hand.y,r*1.7);ctx.fill();
    ctx.strokeStyle='#ffc477';ctx.lineWidth=1.6;ctx.beginPath();for(let i=0;i<3;i++){const a=i*TAU/3+.4,near=r*.75,far=near+(1-progress)*18+4;ctx.moveTo(hand.x+Math.cos(a)*near,hand.y+Math.sin(a)*near);ctx.lineTo(hand.x+Math.cos(a)*far,hand.y+Math.sin(a)*far)}ctx.stroke();
   }
-  if(['jump-windup','melee-windup'].includes(b.phase)){
+  if(['jump-windup','melee-windup'].includes(b.phase)&&!(e.depot==='yardkeeper'&&imgs.depotYardkeeper)){
    const windup=e.depot==='yardkeeper'?YARDKEEPER_PRESS.windup:b.phase==='jump-windup'?BRUTE.windup:BRUTE.meleeWindup;
    const progress=clamp((t-b.since)/windup);ctx.globalAlpha=.35+progress*.65;ctx.strokeStyle='#ffc486';ctx.lineWidth=2;ctx.beginPath();
    for(let i=0;i<3;i++){const x=hand.x+offset.x-9+i*9,y=hand.y+offset.y;ctx.moveTo(x,y+5);ctx.lineTo(x+(i-1)*3,y-5-progress*12)}ctx.stroke();ctx.globalAlpha=1;
   }
-  for(const [ex,ey,radius] of bruteEyes(b.direction,frame)){
+  for(const [ex,ey,radius] of e.depot==='yardkeeper'&&imgs.depotYardkeeper?[]:bruteEyes(b.direction,frame)){
    const x=e.x+(ex-192)*k*(view.mirror?-1:1)+offset.x,y=e.y+(ey-330)*k-lift+offset.y,r=radius*k;
    // A carried character can obscure the recessed visor. Its light must stay
    // behind the character's head rather than painting red spots onto their hair.
@@ -99,7 +124,7 @@ export function drawBruteEffects(ctx:CanvasRenderingContext2D,imgs:Record<string
    const halo=ctx.createRadialGradient(x,y,0,x,y,r*3);halo.addColorStop(0,'#ff3824ae');halo.addColorStop(1,'#ff241900');ctx.fillStyle=halo;circle(ctx,x,y,r*3);ctx.fill();ctx.fillStyle=b.phase==='crush'?'#fff0b2':'#ff7c5c';circle(ctx,x,y,r*.68);ctx.fill();
   }
   if(e.hp<e.maxHp||b.phase!=='stalk'){
-   const hp=clamp(e.hp/e.maxHp),lag=e.motion?clamp((e.motion.healthFrom+(e.hp-e.motion.healthFrom)*clamp((t-e.motion.hitAt-.1)/.5))/e.maxHp):hp,x=e.x-49,y=e.y-245-lift;ctx.fillStyle='#122226ee';ctx.fillRect(x,y,98,9);ctx.fillStyle='#ffd299';ctx.fillRect(x+2,y+2,94*Math.max(hp,lag),5);ctx.fillStyle='#d95d3e';ctx.fillRect(x+2,y+2,94*hp,5);
+   const hp=clamp(e.hp/e.maxHp),lag=e.motion?clamp((e.motion.healthFrom+(e.hp-e.motion.healthFrom)*clamp((t-e.motion.hitAt-.1)/.5))/e.maxHp):hp,x=e.x-49,y=e.y-(e.depot==='yardkeeper'&&imgs.depotYardkeeper?316:245)-lift;ctx.fillStyle='#122226ee';ctx.fillRect(x,y,98,9);ctx.fillStyle='#ffd299';ctx.fillRect(x+2,y+2,94*Math.max(hp,lag),5);ctx.fillStyle='#d95d3e';ctx.fillRect(x+2,y+2,94*hp,5);
    if(e.depot==='yardkeeper'){
     ctx.save();ctx.font="800 13px 'Barlow Condensed'";ctx.textAlign='center';ctx.strokeStyle='#192322';ctx.lineWidth=3;ctx.fillStyle='#edd5a0';
     ctx.strokeText('YARDKEEPER',e.x,y-5);ctx.fillText('YARDKEEPER',e.x,y-5);ctx.restore();

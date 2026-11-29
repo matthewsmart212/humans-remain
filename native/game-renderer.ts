@@ -141,7 +141,7 @@ export async function createNativeRenderer(view:EditorView={...PLAY_VIEW},diagno
    // back into React Native points. The world footprint stays identical.
    canvas.scale(1/density,1/density);
    const ctx=new adapter.SkiaContext(canvas,width*density,height*density,font);
-   const hooks=ctx as unknown as {requestDepotArtwork:(visible:boolean)=>void;requestCampArtwork:(v:TerrainView)=>void;requestRiverArtwork:(v:TerrainView)=>void;riverTime:number;pixelRatio:number};
+   const hooks=ctx as unknown as {requestDepotArtwork:(visible:boolean,bay?:'closed'|'open')=>void;requestCampArtwork:(v:TerrainView)=>void;requestRiverArtwork:(v:TerrainView)=>void;riverTime:number;pixelRatio:number};
    hooks.pixelRatio=density;hooks.requestDepotArtwork=depotArt.request;
    hooks.requestCampArtwork=v=>streams.camp.update(v,width*density/v.width);
    hooks.requestRiverArtwork=v=>streams.rivers.update(v,width*density/v.width);

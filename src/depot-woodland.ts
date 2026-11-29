@@ -1,5 +1,5 @@
 import {DEPOT_CACHES} from './depot-caches';
-import {depotBlocked,depotCoversPlacement,depotEnabled,depotPoint} from './depot-layout';
+import {DEPOT_PATHS,DEPOT_PATROLS,DEPOT_RAIL,depotLength,depotBlocked,depotCoversPlacement,depotEnabled,depotPoint} from './depot-layout';
 import type {Placement,WorldLayout} from './world-layout';
 
 type Plant=[assetId:string,x:number,y:number,scale:number];
@@ -34,22 +34,136 @@ for(const [x,y,first,second,third] of groves){
  trees.push([first,x-82,y+10,1.08],[second,x+35,y-75,1.16],[third,x+115,y+45,.94]);
  ground.push([bracken,x-100,y+68,1.08],[bilberry,x+63,y+48,.95],[bracken,x+8,y+110,.84],[tussock,x+128,y-2,.91]);
 }
+// The far bank is a continuous woodland canopy; the inner bank breaks into
+// shorter flowering scrub around the gates. Keep the travelling lanes clear.
+const forestEdge:[number,number][]=[
+ [8220,-640],[7950,-1040],[7790,-1600],[7730,-2190],[7940,-2850],[8330,-3310],
+ [8840,-3620],[9430,-3860],[10040,-3850],[10590,-3820],[11130,-3550],
+ [11570,-3190],[11700,-2880],
+];
+const southernEdge:[number,number][]=[
+ [11770,-955],[11330,-820],[10870,-805],[10380,-815],[9940,-805],[9520,-787],[9150,-630],[8880,-345],
+];
+const cameraBanks:[number,number][]=[
+ [8450,-1480],[8620,-1460],[8770,-1450],[8850,-1180],[8810,-1020],
+ [9250,-1015],[9400,-990],[9550,-940],[9580,-825],[9390,-700],[8930,-600],
+ [8280,-1990],[8340,-2260],[8570,-2510],[8590,-2720],[8890,-3250],
+];
+const variance=(x:number,y:number)=>{const v=Math.sin(x*.0417+y*.0723)*4253.71;return v-Math.floor(v)};
+const openLanes=[...Object.values(DEPOT_PATHS),...Object.values(DEPOT_PATROLS),...DEPOT_RAIL];
+function clearForTree(x:number,y:number){
+ const p=depotPoint(x,y);
+ return openLanes.every(line=>{
+  for(let i=1;i<line.length;i++){
+   const a=line[i-1],b=line[i],dx=b.x-a.x,dy=b.y-a.y;
+   const t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy)));
+   if(Math.hypot(p.x-a.x-t*dx,p.y-a.y-t*dy)<depotLength(105))return false;
+  }
+  return true;
+ });
+}
+function treeAt(x:number,y:number,scale:number){
+ x=Math.round(x);y=Math.round(y);
+ if(x>12730||!clearForTree(x,y))return;
+ const n=variance(x,y),art=n<.31?oak:n<.59?rowan:n<.83?birch:rowan+'_forked';
+ trees.push([art,x,y,scale]);
+}
+function plantBelt(path:[number,number][],side:1|-1){
+ for(let j=1;j<path.length;j++){
+  const [ax,ay]=path[j-1],[bx,by]=path[j],dx=bx-ax,dy=by-ay,span=Math.hypot(dx,dy);
+  const count=Math.ceil(span/210),nx=dy/span*side,ny=-dx/span*side;
+  for(let i=0;i<count;i++){
+   const t=(i+.16+.47*variance(ax+i,by))/count;
+   const x=ax+dx*t,y=ay+dy*t,near=95*variance(x,y)-30,far=210+115*variance(y,x);
+   treeAt(x+nx*near,y+ny*near,1+variance(x+3,y)*.30);
+   treeAt(x+nx*far+dx/span*85,y+ny*far+dy/span*85,.88+variance(y+4,x)*.35);
+   ground.push([variance(x,y+3)>.55?bracken:bilberry,Math.round(x-nx*62),Math.round(y-ny*62),.88+variance(x-1,y)*.39]);
+  }
+ }
+}
+plantBelt(forestEdge,1);
+plantBelt(southernEdge,1);
+// Beyond the main railway the original wooded district continues on its far bank.
+// These separate, irregular copses prevent the woodland ending as a ring against the fence.
+const outerWoods:[number,number][]=[
+ [7420,-1320],[7190,-1820],[7370,-2240],[7490,-2740],[7650,-3280],[8110,-3630],
+ [8580,-3890],[9130,-4200],[9590,-4270],[10190,-4140],[10870,-4090],[11420,-3900],
+ [12440,-3200],[12630,-2820],[12680,-2380],[12660,-1910],[12750,-1580],[12650,-1150],[12520,-780],[12390,-490],
+];
+for(const [x,y] of outerWoods){
+ const s=variance(x,y);
+ treeAt(x-115,y+48,.98+s*.33);treeAt(x+10,y-75,1.15+s*.24);treeAt(x+130,y+12,.92+s*.29);
+ ground.push([bracken,x-58,y+39,1.17],[bilberry,x+88,y+55,1.1]);
+}
+const fenceFloor:[number,number][]=[
+ [8460,-1390],[8530,-1255],[8635,-1210],[8725,-1175],
+ [9415,-1120],[9515,-1095],[9640,-1065],[9760,-1050],[9930,-1070],
+ [8670,-2675],[8795,-2810],[9005,-3385],[10800,-3280],
+];
+for(const [i,[x,y]] of fenceFloor.entries()){
+ ground.push([i%3===0?tussock:bracken,x,y,.9+.21*variance(y,x)]);
+}
+for(const [x,y] of cameraBanks){
+ ground.push([bracken,x,y,1.05],[tussock,x+54,y+25,.83]);
+}
+// The two front banks are close enough to frame the view from the woodland path.
+treeAt(8615,-1100,.94);treeAt(9495,-1025,.93);treeAt(9180,-858,.87);
+const floorAnchors=new Map<string,{x:number;y:number;width:number;flip:boolean;alpha:number}>();
+for(const [asset,sx,sy,scale] of [...trees,...ground]){
+ const x=sx+21,y=sy+14,key=Math.round(x/95)+','+Math.round(y/78);
+ if(!floorAnchors.has(key)){
+  const n=variance(sx,sy);
+  floorAnchors.set(key,{...depotPoint(x,y),width:depotLength((asset.startsWith('art_tree')?365:240)*scale),flip:n>.5,alpha:.58+.30*n});
+ }
+}
+export const DEPOT_LEAF_BEDS=Array.from(floorAnchors.values());
+
 const planting:Placement[]=[...trees,...ground].map(([assetId,x,y,scale],i)=>({
  id:'reclamation-approach-plant-'+x+'-'+y,assetId,...depotPoint(x,y),scale,
  solid:i<trees.length,locked:true,roof:'auto',role:'prop',
 }));
 
+export type DepotFoliageArt={tree:boolean;frame:number;width:number;flip:boolean};
+const skins=new Map<string,DepotFoliageArt>();
+for(const [i,p] of planting.entries()){
+ const tree=i<trees.length,n=variance(p.x,p.y),id=p.assetId;
+ // Pine survives in the older eastern island; keep a few new evergreen accents too.
+ if(tree&&id.includes('pine')&&n>.83)continue;
+ let frame:number;
+ if(tree){
+  // Vary groups as a whole as well as the individual tree. Along the far rails and south
+  // shoulders, olive oak and open honey birch interrupt the denser rust-red crowns.
+  const autumn=variance(Math.floor(p.x/498),Math.floor(p.y/396));
+  if(id.includes('birch'))frame=n<.56?5:1;
+  else if(id.includes('oak'))frame=autumn>.48||n<.28?4:0;
+  else if(autumn>.63)frame=n>.4?5:4;
+  else if(n<.18)frame=1;
+  else frame=id.includes('forked')?3:2;
+ }else frame=id.includes('bilberry')?0:id.includes('golden')?1:3;
+ const width=(tree?(frame===3?240:frame===1||frame===5?286:frame===4?344:335):(frame===1?175:214))*p.scale*(.92+.18*n);
+ skins.set(p.id,{tree,frame,width:depotLength(width),flip:n>.5});
+}
+export function depotFoliageArt(p:Placement){return skins.get(p.id)}
+
+const authoredRidge=new WeakMap<WorldLayout,boolean>();
+export function hasDepotWoodland(layout:WorldLayout){
+ const old=authoredRidge.get(layout);
+ if(old!==undefined)return old;
+ const present=depotEnabled(layout)&&layout.items.some(p=>p.id.startsWith('world-plant-v1-factory-ridge-'));
+ authoredRidge.set(layout,present);
+ return present;
+}
+
 /** Compose the outdoor renderer and collision views without rewriting a saved editor layout.
  * Existing handmade props take precedence. All plants use art already used by this layout. */
 export function depotLandscape(layout:WorldLayout):Placement[]{
- if(!depotEnabled(layout))return layout.items;
  // Focused scene layouts can carry the full world's version flags alongside a local item list.
  // Compose this regional planting only when that list contains the authored factory ridge.
- if(!layout.items.some(p=>p.id.startsWith('world-plant-v1-factory-ridge-')))return layout.items;
+ if(!hasDepotWoodland(layout))return layout.items;
  const existing=layout.items.filter(p=>!depotCoversPlacement(p));
  if(!layout.worldPlantingVersion)return existing;
  const available=new Set(layout.items.map(p=>p.assetId));
- const northwest=depotPoint(7550,-4110),southeast=depotPoint(12250,0);
+ const northwest=depotPoint(6900,-4670),southeast=depotPoint(12795,100);
  const nearby=existing.filter(p=>p.x>=northwest.x&&p.x<=southeast.x&&p.y>=northwest.y&&p.y<=southeast.y);
  const occupied=(p:Placement,clearance:number)=>nearby.some(other=>Math.abs(p.x-other.x)<clearance&&Math.abs(p.y-other.y)<clearance);
  const additions=planting.filter(p=>available.has(p.assetId)&&!depotBlocked(p.x,p.y,p.solid?64:12,false)&&!occupied(p,p.solid?72:30));

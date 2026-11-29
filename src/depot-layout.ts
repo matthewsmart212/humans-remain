@@ -20,6 +20,7 @@ const rect=(x:number,y:number,width:number,height:number):Rect=>({
 
 export const DEPOT_POINTS={
  mainGate:depotPoint(9070,-1210),breach:depotPoint(8350,-2040),serviceGate:depotPoint(8550,-2900),
+ searchTower:depotPoint(8150,-1300),
  workshopDoor:depotPoint(9820,-2780),scanner:depotPoint(9900,-2835),cabinet:depotPoint(10170,-3150),
  cabinetApproach:depotPoint(10170,-3070),yardkeeper:depotPoint(9920,-3090),
  receiverApproach:depotPoint(9624,-2990),serviceHatch:depotPoint(9460,-3150),westRoad:depotPoint(5900,-1900),
@@ -32,13 +33,13 @@ export const DEPOT_PATROLS={
  'yard-east':points([[10210,-1870],[10490,-1740]]),
 };
 export const DEPOT_OUTLINE=points([[8350,-2460],[8770,-3380],[9450,-3675],[10570,-3630],[11450,-2630],
- [11400,-1550],[11060,-1060],[9300,-1050],[8740,-1440],[8350,-1930]]);
+ [11400,-1550],[11060,-1060],[9660,-1125],[9360,-1179],[8810,-1247],[8525,-1290],[8420,-1520],[8350,-1930]]);
 // Ends of each run are the physical jambs. The breach and front gate are always open.
 export const DEPOT_FENCE=[
  points([[8350,-2130],[8350,-2460],[8500,-2790]]),
  points([[8600,-3010],[8770,-3380],[9450,-3675],[10570,-3630],[11450,-2630],
-  [11400,-1550],[11060,-1060],[9300,-1050],[9200,-1120]]),
- points([[8930,-1307],[8740,-1440],[8350,-1930]]),
+  [11400,-1550],[11060,-1060],[9660,-1125],[9360,-1179]]),
+ points([[8810,-1247],[8525,-1290],[8420,-1520],[8350,-1930]]),
 ];
 export const DEPOT_SERVICE_BARRIER=[DEPOT_FENCE[0][2],DEPOT_FENCE[1][0]];
 export const DEPOT_WORKSHOP=rect(9460,-3260,1020,480);
@@ -52,9 +53,11 @@ export const DEPOT_RAIL=[
  points([[12400,-1000],[11300,-1200],[10500,-1200]]),
  // The depot's working spur leaves the reserved cross-yard siding and skirts the pine island.
  points([[11300,-1200],[11825,-1600],[12000,-2740],[11970,-3570],[11850,-3650]]),
+ // The depot's loading spur branches west on firm ground before the old pine island.
+ points([[11973,-3500],[11570,-3170],[11210,-2810],[11050,-2430]]),
 ];
-export const DEPOT_CHARGERS=points([-2350,-2090].flatMap(y=>[9770,9940,10110,10280,10450].map(x=>[x,y] as const)));
-export const DEPOT_VANS=points([[10890,-1900],[11015,-1620],[10840,-1430],[9700,-1455]]);
+export const DEPOT_CHARGERS=points([[9770,-2225],[10065,-2185],[10355,-2150]]);
+export const DEPOT_VANS=points([[10870,-2220],[10715,-1580],[9195,-2260],[9700,-1455]]);
 // The photographed ridge-8 pine, boulder and their understorey survive beside the apron.
 export const DEPOT_PINE_ISLAND={...depotPoint(11425,-2230),rx:depotLength(355),ry:depotLength(565)};
 export const DEPOT_PADS={
@@ -96,23 +99,42 @@ const walls=[
  points([[9695,-2780],[9460,-2780],[9460,-3075]]),
  points([[9460,-3225],[9460,-3260],[10480,-3260],[10480,-2780],[9945,-2780]]),
 ];
+// The repurposed workshop has sealed utility wings outside the playable repair bay.
+// Their projected feet meet the side walls below the west service hatch.
+const annexes=[
+ points([[9460,-3020],[9308,-2970],[9308,-2870],[9460,-2828]]),
+ points([[10480,-3260],[10775,-3200],[10805,-3040],[10725,-2885],[10545,-2768],[10480,-2777]]),
+];
 const fixed:Collider[]=[
+ ...annexes.flatMap((line,i)=>edges(line,10,'depot-annex-wall-'+i+'-')),
  ...DEPOT_FENCE.flatMap((line,i)=>edges(line,9,'depot-fence-'+i+'-')),
  ...DEPOT_CAGE_RAIL.flatMap((line,i)=>edges(line,6,'depot-cage-'+i+'-')),
  ...walls.flatMap((line,i)=>edges(line,12,'depot-wall-'+i+'-')),
- ...DEPOT_CHARGERS.map((p,i)=>plank(p,28,18,'charger-'+i)),
- ...DEPOT_VANS.map((p,i)=>plank(p,64,29,'depot-van-'+i)),
+ ...DEPOT_CHARGERS.map((p,i)=>plank(p,28,19,'charger-'+i)),
+ ...DEPOT_CHARGERS.map((p,i)=>plank({x:p.x-depotLength(22),y:p.y+depotLength(108)},51,24,'charging-unit-'+i)),
+ ...DEPOT_VANS.map((p,i)=>plank(p,104,40,'depot-van-'+i)),
  plank(DEPOT_POINTS.cabinet,39,19,'depot-cabinet'),
- plank(depotPoint(8795,-2475),112,51,'depot-crusher'),
- plank(depotPoint(8650,-2420),58,22,'depot-wreck-crate'),
- plank(depotPoint(9130,-1835),48,37,'depot-searchlight'),
- plank(depotPoint(10870,-2540),141,53,'depot-dock'),
+ plank(depotPoint(8600,-2615),114,48,'depot-press'),
+ plank(depotPoint(8475,-2365),85,36,'depot-stripped-hauler'),
+ plank(depotPoint(8810,-2440),80,28,'depot-wreck-crate'),
+ plank(DEPOT_POINTS.searchTower,55,36,'depot-searchlight'),
+ plank(DEPOT_FENCE[2][0],40,19,'depot-gate-west-jamb'),
+ plank(DEPOT_FENCE[1][DEPOT_FENCE[1].length-1],40,19,'depot-gate-east-jamb'),
+ ...edges(points([[8840,-1255],[8980,-1340]]),6,'depot-gate-west-leaf'),
+ ...edges(points([[9320,-1188],[9232,-1305]]),6,'depot-gate-east-leaf'),
+ plank(depotPoint(10870,-2540),175,55,'depot-dock'),
  plank(depotPoint(9528,-2990),48,92,'depot-receivers'),
- plank(depotPoint(8714,-2690),14,12,'depot-gantry-west'),
- plank(depotPoint(8973,-2690),14,12,'depot-gantry-east'),
+ plank(depotPoint(8650,-2565),15,14,'depot-gantry-west'),
+ plank(depotPoint(9010,-2565),15,14,'depot-gantry-east'),
  plank(depotPoint(11975,-2500),49,142,'depot-rail-wagon'),
- plank(depotPoint(10740,-3155),135,46,'depot-substation'),
- plank(depotPoint(9025,-2885),85,30,'depot-annex-store'),
+ plank(depotPoint(10940,-3135),114,40,'depot-substation'),
+ plank(depotPoint(8555,-1880),101,32,'depot-annex-store'),
+ plank(depotPoint(10405,-2470),96,30,'depot-field-workbench'),
+ plank(depotPoint(10830,-1310),72,28,'depot-pressure-tank'),
+ segment(depotPoint(11384,-3003),depotPoint(11186,-2767),depotLength(46),'depot-dock-wagon'),
+ segment(depotPoint(11934,-2218),depotPoint(11887,-1909),depotLength(44),'depot-east-wagon'),
+ plank(depotPoint(10645,-2787),112,24,'depot-workshop-utilities'),
+ plank(depotPoint(9930,-1287),81,22,'depot-watch-hut'),
 ];
 const barriers=[...edges(DEPOT_SERVICE_BARRIER,10,'depot-service-gate'),...edges(DEPOT_WORKSHOP_HATCH,12,'depot-workshop-hatch'),...edges(DEPOT_CAGE_WICKET,6,'depot-cage-wicket')];
 export function depotBlocked(x:number,y:number,radius:number,serviceGateOpen:boolean){
