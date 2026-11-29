@@ -11,7 +11,6 @@ export function validDepotRaid(raid:DepotRaid|undefined){
  if(raid===undefined)return true;
  if(!raid||typeof raid.bayActive!=='boolean'||!Array.isArray(raid.defeated)||raid.defeated.length>DEPOT_MEMBERS.length)return false;
  if(!raid.defeated.every(id=>DEPOT_MEMBERS.includes(id))||new Set(raid.defeated).size!==raid.defeated.length)return false;
- if(raid.defeated.includes('yardkeeper')&&!raid.bayActive)return false;
  return raid.health===undefined||!!raid.health&&typeof raid.health==='object'&&!Array.isArray(raid.health)&&Object.entries(raid.health).every(
   ([id,hp])=>DEPOT_MEMBERS.includes(id as DepotMember)&&Number.isFinite(hp)&&hp>0);
 }
@@ -27,7 +26,7 @@ export function validDepotEnemies(enemies:Enemy[],raid:DepotRaid|undefined){
   if(e.depotLeg!==undefined&&e.depotLeg!==1&&e.depotLeg!==2)return false;
   if(e.depotAlert!==undefined&&typeof e.depotAlert!=='boolean')return false;
   active.add(id);
-  return id==='yardkeeper'?!!e.brute&&raid.bayActive&&e.kind==='iron-brute':e.kind==='scrap-walker';
+  return id==='yardkeeper'?!!e.brute&&e.kind==='iron-brute':e.kind==='scrap-walker';
  });
 }
 
@@ -39,9 +38,10 @@ export function recordDepotDefeat(w:World,e:Enemy){
  if(raid.health)delete raid.health[id];
  w.repairCheckpoint=true;
  if(id==='yardkeeper'){
-  w.notice='Yardkeeper offline · W-6 cabinet unlocked';
+  w.notice=raid.bayActive?'Yardkeeper offline · W-6 cabinet unlocked':'Yardkeeper offline';
   w.noticeUntil=w.tick/60+4;
  }
 }
 
 export const yardkeeperDefeated=(w:World)=>w.depotRaid?.defeated.includes('yardkeeper')??false;
+export const depotCabinetUnlocked=(w:World)=>!!w.depotRaid?.bayActive&&yardkeeperDefeated(w);

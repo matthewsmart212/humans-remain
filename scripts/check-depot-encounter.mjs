@@ -7,7 +7,7 @@ import {build} from 'esbuild';
 
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'depot-encounter-'));
 try{
- const modules=['depot-layout','depot-encounter','depot-raid-state','studio-play','studio-combat','survival-engine','run-save','scene-travel','imported-art','patch-quest','gameplay-artwork','world-scenes','wildlife-population'];
+ const modules=['depot-layout','depot-encounter','depot-raid-state','studio-play','studio-combat','enemy-types','survival-engine','run-save','scene-travel','imported-art','patch-quest','patch-journal','patch-map','gameplay-artwork','world-scenes','wildlife-population'];
  const bundle=path.join(temp,'encounter.cjs');
  await build({stdin:{contents:modules.map(name=>"export * from './src/"+name+"';").concat("export * from './native/run-save-store';").join('\n'),resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:bundle,logLevel:'error'});
  const m=createRequire(import.meta.url)(bundle),snapshot=JSON.parse(fs.readFileSync('native/assets/world-snapshot.json','utf8'));
@@ -43,8 +43,8 @@ try{
   assert(!loaded.animals.some(a=>a.wildlife?.slot===retired),'The depot wolf does not return after the respawn cooldown');
  }
  const slot=id=>w.enemies.find(e=>e.depot===id);
- const arrow=e=>{
-  w.bowArrows=[{id:w.serial++,x:e.x,y:e.y,born:m.timeOf(w),angle:0,travelled:0}];m.stepBow(w);
+ const arrow=(e,world=w)=>{
+  world.bowArrows=[{id:world.serial++,x:e.x,y:e.y,born:m.timeOf(world),angle:0,travelled:0}];m.stepBow(world);
  };
  const target=w.patchQuest;
  const quiet=w.player.hp;
@@ -79,13 +79,63 @@ try{
   const p=m.DEPOT_PATROLS[id][0];place({x:p.x+80,y:p.y});tick(24);
   assert(slot(id),'Guard spawns at '+id);assert(!m.worldBlocked(w,slot(id).x,slot(id).y,18));
  }
- place(m.DEPOT_POINTS.scanner);tick(24);
- assert(!slot('yardkeeper'),'Repair bay must be deliberately powered');
+ const door=m.DEPOT_POINTS.workshopDoor,home=m.DEPOT_POINTS.yardkeeper;
+ const approach={x:door.x,y:door.y+135};
+ place(approach);tick(24);
+ const resident=slot('yardkeeper');
+ assert(resident&&m.distance(resident,home)<1,'Yardkeeper waits inside on the first approach, before any quest or scan');
+ assert(!resident.depotAlert&&!target.scannerLoaned&&!w.depotRaid.bayActive);
+ place({x:home.x,y:m.DEPOT_WORKSHOP.y-35});
+ w.bowArrows=[{...w.player,id:w.serial++,born:m.timeOf(w),angle:Math.PI/2,travelled:0}];
+ for(let i=0;i<36;i++){w.tick++;m.stepBow(w);m.stepCombatEnemies(w)}
+ assert.equal(resident.hp,resident.maxHp,'Workshop walls stop shots from the yard');
+ assert(!resident.depotAlert,'The keeper does not pursue through the workshop wall');
+ place(approach);
+ const cold=m.createCampPlaySession(snapshot.layout,approach,'survival');
+ assert.equal(cold.enemies.filter(e=>e.depot==='yardkeeper').length,1,'Cold local start has its keeper before tick one');
+ cold.enemies=[];
+ for(let i=0;i<m.COMBAT_ENEMY_LIMIT;i++)assert(m.spawnCombatEnemyAt(cold,'scrap-walker',cold.progression.camp));
+ assert(!m.spawnCombatEnemyAt(cold,'scrap-walker',cold.progression.camp));
+ m.prepareDepotResident(cold,m.spawnCombatEnemyAt);m.prepareDepotResident(cold,m.spawnCombatEnemyAt);
+ assert.equal(cold.enemies.filter(e=>e.depot==='yardkeeper').length,1,'A full roaming roster still admits exactly one resident');
+ const firstArrival=JSON.parse(save()),oldCamp=firstArrival.worlds.find(([id])=>id===m.CAMP_SCENE_ID)[1];
+ oldCamp.enemies=oldCamp.enemies.filter(e=>e.depot!=='yardkeeper');oldCamp.tick++;
+ const resumed=m.decodeRun(JSON.stringify(firstArrival)).worlds.find(([id])=>id===m.CAMP_SCENE_ID)[1];
+ const early=resumed.enemies.find(e=>e.depot==='yardkeeper');assert(early,'Old unpowered workshop save has a keeper on its first frame');
+ Object.assign(resumed.player,m.DEPOT_POINTS.scanner);
+ arrow(early,resumed);assert(early.hp>0&&early.hp<early.maxHp);
+ const midFight=JSON.parse(m.encodeRun(new m.SceneTravel(resumed,{pin(){},ready(){return false},prepare:async()=>{}})));
+ const savedResident=midFight.worlds.find(([id])=>id===m.CAMP_SCENE_ID)[1].enemies.find(e=>e.depot==='yardkeeper');
+ // Simulate an older floor registration that leaves the resident in the new wall.
+ savedResident.y=m.DEPOT_WORKSHOP.y-150;
+ const relocated=m.decodeRun(JSON.stringify(midFight)).worlds.find(([id])=>id===m.CAMP_SCENE_ID)[1];
+ const keepers=relocated.enemies.filter(e=>e.depot==='yardkeeper');
+ assert.equal(keepers.length,1);assert.equal(keepers[0].id,early.id);assert.equal(keepers[0].hp,early.hp);
+ assert(m.inDepotWorkshop(keepers[0])&&!m.worldBlocked(relocated,keepers[0].x,keepers[0].y,32),'An older active guardian retains its wounds on clear ground in the new room');
+ for(let i=0;i<24&&!m.yardkeeperDefeated(resumed);i++)arrow(early,resumed);
+ assert(m.yardkeeperDefeated(resumed)&&!resumed.depotRaid.bayActive,'The keeper can be defeated before the scanner and switch');
+ const savedEarly=m.encodeRun(new m.SceneTravel(resumed,{pin(){},ready(){return false},prepare:async()=>{}}));
+ const victorious=m.decodeRun(savedEarly).worlds.find(([id])=>id===m.CAMP_SCENE_ID)[1];
+ assert(!victorious.enemies.some(e=>e.depot==='yardkeeper'));
+ Object.assign(victorious.patchQuest,{discovered:true,diagnosed:true,scannerLoaned:true});
+ assert.equal(m.patchJournal(victorious).stage,'depot','An early win still points the survivor to the scanner');
+ victorious.patchQuest.depotCabinetScanned=true;
+ assert.equal(m.patchJournal(victorious).stage,'bay');
+ assert.equal(m.patchMapLead(victorious).label,'Repair bay switch');
+ Object.assign(victorious.player,m.DEPOT_POINTS.cabinetApproach);assert(!m.claimPatchServo(victorious));
+ Object.assign(victorious.player,m.DEPOT_POINTS.scanner);assert(m.activateDepotBay(victorious));
+ Object.assign(victorious.player,m.DEPOT_POINTS.cabinetApproach);assert(m.claimPatchServo(victorious),'An early victory, scan and power together release the drive');
+ oldCamp.patchQuest.servoClaimed=true;oldCamp.patchQuest.discovered=true;oldCamp.patchQuest.diagnosed=true;
+ const oldWin=m.decodeRun(JSON.stringify(firstArrival)).worlds.find(([id])=>id===m.CAMP_SCENE_ID)[1];
+ for(let i=0;i<50;i++){oldWin.tick++;m.stepCombatEnemies(oldWin)}
+ assert(!oldWin.enemies.some(e=>e.depot==='yardkeeper'),'A legacy W-6 recovery never respawns a boss');
+ place(m.DEPOT_POINTS.scanner);tick(1);
+ assert(resident.depotAlert,'The real keeper engages on entering an unpowered bay');
  Object.assign(target,{discovered:true,diagnosed:true,scannerLoaned:true});
  assert(!m.activateDepotBay(w),'Scanner must identify the cabinet before bringing up the bay');
  target.depotCabinetScanned=true;
  assert(m.activateDepotBay(w));assert(!m.activateDepotBay(w));tick(24);
- const boss=slot('yardkeeper');
+ const boss=slot('yardkeeper');assert.equal(boss.id,resident.id,'The switch preserves the existing resident');
  assert(boss?.hp===320&&w.enemies.filter(e=>e.depot==='yardkeeper').length===1);
  assert(!m.yardkeeperDefeated(w));assert(!m.claimPatchServo(w));
  // Wait at striking distance, then walk across the locked press arc.
@@ -120,7 +170,7 @@ try{
  const native=(await store.load()).worlds.find(([id])=>id===m.CAMP_SCENE_ID)[1];
  assert.deepEqual(native.depotRaid,w.depotRaid,'Native compact save retains every defeated patrol');
  assert(native.patchQuest.servoClaimed);
- assert(!m.validDepotRaid({bayActive:false,defeated:['yardkeeper']}));
+ assert(m.validDepotRaid({bayActive:false,defeated:['yardkeeper']}));
  assert(!m.validDepotRaid({bayActive:true,defeated:['yard-west','yard-west']}));
- console.log('Depot encounter passed: four guards, patrol/aggro, retreat, health and kill persistence, locked attack, guaranteed W-6, save round trips.');
+ console.log('Depot encounter passed: resident on first approach and resume, blocked wall shot, defeat before or after power, four guards, patrol/aggro, retreat, press/dodge, guaranteed W-6, save round trips.');
 }finally{fs.rmSync(temp,{recursive:true,force:true})}

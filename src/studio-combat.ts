@@ -1,4 +1,5 @@
 import {stepDepotRoster,stepDepotEnemy} from './depot-encounter';
+import type {DepotMember} from './depot-raid-state';
 import {stepSiegeWalker} from './camp-siege';
 import {stepScrapBomber} from './scrap-bomber';
 import {stepSkitter} from './skitter-ai';
@@ -33,10 +34,15 @@ export function spawnCombatEnemies(w:World,kind:EnemyKind,requested:number,view?
  }
  return{spawned,message:spawned?`${spawned} ${spec.name}${spawned===1?'':'s'} spawned nearby.${spawned<count?' No more clear space in view.':''}`:'No clear ground nearby in view. Move to an open area or use Player to centre the camera.'};
 }
-export function spawnCombatEnemyAt(w:World,kind:EnemyKind,p:Vec,repathDelay=.2){
- if(w.enemies.filter(e=>e.hp>0).length>=COMBAT_ENEMY_LIMIT)return null;
+export function spawnCombatEnemyAt(w:World,kind:EnemyKind,p:Vec,repathDelay=.2,depot?:DepotMember){
+ // World edits and a distant siege can fill every roaming slot. The single
+ // resident guarding the W-6 still owns its place inside the workshop.
+ if(depot==='yardkeeper'){
+  if(kind!=='iron-brute'||w.enemies.some(e=>e.depot===depot))return null;
+ }else if(w.enemies.filter(e=>e.hp>0).length>=COMBAT_ENEMY_LIMIT)return null;
  const spec=ENEMY_TYPES[kind],t=timeOf(w),heading=Math.atan2(w.player.y-p.y,w.player.x-p.x);
  const e:World['enemies'][number]={...p,kind,id:w.serial++,hp:spec.health,maxHp:spec.health,spawnedAt:t,attackAt:t+(kind==='iron-brute'?.55:1),path:[],repathAt:t+repathDelay,flashUntil:0,moving:false,walkDistance:0,faceRight:p.x<w.player.x,motion:{phase:'chase',since:t,direction:facing(Math.cos(heading),Math.sin(heading)),angle:heading,resolved:false,hitAt:-10,hitAngle:0,healthFrom:spec.health}};
+ if(depot)e.depot=depot;
  w.enemies.push(e);if(kind==='iron-brute')initBrute(e,t);if(kind==='scrap-hound')initHound(e,t);return e;
 }
 export function clearCombatEnemies(w:World){if(!w.combatTest)return;releaseBruteGrab(w,'',false);w.enemies=[];w.effects=w.effects.filter(e=>!e.type.startsWith('hound-')&&!['hit','kill','damage','enemy-strike','evade','bomber-blast','bomber-beep','walker-windup','skitter-charge','skitter-laser','brute-windup','brute-slam','brute-hook','brute-catch','brute-crush','brute-release','brute-step'].includes(e.type))}

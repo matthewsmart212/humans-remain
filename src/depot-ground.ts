@@ -79,7 +79,13 @@ const gravelWorks={
   [11780,-1690],[11850,-1990],[11900,-2330],[11900,-2560]]),
  railApproach:lane(50,[[10825,-2550],[10950,-2725],[11100,-2930],[11275,-3075],[11510,-3160],[11840,-3230]]),
 };
-const railBeds=DEPOT_RAIL.map(line=>footprint(line,79));
+// Short bed sections limit distance-field work to the local curve. Neighboring
+// sections share the same endpoint and retain an unbroken ballast shoulder.
+const railBeds=DEPOT_RAIL.flatMap(line=>{
+ const beds:Footprint[]=[];
+ for(let i=0;i<line.length-1;i+=12)beds.push(footprint(line.slice(i,i+13),79));
+ return beds;
+});
 const gravel=Object.values(gravelWorks);
 
 // The hall, dock and chargers sit on poured service floors. Keep their edges

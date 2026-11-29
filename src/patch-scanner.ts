@@ -1,6 +1,6 @@
 import {patchChat} from './patch-chat';
 import {DEPOT_POINTS,inDepotWorkshop} from './depot-layout';
-import {yardkeeperDefeated} from './depot-raid-state';
+import {depotCabinetUnlocked} from './depot-raid-state';
 import {canTalkToPatch,type PatchQuestState} from './patch-quest';
 import {onPatchBridge,patchScannerTrail,type PatchTrack,type PatchTrailStage} from './patch-scanner-trail';
 import {DIRECTION_ANGLES,STEP,timeOf,type Vec,type World} from './survival-engine';
@@ -54,7 +54,7 @@ function reading(w:World,prints:readonly PatchTrack[]){
  const q=w.patchQuest!;
  if(q.servoClaimed)return 'W-6 drive secure.';
  if(inDepotWorkshop(w.player)){
-  if(yardkeeperDefeated(w))return 'W-6 cabinet unlocked.';
+  if(depotCabinetUnlocked(w))return 'W-6 cabinet unlocked.';
   if(w.depotRaid?.bayActive)return 'Cabinet interlock active. Yardkeeper online.';
   if(q.depotCabinetScanned)return 'W-6 matched. Power the bay at the entrance.';
   return 'Sweep the green cabinet on the east side of the bay.';

@@ -1,4 +1,4 @@
-import {depotLength,DEPOT_FENCE,DEPOT_SERVICE_BARRIER,depotServiceGateOpen} from './depot-layout';
+import {depotLength,DEPOT_EAST_GATE_PIER,DEPOT_FENCE,DEPOT_SERVICE_BARRIER,depotServiceGateOpen} from './depot-layout';
 import {depotOverlaps,type DepotGroundMesh} from './depot-ground';
 import type {FoliageViewport} from './foliage-renderer';
 import type {World} from './survival-engine';
@@ -14,7 +14,7 @@ type FenceContext=CanvasRenderingContext2D&{drawDepotMaterial?:(image:HTMLImageE
 type SilhouetteContext=CanvasRenderingContext2D&{drawDepotShadow?:(image:HTMLImageElement,bounds:FoliageViewport,crop:Crop,opacity:number)=>void};
 
 export const westGateFoot=DEPOT_FENCE[2][0];
-export const eastGateFoot=DEPOT_FENCE[1][DEPOT_FENCE[1].length-1];
+export const eastGateFoot=DEPOT_EAST_GATE_PIER;
 const inkScale=depotLength(185)/394;
 const atlasFoot=398,atlasHeight=416,meshLeft=67,meshWidth=378;
 const top=-atlasFoot*inkScale,height=atlasHeight*inkScale;

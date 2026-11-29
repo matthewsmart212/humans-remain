@@ -3,7 +3,7 @@ import fs from 'node:fs';import os from 'node:os';import path from 'node:path';i
 const require=createRequire(import.meta.url),temp=fs.mkdtempSync(path.join(os.tmpdir(),'rain-shelter-'));
 const inside=(p,x,y)=>{let result=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const[a,b]=p[i],[c,d]=p[j];if((b>y)!==(d>y)&&x<(c-a)*(y-b)/(d-b)+a)result=!result}return result};
 try{
- await build({stdin:{contents:`export * from './src/world-assets';export * from './src/weather-model';export * from './src/weather-skia';export * from './src/weather-silhouette';export * from './src/weather-shelters';export * from './src/world-layout';export * from './src/imported-art';export * from './src/survival-engine';export {JsiSkApi} from '@shopify/react-native-skia/lib/module/skia/web/JsiSkia';`,resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'model.cjs')});
+ await build({stdin:{contents:`export * from './src/world-assets';export * from './src/weather-model';export * from './src/weather-skia';export * from './src/weather-silhouette';export * from './src/weather-shelters';export {DEPOT_SHOP_FLOOR,DEPOT_POINTS,depotLength} from './src/depot-layout';export * from './src/world-layout';export * from './src/imported-art';export * from './src/survival-engine';export {JsiSkApi} from '@shopify/react-native-skia/lib/module/skia/web/JsiSkia';`,resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'model.cjs')});
  const m=require(path.join(temp,'model.cjs')),init=require('canvaskit-wasm'),kit=await init({locateFile:f=>path.join(path.dirname(require.resolve('canvaskit-wasm')),f)}),skia=m.JsiSkApi(kit);
  const trace=m.createArtworkSilhouettes(skia),sprite=skia.Surface.Make(256,256),source=sprite.getCanvas(),paint=skia.Paint(),diamond=skia.Path.Make();paint.setColor(skia.Color('#78624b'));source.clear(skia.Color('transparent'));[[128,15],[245,128],[128,245],[15,128]].forEach(([x,y],i)=>i?diamond.lineTo(x,y):diamond.moveTo(x,y));diamond.close();source.drawPath(diamond,paint);sprite.flush();const image=sprite.makeImageSnapshot(),outline=trace.outline(image);
  assert(inside(outline,.5,.5));assert(!inside(outline,.1,.1));assert(!inside(outline,.9,.9));assert.equal(trace.outline(image),outline);assert.equal(trace.builds,1);
@@ -14,7 +14,14 @@ try{
  assert(rainOutside>30);for(let y=170;y<220;y++)for(let x=350;x<410;x++){const i=(y*844+x)*4;assert.deepEqual(Array.from(dry.slice(i,i+4)),[57,75,50,255],'Painted interior stays dry')}
  // Factory-provided geometry respects saved frames, flips and placement rotation.
  const a=m.WORLD_ASSETS.find(a=>a.interior&&a.roof);assert(a);const p=m.newPlacement(a.id,1300,1200);p.roof='hidden';p.rotation=37;p.flipX=true;p.scale=1.4;const layout={...m.emptyLayout(),items:[p]},w=m.createWorld(layout),base={},roof={},imgs={[m.assetImageKey(a.image)]:base,[m.assetImageKey(a.roof)]:roof};let calls=0;const tracer=(im)=>{calls++;return im===base?outline:[[.3,.1],[.9,.4],[.7,.9],[.1,.7]]};
- const geom=m.weatherShelters(w,imgs,tracer),b=m.placementBounds(p),expected=m.placementPoint(p,b.x+outline[0][0]*b.width,b.y+outline[0][1]*b.height);assert.deepEqual(geom[0][0],expected);assert.equal(m.weatherShelters(w,imgs,tracer),geom);assert.equal(calls,1);
+ const geom=m.weatherShelters(w,imgs,tracer),b=m.placementBounds(p),expected=m.placementPoint(p,b.x+outline[0][0]*b.width,b.y+outline[0][1]*b.height);
+ const workshop=m.DEPOT_SHOP_FLOOR.map(({x,y})=>[x,y]);
+ assert(geom.some(polygon=>polygon[0][0]===expected[0]&&polygon[0][1]===expected[1]),'Rotated headquarters artwork shelters its registered corner');
+ const shop=geom.find(poly=>inside(poly,m.DEPOT_POINTS.cabinetApproach.x,m.DEPOT_POINTS.cabinetApproach.y));
+ assert.deepEqual(shop,workshop,'Rain is clipped to the actual workshop footprint');
+ const door=m.DEPOT_POINTS.workshopDoor;
+ assert(!inside(shop,door.x,door.y+m.depotLength(56)),'The open apron remains exposed to rain');
+ assert.equal(m.weatherShelters(w,imgs,tracer),geom);assert.equal(calls,1);
  w.layout={...layout,items:[{...p,roof:'shown'}]};assert.notDeepEqual(m.weatherShelters(w,imgs,tracer),geom);assert.equal(calls,2);
  w.layout={...layout,items:[{...p,roof:'auto'}]};const bounds=a.interior,[cx,cy]=m.placementPoint(p,p.x+(bounds.x+bounds.width/2)*p.scale,p.y+(bounds.y+bounds.height/2)*p.scale);Object.assign(w.player,{x:cx,y:cy});assert.deepEqual(m.weatherShelters(w,imgs,tracer),geom,'Entering headquarters selects the cutaway outline');
  const qa=process.argv[2];if(qa){

@@ -3,20 +3,20 @@ import type {ArtworkPriority} from './artwork-loading';
 import {GameplayArtwork} from './gameplay-artwork';
 
 export type DepotBayArt='closed'|'open';
-const {depotInterior,depotInteriorOpen,depotWorkshopWings,depotReceivers,depotCabinet,depotEmptyCabinet,depotSwitch,depotYardkeeper,depotPressShoe,...exterior}=DEPOT_IMAGES;
-const bay={depotWorkshopWings,depotReceivers,depotSwitch,depotYardkeeper,depotPressShoe};
+const {depotInterior,depotReceivers,depotCabinet,depotEmptyCabinet,depotSwitch,depotYardkeeper,depotPressShoe,...exterior}=DEPOT_IMAGES;
+const bay={depotInterior,depotReceivers,depotSwitch,depotYardkeeper,depotPressShoe};
 // The W-6 can be collected while looking directly at the wall and cabinet.
-// Warm their released states before the interaction so the open hatch appears in the same frame.
-const closed={...exterior,...bay,depotInterior,depotCabinet,depotInteriorOpen,depotEmptyCabinet};
-const open={...exterior,...bay,depotInteriorOpen,depotEmptyCabinet};
+// Warm the empty cabinet before the interaction so the open shelves appear that frame.
+const closed={...exterior,...bay,depotCabinet,depotEmptyCabinet};
+const open={...exterior,...bay,depotEmptyCabinet};
 
 // The road, gate and building silhouette should be complete together when a
 // saved expedition opens here. Yard props can continue loading during play.
 const structuralKeys=new Set([
  'depotSurface','depotConcrete','depotVerge','depotAutumnCanopy','depotAutumnUnderstory',
  'depotApronSlabs','depotBallast','depotTrack','depotPier','depotPierEast','depotFence','depotWorksFixtures',
- 'depotWorkshop','depotWorkshopWings','depotWorkshopSigns','depotInterior','depotInteriorOpen',
- 'depotCabinet','depotEmptyCabinet','depotReceivers',
+ 'depotWorkshop','depotWorkshopWings','depotWorkshopSigns','depotInterior',
+ 'depotCabinet','depotEmptyCabinet','depotReceivers','depotYardkeeper',
 ]);
 function splitArt(sources:Record<string,string>){
  const structure:Record<string,string>={},details:Record<string,string>={};

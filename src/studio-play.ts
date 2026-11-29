@@ -22,7 +22,8 @@ import {isCookedFood,totalCooked,nextRawFood} from './food-items';
 import {stepGates} from './camp-gates';
 import {stepPuddles} from './puddle-motion';
 import {stepOnAnimations} from './step-on-animation';
-import {stepCombatEnemies} from './studio-combat';
+import {spawnCombatEnemyAt,stepCombatEnemies} from './studio-combat';
+import {prepareDepotResident} from './depot-encounter';
 import {emptyCombatStats} from './combat-model';
 import {stepFoliage} from './foliage-motion';
 import {createWorld,movePlayer,STEP,attack,stepAxe,stepSpear,stepSword,stepBow,stepPlayerSurvival,stepBonfireCooking,campAction,doAction,pickupTarget,fireLabel,type World} from './survival-engine';
@@ -54,7 +55,7 @@ export function createCampPlaySession(draft:WorldLayout,from?:{x:number;y:number
  seedCampPredators(world); }
  seedScrapSalvage(world);
  startSurvivalCycle(world);
- if(mode==='survival'){startExpedition(world);ensurePatchQuest(world)}
+ if(mode==='survival'){startExpedition(world);ensurePatchQuest(world);prepareDepotResident(world,spawnCombatEnemyAt)}
  return world;
 }
 

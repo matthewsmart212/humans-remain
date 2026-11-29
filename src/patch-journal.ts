@@ -1,4 +1,4 @@
-import {yardkeeperDefeated} from './depot-raid-state';
+import {depotCabinetUnlocked,yardkeeperDefeated} from './depot-raid-state';
 import type {World} from './survival-engine';
 
 export const PATCH_QUEST_TITLE='A Light Left On';
@@ -12,7 +12,7 @@ function patchStage(world:World):PatchStage{
  if(q.recruited)return 'escort';
  if(q.servoInstalled)return 'invite';
  if(q.servoClaimed)return 'repair';
- if(yardkeeperDefeated(world))return 'cabinet';
+ if(depotCabinetUnlocked(world))return 'cabinet';
  if(world.depotRaid?.bayActive)return 'yardkeeper';
  if(q.depotCabinetScanned)return 'bay';
  if(q.scannerLoaned)return 'depot';
@@ -62,7 +62,7 @@ export function patchJournal(world:World):PatchJournal|undefined{
  if(q.haulerInspected)entries.push({id:'plate',title:'The hauler’s load plate',text:'The old load plate bears the same three-pin W-6 stamp as P-04’s knee.'});
  if(q.receiverBankInspected)entries.push({id:'receivers',title:'Three spliced receivers',text:'The old cuts are still visible under the clamps. Someone spliced all three rescue units back into the depot receiver line.'+(q.discovered?' P-04 cut his own lead. This is what was waiting for him.':'')});
  if(q.depotCabinetScanned)entries.push({id:'bay',title:'A match in the repair bay',text:'The scanner picked up the W-6 behind a green cabinet door. The lock draws power from the service bay.'});
- if(world.depotRaid?.bayActive)entries.push({id:'yardkeeper',title:'Yardkeeper interlock',text:yardkeeperDefeated(world)?'The Yardkeeper is down. The red lock lamp on the W-6 cabinet has gone out.':'Restoring power woke the Yardkeeper. Its inspection stamp is wide, but the warning stripe shows where it will land.'});
+ if(world.depotRaid?.bayActive||yardkeeperDefeated(world))entries.push({id:'yardkeeper',title:'Yardkeeper interlock',text:yardkeeperDefeated(world)?'The Yardkeeper guarding the workshop is down.':'The Yardkeeper guards the workshop. Its inspection stamp is wide, but the warning stripe shows where it will land.'});
  if(q.servoClaimed)entries.push({id:'recovered',title:'A drive to carry back',text:q.depotCabinetScanned?'I have the W-6. The west service gate is open for the return to P-04.':'I have the spare W-6. I’ll take it back to P-04 under the hoist and help him fit it.'});
  if(q.servoInstalled)entries.push({id:'repair',title:'Back on his feet',text:'The replacement held. He tested the bad leg once, then stood up on his own.'});
  if(q.recruited)entries.push({id:'invitation',title:'The way home',text:'P-04 knows where the tools came from. This is his first walk back with someone beside him.'});

@@ -1,4 +1,5 @@
 import {YARDKEEPER_PRESS} from './depot-raid-state';
+import {inDepotWorkshop} from './depot-layout';
 import {timeOf,DIRECTION_ANGLES,type World,type Enemy,type Direction} from './survival-engine';
 import {BRUTE,bruteCarrying} from './brute-model';
 import {bruteCaptor,brutePlayerCarried} from './brute-control';
@@ -39,7 +40,9 @@ export function bruteDrawables(ctx:CanvasRenderingContext2D,imgs:Record<string,H
  const t=timeOf(w),out=w.enemies.filter(e=>e.hp>0&&e.kind==='iron-brute').map(e=>({y:e.y,draw:()=>{
   const b=e.brute,direction=b?.direction??e.motion?.direction??'down',frame=bruteFrame(e,t),lift=bruteLift(e,t,!!w.weather?.reducedMotion),held=w.bruteGrab?.enemyId===e.id&&bruteCarrying(b),rear=direction.startsWith('up');
   if(held&&rear)drawWorker(ctx,imgs,w,undefined,bruteHeldPose(w,e));
-  const offset=bruteBodyOffset(e,t,!!w.weather?.reducedMotion);ctx.save();ctx.translate(e.x+offset.x,e.y-lift+offset.y);ctx.globalAlpha=clamp((t-(e.spawnedAt??-1))/.28);if(e.flashUntil>t)ctx.filter='brightness(1.65)';
+  const offset=bruteBodyOffset(e,t,!!w.weather?.reducedMotion);ctx.save();ctx.translate(e.x+offset.x,e.y-lift+offset.y);
+  if(e.depot!=='yardkeeper')ctx.globalAlpha*=clamp((t-(e.spawnedAt??-1))/.28);
+  if(e.flashUntil>t)ctx.filter='brightness(1.65)';
   const keeper=e.depot==='yardkeeper'?imgs.depotYardkeeper:undefined;
   if(keeper)yardkeeperSprite(ctx,keeper,direction,yardkeeperPose(e,t));
   else sprite(ctx,imgs,direction,frame);
@@ -102,7 +105,11 @@ function claw(ctx:CanvasRenderingContext2D,imgs:Record<string,HTMLImageElement>,
 }
 export function drawBruteEffects(ctx:CanvasRenderingContext2D,imgs:Record<string,HTMLImageElement>,w:World){
  const t=timeOf(w),reduced=!!w.weather?.reducedMotion;ctx.save();
- for(const e of w.enemies){const b=e.brute;if(e.hp<=0||e.kind!=='iron-brute'||!b)continue;const frame=bruteFrame(e,t),lift=bruteLift(e,t,reduced),view=bruteView(b.direction),hand=bruteHand(e,frame),offset=bruteBodyOffset(e,t,reduced);
+ for(const e of w.enemies){const b=e.brute;if(e.hp<=0||e.kind!=='iron-brute'||!b)continue;
+  // Overlay effects render above scenery. Keep a wounded resident's health
+  // bar behind the opaque workshop roof when the survivor is outside.
+  if(e.depot==='yardkeeper'&&!inDepotWorkshop(w.player))continue;
+  const frame=bruteFrame(e,t),lift=bruteLift(e,t,reduced),view=bruteView(b.direction),hand=bruteHand(e,frame),offset=bruteBodyOffset(e,t,reduced);
   if(b.hook&&['hook-out','hook-return','pull'].includes(b.phase)){
    const end=b.phase==='pull'?{x:w.player.x,y:w.player.y-BRUTE.hookHeight-(w.bruteGrab?.lift??0)}: {x:b.hook.head.x,y:b.hook.head.y-BRUTE.hookHeight};
    cable(ctx,hand.x,hand.y,end.x,end.y,b.phase!=='hook-out');claw(ctx,imgs,e,end.x,end.y);

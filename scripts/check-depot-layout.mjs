@@ -7,7 +7,7 @@ import {build} from 'esbuild';
 
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'reclamation-depot-layout-'));
 try{
- const modules=['depot-layout','depot-caches','depot-woodland','layout-views','world-layout','authored-world','imported-art','survival-engine','studio-play','patch-placement','loot-chest','chest-animation','wooden-loot-art','run-save','scene-travel'];
+ const modules=['depot-layout','depot-rail-plan','depot-caches','depot-woodland','layout-views','world-layout','authored-world','imported-art','survival-engine','studio-play','patch-placement','loot-chest','chest-animation','wooden-loot-art','run-save','scene-travel'];
  const outfile=path.join(temp,'model.cjs');
  await build({stdin:{contents:modules.map(name=>`export * from './src/${name}';`).join('\n'),resolveDir:process.cwd()},outfile,bundle:true,platform:'node',format:'cjs',logLevel:'error'});
  const m=createRequire(import.meta.url)(outfile);
@@ -46,6 +46,29 @@ try{
  const grove=layout.items.filter(p=>p.id.startsWith('world-plant-v1-factory-ridge-8-'));
  assert(grove.some(p=>p.assetId.includes('tree'))&&grove.some(p=>p.assetId.includes('slate')));
  assert(grove.every(p=>visibleIds.has(p.id)),'Every original plant/tree/rock in the eastern rail-apron grove survives');
+ // Inspect the same rail curves that drive the mesh, player map and ballast.
+ // Diverging rails start on the stock line with the same direction of travel.
+ for(const {toe,through,branch,reverse} of m.DEPOT_TURNOUTS){
+  const p=branch[reverse?branch.length-1:0],q=branch[reverse?branch.length-2:1];
+  assert(distance(toe,p)<.01&&m.nearestRail(p,through).distance<.01,'The switch toe is physically joined');
+  const tangent=m.nearestRail({x:(p.x+q.x)/2,y:(p.y+q.y)/2},through);
+  const dot=((q.x-p.x)*tangent.dx+(q.y-p.y)*tangent.dy)/distance(p,q);
+  assert((reverse?-1:1)*dot>Math.cos(6*Math.PI/180),'The first track section leaves tangentially');
+ }
+ const oldTree={...clipped[0],id:'reclamation-approach-plant-11420--3930',assetId:'art_tree_rowan',...m.DEPOT_TURNOUTS[0].toe,solid:true};
+ const savedWithTree={...layout,items:[...layout.items,oldTree]};
+ assert(!m.depotLandscape(savedWithTree).some(v=>v.id===oldTree.id),'Old generated trees cannot reappear on a switch');
+ assert(!m.depotCoversPlacement({...oldTree,id:'owner-custom-tree'}),'Player placements keep their edit precedence');
+ assert.equal(m.DEPOT_RAIL_STOPS.length,4,'The four terminal ends have buffers');
+ assert(view.every(p=>!m.depotTrackClearance(p,m.depotLength(61))),'The sleeper bed stays clear of authored and generated planting');
+ for(const w of m.DEPOT_WAGONS){
+  assert(m.DEPOT_RAIL.some(path=>m.nearestRail(w.center,path).distance<.01));
+  assert(m.worldBlocked(world,w.center.x,w.center.y,8),'The railcar collision follows its parked body');
+ }
+ for(const [sx,sy] of [[11201,-2913],[11156,-1199]]){
+  const crossing=m.depotPoint(sx,sy);
+  for(const fence of m.DEPOT_FENCE)assert(m.nearestRail(crossing,fence).distance>m.depotLength(85),'Freight can pass through the fence opening');
+ }
  assert(!m.depotCoversPlacement({...clipped[0],id:'independent-owner-placement'}));
  const custom={...layout,terrainImage:{...layout.terrainImage,url:'/owner/independent-terrain.webp'}};
  assert.equal(m.depotLandscape(custom),custom.items);
@@ -58,23 +81,26 @@ try{
  for(const id of ['mainGate','breach','workshopDoor','cabinetApproach','scanner','yardkeeper']){
   const p=points[id];assert(!m.worldBlocked(world,p.x,p.y,id==='yardkeeper'?45:19),id+' has clear feet');
  }
- assert(m.depotWorkshopCutaway(points.workshopDoor)&&m.inDepotWorkshop(points.scanner));
- assert(!m.depotWorkshopCutaway(points.chargingYard));
+ assert(m.depotWorkshopReveal(points.workshopDoor)<.015&&m.depotWorkshopReveal(points.scanner)>.90,'The roof opens only beyond the physical sill');
+ assert.equal(m.depotWorkshopReveal(points.chargingYard),0);
  route(world.player,points.mainGate);route(points.mainGate,points.scanner);
  route(points.breach,points.scanner);route(points.scanner,points.cabinetApproach);
 
  const shelter=m.patchRescueSite(world.layout).approach;
- const lockedRoad=route(points.cabinetApproach,points.westRoad),lockedShelter=route(points.cabinetApproach,shelter);
+ route(points.cabinetApproach,points.westRoad);route(points.cabinetApproach,shelter);
+ const lockedRoad=route(points.serviceHatch,points.westRoad),lockedShelter=route(points.serviceHatch,shelter);
  assert(m.worldBlocked(world,points.serviceGate.x,points.serviceGate.y,19));
- assert(m.worldBlocked(world,points.serviceHatch.x,points.serviceHatch.y,19));
+ assert(!m.worldBlocked(world,points.serviceHatch.x,points.serviceHatch.y,19),'The open workshop service door has no indoor wicket');
  world.patchQuest.servoClaimed=true;
  assert(!m.worldBlocked(world,points.serviceGate.x,points.serviceGate.y,19));
  assert(!m.worldBlocked(world,points.serviceHatch.x,points.serviceHatch.y,19));
  clearPath('Unlocked shortcut to the village road',m.DEPOT_PATHS.service);
- const unlockedRoad=route(points.cabinetApproach,points.westRoad),unlockedShelter=route(points.cabinetApproach,shelter);
+ route(points.cabinetApproach,points.westRoad);route(points.cabinetApproach,shelter);
+ const unlockedRoad=route(points.serviceHatch,points.westRoad),unlockedShelter=route(points.serviceHatch,shelter);
+ assert(unlockedRoad.length+45<lockedRoad.length,'The open outdoor gate shortens the walk from the workshop service door to the village road');
+ assert(unlockedShelter.length<=lockedShelter.length+.01,'The service exit preserves a shortest route all the way to the shelter');
  for(const [closed,open] of [[lockedRoad,unlockedRoad],[lockedShelter,unlockedShelter]]){
-  assert(closed.length-open.length>=260,'Opening the gates saves a measurable walk all the way home');
-  assert(near(closed.path,points.serviceGate)>110&&near(open.path,points.serviceGate)<110,'The shorter route really passes the service gate');
+  assert(near(closed.path,points.serviceGate)>110&&near(open.path,points.serviceGate)<110,'Pathfinding uses the open service gate and avoids the closed one');
  }
  world.patchQuest.servoClaimed=false;
 

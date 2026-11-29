@@ -74,26 +74,43 @@ try{
   },
  });
  const {depotPoint:at,DEPOT_POINTS:p}=game;
+ const doorOffset=(depth)=>({x:p.workshopDoor.x,y:p.workshopDoor.y-game.depotLength(depth)});
+ const workshopCamera={focus:at(9900,-2970),zoom:.8,width:1240,height:640};
  const views=[
   {id:'district-overview',focus:at(10000,-2400),feet:at(9130,-1440),editor:true,zoom:.30,width:1680,height:980,
    keys:['depotWorkshop','depotPier','depotFence','depotCharger','depotTower','depotGantry','depotDock','depotRailWagon',
     'depotConcrete','depotApronSlabs','depotBallast','depotVerge','depotGroundDetails','depotGroundScatter','depotAutumnUnderstory','depotAutumnCanopy']},
   {id:'main-gate',focus:at(9010,-1260),feet:at(8980,-1070),keys:['depotPier','depotFence']},
   {id:'workshop-front',focus:at(9920,-3040),feet:at(9874,-2540),zoom:.78,keys:['depotWorkshop','depotWorkshopSigns']},
+  // Keep the camera locked to the building. Only the survivor crosses the sill.
+  {id:'doorway-outside',...workshopCamera,feet:doorOffset(-90),roof:'covered',keys:['depotWorkshop']},
+  {id:'doorway-side',...workshopCamera,feet:{x:p.workshopDoor.x-game.depotLength(220),y:p.workshopDoor.y+game.depotLength(66)},roof:'covered',keys:['depotWorkshop']},
+  {id:'doorway-sill',...workshopCamera,feet:doorOffset(0),roof:'covered',keys:['depotWorkshop']},
+  {id:'doorway-lifting',...workshopCamera,feet:doorOffset(31),roof:'lifting',keys:['depotWorkshop','depotInterior']},
+  {id:'first-entry',...workshopCamera,feet:doorOffset(100),roof:'open',bay:'closed',keys:['depotCabinet','depotReceivers','depotYardkeeper']},
+  {id:'workshop-first-look',focus:at(10185,-3079),feet:doorOffset(105),zoom:1,width:1480,height:850,
+   bay:'closed',keys:['depotInterior','depotWorkshopWings','depotReceivers','depotYardkeeper','depotCabinet']},
+  {id:'first-entry-night',...workshopCamera,feet:doorOffset(130),roof:'open',bay:'closed',night:true,keys:['depotCabinet','depotReceivers','depotYardkeeper']},
+  {id:'doorway-return',...workshopCamera,feet:doorOffset(-90),roof:'covered',keys:['depotWorkshop']},
   {id:'scrap-annex',focus:at(8770,-2485),feet:at(8695,-2195),keys:['depotCrusher','depotGantry']},
-  {id:'repair-bay',bay:'closed',focus:at(9965,-3100),feet:at(9850,-3010),width:1240,
+  {id:'repair-bay',bay:'closed',focus:at(9965,-3100),feet:{x:p.yardkeeper.x-game.depotLength(92),y:p.yardkeeper.y+game.depotLength(54)},width:1240,
    keys:['depotInterior','depotCabinet','depotWorkshopSigns','depotWorkshopWings','depotReceivers','depotYardkeeper','campAxe']},
   {id:'east-rail-apron',focus:at(11130,-2720),feet:at(10910,-2368),zoom:.88,keys:['depotRailWagon','depotDock','depotTrack','depotBallast']},
+  {id:'north-turnout',follow:true,focus:at(11420,-3930),feet:at(11465,-3880),keys:['depotTrack','depotBallast']},
+  {id:'storage-turnout',follow:true,focus:at(12070,-3170),feet:at(12115,-3165),keys:['depotTrack','depotBallast']},
+  {id:'factory-turnout',follow:true,focus:at(11875,-1650),feet:at(11885,-1680),keys:['depotTrack','depotBallast']},
+  {id:'south-turnout',follow:true,focus:at(12370,-615),feet:at(12315,-700),keys:['depotTrack','depotBallast']},
   {id:'night-gate',focus:at(9410,-2010),feet:at(9020,-1135),night:true,zoom:.50,width:1680,height:900,
    keys:['depotPier','depotFence','depotTower','depotCharger']},
   {id:'offsite-culling',focus:at(4000,-3700),feet:at(4000,-3700),offsite:true,checkOnly:true,keys:[]},
   {id:'cleared-workshop',bay:'open',focus:at(9965,-3100),feet:p.cabinetApproach,width:1240,checkOnly:true,
-   keys:['depotInteriorOpen','depotEmptyCabinet','depotWorkshopWings','depotReceivers']},
+   keys:['depotInterior','depotEmptyCabinet','depotWorkshopWings','depotReceivers']},
  ];
  if(phone){
   await runDepotPhoneChecks({game,world,images,sources,sourceKeys,output,skia,adapter,font,costOnly});
  }else{
  const captures=[];
+ let firstKeeper,registeredShell;
  for(const shot of views){
   Object.assign(world.player,shot.feet,{moving:false,direction:shot.id==='repair-bay'?'up-right':'up',equipped:null});
   if(shot.id==='repair-bay'){
@@ -107,6 +124,24 @@ try{
   }
   world.tick=Math.ceil(world.tick/24)*24;
   game.stepDepotRoster(world,game.spawnCombatEnemyAt);
+  if(shot.id==='first-entry'||shot.id==='doorway-return'){
+   const guard=world.enemies.find(e=>e.depot==='yardkeeper');
+   assert(guard&&!q.depotCabinetScanned&&!world.depotRaid.bayActive,'The living Yardkeeper is present on the first visit before scanning or powering the room');
+   // A player must be able to walk under the roof, alongside all three berths,
+   // and across both former cabinet barriers before touching the bay controls.
+   const clearAisles=[
+    [doorOffset(0),doorOffset(160)],[at(9875,-2915),at(10065,-3110)],
+    [at(9950,-3072),at(10100,-3072)],[at(10225,-2890),at(10225,-3040)],
+   ];
+   for(const [a,b] of clearAisles){
+    for(let step=0;step<=12;step++){
+     const x=a.x+(b.x-a.x)*step/12,y=a.y+(b.y-a.y)*step/12;
+     assert(!game.worldBlocked(world,x,y,19),'The first-visit repair-bay aisles are open to the survivor');
+    }
+   }
+   if(firstKeeper===undefined)firstKeeper=guard.id;
+   else assert.equal(guard.id,firstKeeper,'Retreating through the door keeps the same guardian');
+  }
   world.tick+=96;
   if(shot.bay==='open'){
    const keeper=world.enemies.find(enemy=>enemy.depot==='yardkeeper');
@@ -137,8 +172,8 @@ try{
   const width=shot.width||1500,height=shot.height||800;
   const surface=skia.Surface.Make(width,height);assert(surface);
   const ctx=new adapter.SkiaContext(surface.getCanvas(),width,height,font);
-  const counts={},castShadows=new Set(),streamRequests=[];
-  let nightSources=0;
+  const counts={},castShadows=new Set(),streamRequests=[],shellFootprints=[],roofAlpha=[];
+  let nightSources=0,visibleSurvivorPixels;
   const nightLighting=ctx.drawNightLighting.bind(ctx);
   ctx.drawNightLighting=(lights,amount,viewport,...args)=>{
    if(amount===1)nightSources=lights.filter(l=>l.x>=viewport.x&&l.x<=viewport.x+viewport.width&&l.y>=viewport.y&&l.y<=viewport.y+viewport.height).length;
@@ -155,10 +190,14 @@ try{
    ctx[method]=(image,...args)=>{
     const key=sourceKeys.get(image);
     if(key)counts[key]=(counts[key]||0)+1;
+    if(shot.roof&&method==='drawImage'){
+     if(key==='depotWorkshopWings')shellFootprints.push(args);
+     if(key==='depotWorkshop')roofAlpha.push(ctx.globalAlpha);
+    }
     return draw(image,...args);
    };
   }
-  const view={...shot.focus,zoom:shot.zoom||1,playing:!shot.editor,fullZoom:true,follow:false,grid:false,collision:false,selected:null,ghost:null,placingSpawn:false};
+  const view={...shot.focus,zoom:shot.zoom||1,playing:!shot.editor,fullZoom:true,follow:!!shot.follow,grid:false,collision:false,selected:null,ghost:null,placingSpawn:false};
   try{
    game.drawWorldEditor(ctx,{},images,world,view);
    surface.flush();
@@ -170,26 +209,64 @@ try{
    if(shot.offsite)assert(!castShadows.size&&!Object.keys(counts).some(k=>k.startsWith('depot')),'No depot draw was submitted off site');
    else{
     for(const key of [...shot.keys,'depotSurface'])assert(counts[key],shot.id+' must draw '+key);
+    if(shot.roof){
+     assert(shellFootprints.length,'The persistent architecture was actually drawn in '+shot.id);
+     if(registeredShell===undefined)registeredShell=shellFootprints;
+     else assert.deepEqual(shellFootprints,registeredShell,'The entrance and wings keep their screen registration');
+     if(shot.roof==='covered')assert(roofAlpha.some(alpha=>alpha===1),'The roof stays solid before entering');
+     if(shot.roof==='lifting')assert(roofAlpha.some(alpha=>alpha>0&&alpha<1),'Only the overhead layer fades as the survivor steps inside');
+     if(shot.roof==='open'){
+      assert(!counts.depotWorkshop,'The overhead roof lifts inside');
+      assert.equal(counts.depotReceivers,3,'Three individually mounted Patch units line the left wall');
+     }
+    }
+    if(shot.id==='doorway-sill'||shot.id==='doorway-lifting'){
+     // A draw submission can still land under an opaque painted doorway.
+     // Compare the final pixels at the survivor with a second pass omitting only the actor art.
+     const reference=skia.Surface.Make(width,height),background=new adapter.SkiaContext(reference.getCanvas(),width,height,font);
+     const normal=surface.makeImageSnapshot();
+     let withoutActor;
+     try{
+      const draw=background.drawImage.bind(background);
+      background.drawImage=(image,...args)=>{
+       if(!sourceKeys.get(image)?.startsWith('survivor'))return draw(image,...args);
+      };
+      game.drawWorldEditor(background,{},images,world,view);reference.flush();
+      withoutActor=reference.makeImageSnapshot();
+      const camera=game.editorCamera(width,height,world,view);
+      const x=Math.floor((world.player.x-camera.x)*camera.scale)-34;
+      const y=Math.floor((world.player.y-camera.y)*camera.scale)-80;
+      const size={...normal.getImageInfo(),width:68,height:86};
+      const a=normal.readPixels(x,y,size),b=withoutActor.readPixels(x,y,size);
+      assert(a&&b,'Read the rendered doorway pixels');
+      let visible=0;
+      for(let i=0;i<a.length;i+=4){
+       if(Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2])>36)visible++;
+      }
+      visibleSurvivorPixels=visible;
+      assert(visible>=160,'The doorway must leave the survivor visibly on top of the floor ('+visible+' pixels at '+shot.id+')');
+     }finally{normal.dispose();withoutActor?.dispose();background.dispose();reference.dispose()}
+    }
     if(shot.id==='main-gate')assert(castShadows.has('depotPier')&&castShadows.has('depotPierEast')&&castShadows.has('depotFence'),'The gate pillars and chain-link fence cast silhouettes');
-    if(shot.id==='workshop-front')assert(castShadows.has('depotWorkshop'),'The workshop casts its own silhouette');
+    if(shot.id==='workshop-front'||shot.id==='first-entry')assert(castShadows.has('depotWorkshop')&&castShadows.has('depotWorkshopWings'),'The roof and masonry keep casting their outside shadows as the survivor enters');
     if(shot.night)assert(nightSources>=3&&counts.torch,'The standard night renderer illuminates the gate and worksite');
     assert(counts.survivorBase||counts.survivorRear,shot.id+' must draw the production player');
     assert(!game.worldBlocked(world,world.player.x,world.player.y,19),shot.id+' must have walkable player footing');
     if(shot.bay)assert.equal(streamRequests[0].bay,shot.bay,'Request the cutaway for this quest state');
-    const hidden=shot.bay==='open'?['depotWorkshop','depotInterior','depotCabinet','depotYardkeeper']
-     :shot.bay==='closed'?['depotWorkshop','depotInteriorOpen','depotEmptyCabinet']
-     :['depotInterior','depotInteriorOpen','depotWorkshopWings','depotCabinet','depotEmptyCabinet'];
+    const hidden=shot.bay==='open'?['depotWorkshop','depotCabinet','depotYardkeeper']
+     :shot.bay==='closed'?['depotWorkshop','depotEmptyCabinet']
+     :[];
     for(const key of hidden)assert(!counts[key],shot.id+' must hide '+key);
    }
    console.log('Verified '+shot.id);
-   captures.push({view:shot.id,mode:shot.editor?'editor':'play',timeOfDay:shot.night?'night':'day',zoom:view.zoom,width,height,depotDraws:Object.fromEntries(Object.entries(counts).filter(([key])=>key.startsWith('depot')))});
+   captures.push({view:shot.id,mode:shot.editor?'editor':'play',timeOfDay:shot.night?'night':'day',zoom:view.zoom,width,height,visibleSurvivorPixels,depotDraws:Object.fromEntries(Object.entries(counts).filter(([key])=>key.startsWith('depot')))});
   }finally{ctx.dispose();surface.dispose()}
  }
  for(const shot of views.filter(view=>!view.checkOnly)){
   const name=shot.id+'.png';copyFileSync(join(temporary,name),join(output,name));
  }
  writeFileSync(join(output,'render-checks.json'),JSON.stringify({basePlacements:saved.layout.items.length,snapshotRevision:saved.revision,renderer:'drawWorldEditor, production Skia adapter on software CanvasKit',captures},null,2)+'\n');
- console.log('PASS: seven painted depot views, cleared W-6 workshop and off-site culling in '+output);
+ console.log('PASS: '+captures.length+' depot views, fixed doorway, first-entry guardian, four rail turnouts and off-site culling in '+output);
  }
 }finally{
  for(const image of decoded.values())image.dispose();

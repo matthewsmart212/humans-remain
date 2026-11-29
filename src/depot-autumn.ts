@@ -1,4 +1,4 @@
-import {DEPOT_LEAF_BEDS,depotFoliageArt,hasDepotWoodland} from './depot-woodland';
+import {depotLeafBeds,depotFoliageArt,hasDepotWoodland} from './depot-woodland';
 import {activeTreeChop,treeCrownScale,treeFallProgress,treeGrowthScale} from './tree-chopping';
 import {drawFoliage} from './foliage-renderer';
 import {ASSET_BY_ID} from './world-assets';
@@ -67,8 +67,8 @@ export function drawDepotLeafFloor(ctx:CanvasRenderingContext2D,images:Images,w:
  const right=view.x+view.width,bottom=view.y+view.height;
  const frame=understory[2];
  ctx.save();const base=ctx.globalAlpha;
- for(const bed of DEPOT_LEAF_BEDS){
-  const width=bed.width,height=width*.38;
+ for(const bed of depotLeafBeds(w.layout)??[]){
+  const {width,height}=bed;
   if(bed.x+width*.51<view.x||bed.x-width*.51>right||bed.y+height*.4<view.y||bed.y-height*.66>bottom)continue;
   ctx.globalAlpha=base*bed.alpha;
   stamp(ctx,im,frame,bed.x,bed.y,width,height,bed.flip);

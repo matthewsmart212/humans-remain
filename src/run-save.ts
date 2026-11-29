@@ -1,4 +1,6 @@
 import {validDepotRaid,validDepotEnemies} from './depot-raid-state';
+import {prepareDepotResident} from './depot-encounter';
+import {spawnCombatEnemyAt} from './studio-combat';
 import {placeStillwaterFishingSite} from './fishing-site-placement';
 import {validFishingProgress} from './fishing-save';
 import {validPatchQuest,restorePatchQuest} from './patch-quest';
@@ -152,6 +154,7 @@ export function decodeRun(text:string):TravelSnapshot{
    seedWoodlandChestWolves(w);
    seedSmallholdingRabbits(w);
    restorePatchQuest(w);
+   prepareDepotResident(w,spawnCombatEnemyAt);
   }
  }
  if(!ids.has(CAMP_SCENE_ID)||!ids.has(data.currentId)||data.route.some((r:any)=>!ids.has(r?.sceneId)||!r.spawn||!Number.isFinite(r.spawn.x)||!Number.isFinite(r.spawn.y)))throw Error('The expedition return route is missing.');

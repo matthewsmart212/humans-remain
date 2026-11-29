@@ -2,12 +2,14 @@ import {angleDelta,COMBAT_DODGE} from './combat-model';
 import {BRUTE} from './brute-model';
 import {combatEnemyBody} from './enemy-types';
 import {DEPOT_PATROLS,DEPOT_POINTS,depotEnabled,inDepotWorkshop} from './depot-layout';
-import {DEPOT_MEMBERS,YARDKEEPER_PRESS,type DepotMember,type DepotPatrol} from './depot-raid-state';
+import {DEPOT_MEMBERS,YARDKEEPER_PRESS,depotCabinetUnlocked,type DepotMember,type DepotPatrol} from './depot-raid-state';
 import {damagePlayer,distance,facing,lineClear,moveBody,pathTo,STEP,timeOf,withinActionReach,worldBlocked,type Enemy,type Vec,type World} from './survival-engine';
 import type {spawnCombatEnemyAt} from './studio-combat';
 export {yardkeeperDefeated} from './depot-raid-state';
 
 const ROSTER_RANGE=1050,RETREAT_RANGE=1450;
+const entranceOffset={x:DEPOT_POINTS.workshopDoor.x-DEPOT_POINTS.yardkeeper.x,y:DEPOT_POINTS.workshopDoor.y-DEPOT_POINTS.yardkeeper.y};
+const keeperDirection=facing(entranceOffset.x,entranceOffset.y),keeperAngle=Math.atan2(entranceOffset.y,entranceOffset.x);
 const guardHome=(id:DepotMember)=>id==='yardkeeper'?DEPOT_POINTS.yardkeeper:DEPOT_PATROLS[id][0];
 const maxHealth=(id:DepotMember)=>id==='yardkeeper'?320:id.startsWith('outer')?80:104;
 
@@ -18,33 +20,68 @@ export function activateDepotBay(w:World){
  if(!encounterWorld(w)||!w.patchQuest?.depotCabinetScanned||w.patchQuest.servoClaimed||w.depotRaid?.bayActive||w.player.hp<=0||w.player.downedUntil||!withinActionReach(w,DEPOT_POINTS.scanner,80))return false;
  raid(w).bayActive=true;
  w.repairCheckpoint=true;
- w.notice='Repair bay powered · Yardkeeper waking';
+ w.notice=depotCabinetUnlocked(w)?'Repair bay powered · W-6 cabinet unlocked':'Repair bay powered · Yardkeeper interlock active';
  w.noticeUntil=timeOf(w)+3.5;
  return true;
 }
 
-function spawnSlot(w:World,id:DepotMember,spawn:typeof spawnCombatEnemyAt){
- const home=guardHome(id),kind=id==='yardkeeper'?'iron-brute':'scrap-walker',body=combatEnemyBody(kind);
+function clearSlot(w:World,id:DepotMember,body:number){
+ const home=guardHome(id);
+ // The workshop already exists while its terrain is streaming. Check the
+ // real floor and props when placing its occupant, including cold resumes.
+ const ground=id==='yardkeeper'&&w.outdoorReady?{...w,outdoorReady:undefined}:w;
  // An owner-placed prop can cover a patrol start. Try a few local positions
  // without spawning through the workshop walls or on the survivor.
- let position:Vec|undefined;
  for(const radius of [0,54,104]){
   const count=radius?8:1;
   for(let i=0;i<count;i++){
    const angle=i*Math.PI/4,p={x:home.x+Math.cos(angle)*radius,y:home.y+Math.sin(angle)*radius};
-   if(id==='yardkeeper'&&!inDepotWorkshop(p)||worldBlocked(w,p.x,p.y,body)||distance(p,w.player)<body+25)continue;
-   position=p;break;
+   if(id==='yardkeeper'&&!inDepotWorkshop(p)||worldBlocked(ground,p.x,p.y,body)||distance(p,w.player)<body+25)continue;
+   return p;
   }
-  if(position)break;
  }
+}
+
+function faceWorkshopDoor(e:Enemy){
+ e.brute!.direction=e.motion!.direction=keeperDirection;
+ e.brute!.angle=e.motion!.angle=keeperAngle;
+}
+
+function spawnSlot(w:World,id:DepotMember,spawn:typeof spawnCombatEnemyAt){
+ const kind=id==='yardkeeper'?'iron-brute':'scrap-walker';
+ const position=clearSlot(w,id,combatEnemyBody(kind));
  if(!position)return;
- const enemy=spawn(w,kind,position);
+ const enemy=spawn(w,kind,position,undefined,id);
  if(!enemy)return;
- enemy.depot=id;
  enemy.maxHp=maxHealth(id);
  enemy.hp=Math.min(enemy.maxHp,w.depotRaid?.health?.[id]??enemy.maxHp);
  if(enemy.motion)enemy.motion.healthFrom=enemy.hp;
- if(id==='yardkeeper')enemy.attackAt=timeOf(w)+1.2;
+ if(id==='yardkeeper'){
+  enemy.attackAt=timeOf(w)+1.2;
+  // The resident faces the workshop entrance while the survivor approaches.
+  faceWorkshopDoor(enemy);
+ }
+}
+
+function populateSlot(w:World,id:DepotMember,spawn:typeof spawnCombatEnemyAt){
+ if(distance(w.player,guardHome(id))>ROSTER_RANGE||w.depotRaid?.defeated.includes(id)||w.enemies.some(e=>e.depot===id))return;
+ if(id==='yardkeeper'&&w.patchQuest?.servoClaimed)return;
+ raid(w);spawnSlot(w,id,spawn);
+}
+
+/** New sessions and old saves starting at the workshop need its occupant in
+ * the first playable frame, even between the regular roster updates. */
+export function prepareDepotResident(w:World,spawn:typeof spawnCombatEnemyAt){
+ if(!encounterWorld(w))return;
+ const resident=w.enemies.find(e=>e.depot==='yardkeeper');
+ if(resident){
+  // Older rooms had their west wall and benches farther back. Keep the same
+  // living enemy, health and ID when its saved footing is now solid.
+  if(!inDepotWorkshop(resident)||worldBlocked(w,resident.x,resident.y,BRUTE.body)){
+   const position=clearSlot(w,'yardkeeper',BRUTE.body);
+   if(position)Object.assign(resident,position);
+  }
+ }else populateSlot(w,'yardkeeper',spawn);
 }
 
 /** Keep the remote district out of the active enemy/art budgets. Slot identity,
@@ -61,10 +98,7 @@ export function stepDepotRoster(w:World,spawn:typeof spawnCombatEnemyAt){
   }
   if(retired)w.enemies=w.enemies.filter(e=>!e.depot||distance(w.player,guardHome(e.depot))<=RETREAT_RANGE);
  }
- for(const id of DEPOT_MEMBERS){
-  if(id==='yardkeeper'&&!state?.bayActive||distance(w.player,guardHome(id))>ROSTER_RANGE||state?.defeated.includes(id)||w.enemies.some(e=>e.depot===id))continue;
-  raid(w);spawnSlot(w,id,spawn);
- }
+ for(const id of DEPOT_MEMBERS)populateSlot(w,id,spawn);
 }
 
 function patrolStep(w:World,e:Enemy,target:Vec,speed:number,body:number){
@@ -117,7 +151,9 @@ function yardkeeperStep(w:World,e:Enemy){
   if(b.phase!=='stalk')pose('stalk');
   if(e.depotAlert){e.path=[];e.depotAlert=false;e.attackAt=t+.65}
   patrolStep(w,e,DEPOT_POINTS.yardkeeper,65,BRUTE.body);
-  b.direction=m.direction;b.angle=m.angle;return;
+  if(e.moving){b.direction=m.direction;b.angle=m.angle}
+  else faceWorkshopDoor(e);
+  return;
  }
  if(!e.depotAlert){e.depotAlert=true;e.path=[]}
  if(b.phase==='melee-windup'){if(age>=press.windup)pose('melee-strike');return}

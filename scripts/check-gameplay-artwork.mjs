@@ -56,6 +56,10 @@ try{
  await tick();assert(!playable,'Both gate pillars must be uploaded before Play');
  depotLoads.get('depotPierEast').resolve();await entering;
  for(const job of depotLoads.values())job.resolve();
+ depotStream.request(true,'closed');
+ assert.equal(depotLoads.get('depotYardkeeper')?.priority,'foreground','The resident is part of the first playable workshop frame');
+ for(const job of depotLoads.values())job.resolve();
+ await depotStream.prepareVisible();
  await tick();depotStream.dispose();
  const releases=[],loads=[],finish=new Map();
  const stream=new m.GameplayArtwork(s=>{const key=Object.keys(s)[0];loads.push(key);return new Promise((resolve,reject)=>finish.set(key,{resolve,reject}))},keys=>releases.push(...keys),new Set(['core']),100);

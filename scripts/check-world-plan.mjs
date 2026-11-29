@@ -42,10 +42,15 @@ try{
  for(const point of [...p.DEPOT_OUTLINE,...p.DEPOT_RAIL.flat(),p.DEPOT_POINTS.workshopDoor,p.DEPOT_POINTS.breach])assert(p.OUTDOOR_FOOTPRINT.contains(point.x,point.y),'Depot, routes and rail must be on installed ground');
  const railPoints=id=>p.WORLD_PLAN_RAIL.find(rail=>rail.id===id).points.map(point=>p.sourcePointToWorld(point,p.EAST_TERRAIN_SCALE));
  const plannedMain=railPoints('main-rail'),plannedSiding=railPoints('factory-siding');
- const registered=(track,planned)=>track.length===planned.length&&track.every((point,i)=>Math.hypot(point.x-planned[i][0],point.y-planned[i][1])<1e-7);
- assert(p.DEPOT_RAIL.some(track=>registered(track,plannedSiding)),'Every part of the factory siding is installed at its planned coordinates');
- assert(p.DEPOT_RAIL.some(track=>track.length>=2&&track.length<plannedMain.length&&plannedMain.some((_,i)=>registered(track,plannedMain.slice(i,i+track.length)))),'The depot shares a contiguous section of the proposed main line');
- assert(!p.DEPOT_RAIL.some(track=>registered(track,railPoints('scrap-siding'))),'The southern scrap siding remains planned');
+ // Master-plan pins reserve the district-scale corridors. The built curves use
+ // tangent turnouts between those pins, so an angled survey bend is never a joint.
+ const closeTo=(p,q,r=1)=>Math.hypot(p.x-q[0],p.y-q[1])<r;
+ const [main,,storage,factorySiding]=p.DEPOT_RAIL;
+ assert(closeTo(main[0],plannedMain[2])&&closeTo(main.at(-1),plannedMain[5]),'Main line bridges its surveyed northern and southern limits');
+ assert(plannedMain.slice(3,5).every(pin=>main.some(v=>closeTo(v,pin,170*p.EAST_TERRAIN_SCALE))),'Main stays in the reserved rail corridor');
+ assert(closeTo(factorySiding.at(-1),plannedSiding.at(-1))&&factorySiding.some(v=>closeTo(v,plannedSiding[1])),'Factory track meets the surveyed motor-pool stop');
+ assert(storage.some(v=>Math.hypot(v.x-factorySiding[0].x,v.y-factorySiding[0].y)<1),'Factory track has a connected switch to the yard lead');
+ assert(!p.DEPOT_RAIL.some(track=>closeTo(track.at(-1),railPoints('scrap-siding').at(-1))),'The southern scrap siding remains planned');
  const published=JSON.parse(fs.readFileSync('public/planning/world-plan.json','utf8')),publishedFactory=published.districts.find(d=>d.id==='factory');
  assert.equal(publishedFactory.purpose,factory.purpose);
  assert.equal(publishedFactory.statusLabel,p.districtStatusLabel(factory));

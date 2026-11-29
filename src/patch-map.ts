@@ -1,5 +1,5 @@
 import {DEPOT_POINTS,inDepotWorkshop} from './depot-layout';
-import {yardkeeperDefeated} from './depot-raid-state';
+import {depotCabinetUnlocked} from './depot-raid-state';
 import {patchSpeakerName} from './patch-quest';
 import {campLootChest} from './loot-chest';
 import {patchRescueSite} from './patch-placement';
@@ -29,7 +29,7 @@ export function patchMapLead(world:World):PatchMapLead|undefined{
  if(!state.discovered)return {...site.approach,label:'Rescue shelter'};
  if(state.servoClaimed||!state.diagnosed)return {...site.robot,label:'P-04'};
  if(!state.scannerLoaned)return {...site.robot,label:'Field scanner'};
- if(yardkeeperDefeated(world))return {...DEPOT_POINTS.cabinetApproach,label:'W-6 parts cabinet'};
+ if(depotCabinetUnlocked(world))return {...DEPOT_POINTS.cabinetApproach,label:'W-6 parts cabinet'};
  if(world.depotRaid?.bayActive)return {...DEPOT_POINTS.yardkeeper,label:'Yardkeeper'};
  if(state.depotCabinetScanned)return {...DEPOT_POINTS.scanner,label:'Repair bay switch'};
  if(inDepotWorkshop(world.player))return {...DEPOT_POINTS.cabinetApproach,label:'Scan the parts cabinet'};

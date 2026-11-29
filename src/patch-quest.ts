@@ -6,6 +6,7 @@ import {closePatchChat,openPatchChat,openPatchBedChat,patchChat,stepPatchChat} f
 import {patchSupportSpeech} from './patch-awareness';
 import {DEPOT_POINTS,depotEnabled,inDepotWorkshop} from './depot-layout';
 import {activateDepotBay,yardkeeperDefeated} from './depot-encounter';
+import {depotCabinetUnlocked} from './depot-raid-state';
 import {patchRescueSite} from './patch-placement';
 import {patchObjective} from './patch-journal';
 import {patchCotPosition} from './patch-scenery';
@@ -141,7 +142,7 @@ export function diagnosePatch(w:World){
 /** The W-6 is a single quest item and does not use backpack capacity. */
 export function claimPatchServo(w:World){
  const q=w.patchQuest;
- if(!q?.depotCabinetScanned||q.servoClaimed||!yardkeeperDefeated(w)||!available(w)||
+ if(!q?.depotCabinetScanned||q.servoClaimed||!depotCabinetUnlocked(w)||!available(w)||
     w.stationPanel||patchChat(w)||!inDepotWorkshop(w.player)||!withinActionReach(w,DEPOT_POINTS.cabinetApproach,INTERACT_REACH))return false;
  q.servoClaimed=true;w.repairCheckpoint=true;
  w.notice='W-6 recovered · West service gate unlocked. Return to P-04.';w.noticeUntil=timeOf(w)+6;
@@ -196,7 +197,7 @@ export function patchInteraction(w:World):PatchInteraction|null{
    label:'Examine the spliced receiver leads',shortLabel:'INSPECT',disabled:!available(w)});
  }
  if(state.scannerLoaned&&!state.servoClaimed&&inDepotWorkshop(w.player)){
-  const cabinetReady=!!state.depotCabinetScanned&&yardkeeperDefeated(w);
+  const cabinetReady=!!state.depotCabinetScanned&&depotCabinetUnlocked(w);
   if(withinActionReach(w,DEPOT_POINTS.cabinetApproach,INTERACT_REACH)){
    choices.push({key:'patch:cabinet',action:'patch',target:'cabinet',...DEPOT_POINTS.cabinetApproach,
     label:cabinetReady?'Take the W-6 drive':state.depotCabinetScanned?'W-6 cabinet locked':'Sweep this cabinet with the field scanner',

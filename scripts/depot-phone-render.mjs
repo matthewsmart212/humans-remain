@@ -9,7 +9,10 @@ export async function runDepotPhoneChecks({game,world,images,sources,sourceKeys,
  const view={zoom:1,playing:true,follow:true,fullZoom:true,grid:false,collision:false,selected:null,ghost:null,placingSpawn:false};
  const dimensions=costOnly?[[1280,590,2]]:[[844,390,1],[1280,590,2]];
  const timings=[],saves=[],frameKeys=new Set();
- const at=game.depotPoint,waypoints=game.DEPOT_PATHS.main;
+ const at=game.depotPoint,approach=game.DEPOT_PATHS.main;
+ const door=game.DEPOT_POINTS.workshopDoor;
+ const inside={x:door.x,y:door.y-game.depotLength(130)},outside={x:door.x,y:door.y+game.depotLength(80)};
+ const waypoints=[...approach,inside,outside,inside];
  let depotSprites=0,weatherPasses=0,enemyPeak=0,walkSteps=0;
  const storm={rain:true,fog:true,heavyRain:true,lightning:false};
  function draw(surface,ctx,name){
@@ -55,7 +58,8 @@ export async function runDepotPhoneChecks({game,world,images,sources,sourceKeys,
     Object.assign(world.player,waypoints[0]);
     game.setWorldTimeOfDay(world,'day',true);
     updateWeather({rain:true,fog:false,lightning:false});
-    let enteredBay=false;
+    let firstKeeper;
+    const namedStops=new Map([[2,'gate-walk'],[6,'boulevard-walk'],[approach.length-1,'door-walk'],[approach.length,'first-entry'],[approach.length+1,'exit-walk'],[approach.length+2,'reentry']]);
     for(const [index,target] of waypoints.entries()){
      let steps=0;
      while(Math.hypot(target.x-world.player.x,target.y-world.player.y)>8){
@@ -65,15 +69,22 @@ export async function runDepotPhoneChecks({game,world,images,sources,sourceKeys,
       assert(++steps<1800,'The survivor can walk to depot road waypoint '+index);
       if(++walkSteps%42===0){
        draw(surface,ctx);
-       if(frameKeys.has('depotInterior'))enteredBay=true;
       }
      }
-     if(index===2||index===6||index===8){
-      draw(surface,ctx,['gate','boulevard','door'][[2,6,8].indexOf(index)]+'-walk');
-      if(frameKeys.has('depotInterior'))enteredBay=true;
+     const name=namedStops.get(index);
+     if(name){
+      draw(surface,ctx,name);
+      if(name==='first-entry'||name==='reentry'){
+       assert(frameKeys.has('depotYardkeeper')&&frameKeys.has('depotReceivers'),'Both the live guardian and left-side Patch units are visible on entry');
+       const keeper=world.enemies.find(e=>e.depot==='yardkeeper');
+       assert(keeper&&!world.depotRaid.bayActive&&!world.patchQuest.depotCabinetScanned);
+       if(firstKeeper===undefined)firstKeeper=keeper.id;
+       else assert.equal(keeper.id,firstKeeper,'Exiting and entering keeps the same Yardkeeper');
+      }
+      if(name==='exit-walk')assert(frameKeys.has('depotWorkshop'),'The roof closes after walking out');
      }
     }
-    assert(enteredBay,'The walked approach opens the workshop interior');
+    assert(firstKeeper!==undefined,'The walked approach reaches the live repair bay');
    }
    // The camera cuts through six deliberately different workloads. First
    // draw warms the decoded images before recording samples on each visit.

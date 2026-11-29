@@ -1,6 +1,7 @@
 import {DEPOT_CANOPY_FRAMES,DEPOT_UNDERSTORY_FRAMES} from './depot-foliage-art';
+import {depotTrackClearance,depotTurnoutClearance} from './depot-rail-plan';
 import {DEPOT_CACHES} from './depot-caches';
-import {DEPOT_PATHS,DEPOT_PATROLS,DEPOT_RAIL,depotLength,depotBlocked,depotCoversPlacement,depotEnabled,depotPoint} from './depot-layout';
+import {DEPOT_PATHS,DEPOT_PATROLS,depotLength,depotBlocked,depotCoversPlacement,depotEnabled,depotPoint} from './depot-layout';
 import type {Placement,WorldLayout} from './world-layout';
 
 type Plant=[assetId:string,x:number,y:number,scale:number];
@@ -51,10 +52,10 @@ const cameraBanks:[number,number][]=[
  [8280,-1990],[8340,-2260],[8570,-2510],[8590,-2720],[8890,-3250],
 ];
 const variance=(x:number,y:number)=>{const v=Math.sin(x*.0417+y*.0723)*4253.71;return v-Math.floor(v)};
-const openLanes=[...Object.values(DEPOT_PATHS),...Object.values(DEPOT_PATROLS),...DEPOT_RAIL];
+const openLanes=[...Object.values(DEPOT_PATHS),...Object.values(DEPOT_PATROLS)];
 function clearForTree(x:number,y:number){
  const p=depotPoint(x,y);
- return openLanes.every(line=>{
+ return !depotTrackClearance(p,depotLength(125))&&!depotTurnoutClearance(p,true)&&openLanes.every(line=>{
   for(let i=1;i<line.length;i++){
    const a=line[i-1],b=line[i],dx=b.x-a.x,dy=b.y-a.y;
    const t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy)));
@@ -109,15 +110,29 @@ for(const [x,y] of cameraBanks){
 }
 // The two front banks are close enough to frame the view from the woodland path.
 treeAt(8615,-1100,.94);treeAt(9495,-1025,.93);treeAt(9180,-858,.87);
-const floorAnchors=new Map<string,{x:number;y:number;width:number;flip:boolean;alpha:number}>();
-for(const [asset,sx,sy,scale] of [...trees,...ground]){
- const x=sx+21,y=sy+14,key=Math.round(x/95)+','+Math.round(y/78);
- if(!floorAnchors.has(key)){
-  const n=variance(sx,sy);
-  floorAnchors.set(key,{...depotPoint(x,y),width:depotLength((asset.startsWith('art_tree')?365:240)*scale),flip:n>.5,alpha:.58+.30*n});
+type LeafBed={x:number;y:number;width:number;height:number;flip:boolean;alpha:number};
+const bedsByLayout=new WeakMap<WorldLayout,LeafBed[]>();
+function leafBeds(plants:Placement[]):LeafBed[]{
+ // Drifts collect downwind of the actual planted trunks. Leave open soil
+ // between groups and keep removed railway trees from leaving phantom beds.
+ const occupied=new Set<string>(),beds:LeafBed[]=[];
+ const cell=depotLength(150);
+ for(const p of plants){
+  const tree=p.solid,n=variance(p.x,p.y);
+  if(n<(tree ? .15 : .55))continue;
+  const x=p.x+depotLength(n*65-9),y=p.y+depotLength(4+n*21);
+  const bucket=Math.floor(x/cell)+','+Math.floor(y/cell);
+  if(occupied.has(bucket))continue;
+  occupied.add(bucket);
+  const width=depotLength((tree?280:170)*(1+n*.53)*p.scale);
+  beds.push({x,y,width,height:width*(.28+.14*variance(y,x)),flip:n>.55,alpha:.52+.34*n});
  }
+ return beds;
 }
-export const DEPOT_LEAF_BEDS=Array.from(floorAnchors.values());
+export function depotLeafBeds(layout:WorldLayout){
+ if(!bedsByLayout.has(layout))depotLandscape(layout);
+ return bedsByLayout.get(layout);
+}
 
 const planting:Placement[]=[...trees,...ground].map(([assetId,x,y,scale],i)=>({
  id:'reclamation-approach-plant-'+x+'-'+y,assetId,...depotPoint(x,y),scale,
@@ -126,22 +141,25 @@ const planting:Placement[]=[...trees,...ground].map(([assetId,x,y,scale],i)=>({
 
 export type DepotFoliageArt={tree:boolean;frame:number;width:number;flip:boolean};
 const skins=new Map<string,DepotFoliageArt>();
+const crownWidths=[338,258,299,223,340,271];
 for(const [i,p] of planting.entries()){
  const tree=i<trees.length,n=variance(p.x,p.y),id=p.assetId;
- // Pine survives in the older eastern island; keep a few new evergreen accents too.
- if(tree&&id.includes('pine')&&n>.83)continue;
+ // The old ridge has narrow green birches and pines. Carry their native
+ // silhouettes into the depot belt, especially between broad autumn crowns.
+ if(tree&&(id.includes('pine')||id.includes('birch')&&n<.28)){
+  // Mature world birches are much taller than the coppice at this margin.
+  if(id.includes('birch')){p.scale*=.72+.10*n;p.flipX=variance(p.y,p.x)>.5}
+  continue;
+ }
  let frame:number;
  if(tree){
-  // Vary groups as a whole as well as the individual tree. Along the far rails and south
-  // shoulders, olive oak and open honey birch interrupt the denser rust-red crowns.
-  const autumn=variance(Math.floor(p.x/498),Math.floor(p.y/396));
-  if(id.includes('birch'))frame=n<.56?5:1;
-  else if(id.includes('oak'))frame=autumn>.48||n<.28?4:0;
-  else if(autumn>.63)frame=n>.4?5:4;
-  else if(n<.18)frame=1;
-  else frame=id.includes('forked')?3:2;
+  if(id.includes('birch'))frame=n<.65?5:1;
+  else if(id.includes('oak'))frame=n<.62?4:0;
+  else frame=id.includes('forked')||n<.30?3:2;
  }else frame=id.includes('bilberry')?0:id.includes('golden')?1:3;
- const width=(tree?(frame===3?240:frame===1||frame===5?286:frame===4?344:335):(frame===1?175:214))*p.scale*(.92+.18*n);
+ // Open airy rowan crowns and younger birches break the shoulder's old
+ // straight canopy line. Every original root and harvest identity stays put.
+ const width=(tree?crownWidths[frame]:frame===1?165:196)*p.scale*(.78+.38*n);
  const skin={tree,frame,width:depotLength(width),flip:n>.5};
  skins.set(p.id,skin);
  // The spatial queries, outline and contact springs must see the same bounds
@@ -173,7 +191,8 @@ export function depotLandscape(layout:WorldLayout):Placement[]{
  const northwest=depotPoint(6900,-4670),southeast=depotPoint(12795,100);
  const nearby=existing.filter(p=>p.x>=northwest.x&&p.x<=southeast.x&&p.y>=northwest.y&&p.y<=southeast.y);
  const occupied=(p:Placement,clearance:number)=>nearby.some(other=>Math.abs(p.x-other.x)<clearance&&Math.abs(p.y-other.y)<clearance);
- const additions=planting.filter(p=>available.has(p.assetId)&&!depotBlocked(p.x,p.y,p.solid?64:12,false)&&!occupied(p,p.solid?72:30));
+ const additions=planting.filter(p=>available.has(p.assetId)&&!depotTurnoutClearance(p,!!p.solid)&&!depotTrackClearance(p,depotLength(p.solid?125:72))&&!depotBlocked(p.x,p.y,p.solid?64:12,false)&&!occupied(p,p.solid?72:30));
  const caches=DEPOT_CACHES.filter(c=>!occupied(c,90)&&!existing.some(p=>p.id===c.id));
+ bedsByLayout.set(layout,leafBeds(additions));
  return existing.concat(additions,caches);
 }
