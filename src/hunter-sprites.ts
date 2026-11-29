@@ -43,14 +43,13 @@ const legacyFrame=(sheet:string,index:number):RunnerSprite=>({
  sheet,crop:[(index%6)*WIDTH,Math.floor(index/6)*HEIGHT,WIDTH,HEIGHT],
  anchor:ANCHOR,scale:SCALE
 });
-type Poses={idle:RunnerSprite;punch:RunnerSprite;walk:readonly RunnerSprite[]};
+type Poses={idle:RunnerSprite;walk:readonly RunnerSprite[]};
 
 export const HUNTER_LEGACY_ART:Record<Direction,Poses>=Object.fromEntries(
  Object.entries(VIEWS).map(([direction,view])=>{
   const sheet=SHEETS[view];
   return [direction,{
    idle:legacyFrame(sheet,6),
-   punch:legacyFrame(sheet,6),
    walk:Array.from({length:36},(_,i)=>legacyFrame(sheet,i))
   }];
  })
@@ -82,7 +81,6 @@ export const HUNTER_ART:Record<Direction,HunterPoses>=Object.fromEntries(
  (Object.keys(VIEWS) as Direction[]).map<[Direction,HunterPoses]>(direction=>[
   direction,{
    idle:HUNTER_WALK_V2[direction][IDLE_FRAME[direction]],
-   punch:HUNTER_LEGACY_ART[direction].punch,
    walk:HUNTER_WALK_V2[direction],
    run:HUNTER_RUN_GRIPS[VIEWS[direction]].map((hand,index):RunnerSprite=>{
     const {scaleX,scale}=RUN_REGISTRATION[VIEWS[direction]];

@@ -135,7 +135,6 @@ for(const [direction,view] of Object.entries(views)){
  assert.equal(HUNTER_ART[direction].walk.length,view.count,direction+' walk frame count');
  assert.equal(HUNTER_ART[direction].run.length,view.runCount,direction+' run frame count');
  assert.equal(HUNTER_LEGACY_ART[direction].walk.length,36,direction+' original fallback');
- assert.equal(HUNTER_ART[direction].punch.sheet.startsWith('hunterWalkV2'),false,direction+' legacy punch');
 
  for(const running of [false,true]){
   const count=running?view.runCount:view.count;
@@ -296,6 +295,23 @@ for(const [direction,sheet,count,mirror] of [
  delete withoutIdle[sheet];
  checkDraw(withoutIdle,HUNTER_ART[direction].idle,direction+' falls back while idle loads',mirror);
 }
+// At contact, compare the body to the same facing and gait with no action.
+for(const [index,direction] of ['right','down-right','down','down-left','left','up-left','up','up-right'].entries()){
+ const angle=index*Math.PI/4,mirror=!!views[direction].mirror;
+ for(const [moving,runBlend] of [[false,0],[true,0],[true,1]]){
+  Object.assign(world.player,{direction,moving,runBlend});
+  const sprite=moving?hunterCycle(direction,world.player.walkDistance,runBlend===1).sprite:hunter.hunterIdleSprite(direction,world.tick*STEP,images);
+  for(const tool of ['axe','woodenAxe','metalPickaxe','woodenPickaxe','repairHammer']){
+   world.player.equipped=tool;
+   world.axeSwing=tool==='repairHammer'?undefined:{started:world.tick*STEP-.27,angle,resolved:false,tool};
+   world.repairHammerUntil=tool==='repairHammer'?world.tick*STEP+.1:undefined;
+   checkDraw(images,sprite,direction+' '+tool+' contact preserves Hunter artwork',mirror);
+  }
+ }
+}
+world.player.equipped=null;
+world.axeSwing=undefined;
+world.repairHammerUntil=undefined;
 world.player.direction='left';
 world.tick=0;
 

@@ -36,15 +36,18 @@ export function drawWorker(ctx:CanvasRenderingContext2D,imgs:Record<string,HTMLI
  // New atlas is role-gated in gameplay-artwork; if it fails to load, keep
  // the original Hunter visible rather than drawing an invisible player.
  const hunterV2Ready=hunter&&!!imgs[HUNTER_ART[animation.direction].idle.sheet];
- const art=hunter?(hunterV2Ready?HUNTER_ART[animation.direction]:HUNTER_LEGACY_ART[animation.direction]):engineer?ENGINEER_ART[animation.direction]:SURVIVOR_ART[facing.view];
+ const art=engineer?ENGINEER_ART[animation.direction]:SURVIVOR_ART[facing.view];
  const swordMoving=isSword(p.equipped)&&!!w.swordThrust&&p.moving;
- const moving=(animation.pose==='walk'||animation.pose==='run'||swordMoving||isPickaxe(p.equipped)&&!!w.axeSwing&&p.moving)&&!p.downedUntil;
+ const moving=!held&&(hunter&&p.moving||animation.pose==='walk'||animation.pose==='run'||swordMoving||isPickaxe(p.equipped)&&!!w.axeSwing&&p.moving)&&!p.downedUntil;
  const running=!w.swordThrust&&(p.runBlend??0)>.45;
  const cycle=moving?(hunter?hunterCycle(animation.direction,p.walkDistance,running,imgs):engineer?engineerCycle(animation.direction,p.walkDistance,running):runnerCycle(animation.direction,p.walkDistance,running)):undefined;
- const hunterIdle=hunter&&animation.pose==='idle'&&!p.moving&&!held&&!p.downedUntil
+ const hunterIdle=hunter&&!cycle&&!held&&!p.downedUntil
   ?hunterIdleSprite(animation.direction,w.weather?.reducedMotion?0:t,imgs)
   :undefined;
- const f:RunnerSprite=animation.pose==='punch'?art.punch:cycle?.sprite??hunterIdle??art.idle;
+ // Hunter's body follows movement and facing while equipped items animate separately.
+ const f:RunnerSprite=hunter
+  ?cycle?.sprite??hunterIdle??(hunterV2Ready?HUNTER_ART:HUNTER_LEGACY_ART)[animation.direction].idle
+  :animation.pose==='punch'?art.punch:cycle?.sprite??art.idle;
  const image=imgs[f.sheet];if(!image)return;
  ctx.save();ctx.translate(held?.x??p.x,held?.y??p.y-(w.bruteGrab?.lift??0));
  if(held){if(held.tilt)ctx.rotate(held.tilt);if(facing.mirror)ctx.scale(-1,1);drawCharacterSprite(ctx,image,f);ctx.restore();return}
