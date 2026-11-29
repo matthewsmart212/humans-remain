@@ -43,9 +43,12 @@ const planting:Placement[]=[...trees,...ground].map(([assetId,x,y,scale],i)=>({
  * Existing handmade props take precedence. All plants use art already used by this layout. */
 export function depotLandscape(layout:WorldLayout):Placement[]{
  if(!depotEnabled(layout))return layout.items;
- const available=new Set(layout.items.map(p=>p.assetId));
+ // Focused scene layouts can carry the full world's version flags alongside a local item list.
+ // Compose this regional planting only when that list contains the authored factory ridge.
+ if(!layout.items.some(p=>p.id.startsWith('world-plant-v1-factory-ridge-')))return layout.items;
  const existing=layout.items.filter(p=>!depotCoversPlacement(p));
  if(!layout.worldPlantingVersion)return existing;
+ const available=new Set(layout.items.map(p=>p.assetId));
  const northwest=depotPoint(7550,-4110),southeast=depotPoint(12250,0);
  const nearby=existing.filter(p=>p.x>=northwest.x&&p.x<=southeast.x&&p.y>=northwest.y&&p.y<=southeast.y);
  const occupied=(p:Placement,clearance:number)=>nearby.some(other=>Math.abs(p.x-other.x)<clearance&&Math.abs(p.y-other.y)<clearance);

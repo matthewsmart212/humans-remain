@@ -36,6 +36,9 @@ try{
  const points=m.DEPOT_POINTS,view=m.depotLandscape(layout);
  assert.deepEqual(m.visiblePlacements(layout),view);
  assert.equal(JSON.stringify(layout),original,'Composing depot scenery preserves the saved editor layout');
+ const focused={...layout,items:layout.items.filter(p=>p.id.startsWith('smallholding-'))};
+ assert(focused.items.length>0&&focused.worldPlantingVersion);
+ assert.equal(m.depotLandscape(focused),focused.items,'A local area view never adds distant depot plants or caches');
  const originalIds=new Set(layout.items.map(p=>p.id)),visibleIds=new Set(view.map(p=>p.id));
  const clipped=layout.items.filter(p=>!visibleIds.has(p.id));
  assert(clipped.length>0&&clipped.every(p=>m.depotCoversPlacement(p)));
