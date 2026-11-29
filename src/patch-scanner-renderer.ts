@@ -22,7 +22,7 @@ export function heldPatchScanner(w:World,frame:PatchScanFrame,images?:Readonly<R
  if(!(frame.equipped??frame.opacity>0)||p.downedUntil||p.hp<=0)return;
  const hunter=w.survivorRole==='hunter',engineer=w.survivorRole==='engineer',grip=weaponGrip(w);
  const running=(p.runBlend??0)>.45;
- const cycle=p.moving?(hunter?hunterCycle(dir,p.walkDistance,running,images):engineer?engineerCycle(dir,p.walkDistance,running):runnerCycle(dir,p.walkDistance,running)):undefined;
+ const cycle=p.moving?(hunter?hunterCycle(dir,p.walkDistance,running,images):engineer?engineerCycle(dir,p.walkDistance,running,images):runnerCycle(dir,p.walkDistance,running)):undefined;
  const hand=cycle?.sprite.hand??(hunter?HUNTER_ART[dir].idle.hand:engineer?ENGINEER_ART[dir].idle.hand:undefined)??grip.hand;
  const mirrored=hunter?hunterFacing(dir).mirror:!engineer&&runnerFacing(dir).mirror;
  const x=p.x+(mirrored?-hand[0]:hand[0]),y=p.y+hand[1]+(cycle?.bob??0)*(p.walkBlend??1);

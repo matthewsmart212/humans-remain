@@ -40,7 +40,7 @@ export function drawWorker(ctx:CanvasRenderingContext2D,imgs:Record<string,HTMLI
  const swordMoving=isSword(p.equipped)&&!!w.swordThrust&&p.moving;
  const moving=!held&&(hunter&&p.moving||animation.pose==='walk'||animation.pose==='run'||swordMoving||isPickaxe(p.equipped)&&!!w.axeSwing&&p.moving)&&!p.downedUntil;
  const running=!w.swordThrust&&(p.runBlend??0)>.45;
- const cycle=moving?(hunter?hunterCycle(animation.direction,p.walkDistance,running,imgs):engineer?engineerCycle(animation.direction,p.walkDistance,running):runnerCycle(animation.direction,p.walkDistance,running)):undefined;
+ const cycle=moving?(hunter?hunterCycle(animation.direction,p.walkDistance,running,imgs):engineer?engineerCycle(animation.direction,p.walkDistance,running,imgs):runnerCycle(animation.direction,p.walkDistance,running)):undefined;
  const hunterIdle=hunter&&!cycle&&!held&&!p.downedUntil
   ?hunterIdleSprite(animation.direction,w.weather?.reducedMotion?0:t,imgs)
   :undefined;
