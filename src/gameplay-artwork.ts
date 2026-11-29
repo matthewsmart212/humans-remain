@@ -3,6 +3,7 @@ import type {World} from './survival-engine';
 import {LOOT_CHEST_IMAGES} from './loot-chest';
 import type {SurvivorRoleId} from './survivor-roles';
 import {requiredImages} from './world-assets';
+import {visiblePlacements} from './layout-views';
 import {wavePlan} from './camp-siege';
 import {spawnImages,type SpawnKind} from './play-spawns';
 import {RUNNER_AXE_IMAGE_SOURCES} from './runner-axe-art';
@@ -108,7 +109,9 @@ export function nearbyPlacedArtwork(w:World,animationFrames=false):Record<string
  const layout=w.layout;
  if(!layout||w.scene)return {};
  const {x,y}=w.player;
- const ids=layout.items.filter(p=>Math.abs(p.x-x)<1650&&Math.abs(p.y-y)<1650).map(p=>p.assetId);
+ // Stream the same composed placements that rendering and harvesting see. Regional
+ // depot plants are generated scenery and do not live in the saved editor item list.
+ const ids=visiblePlacements(layout,{x:x-1650,y:y-1650,width:3300,height:3300}).map(p=>p.assetId);
  return requiredImages(ids,layout.terrainImage,{animationFrames});
 }
 

@@ -1,3 +1,4 @@
+import {layoutViews} from './layout-views';
 import {ASSET_BY_ID} from './world-assets';
 import {placementBounds,placementPoint,type WorldLayout} from './world-layout';
 import type {World} from './survival-engine';
@@ -17,7 +18,7 @@ const clamp=(n:number)=>Math.max(-1,Math.min(1,n));
 function plantIndex(layout:WorldLayout){
  let index=indices.get(layout);if(index)return index;
  index={cells:new Map(),ids:new Set()};
- for(const p of layout.items){
+ for(const p of layoutViews(layout).all){
   if(!ASSET_BY_ID.get(p.assetId)?.foliage)continue;
   const b=placementBounds(p),radius=Math.max(b.width,b.height)*.5;
   // A circular broad phase remains conservative for flipped/rotated plants.

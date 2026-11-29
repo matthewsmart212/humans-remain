@@ -7,18 +7,33 @@ import {build} from 'esbuild';
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'gameplay-art-'));
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 try{
- await build({stdin:{contents:`export * from './src/gameplay-artwork';export * from './src/editor-image-sources';export * from './src/play-spawns';export * from './src/studio-play';export * from './src/imported-art';export * from './src/authored-world';export * from './src/ironworks-data';`,resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'model.cjs'),logLevel:'error'});
+ await build({stdin:{contents:`export * from './src/gameplay-artwork';export * from './src/editor-image-sources';export * from './src/play-spawns';export * from './src/studio-play';export * from './src/imported-art';export * from './src/authored-world';export * from './src/ironworks-data';export * from './src/depot-woodland';export * from './src/world-assets';`,resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'model.cjs'),logLevel:'error'});
  const m=createRequire(import.meta.url)(path.join(temp,'model.cjs'));
  const snapshot=JSON.parse(fs.readFileSync('native/assets/world-snapshot.json'));m.installImportedArt(snapshot.records);
  const w=m.createCampPlaySession(m.prepareAuthoredWorld(snapshot.layout),undefined,'survival');w.animals=[];
+ // Generated depot trees must retain their species art even when the saved
+ // layout has no nearby tree of that species to keep the image stream alive.
+ const generated=m.depotLandscape(w.layout).filter(p=>p.id.startsWith('reclamation-approach-plant-'));
+ assert(generated.length>0);
+ const start={x:w.player.x,y:w.player.y},layoutBefore=JSON.stringify(w.layout);
+ let generatedOnlySpecies=0;
+ for(const p of generated){
+  Object.assign(w.player,{x:p.x,y:p.y});
+  const art=m.nearbyPlacedArtwork(w),required=m.requiredImages([p.assetId],w.layout.terrainImage,{animationFrames:false});
+  for(const key of Object.keys(required))assert(key in art,`${p.id}: composed scenery artwork stays requested while nearby`);
+  if(!w.layout.items.some(q=>q.assetId===p.assetId&&Math.abs(q.x-p.x)<1650&&Math.abs(q.y-p.y)<1650))generatedOnlySpecies++;
+ }
+ assert(generatedOnlySpecies>0,'The regression exercises species missing from the old raw-item stream');
+ Object.assign(w.player,start);assert.equal(JSON.stringify(w.layout),layoutBefore,'Artwork composition preserves the saved layout');
  // Exercise carried tool prefetch independently of the player's starting inventory.
  Object.assign(w.gear.bag,{woodenAxe:1,woodenPickaxe:1});
  const initial=JSON.stringify(w),first=m.gameplayImageSources(w);
  assert.equal(JSON.stringify(w),initial,'Reading artwork needs must not mutate a run');
- for(const key of Object.keys(m.spawnImages('scrap-walker')))assert(key in first,'First wave is prepared before spawning');
+ for(const key of Object.keys(m.spawnImages('scrap-walker')))assert(!(key in first),'The quiet first day does not preload a camp raid');
  for(const kind of ['scrap-hound','scrap-bomber','skitter','iron-brute'])for(const key of Object.keys(m.spawnImages(kind)))assert(!(key in first),'Absent enemy family must not preload');
  assert(first.woodenPickaxe);assert(Object.keys(first).some(k=>k.startsWith('runnerWoodenAxe-')));assert(!first.metalSword);assert(!first['runnerBow-up']);assert(!first.furnaceFire0);
  w.round=2;const second=m.gameplayImageSources(w);assert(second['hound-down']);assert(!second['bomber-down']);
+ for(const key of Object.keys(m.spawnImages('scrap-walker')))assert(key in second,'The first raid is prepared before spawning on day two');
  w.round=3;assert(m.gameplayImageSources(w)['bomber-down']);
  w.scene={id:'test'};w.gear.bag.bow=1;w.animals=[{x:w.player.x,y:w.player.y,chicken:{}},{x:w.player.x+4000,y:w.player.y,predator:{kind:'wolf'}}];
  const interior=m.gameplayImageSources(w);assert(interior['runnerBow-up']);assert(interior.chickenUp);assert(!interior.wolfUp);assert(!interior['walker3-down']);

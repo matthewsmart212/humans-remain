@@ -1,3 +1,4 @@
+import {DEPOT_CANOPY_FRAMES,DEPOT_UNDERSTORY_FRAMES} from './depot-foliage-art';
 import {DEPOT_CACHES} from './depot-caches';
 import {DEPOT_PATHS,DEPOT_PATROLS,DEPOT_RAIL,depotLength,depotBlocked,depotCoversPlacement,depotEnabled,depotPoint} from './depot-layout';
 import type {Placement,WorldLayout} from './world-layout';
@@ -141,7 +142,13 @@ for(const [i,p] of planting.entries()){
   else frame=id.includes('forked')?3:2;
  }else frame=id.includes('bilberry')?0:id.includes('golden')?1:3;
  const width=(tree?(frame===3?240:frame===1||frame===5?286:frame===4?344:335):(frame===1?175:214))*p.scale*(.92+.18*n);
- skins.set(p.id,{tree,frame,width:depotLength(width),flip:n>.5});
+ const skin={tree,frame,width:depotLength(width),flip:n>.5};
+ skins.set(p.id,skin);
+ // The spatial queries, outline and contact springs must see the same bounds
+ // as the replacement painting, rather than the original species' silhouette.
+ const painting=(tree?DEPOT_CANOPY_FRAMES:DEPOT_UNDERSTORY_FRAMES)[frame];
+ p.frame={sourceAssetId:p.assetId,width:skin.width/p.scale,height:skin.width*painting[3]/painting[2]/p.scale,
+  anchor:[skin.flip?1-painting[4]:painting[4],painting[5]]};
 }
 export function depotFoliageArt(p:Placement){return skins.get(p.id)}
 

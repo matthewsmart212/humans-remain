@@ -1,4 +1,4 @@
-import {drawDepotFoliage} from './depot-autumn';
+import {drawDepotFoliage,depotFoliageImage} from './depot-autumn';
 import {addDepotDrawables,drawDepotGround} from './depot-renderer';
 import {patchChat} from './patch-chat';
 import {drawActorGroundShadow} from './actor-ground-shadow';
@@ -143,7 +143,7 @@ export function placedDrawables(ctx:CanvasRenderingContext2D,imgs:Record<string,
   const animationReady=frames?.every(url=>!!imgs[assetImageKey(url)]);
   const frame=animationReady?(a.openFrames?.length?chestFrame(w,p.id,frames!.length):placedAnimationFrame(w,p,a)):0;
   const requestedSource=restoration?.image||frames?.[frame]||a.image,requestedImage=imgs[assetImageKey(requestedSource)];
-  const b=placementBounds(p),im=requestedImage||imgs[assetImageKey(a.image)]||(a.id===WOODEN_LOOT_ID?imgs.depotCachePoster:undefined);if(!im)continue;
+  const b=placementBounds(p),im=depotFoliageImage(imgs,p)||requestedImage||imgs[assetImageKey(a.image)]||(a.id===WOODEN_LOOT_ID?imgs.depotCachePoster:undefined);if(!im)continue;
   if(a.id===FISHING_PIER_ID){
    for(const part of fishingPierForegroundDrawables(ctx,im,p))add(part);
    continue;
@@ -214,7 +214,7 @@ export function placedDrawables(ctx:CanvasRenderingContext2D,imgs:Record<string,
   const sheet=imgs[assetImageKey(WOODEN_LOOT_SHEET)]||(a.id===WOODEN_LOOT_ID?imgs.depotCacheSheet:undefined);
   const scenery=imgs[assetImageKey(CAMP_SCENERY)];
   const drawBase=()=>{
-   if(drawDepotFoliage(ctx,imgs,w,p,viewport))return;
+   if(drawDepotFoliage(ctx,imgs,w,p,viewport,animatePlant))return;
    if(a.id===ABANDONED_CAMP_ID){
     ctx.drawImage(sheet&&scenery?scenery:im,b.x,b.y,b.width,b.height);
     return;
