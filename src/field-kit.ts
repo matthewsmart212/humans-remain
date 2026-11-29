@@ -48,7 +48,7 @@ export const fieldKitBadge={
  grid:{position:'absolute' as const,left:portraitWidth+7,top:10,width:176,height:24},
 };
 export function opensPatchPanelOnRelease(key:string){
- return key==='patch:robot'||key==='patch:cot'||key==='patch:dispatch'||key==='patch:hauler-inspect';
+ return key==='patch:robot'||key==='patch:cot';
 }
 export type FieldKitAction={fishing?:boolean;repair?:boolean;patchRepair?:boolean;image?:string;owner:World;key:string;label:string;description:string;icon:FieldKitIcon;disabled:boolean;attack:boolean;target?:FieldKitTarget;interaction?:PlayInteraction;perform?:()=>boolean};
 export type FieldKitSnapshot={scannerOwned?:boolean;scannerOn?:boolean;scannerAvailable?:boolean;scannerHint?:string;patchTracker?:string;patchChat?:PatchChat;fishing?:FishingHud|null;fishingReceipt?:FishingCatchReceipt;rawFish?:number;cookedFish?:number;rawCarp?:number;cookedCarp?:number;rawPike?:number;cookedPike?:number;warehouseStock?:WarehouseStock;creativeMode?:boolean;campThreat:CampThreat|null;expeditionRevision?:string;bowTarget?:{key:string;label:string};mealRecoveryRemaining?:number;provisions?:Partial<Record<ProvisionId,number>>;torch:boolean;cycle?:ReturnType<typeof cycleStatus>;weight:number;loadLabel:string;mealCooldown:number;stationPanel?:World['stationPanel'];stationRevision:string;axes:GearInventory;health:number;stamina:number;hunger:number;thirst:number;raw:number;cooked:number;rawRabbit:number;cookedRabbit:number;rawVenison:number;cookedVenison:number;ironOre?:number;ironIngot?:number;stone?:number;logs:number;scrap:number;fuel:number;loads:number;downed:boolean;equipped:boolean;selected:QuickItem;combat:boolean;healthCombat:boolean;dodge:number;notice:string;action:FieldKitAction;repairAction?:FieldKitAction};

@@ -1,3 +1,4 @@
+import {stepDepotRoster,stepDepotEnemy} from './depot-encounter';
 import {stepSiegeWalker} from './camp-siege';
 import {stepScrapBomber} from './scrap-bomber';
 import {stepSkitter} from './skitter-ai';
@@ -51,13 +52,14 @@ export function restoreCombatHealth(w:World){
  * at most one per simulation tick, never re-search every frame when trapped. */
 export function stepCombatEnemies(w:World){
  if(!w.combatTest)return;
+ stepDepotRoster(w,spawnCombatEnemyAt);
  const t=timeOf(w),p=w.player;let routed=false;
  // At most two committed attackers. The rest continue approaching/separating
  // rather than synchronising a twelve-enemy burst on one simulation tick.
  let committed=w.enemies.filter(e=>e.hp>0&&e.kind!=='skitter'&&e.kind!=='iron-brute'&&e.kind!=='scrap-hound'&&(e.motion?.phase==='windup'||e.motion?.phase==='strike')).length;
  for(const e of w.enemies){
   e.moving=false;if(e.hp<=0)continue;
-  if(stepSiegeWalker(w,e))continue;
+  if(stepDepotEnemy(w,e)||stepSiegeWalker(w,e))continue;
   const spec=ENEMY_TYPES[e.kind||'scrap-walker'],d=distance(e,p);
   const motion=e.motion??(e.motion={phase:'chase',since:t,direction:facing(p.x-e.x,p.y-e.y),angle:Math.atan2(p.y-e.y,p.x-e.x),resolved:false,hitAt:-10,hitAngle:0,healthFrom:e.hp});
   if(e.kind==='scrap-bomber'&&stepScrapBomber(w,e))continue;

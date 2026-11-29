@@ -1,3 +1,4 @@
+import {validDepotRaid,validDepotEnemies} from './depot-raid-state';
 import {placeStillwaterFishingSite} from './fishing-site-placement';
 import {validFishingProgress} from './fishing-save';
 import {validPatchQuest,restorePatchQuest} from './patch-quest';
@@ -105,6 +106,7 @@ export function decodeRun(text:string):TravelSnapshot{
   if(w.layout.patchRouteVersion!==undefined&&w.layout.patchRouteVersion!==1)throw Error('The saved rescue route version is unsupported.');
   if(w.layout.patchSiteVersion!==undefined&&w.layout.patchSiteVersion!==1)throw Error('The saved maintenance site version is unsupported.');
   if(!validPatchQuest(w.patchQuest))throw Error('The saved companion progress is incomplete.');
+  if(!validDepotRaid(w.depotRaid)||!validDepotEnemies(w.enemies,w.depotRaid))throw Error('The saved depot encounter is incomplete.');
   if(['cookedFish','cookedCarp','cookedPike'].some(key=>{const value=w[key as 'cookedFish'|'cookedCarp'|'cookedPike'];return value!==undefined&&(!Number.isSafeInteger(value)||value<0)}))throw Error('The saved fish inventory is incomplete.');
   if(w.progression&&!validRestorationSave(w.progression))throw Error('The saved building repairs are incomplete.');
   if(w.progression&&!validBlueprintSave(w.progression.blueprints))throw Error('The saved blueprints are incomplete.');

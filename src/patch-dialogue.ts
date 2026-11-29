@@ -55,9 +55,8 @@ export function patchDialogueReply(world:World,id:PatchTopicId):string|undefined
   case 'reclamation':return 'I had a casualty on my sled when the order came to leave them at the gate. I cut my receiver wire and took them through.';
   case 'damage':
    if(state.servoClaimed)return 'That is the drive. Three pins under my knee. If you hold it straight, I can shut the cover.';
-   if(state.haulerInspected)return 'A W-6 on the load plate? That is ours. Take the strain off the brake drum. The drive slides out the other side.';
-   if(state.dispatchRead)return 'A cable-hauler. Of course. They fitted our rescue winches to those machines when the sled teams ran short. The three-pin socket is the same.';
-   return state.scannerLoaned?patchSearchReminder(state):'The drive in my knee is stripped. I left a spare by the signal mast. My scanner can read the tracks I made coming back.';
+   return state.scannerLoaned?patchSearchReminder(state):'I need a W-6. The maintenance depot kept a cabinet full of them for our knees. I can mark the old rail yard on your map.';
+
 
   case 'drive':return state.recruited
    ?'It clicks on hills. I can live with a click.'
@@ -83,9 +82,8 @@ export function patchDialogueFollowup(world:World,id:PatchTopicId):Followup|unde
 }
 
 function patchSearchReminder(q:NonNullable<World['patchQuest']>){
- if(q.footprintsFound===3)return 'The drive’s at the foot of the orange mast. Bring it back and we’ll fit it.';
- if(q.footprintsFound)return 'Keep my scanner equipped and follow my prints along the west bank to the mast.';
- return 'Start by my left foot. Equip my scanner from your toolbar and the prints will light up blue. Keep it out while you walk.';
+ if(q.depotCabinetScanned)return 'You found the right cabinet. Its lock is tied to the Yardkeeper. Bring the drive back when it’s safe.';
+ return 'The workshop’s the long building with a cream cross. Sweep the cabinets with my scanner and look for the W-6 signal.';
 }
 
 export function patchOpeningLine(world:World):string{
@@ -94,11 +92,9 @@ export function patchOpeningLine(world:World):string{
  if(!state.discovered)return status.line;
  if(!state.servoInstalled){
   if(state.servoClaimed)return 'That’s the one. I’ll hold the cover. Push the drive in until it clicks.';
-  if(state.haulerInspected)return 'The plate matches. Did you find the brake drum on the far side?';
-  if(state.dispatchRead)return 'The ledger says cable-hauler? Check its load plate for W-6.';
   if(state.scannerLoaned)return patchSearchReminder(state);
   const greeting=state.noteRead?'Found my note, then.':'Glad you spotted the lamp.';
-  return greeting+' I’d stand up, but my left knee has other plans. I left a spare knee drive at the orange signal mast. It’s stamped W-6. Take my scanner. Follow my footprints to the mast and bring the drive back.';
+  return greeting+' My knee needs a W-6 drive. There’s a maintenance depot in the northeast rail yard. They kept spares in the workshop. The patrols still run. Take my scanner. I’ll mark the gate. Go when you’re ready.';
  }
  if(!state.recruited)return loadTestPassed;
  if(!state.suppliesDelivered)return 'Let’s get these supplies into the chest by the campfire. I can carry them now.';

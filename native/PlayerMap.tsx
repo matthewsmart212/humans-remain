@@ -33,6 +33,7 @@ const atlasFont='FieldKitBarlow';
 const compassRose='M0 -24L4 -4L24 0L4 4L0 24L-4 4L-24 0L-4 -4Z';
 const landmarkSymbols:Record<PlayerMapLandmark['kind'],string>={
  camp:'M-11 9L0 -10L11 9ZM-3 9L0 1L3 9M0 -10V-15L7 -12L0 -10',
+ depot:'M-11 9V-6L-4 -2V-7L3 -3V-12H8L9 9ZM-6 3H-4M0 3H2M5 3H7',
  mine:'M-9 9L3 -3M-5 -10Q4 -10 10 5Q3 -3 -5 -10Z',
  vehicle:'M-11 5V-7H4L10 0V5H7M-6 5H3M4 -7V0H10M-10 7A3 3 0 1 0 -4 7A3 3 0 1 0 -10 7M2 7A3 3 0 1 0 8 7A3 3 0 1 0 2 7',
  fishing:'M-7 0Q0 -10 10 0Q0 10 -7 0ZM-7 0L-12 -6V6ZM4 -1V1',
@@ -126,7 +127,7 @@ function NativePlayerMap({world,width,height,safe,onClose,active=true,fullZoom=f
  const [placingWaypoint,setPlacingWaypoint]=useState(false),waypointTap=useRef(new WaypointTap());
  useEffect(()=>{setPlacingWaypoint(false);waypointTap.current.cancel()},[sample.world,sample.scene]);
  const scene=useMemo(()=>playerMapScene(sample.world),[sample.world,sample.layout,sample.scene]);
- const features=useMemo(()=>measureMapBuild(diagnostics,'native-map-features',()=>playerMapFeatures(sample.layout)),[sample.layout]);
+ const features=useMemo(()=>measureMapBuild(diagnostics,'native-map-features',()=>playerMapFeatures(sample.layout,sample.scene)),[sample.layout,sample.scene]);
  const tiles=useMemo(()=>createMapTiles(Skia,features.paths,scene.bounds,diagnostics),[features,scene.bounds,diagnostics]);
  useEffect(()=>()=>tiles.dispose(),[tiles]);
  const [,setTileRevision]=useState(0);

@@ -16,8 +16,9 @@ export function fieldNoteArt(id:string){
   case 'dispatch':return FIELD_NOTE_ART.dispatch;
   case 'drive':return FIELD_NOTE_ART.drive;
   case 'plate':return FIELD_NOTE_ART.hauler;
-  case 'recovered':return FIELD_NOTE_ART.drive;
-  case 'repair':case 'invitation':case 'home':return FIELD_NOTE_ART.portrait;
+  case 'bay':case 'recovered':return FIELD_NOTE_ART.drive;
+  case 'yardkeeper':return '/survival/iron-brute-v1/thumbnail.webp';
+  case 'receivers':case 'repair':case 'invitation':case 'home':return FIELD_NOTE_ART.portrait;
   default:return FIELD_NOTE_ART.shelter;
  }
 }
@@ -25,9 +26,11 @@ export function fieldNoteArt(id:string){
 const trackerCopy={
  letter:{action:'Find the flashing lamp',location:'Stillwater · west bank'},
  diagnose:{action:'Take the scanner',location:'Talk to P-04'},
- dispatch:{action:'Take the scanner',location:'Talk to P-04'},
- salvage:{action:'Find the hauler',location:'Cable works'},
- brake:{action:'Free the drive',location:'Brake housing'},
+ scanner:{action:'Take the scanner',location:'Talk to P-04'},
+ depot:{action:'Scan the W-6 cabinet',location:'Northeast depot workshop'},
+ bay:{action:'Power the repair bay',location:'Workshop switch'},
+ yardkeeper:{action:'Disable the Yardkeeper',location:'Repair bay'},
+ cabinet:{action:'Take the W-6',location:'Workshop cabinet'},
  repair:{action:'Bring back the W-6',location:'P-04’s shelter'},
  invite:{action:'Invite P-04 home',location:'Rescue shelter'},
  escort:{action:'Bring P-04 home',location:'Camp chest'},
@@ -41,16 +44,7 @@ export function fieldNoteTrackerCopy(w:World){
  if(stage==='repair'&&w.patchQuest&&withinActionReach(w,w.patchQuest.position,80)){
   return patchRepairOffered(w)||w.patchRepair?{action:'Hold REPAIR',location:'Fit the W-6'}:{action:'Talk to P-04',location:'Give him the W-6'};
  }
- if(w.patchQuest?.scannerLoaned){
-  if(stage==='dispatch'){
-   const found=w.patchQuest.footprintsFound??0;
-   if(!found)return {action:'Equip scanner',location:'Prints beside P-04'};
-   if(found===3)return {action:'Take the W-6',location:'Orange signal mast'};
-   return {action:'Follow the footprints',location:'Scan ahead · west bank'};
-  }
-  if(stage==='salvage'&&!w.patchQuest.haulerInspected)return {action:'Trace the sled marks',location:'Logging road'};
- }
- return trackerCopy[stage==='salvage'&&w.patchQuest?.haulerInspected?'brake':stage];
+ return trackerCopy[stage];
 }
 
 /** The stable summary also tells the HUD when its two-line tracker needs updating. */

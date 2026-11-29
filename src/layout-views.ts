@@ -1,3 +1,4 @@
+import {depotLandscape} from './depot-woodland';
 import {WOODEN_LOOT_ID} from './wooden-loot-art';
 import {ABANDONED_CAMP_ID} from './abandoned-camp-art';
 import {EVACUATION_VAN_ID,EVACUATION_BACKPACK_ID} from './evacuation-van-art';
@@ -7,14 +8,14 @@ import {placementBounds,placementPoint,type Placement,type WorldLayout} from './
 import type {FoliageViewport} from './foliage-renderer';
 type Bound={p:Placement;r:number;order:number;foliage:boolean};
 type Query={x:number;y:number;width:number;height:number;placements:Placement[];ground:Placement[]};
-type Index={plain:Placement[];ground:Placement[];shelters:Placement[];stepOn:Placement[];chests:Placement[];lootCamps:Placement[];gates:Placement[];cells:Map<string,Bound[]>;queries:Query[]};
+type Index={all:Placement[];plain:Placement[];ground:Placement[];shelters:Placement[];stepOn:Placement[];chests:Placement[];lootCamps:Placement[];gates:Placement[];cells:Map<string,Bound[]>;queries:Query[]};
 let cache=new WeakMap<WorldLayout,Index>();
 export function invalidateLayoutViews(){cache=new WeakMap();invalidateFishingSiteGeometry()}
 export function layoutViews(layout?:WorldLayout):Index{
- if(!layout)return{plain:[],ground:[],shelters:[],stepOn:[],chests:[],lootCamps:[],gates:[],cells:new Map(),queries:[]};
+ if(!layout)return{all:[],plain:[],ground:[],shelters:[],stepOn:[],chests:[],lootCamps:[],gates:[],cells:new Map(),queries:[]};
  let index=cache.get(layout);if(index)return index;
- index={plain:[],ground:[],shelters:[],stepOn:[],chests:[],lootCamps:[],gates:[],cells:new Map(),queries:[]};
- for(const [order,p] of layout.items.entries()){const a=ASSET_BY_ID.get(p.assetId);if(!a)continue;
+ index={all:depotLandscape(layout),plain:[],ground:[],shelters:[],stepOn:[],chests:[],lootCamps:[],gates:[],cells:new Map(),queries:[]};
+ for(const [order,p] of index.all.entries()){const a=ASSET_BY_ID.get(p.assetId);if(!a)continue;
   if(a.gate)index.gates.push(p);if(a.ground)index.ground.push(p);if(a.interior)index.shelters.push(p);if(a.animationMode==='step-on'&&a.frames?.length)index.stepOn.push(p);
   if(a.id===ABANDONED_CAMP_ID||a.id===WOODEN_LOOT_ID||a.id===EVACUATION_VAN_ID||a.id===EVACUATION_BACKPACK_ID)index.lootCamps.push(p);else if(a.openFrames?.length)index.chests.push(p);
   if(!a.foliage)index.plain.push(p);
@@ -46,5 +47,5 @@ function queryPlacements(layout:WorldLayout,view:FoliageViewport){
  index.queries.unshift(result);if(index.queries.length>2)index.queries.pop();return result;
 }
 /** Returned lists belong to the immutable layout cache; callers must not sort them in place. */
-export function visiblePlacements(layout:WorldLayout,view?:FoliageViewport){return view?queryPlacements(layout,view).placements:layout.items}
+export function visiblePlacements(layout:WorldLayout,view?:FoliageViewport){return view?queryPlacements(layout,view).placements:layoutViews(layout).all}
 export function visibleGroundPlacements(layout:WorldLayout,view?:FoliageViewport){return view?queryPlacements(layout,view).ground:layoutViews(layout).ground}

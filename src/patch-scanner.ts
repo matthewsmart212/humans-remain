@@ -1,8 +1,9 @@
 import {patchChat} from './patch-chat';
-import {patchRescueSite,patchRouteSite} from './patch-placement';
+import {DEPOT_POINTS,inDepotWorkshop} from './depot-layout';
+import {yardkeeperDefeated} from './depot-raid-state';
 import {canTalkToPatch,type PatchQuestState} from './patch-quest';
-import {nextPatchFootprints,onPatchBridge,PATCH_TRAIL_FORK,patchScannerTrail,type PatchTrack,type PatchTrailStage} from './patch-scanner-trail';
-import {DIRECTION_ANGLES,STEP,facing,timeOf,withinActionReach,type Vec,type World} from './survival-engine';
+import {onPatchBridge,patchScannerTrail,type PatchTrack,type PatchTrailStage} from './patch-scanner-trail';
+import {DIRECTION_ANGLES,STEP,timeOf,type Vec,type World} from './survival-engine';
 
 const RADIUS=410,HALF_ANGLE=52*Math.PI/180;
 const SWEEP_SECONDS=3.2,PRINT_HOLD=.7,PRINT_FADE=2.1,UPDATE_SECONDS=.08;
@@ -21,7 +22,7 @@ export function canBorrowPatchScanner(w:World){
 export function borrowPatchScanner(w:World){
  if(!patchChat(w)||!canBorrowPatchScanner(w))return false;
  w.patchQuest!.scannerLoaned=true;w.patchQuest!.scannerOn=true;w.player.equipped='scanner';w.repairCheckpoint=true;
- w.notice='Scanner equipped · Follow the blue tracks. Tap the power button to switch it off.';w.noticeUntil=timeOf(w)+5;
+ w.notice='Scanner equipped · Northeast maintenance depot marked on the map.';w.noticeUntil=timeOf(w)+5;
  return true;
 }
 export function patchScannerAvailable(w:World){
@@ -49,34 +50,18 @@ export function togglePatchScanner(w:World){
  else stepPatchScanner(w,true);
  return true;
 }
-const compassNames={up:'north','up-right':'northeast',right:'east','down-right':'southeast',
- down:'south','down-left':'southwest',left:'west','up-left':'northwest'} as const;
-
-function reading(w:World,prints:readonly PatchTrack[],stage:PatchTrailStage){
- const site=patchRescueSite(w.layout),ledger=patchRouteSite(w.layout,'dispatch');
- if(stage==='footprints'&&site&&ledger){
-  const found=w.patchQuest?.footprintsFound??0;
-  if(found===3)return 'His prints end at the orange mast. Take the spare W-6 at its base.';
-  if(!found&&Math.hypot(w.player.x-site.robot.x,w.player.y-site.robot.y)<=145)return 'Equip the scanner and face his feet.';
-  const next=nextPatchFootprints(w.layout!,found);
-  if(next){
-   const bearing=compassNames[facing(next.x-w.player.x,next.y-w.player.y)];
-   if(!prints.length)return `Face ${bearing} toward the next prints with the scanner equipped.`;
-   if(found===1&&Math.hypot(w.player.x-site.robot.x,w.player.y-site.robot.y)<=145){
-    const start=compassNames[facing(PATCH_TRAIL_FORK.x-site.approach.x,PATCH_TRAIL_FORK.y-site.approach.y)];
-    return `Footprint matched. Follow the prints ${start} from the cot.`;
-   }
-   const local=prints.find(mark=>mark.section===found);
-   const onward=local?compassNames[facing(Math.cos(local.angle),Math.sin(local.angle))]:bearing;
-   return `Follow the prints ${onward}. Keep the scanner out as you follow the bank.`;
-  }
- }
- if(stage==='haulage'&&!prints.length&&ledger&&withinActionReach(w,ledger.approach,80)){
-  return 'Start beside the dispatch post. Sweep the mud for sled runners.';
+function reading(w:World,prints:readonly PatchTrack[]){
+ const q=w.patchQuest!;
+ if(q.servoClaimed)return 'W-6 drive secure.';
+ if(inDepotWorkshop(w.player)){
+  if(yardkeeperDefeated(w))return 'W-6 cabinet unlocked.';
+  if(w.depotRaid?.bayActive)return 'Cabinet interlock active. Yardkeeper online.';
+  if(q.depotCabinetScanned)return 'W-6 matched. Power the bay at the entrance.';
+  return 'Sweep the green cabinet on the east side of the bay.';
  }
  if(!prints.length){
-  if(onPatchBridge(w.player,100))return 'Dry boards. Cross and scan the mud on the far bank.';
-  return 'No marks here. Sweep the last print or mark the lead in your journal.';
+  if(onPatchBridge(w.player,100))return 'Dry boards. Depot marked northeast on the map.';
+  return 'W-6 search · Northeast rail yard. Look for the workshop’s cream cross.';
  }
  const has=(kind:PatchTrack['kind'])=>prints.some(mark=>mark.kind===kind);
  if(has('crawler'))return 'Broad crawler cleats pressed into the ground.';
@@ -101,13 +86,14 @@ export function stepPatchScanner(w:World,force=false){
   return dx*dx+dy*dy<=RADIUS*RADIUS&&Math.cos(Math.atan2(dy,dx)-angle)>=Math.cos(HALF_ANGLE);
  });
  for(const mark of visible)scan.prints.set(mark,{mark,seen:now});
- const expected=(q.footprintsFound??0)+1;
- // Broad illumination must not let a distant fringe skip an unvisited stretch.
- const nearest=[...visible].sort((a,b)=>Math.hypot(a.x-origin.x,a.y-origin.y)-Math.hypot(b.x-origin.x,b.y-origin.y)).slice(0,6);
- if(stage==='footprints'&&expected<=3&&nearest.some(mark=>mark.section===expected)){
-  q.footprintsFound=expected;w.repairCheckpoint=true;
+ const cabinet=DEPOT_POINTS.cabinet;
+ const dx=cabinet.x-origin.x,dy=cabinet.y-origin.y;
+ if(!q.depotCabinetScanned&&!q.servoClaimed&&inDepotWorkshop(origin)&&
+    dx*dx+dy*dy<=RADIUS*RADIUS&&Math.cos(Math.atan2(dy,dx)-angle)>=Math.cos(HALF_ANGLE)){
+  q.depotCabinetScanned=true;w.repairCheckpoint=true;
+  w.notice='W-6 signal matched · Use the repair bay switch by the door.';w.noticeUntil=now+5;
  }
- scan.hint=reading(w,visible,stage);
+ scan.hint=reading(w,visible);
  return true;
 }
 /** Kept for scripted quest interactions; normal play scans continuously while equipped. */

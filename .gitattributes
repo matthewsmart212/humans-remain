@@ -310,3 +310,6 @@ public/survival/expedition-menu-v2/loading-panel.webp -filter -diff -merge
 # Patch's field panels bundle their small UI artwork directly for web and iOS.
 /public/survival/patch-ui-v1/*.png -filter -diff -merge -text
 /public/survival/patch-ui-v1/*.webp -filter -diff -merge -text
+
+# Depot sprites stream as small ordinary WebP blobs on web and Expo.
+/public/survival/reclamation-depot-v1/*.webp -filter -diff -merge -text

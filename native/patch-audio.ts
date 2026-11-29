@@ -3,6 +3,7 @@ import {PatchCueTracker,type PatchCue} from '../src/patch-audio-cues';
 import type {World} from '../src/survival-engine';
 
 const sounds:Record<PatchCue,number>={
+ 'depot-motor':require('../public/audio/patch/depot-motor.wav'),
  beacon:require('../public/audio/patch/beacon.wav'),
  ledger:require('../public/audio/patch/ledger.wav'),
  brake:require('../public/audio/patch/brake.wav'),

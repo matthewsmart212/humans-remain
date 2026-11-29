@@ -1,3 +1,4 @@
+import {DEPOT_OUTLINE,DEPOT_POINTS,DEPOT_RAIL,depotEnabled} from './depot-layout';
 import {FISHING_PIER_ID} from './fishing-site-art';
 import {EVACUATION_VAN_ID} from './evacuation-van-art';
 import {SMALLHOLDING_COTTAGE_ID} from './smallholding-cottage';
@@ -24,7 +25,7 @@ export type PlayerMapScene={id:string;name:string;bounds:WorldBounds;images:Play
 /** `parts` joined is `path`; `bounds` holds [left,top,right,bottom] for each
  * part so a region can be drawn from only the subpaths that reach it. */
 export type PlayerMapPath={id:string;path:string;fill:string;stroke?:string;strokeWidth?:number;parts?:readonly string[];bounds?:readonly number[]};
-export type PlayerMapLandmark={id:string;kind:'camp'|'well'|'bunker'|'mine'|'vehicle'|'fishing'|'headquarters'|'storage'|'building';label:string;x:number;y:number;caption?:Vec};
+export type PlayerMapLandmark={id:string;kind:'camp'|'well'|'bunker'|'mine'|'vehicle'|'fishing'|'depot'|'headquarters'|'storage'|'building';label:string;x:number;y:number;caption?:Vec};
 export type PlayerMapFeatures={paths:PlayerMapPath[];landmarks:PlayerMapLandmark[];illustrations:MapIllustration[]};
 export type PlayerMapView={x:number;y:number;width:number;height:number;scale:number};
 
@@ -110,12 +111,14 @@ function landmark(p:Placement,a:WorldAsset):PlayerMapLandmark|undefined{
  if(b.width>170&&/warehouse|workshop|treatment centre/i.test(a.name))return{id:p.id,kind:'building',label:/workshop/i.test(a.name)?'Workshop':/treatment/i.test(a.name)?'Treatment':a.name,...centre()};
  return undefined;
 }
-const cache=new WeakMap<WorldLayout,PlayerMapFeatures>();
+const outdoorFeatures=new WeakMap<WorldLayout,PlayerMapFeatures>();
+const interiorFeatures=new WeakMap<WorldLayout,PlayerMapFeatures>();
 const emptyFeatures:PlayerMapFeatures={paths:[],landmarks:[],illustrations:[]};
 /** Static geometry is batched into a handful of paths once per layout, never
  * thousands of UI nodes or a fresh world scan for every marker update. */
-export function playerMapFeatures(layout?:WorldLayout):PlayerMapFeatures{
+export function playerMapFeatures(layout?:WorldLayout,scene?:World['scene']):PlayerMapFeatures{
  if(!layout)return emptyFeatures;
+ const cache=scene?interiorFeatures:outdoorFeatures;
  const old=cache.get(layout);if(old)return old;
  const batches={woodland:batch(),foliage:batch(),treeShadows:batch(),trees:batch(),treeInk:batch(),rocks:batch(),rockInk:batch(),puddles:batch()};
  const landmarks:PlayerMapLandmark[]=[],walls:{p:Placement;a:WorldAsset}[]=[],buildings:MapIllustration[]=[];
@@ -156,7 +159,7 @@ export function playerMapFeatures(layout?:WorldLayout):PlayerMapFeatures{
    addShape(batches.rocks,transformed(p,[{x:x-w,y},{x:x-w*.7,y:y-h*.7},{x:x-w*.14,y:y-h},{x:x+w*.55,y:y-h*.77},{x:x+w,y:y-h*.1},{x:x+w*.45,y:y+h*.2},{x:x-w*.5,y:y+h*.15}]));
    addShape(batches.rockInk,transformed(p,[{x:x-w*.14,y:y-h},{x:x+w*.13,y:y-h*.33},{x:x+w*.45,y:y+h*.2},{x:x+w,y:y-h*.1},{x:x+w*.55,y:y-h*.77}]));continue;}
   if(wall){walls.push({p,a});continue;}
-  if(!pin||pin.kind==='mine'||pin.kind==='vehicle'||pin.kind==='fishing')continue;
+  if(!pin||pin.kind==='depot'||pin.kind==='mine'||pin.kind==='vehicle'||pin.kind==='fishing')continue;
   const kind:MapArtKind=pin.kind==='building'?(/workshop/i.test(a.name)?'workshop':/treatment/i.test(a.name)?'medical-tent':'warehouse'):pin.kind;
   const art=mapBuildingArt(p,kind);
   buildings.push(art);
@@ -171,7 +174,16 @@ export function playerMapFeatures(layout?:WorldLayout):PlayerMapFeatures{
   puddles:{fill:'#5a9390',stroke:'#315e64',strokeWidth:3},
  };
  const paths:PlayerMapPath[]=(Object.keys(batches) as (keyof typeof batches)[]).filter(id=>batches[id].parts.length).map(id=>({id,path:batches[id].parts.join(''),parts:batches[id].parts,bounds:batches[id].bounds,...styles[id]}));
- const campWall=(!layout.terrainImage||usesPaintedHomeTerrain(layout.terrainImage))&&walls.filter(w=>isCampMapWall(w.a.name)).length>=6;
+ if(!scene&&depotEnabled(layout)){
+  // Register the motor pool and siding to the same world coordinates as the walkable site.
+  const yard=batch(),rail=batch();
+  addShape(yard,DEPOT_OUTLINE);
+  for(const track of DEPOT_RAIL)addShape(rail,track,false);
+  paths.push({id:'depot-yard',...yard,path:yard.parts.join(''),fill:'#8e805b75',stroke:'#6d5e42',strokeWidth:13});
+  paths.push({id:'depot-rail',...rail,path:rail.parts.join(''),fill:'transparent',stroke:'#665f50',strokeWidth:13});
+  landmarks.push({id:'reclamation-depot',kind:'depot',label:'Maintenance depot',...DEPOT_POINTS.chargingYard});
+ }
+ const campWall=!scene&&usesPaintedHomeTerrain(layout.terrainImage)&&walls.filter(w=>isCampMapWall(w.a.name)).length>=6;
  if(campWall)paths.push(...CAMP_MAP_WALL_PATHS);
  const curvedWalls=walls.filter(w=>(w.a.perimeterCurve?.length??0)>1);
  paths.push(...circularCampMapWallPaths(curvedWalls));

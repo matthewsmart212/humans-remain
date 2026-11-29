@@ -1,3 +1,4 @@
+import {createDepotArtStream} from './depot-art-stream';
 import {createTerrainArtStreams} from './terrain-art-streams';
 import {RIVER_DETAIL_IMAGES} from './river-art';
 // CanvasKit is bundled on our own origin; no CDN dependency during a run.
@@ -95,6 +96,7 @@ export async function createWebWorld(canvas:HTMLCanvasElement,showcase:WorldDraw
  const promote=(keys:string[])=>{for(const key of keys)urgentWarm.add(key);loader.promote(Object.fromEntries(keys.map(k=>[k,streamSources[k]])))};
  const streams=createTerrainArtStreams(warmImages,releaseImages,promote,diagnostics);
  const {camp,rivers}=streams;
+ const depotArt=createDepotArtStream(sources=>warmImages(sources,'background'),releaseImages);
  const gameplay=new GameplayArtwork(sources=>warmImages(sources),releaseImages,new Set(Object.keys({...(options.sources??EDITOR_ENTRY_IMAGES),...PLAYER_MOVEMENT_IMAGES,...extraImages})));
  const stopObserving=diagnostics?observeBrowserPerformance(diagnostics,canvas):undefined;
  return {
@@ -128,6 +130,7 @@ export async function createWebWorld(canvas:HTMLCanvasElement,showcase:WorldDraw
    }
    if(tracing)stamp=performance.now();
    const c=surface.getCanvas(),ctx=new SkiaContext(c,width,height,font,canvas.dataset.skiaBackend==='software');c.save();
+   (ctx as unknown as {requestDepotArtwork:(visible:boolean)=>void}).requestDepotArtwork=depotArt.request;
    (ctx as unknown as {requestCampArtwork:(v:TerrainView)=>void}).requestCampArtwork=v=>camp.update(v,width/v.width);
    if(options.streamRivers!==false)(ctx as unknown as {requestRiverArtwork:(v:TerrainView)=>void}).requestRiverArtwork=v=>rivers.update(v,width/v.width);
    (ctx as unknown as {riverTime:number}).riverTime=performance.now()/1000;
@@ -141,6 +144,6 @@ export async function createWebWorld(canvas:HTMLCanvasElement,showcase:WorldDraw
     }else{for(const waiter of warming.get(warmKey)||[])waiter.reject(Error('Map artwork is unavailable'));warming.delete(warmKey);warmSince.delete(warmKey)}
    }
   },
-  dispose(){if(disposed)return;disposed=true;stopObserving?.();gameplay.dispose();streams.dispose();for(const waiters of warming.values())for(const waiter of waiters)waiter.reject(Error('Renderer closed'));warming.clear();urgentWarm.clear();warmSince.clear();options.signal?.removeEventListener('abort',cancel);loader.dispose();for(const key of Object.keys(imgs))delete imgs[key];preparationPaint.dispose();disposeLighting();dialogueFont?.dispose();font.dispose();face.dispose();drawingSurface.dispose();surface=undefined;rawSurface=undefined}
+  dispose(){if(disposed)return;disposed=true;stopObserving?.();gameplay.dispose();depotArt.dispose();streams.dispose();for(const waiters of warming.values())for(const waiter of waiters)waiter.reject(Error('Renderer closed'));warming.clear();urgentWarm.clear();warmSince.clear();options.signal?.removeEventListener('abort',cancel);loader.dispose();for(const key of Object.keys(imgs))delete imgs[key];preparationPaint.dispose();disposeLighting();dialogueFont?.dispose();font.dispose();face.dispose();drawingSurface.dispose();surface=undefined;rawSurface=undefined}
  };
 }

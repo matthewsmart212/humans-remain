@@ -8,7 +8,7 @@ import {build} from 'esbuild';
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'patch-scanner-'));
 try{
  const output=path.join(temp,'model.cjs');
- const modules=['patch-scanner','patch-scanner-trail','patch-quest','patch-chat','patch-placement','patch-field-notes','patch-map','studio-play','survival-engine','run-save','scene-travel','imported-art','river-collision','field-kit','quick-items'];
+ const modules=['depot-layout','patch-scanner','patch-scanner-trail','patch-quest','patch-chat','patch-placement','patch-field-notes','patch-map','studio-play','survival-engine','run-save','scene-travel','imported-art','river-collision','field-kit','quick-items'];
  await build({stdin:{contents:modules.map(id=>`export * from './src/${id}'`).join('\n'),resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:output,logLevel:'error'});
  const m=createRequire(import.meta.url)(output);
  const src=JSON.parse(fs.readFileSync('native/assets/world-snapshot.json','utf8'));m.installImportedArt(src.records);
@@ -26,7 +26,7 @@ try{
  assert(!m.validPatchQuest({...q,diagnosed:false}));assert(!m.validPatchQuest({...q,scannerLoaned:'yes'}));
  assert(m.isPatchScannerOn(w)&&q.scannerOn===true,'Borrowing powers on the equipped scanner');
  assert(!m.validPatchQuest({...q,scannerOn:'yes'}),'Saved power must be a boolean');
- assert(m.patchScannerAvailable(w));assert.equal(m.patchMapLead(w).label,'P-04’s footprints');
+ assert(m.patchScannerAvailable(w));assert.equal(m.patchMapLead(w).label,'Reclamation maintenance depot');
  const tracks=m.patchScannerTrail(layout,'footprints'),work=m.patchScannerTrail(layout,'haulage');
  assert(tracks.length>50&&work.length>50);
  assert(tracks.every(t=>!m.onPatchBridge(t)&&['right-tread','left-skid'].includes(t.kind)));
@@ -95,8 +95,8 @@ try{
  assert.equal(m.samplePatchScan(w).prints.length,0,'Old marks fade independently while the scanner remains equipped');
  assert.equal(m.samplePatchScan(w).opacity,1);
  assert.equal(sample(site.approach,'down').prints.length,0,'Marks outside the forward cone remain hidden');
- assert.equal(q.footprintsFound,1,'Repeated scans of the shelter cannot advance the trail twice');
- sample(post.approach,'down');assert.equal(q.footprintsFound,1);assert(!m.examinePatchSite(w,'spare'),'Skipping the bank cannot unlock the pickup');
+ assert(!q.depotCabinetScanned,'Shelter tracks cannot identify a distant cabinet');
+ sample(post.approach,'down');assert(!q.depotCabinetScanned);assert(!m.claimPatchServo(w),'An empty mast cannot provide another drive');
  const discovered=sample(site.approach,'up-right');assert(discovered.prints.length);
  w.player.equipped=null;m.stepPatchScanner(w);
  assert.equal(m.samplePatchScan(w).opacity,0,'Putting the scanner away removes its beam immediately');
@@ -123,21 +123,24 @@ try{
  assert(m.patchScannerTrail(m.placePatchMaintenanceStation(oldLayout),'footprints').length>50,'Migrating older scenery restores the surveyed trail');
  const without=m.createCampPlaySession(layout,undefined,'survival');Object.assign(without.player,site.approach);
  assert(m.inspectPatch(without));m.closePatchChat(without);
- Object.assign(without.player,post.approach);assert(!m.examinePatchSite(without,'spare'));
+ Object.assign(without.player,post.approach);assert(!m.claimPatchServo(without));
  const progress=structuredClone(q);delete progress.footprintsFound;delete progress.scannerLoaned;assert(m.validPatchQuest(progress));
  assert.equal(m.patchMapLead({...w,patchQuest:progress}).label,'Field scanner','Older diagnosed runs can find the loan again');
- const middle=tracks.find(p=>p.section===2);sample({x:middle.x+45,y:middle.y},'left');assert.equal(q.footprintsFound,2);
+ const {cabinet,cabinetApproach}=m.DEPOT_POINTS;
+ sample(cabinetApproach,'down');assert(!q.depotCabinetScanned,'Facing away cannot match the W-6');
+ q.scannerOn=false;sample(cabinetApproach,'up');assert(!q.depotCabinetScanned,'The scanner must be powered');
+ q.scannerOn=true;sample(cabinetApproach,'up');assert(q.depotCabinetScanned);
  const partial=new m.SceneTravel(w,{pin(){},prepare:async()=>{},ready:()=>true});
  const restoredTrail=m.decodeRun(m.encodeRun(partial)).worlds.find(([id])=>id==='camp')[1];
- assert.equal(restoredTrail.patchQuest.footprintsFound,2);
+ assert(restoredTrail.patchQuest.depotCabinetScanned);
  assert.equal(restoredTrail.player.equipped,'scanner','Save/resume retains the equipped tool');
- assert.equal(m.samplePatchScan(restoredTrail).prints.length,0,'Transient evidence is not restored as stale glowing marks');
- const end=tracks.at(-1);sample({x:end.x-42,y:end.y},'right',restoredTrail);
- assert.equal(restoredTrail.patchQuest.footprintsFound,3);
- Object.assign(restoredTrail.player,post.approach);assert(m.examinePatchSite(restoredTrail,'spare'));assert(!m.examinePatchSite(restoredTrail,'spare'));
- // Saves that already found the dispatch keep their original cable-hauler lead.
+ assert.equal(m.samplePatchScan(restoredTrail).prints.length,0,'Transient marks are not saved');
+ assert(!m.claimPatchServo(restoredTrail),'A matched cabinet stays locked until the guardian falls');
+ delete q.depotCabinetScanned;
+ Object.assign(w.player,site.approach);
+ // Old survey evidence survives, but an unfinished W-6 search points to the new depot.
  delete q.footprintsFound;q.dispatchRead=true;
- assert.equal(m.patchMapLead(w).label,'Cable works');const drag=sample(post.approach,'left');assert(drag.prints.some(p=>p.kind==='rope'));
+ assert.equal(m.patchMapLead(w).label,'Reclamation maintenance depot');const drag=sample(post.approach,'left');assert(drag.prints.some(p=>p.kind==='rope'));
  const cleat=work.find(p=>p.kind==='crawler');const near={x:cleat.x-45*Math.cos(cleat.angle),y:cleat.y-45*Math.sin(cleat.angle)};
  assert(sample(near,m.facing(cleat.x-near.x,cleat.y-near.y)).prints.some(p=>p.kind==='crawler'));
  assert(!q.haulerInspected&&!q.servoClaimed);
@@ -147,8 +150,8 @@ try{
  assert.equal(m.samplePatchScan(restored).prints.length,0,'Save restores the equipped light without stale evidence');
  const legacy=JSON.parse(saved);delete legacy.worlds[0][1].patchQuest.scannerLoaned;
  const older=m.decodeRun(JSON.stringify(legacy)).worlds[0][1];
- assert(!m.patchScannerAvailable(older));assert.equal(m.patchMapLead(older).label,'Cable works');
+ assert(!m.patchScannerAvailable(older));assert.equal(m.patchMapLead(older).label,'Field scanner');
  assert(!m.patchScannerAvailable({...w,scene:{id:'iron-mine'}}));
  assert.equal(m.samplePatchScan({...w,patchQuest:structuredClone(q)}).prints.length,0,'Copying persistent facts never revives transient marks');
- console.log('Verified scanner acquisition, single-tap power on/off, held/stale-action guards, immediate beam and mark shutdown, powered-off quest guard, tool switching and power save/resume, contextual interactions, legacy defaults, continuous beam, render-only sampling, moving/facing, evidence fade and ordered trail.');
+ console.log('Verified scanner acquisition, single-tap power on/off, held/stale-action guards, immediate beam and mark shutdown, powered-off quest guard, tool switching and power save/resume, contextual interactions, legacy defaults, continuous beam, render-only sampling, moving/facing, evidence fade, directional cabinet identification, and conversion from the old survey.');
 }finally{fs.rmSync(temp,{recursive:true,force:true})}

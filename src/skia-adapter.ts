@@ -1,3 +1,4 @@
+import type {DepotGroundMesh} from './depot-ground';
 import type {PatchScanFrame} from './patch-scanner';
 import {createWeatherRenderer,type WeatherView} from './weather-skia';
 import {createDrawingPath} from './skia-drawing-path';
@@ -60,6 +61,7 @@ const colourSampler=(scale:number)=>{
  const b=WORLD_GROUND_BOUNDS,matrix=Skia.Matrix().translate((b.x-600)*scale,(b.y-600)*scale).scale(b.width*scale/fieldSize,b.height*scale/fieldSize);
  shader=colourImage.makeShaderOptions(TileMode.Clamp,TileMode.Clamp,FilterMode.Linear,MipmapMode.None,matrix);matrix.dispose();colourSamplers.set(scale,shader);return shader;
 };
+const depotMeshes=new Map<DepotGroundMesh,ReturnType<typeof Skia.MakeVertices>>();
 const roadMeshes=new Map<WorldRoad,(ReturnType<typeof Skia.MakeVertices>|null)[]>();
 // Reuse immutable terrain pipelines between frames. Entries own their native
 // resources and are invalidated before a streamed image is released.
@@ -253,6 +255,20 @@ class SkiaContext{
   const paint=waterDrawPaint(shader,this.globalAlpha);
   try{this.c.drawRect({x:core.x,y:core.y,width:core.width,height:core.height},paint)}finally{paint.setShader(null)}
  }
+ drawDepotMaterial(image:SkImage,mesh:DepotGroundMesh){
+  let vertices=depotMeshes.get(mesh);
+  if(!vertices){
+   vertices=Skia.MakeVertices(VertexMode.Triangles,mesh.positions,mesh.uv,
+    mesh.alpha.map(a=>new Float32Array([1,1,1,a])),mesh.indices,false);
+   depotMeshes.set(mesh,vertices);
+  }
+  const paint=cachedPaint('depot-surface',[image],null,keep=>{
+   const matrix=keep(Skia.Matrix().scale(1/image.width(),1/image.height()));
+   const shader=keep(image.makeShaderOptions(TileMode.Repeat,TileMode.Repeat,FilterMode.Linear,MipmapMode.None,matrix));
+   const paint=keep(Skia.Paint());paint.setShader(shader);return paint;
+  });
+  this.c.drawVertices(vertices,BlendMode.Modulate,paint);
+ }
  drawRoadSurfaces(roads:readonly WorldRoad[],images:SkImage[],scale:number){
   const paints=images.map((image,i)=>{
    const paint=cachedPaint('roadMaterial',[image],i,keep=>{
@@ -416,5 +432,5 @@ class SkiaContext{
   if(sw>1000&&sh>1000&&dw>sw*1.4)this.c.drawImageRectCubic(im,src,dst,1/3,1/3,p);else this.c.drawImageRectOptions(im,src,dst,FilterMode.Linear,MipmapMode.None,p);if(layer)im.dispose()}
 }
 
-return {SkiaContext,NativeLayer,releaseImage,shaderFieldBytes:()=>fieldSize*fieldSize*4+[...flowFields.values()].reduce((sum,f)=>sum+f.bytes,0),warmLighting:lighting.warm,disposeLighting:()=>{waterPaint?.dispose();waterPaint=undefined;for(const key of waterfallSamplerCache.keys())dropWaterfallSampler(key);for(const key of riverSamplerCache.keys())dropRiverSampler(key);for(const key of terrainCache.keys())drop(key);for(const entry of flowFields.values())for(const resource of [...entry.resources].reverse())resource.dispose();flowFields.clear();waterfallEffect.dispose();waterfallSectionEffect.dispose();lighting.dispose();weather.dispose();lightning.dispose();chestLight.dispose();scanLight.dispose();scanRelief?.dispose();for(const shader of colourSamplers.values())shader.dispose();colourSamplers.clear();colourImage.dispose();groundColour.dispose();rockEffect.dispose();roadSection.dispose();roadPilot.dispose();riverEffect.dispose();fishingPierEffect.dispose();for(const meshes of roadMeshes.values())for(const mesh of meshes)mesh?.dispose();roadMeshes.clear();for(const {paint,dash}of solidPaints.values()){paint.dispose();dash?.dispose()}solidPaints.clear();for(const paint of spritePaints.splice(0))paint?.dispose();for(const resource of spriteResources.splice(0))resource.dispose();clearPaint?.dispose();clearPaint=undefined}};
+return {SkiaContext,NativeLayer,releaseImage,shaderFieldBytes:()=>fieldSize*fieldSize*4+[...flowFields.values()].reduce((sum,f)=>sum+f.bytes,0),warmLighting:lighting.warm,disposeLighting:()=>{waterPaint?.dispose();waterPaint=undefined;for(const key of waterfallSamplerCache.keys())dropWaterfallSampler(key);for(const key of riverSamplerCache.keys())dropRiverSampler(key);for(const key of terrainCache.keys())drop(key);for(const entry of flowFields.values())for(const resource of [...entry.resources].reverse())resource.dispose();flowFields.clear();waterfallEffect.dispose();waterfallSectionEffect.dispose();lighting.dispose();weather.dispose();lightning.dispose();chestLight.dispose();scanLight.dispose();scanRelief?.dispose();for(const shader of colourSamplers.values())shader.dispose();colourSamplers.clear();colourImage.dispose();groundColour.dispose();rockEffect.dispose();roadSection.dispose();roadPilot.dispose();riverEffect.dispose();fishingPierEffect.dispose();for(const m of depotMeshes.values())m.dispose();depotMeshes.clear();for(const meshes of roadMeshes.values())for(const mesh of meshes)mesh?.dispose();roadMeshes.clear();for(const {paint,dash}of solidPaints.values()){paint.dispose();dash?.dispose()}solidPaints.clear();for(const paint of spritePaints.splice(0))paint?.dispose();for(const resource of spriteResources.splice(0))resource.dispose();clearPaint?.dispose();clearPaint=undefined}};
 }

@@ -1,7 +1,8 @@
-import {nextPatchFootprints} from './patch-scanner-trail';
+import {DEPOT_POINTS,inDepotWorkshop} from './depot-layout';
+import {yardkeeperDefeated} from './depot-raid-state';
 import {patchSpeakerName} from './patch-quest';
 import {campLootChest} from './loot-chest';
-import {patchRescueSite,patchRouteSite} from './patch-placement';
+import {patchRescueSite} from './patch-placement';
 import type {Vec,World} from './survival-engine';
 
 export type PatchMapLead=Vec&{label:string};
@@ -27,19 +28,13 @@ export function patchMapLead(world:World):PatchMapLead|undefined{
  if(!site)return;
  if(!state.discovered)return {...site.approach,label:'Rescue shelter'};
  if(state.servoClaimed||!state.diagnosed)return {...site.robot,label:'P-04'};
- if(!state.dispatchRead){
-  if(!state.scannerLoaned)return {...site.robot,label:'Field scanner'};
-  if((state.footprintsFound??0)<3){
-   const next=world.layout&&nextPatchFootprints(world.layout,state.footprintsFound??0);
-   return next?{x:next.x,y:next.y,label:'P-04’s footprints'}:undefined;
-  }
-  const post=patchRouteSite(world.layout,'dispatch');
-  return post?{...post.approach,label:'Spare W-6 drive'}:undefined;
- }
- const hauler=patchRouteSite(world.layout,'hauler');
- if(!hauler)return;
- if(state.haulerInspected)return hauler.release?{...hauler.release,label:'Brake housing'}:undefined;
- return {...hauler.approach,label:'Cable works'};
+ if(!state.scannerLoaned)return {...site.robot,label:'Field scanner'};
+ if(yardkeeperDefeated(world))return {...DEPOT_POINTS.cabinetApproach,label:'W-6 parts cabinet'};
+ if(world.depotRaid?.bayActive)return {...DEPOT_POINTS.yardkeeper,label:'Yardkeeper'};
+ if(state.depotCabinetScanned)return {...DEPOT_POINTS.scanner,label:'Repair bay switch'};
+ if(inDepotWorkshop(world.player))return {...DEPOT_POINTS.cabinetApproach,label:'Scan the parts cabinet'};
+ if(Math.hypot(world.player.x-DEPOT_POINTS.chargingYard.x,world.player.y-DEPOT_POINTS.chargingYard.y)<1450)return {...DEPOT_POINTS.workshopDoor,label:'Depot workshop'};
+ return {...DEPOT_POINTS.mainGate,label:'Reclamation maintenance depot'};
 }
 
 export function samePatchMapLead(a:PatchMapLead|undefined,b:PatchMapLead|undefined){

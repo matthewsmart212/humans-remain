@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {build} from 'esbuild';
 
 const {outputFiles}=await build({stdin:{
- contents:['patch-chat','patch-awareness','patch-audio-cues','patch-quest','patch-placement','world-layout','survival-engine','patch-art','world-assets']
+ contents:['depot-layout','depot-raid-state','patch-chat','patch-awareness','patch-audio-cues','patch-quest','patch-placement','world-layout','survival-engine','patch-art','world-assets']
   .map(m=>"export * from './src/"+m+"';").join('\n'),resolveDir:process.cwd(),
 },bundle:true,platform:'node',format:'esm',write:false});
 const game=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'));
@@ -55,34 +55,24 @@ for(let i=0;i<6;i++){
 w.player.x+=600;w.tick=648;
 assert.equal(cues.update(w,true),undefined,'A distant distress signal is silent');
 
-// Use the field interactions, including the load plate on the other side of the brake.
-const survey=game.emptyLayout();
-survey.items=['dispatch','hauler'].map((kind,i)=>({
- id:game.PATCH_ROUTE_IDS[kind],assetId:game.PATCH_ROUTE_ART[kind].id,
- x:1600+i*1200,y:1600,scale:1,solid:true,role:'prop',
-}));
-const field=game.createWorld(survey),fieldCues=new game.PatchCueTracker();
+// A matching signal, an open cabinet and the actual return-trip warning each fire once.
+const field=game.createWorld(game.emptyLayout()),fieldCues=new game.PatchCueTracker();
 field.editorPreview=true;field.progression={};
-const state=game.ensurePatchQuest(field);state.discovered=true;state.diagnosed=true;
-const dispatch=game.patchRouteSite(survey,'dispatch'),hauler=game.patchRouteSite(survey,'hauler');
-Object.assign(field.player,dispatch.approach);
-assert.equal(fieldCues.update(field,true),undefined);
-assert(!game.examinePatchSite(field,'spare'),'Walking to the post without tracking cannot claim the spare');
-state.dispatchRead=true; // A returning save that already read the dispatch ledger.
-assert.equal(fieldCues.update(field,true)?.cue,'ledger');
-assert.equal(fieldCues.update(field,true),undefined);
-Object.assign(field.player,hauler.approach);
-assert(game.examinePatchSite(field,'hauler-inspect'));
-assert.equal(fieldCues.update(field,true),undefined,'Inspecting the plate does not release the brake');
-Object.assign(field.player,hauler.release);
-assert(game.examinePatchSite(field,'hauler-salvage'));
-assert.equal(fieldCues.update(field,true)?.cue,'brake');
-assert.equal(fieldCues.update(field,true),undefined);
-field.patchQuest=structuredClone(state);
-assert.equal(fieldCues.update(field,true),undefined,'Restoring both discoveries never replays them');
-field.patchQuest={...state,dispatchRead:false,haulerInspected:false,servoClaimed:false};
-assert.equal(fieldCues.update(field,true),undefined);
-field.patchQuest.dispatchRead=true;
-assert.equal(fieldCues.update(field,false),undefined,'A muted discovery produces no sound');
-assert.equal(fieldCues.update(field,true),undefined,'Turning sounds on does not catch up on missed cues');
-console.log('Patch lookout, audio cadence, proximity, field discoveries, mute and restore behavior passed.');
+const state=game.ensurePatchQuest(field);
+Object.assign(state,{discovered:true,diagnosed:true,scannerLoaned:true});
+Object.assign(field.player,game.DEPOT_POINTS.cabinetApproach);
+assert.equal(fieldCues.update(field,true)?.cue,'depot-motor','Hear the running bay on approach');
+state.depotCabinetScanned=true;assert.equal(fieldCues.update(field,true)?.cue,'ledger');
+assert(!game.claimPatchServo(field));
+field.depotRaid={bayActive:true,defeated:['yardkeeper']};
+assert(game.claimPatchServo(field));
+assert.equal(fieldCues.update(field,true)?.cue,'brake');assert.equal(fieldCues.update(field,true),undefined);
+field.patchQuest=structuredClone(state);assert.equal(fieldCues.update(field,true),undefined);
+Object.assign(field.patchQuest,{servoInstalled:true,recruited:true,command:'follow',position:{x:1000,y:1000}});
+Object.assign(field.player,{x:1100,y:1000});
+field.enemies=[{id:45,x:1250,y:1000,hp:30}];
+game.stepPatchAwareness(field);
+assert(field.patchQuest.escortWarningGiven);assert.match(game.patchSupportSpeech(field),/Machine to the east/);
+const until=field.noticeUntil;
+field.tick+=650;game.stepPatchAwareness(field);assert.equal(field.noticeUntil,until,'Do not replay the same alert');
+console.log('Patch lookout on the escort and at camp, audio cadence, matching signal, W-6 pickup and restore behavior passed.');

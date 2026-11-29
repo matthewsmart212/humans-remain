@@ -1,3 +1,4 @@
+import {addDepotDrawables,drawDepotGround} from './depot-renderer';
 import {patchChat} from './patch-chat';
 import {drawActorGroundShadow} from './actor-ground-shadow';
 import {patchMeetingCamera,drawPatchMeeting} from './patch-meeting';
@@ -141,7 +142,7 @@ export function placedDrawables(ctx:CanvasRenderingContext2D,imgs:Record<string,
   const animationReady=frames?.every(url=>!!imgs[assetImageKey(url)]);
   const frame=animationReady?(a.openFrames?.length?chestFrame(w,p.id,frames!.length):placedAnimationFrame(w,p,a)):0;
   const requestedSource=restoration?.image||frames?.[frame]||a.image,requestedImage=imgs[assetImageKey(requestedSource)];
-  const b=placementBounds(p),im=requestedImage||imgs[assetImageKey(a.image)];if(!im)continue;
+  const b=placementBounds(p),im=requestedImage||imgs[assetImageKey(a.image)]||(a.id===WOODEN_LOOT_ID?imgs.depotCachePoster:undefined);if(!im)continue;
   if(a.id===FISHING_PIER_ID){
    for(const part of fishingPierForegroundDrawables(ctx,im,p))add(part);
    continue;
@@ -209,7 +210,7 @@ export function placedDrawables(ctx:CanvasRenderingContext2D,imgs:Record<string,
   // Only contacted/recovering plants need deformed geometry. All idle plants
   // retain their original pixels through the ordinary image path.
   const animatePlant=!!a.foliage&&(viewport?.scale??1)>=.42&&!!w.foliageMotions?.[p.id];
-  const sheet=imgs[assetImageKey(WOODEN_LOOT_SHEET)];
+  const sheet=imgs[assetImageKey(WOODEN_LOOT_SHEET)]||(a.id===WOODEN_LOOT_ID?imgs.depotCacheSheet:undefined);
   const scenery=imgs[assetImageKey(CAMP_SCENERY)];
   const drawBase=()=>{
    if(a.id===ABANDONED_CAMP_ID){
@@ -318,6 +319,7 @@ export function drawWorldEditor(ctx:CanvasRenderingContext2D,atlas:Atlas,imgs:Re
  const c=editorCamera(ctx.canvas.width,ctx.canvas.height,w,view,density);
  const viewport={x:c.x,y:c.y,width:ctx.canvas.width/c.scale,height:ctx.canvas.height/c.scale,scale:c.scale};
  clearTerrainViewport(ctx);if(w.scene){ctx.fillStyle=w.scene.background;ctx.fillRect(0,0,ctx.canvas.width,ctx.canvas.height)}ctx.save();ctx.scale(c.scale,c.scale);ctx.translate(-c.x,-c.y);if(w.combatTest&&!w.weather?.reducedMotion){const t=timeOf(w),amount=Math.min(1,Math.max(0,(w.shakeUntil-t)/.12));if(amount)ctx.translate(Math.sin(t*139)*2*amount/c.scale,Math.cos(t*113)*1.5*amount/c.scale)}if(w.scene)drawSceneTerrain(ctx,imgs,w.scene);else drawHomeTerrain(ctx,imgs,w.layout?.terrainImage,w.layout?.terrainBorder,viewport);
+ drawDepotGround(ctx,imgs,w,viewport);
  drawFishingSiteGround(ctx,imgs,w,viewport);
  drawPlacedGround(ctx,imgs,w.layout,view.hideFoliage,viewport);
  drawPatchGroundContacts(ctx,w,viewport);
@@ -327,6 +329,7 @@ export function drawWorldEditor(ctx:CanvasRenderingContext2D,atlas:Atlas,imgs:Re
  if(campContacts)drawCampGroundContacts(ctx,campContacts,w,imgs.treeCanopyShade,view.hideFoliage);
  const pickupScale=c.scale/Math.min(2,(ctx as CanvasRenderingContext2D&{pixelRatio?:number}).pixelRatio||globalThis.devicePixelRatio||1);
  if(view.playing)drawLootChestGround(ctx,imgs,w,{x:c.x,y:c.y,width:ctx.canvas.width/c.scale,height:ctx.canvas.height/c.scale});
+ addDepotDrawables(ctx,imgs,w,viewport,placed);
  drawPatchScenery(ctx,imgs.patchScenery,w,viewport,placed);
  const scanFrame=view.playing?samplePatchScan(w):undefined;
  const scanner=scanFrame&&imgs.patchScenery?heldPatchScanner(w,scanFrame,imgs):undefined;

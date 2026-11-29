@@ -49,9 +49,9 @@ const stationArt={
 const patchTargets={
  robot:{label:'P-04',image:PATCH_PORTRAIT,detail:undefined},
  cot:{label:'Dry bedroll',image:undefined,detail:'Someone kept the blanket dry'},
- spare:{label:'Spare W-6 drive',image:'/survival/patch-v5/drive-rubbing.webp',detail:'Take it back to P-04'},
- 'hauler-inspect':{label:'Hauler load plate',image:'/survival/patch-v5/drive-rubbing.webp',detail:'Check the stamped number'},
- 'hauler-salvage':{label:'Brake housing',image:'/survival/patch-v5/drive-rubbing.webp',detail:'W-6 rescue drive'},
+ receivers:{label:'Evacuation robots',image:PATCH_PORTRAIT,detail:'Inspect the line feeding the rescue units'},
+ bay:{label:'Repair bay switch',image:'/survival/patch-v5/drive-rubbing.webp',detail:'Restore power to the service bay'},
+ cabinet:{label:'Parts cabinet',image:'/survival/patch-v5/drive-rubbing.webp',detail:'W-6 rescue drive'},
 } as const;
 const pickupItems={
  pallets:'logs',stone:'stone',scrap:'scrap',fuel:'fuel',ironOre:'ironOre',ironIngot:'ironIngot',
@@ -114,9 +114,7 @@ export function playInteraction(world:World):PlayInteraction|null{
    disabled:companion.disabled,target:{...target,detail:info.detail},
    perform:()=>{
     if(kind==='robot')return inspectPatch(world);
-    if(!examinePatchSite(world,kind))return false;
-    if(kind==='hauler-inspect')world.stationPanel='patch-evidence';
-    return true;
+    return examinePatchSite(world,kind);
    }};
   if(companion.canRepair){
    const progress=patchRepairProgress(world),holding=!!world.patchRepair?.held;

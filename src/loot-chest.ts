@@ -1,3 +1,4 @@
+import {DEPOT_DOCK_CACHE,DEPOT_SCRAP_CACHE} from './depot-caches';
 import {lineClear,withinActionReach,type World} from './survival-engine';
 import mineFloor from './iron-mine-floor.json';
 import {hitCollider,type Collider} from './camp-collision';
@@ -70,13 +71,16 @@ const EVACUATION_BACKPACK_REWARDS=[
 export function lootChestRewards(id=LOOT_CHEST_ID){
  if(vanCargo(id))return EVACUATION_VAN_REWARDS;
  if(abandonedBackpack(id))return EVACUATION_BACKPACK_REWARDS;
- if(id===SURVEY_CACHE_ID)return SURVEY_CACHE_REWARDS;
+ if(id===SURVEY_CACHE_ID||id===placedLootChestId(DEPOT_DOCK_CACHE))return SURVEY_CACHE_REWARDS;
+ if(id===placedLootChestId(DEPOT_SCRAP_CACHE))return EVACUATION_BACKPACK_REWARDS;
  return id===LOOT_CHEST_ID?CAMP_CHEST_REWARDS:ABANDONED_CAMP_REWARDS;
 }
 export function lootChestName(id=LOOT_CHEST_ID){
  if(vanCargo(id))return 'Evacuation van';
  if(abandonedBackpack(id))return 'Abandoned backpack';
  if(id===SURVEY_CACHE_ID)return 'Surveyor’s lockbox';
+ if(id===placedLootChestId(DEPOT_DOCK_CACHE))return 'Dispatch cache';
+ if(id===placedLootChestId(DEPOT_SCRAP_CACHE))return 'Breaker’s toolbox';
  return id===LOOT_CHEST_ID?'Loot chest':'Wooden chest';
 }
 export function lootChestAction(id:string,opened:boolean){

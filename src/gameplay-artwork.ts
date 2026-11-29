@@ -1,3 +1,4 @@
+import {DEPOT_POINTS,DEPOT_PATROLS,depotEnabled} from './depot-layout';
 import type {World} from './survival-engine';
 import {LOOT_CHEST_IMAGES} from './loot-chest';
 import type {SurvivorRoleId} from './survivor-roles';
@@ -54,12 +55,22 @@ export function patchGameplayImages(w:World):Record<string,string>{
  return out;
 }
 
+/** Native pins the ordinary raid walkers at entry. Both renderers stream the
+ * larger guardian family near the workshop and retain the last disable pose. */
+export function depotGuardianImages(w:World):Record<string,string>{
+ if(!w.progression||w.scene||!depotEnabled(w.layout))return {};
+ const door=DEPOT_POINTS.workshopDoor,p=w.player;
+ const approaching=!w.depotRaid?.defeated.includes('yardkeeper')&&Math.hypot(p.x-door.x,p.y-door.y)<1100;
+ const present=w.enemies.some(e=>e.kind==='iron-brute')||w.effects.some(fx=>fx.enemyKind==='iron-brute');
+ return approaching||present?spawnImages('iron-brute'):{};
+}
+
 const equipment:Record<string,string>={...MINING_IMAGES,...KNIFE_IMAGES,...SWORD_IMAGES,...SPEAR_IMAGES};
 /** Prefetch carried tools and nearby creatures, preserving the original art. */
 export function gameplayImageSources(w:World):Record<string,string>{
  const out:Record<string,string>=w.layout&&!w.scene?{...LOOT_CHEST_IMAGES}:{},gear=new Set(Object.entries(w.gear?.bag??{}).filter(([,count])=>!!count).map(([id])=>id));
  if(w.fishing?.claimed)out.fishingScoutDrone=FISHING_ART.scoutDrone;
- Object.assign(out,patchGameplayImages(w));
+ Object.assign(out,patchGameplayImages(w),depotGuardianImages(w));
  if(w.survivorRole==='hunter')Object.assign(out,HUNTER_IMAGE_SOURCES);
  if(w.player.equipped)gear.add(w.player.equipped);
  for(const drop of w.loot)gear.add(drop.kind);
@@ -70,6 +81,11 @@ export function gameplayImageSources(w:World):Record<string,string>{
  }
  if(w.bowArrows?.length)Object.assign(out,BOW_IMAGES);
  const kinds=new Set<SpawnKind>();
+ // Warm patrol sheets before a guard enters the walking camera. Only the
+ // northern workshop needs the much larger guardian animation sheets.
+ if(w.progression&&!w.scene&&depotEnabled(w.layout)){
+  if(Object.values(DEPOT_PATROLS).some(([p])=>Math.hypot(w.player.x-p.x,w.player.y-p.y)<1450))kinds.add('scrap-walker');
+ }
  // Load the approaching wave before it spawns, never every future night.
  if(w.progression&&!w.scene&&w.phase!=='over')for(const kind of wavePlan(w.round))kinds.add(kind as SpawnKind);
  for(const e of w.enemies)if(e.kind)kinds.add(e.kind as SpawnKind);

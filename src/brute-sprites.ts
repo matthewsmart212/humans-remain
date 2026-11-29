@@ -10,6 +10,7 @@ export function bruteView(direction:Direction){const v=BRUTE_ATLAS.directions[di
 export function bruteEyes(direction:Direction,frame:number){return BRUTE_ATLAS.eyes[bruteView(direction).source]?.[frame]??[]}
 export function bruteFrame(e:Enemy,t:number){
  const b=e.brute;if(!b)return 0;
+ if(e.depot==='yardkeeper'&&b.phase==='melee-windup')return t-b.since<.18?4:5;
  switch(b.phase){case 'melee-windup':case 'jump-windup':return 4;case 'melee-strike':return 6;case 'airborne':return 5;case 'slam-recover':return b.last==='grab'?(t-b.since<.18?10:13):(t-b.since<.18?6:7);case 'hook-windup':return 8;case 'hook-out':return 9;case 'hook-return':case 'pull':return 9;case 'hold':return 11;case 'crush':return 12;case 'release':return 13;case 'stagger':return 7;default:return e.moving?Math.floor((e.walkDistance??0)/BRUTE_STRIDE)%4:0}
 }
 function anchor(e:Enemy,point:readonly number[]){const view=bruteView(e.brute?.direction??e.motion?.direction??'down'),k=BRUTE_DISPLAY/BRUTE_CELL;return {x:e.x+(point[0]-BRUTE_ANCHOR[0])*k*(view.mirror?-1:1),y:e.y+(point[1]-BRUTE_ANCHOR[1])*k}}

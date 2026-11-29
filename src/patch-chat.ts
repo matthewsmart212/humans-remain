@@ -49,15 +49,15 @@ const pauseRepair={id:'leave',label:'Give me a moment.'};
 const wire={id:'tell-wire',label:'Will you tell me?'};
 const leaveWire={id:'leave-wire',label:'We can leave it there.'};
 const scanner={id:'borrow-scanner',label:'Take the scanner'};
-const headOut={id:'leave',label:'I’ll follow the prints.'};
+const headOut={id:'leave',label:'I’ll check the depot.'};
 const firstPage:Cursor={turn:{view:'greeting'},page:0};
 const invite=(q:PatchQuestState):Choice=>({id:'recruit',label:accompanied.has(q)?'Walk back with us.':'Walk back with me.'});
 
 function greetingChoices(w:World):Choice[]{
  const q=w.patchQuest!;
  const questions={id:'ask',label:patchSpeakerName(q)==='Patch'?'Ask Patch':'Ask a question'};
- if(!q.servoClaimed&&!q.dispatchRead){
-  if(q.scannerLoaned)return [q.footprintsFound===3?{id:'leave',label:'I’ll get the drive.'}:headOut,questions];
+ if(!q.servoClaimed){
+  if(q.scannerLoaned)return [headOut,questions];
   return [scanner,{id:'arrival',label:patchArrivalReply(w).label},questions];
  }
  if(q.servoClaimed&&!q.servoInstalled)return [repair,questions,pauseRepair];
