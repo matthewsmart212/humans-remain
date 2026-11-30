@@ -191,7 +191,7 @@ export function depotLandscape(layout:WorldLayout):Placement[]{
  const northwest=depotPoint(6900,-4670),southeast=depotPoint(12795,100);
  const nearby=existing.filter(p=>p.x>=northwest.x&&p.x<=southeast.x&&p.y>=northwest.y&&p.y<=southeast.y);
  const occupied=(p:Placement,clearance:number)=>nearby.some(other=>Math.abs(p.x-other.x)<clearance&&Math.abs(p.y-other.y)<clearance);
- const additions=planting.filter(p=>available.has(p.assetId)&&!depotTurnoutClearance(p,!!p.solid)&&!depotTrackClearance(p,depotLength(p.solid?125:72))&&!depotBlocked(p.x,p.y,p.solid?64:12,false)&&!occupied(p,p.solid?72:30));
+ const additions=planting.filter(p=>available.has(p.assetId)&&!depotCoversPlacement(p)&&!depotTurnoutClearance(p,!!p.solid)&&!depotTrackClearance(p,depotLength(p.solid?125:72))&&!depotBlocked(p.x,p.y,p.solid?64:12,false)&&!occupied(p,p.solid?72:30));
  const caches=DEPOT_CACHES.filter(c=>!occupied(c,90)&&!existing.some(p=>p.id===c.id));
  bedsByLayout.set(layout,leafBeds(additions));
  return existing.concat(additions,caches);

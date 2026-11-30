@@ -52,7 +52,7 @@ export class SceneTravel{
   if(next&&'sceneId' in next.destination)void this.resources.prepare(next.destination.sceneId).catch(()=>{});
  }
  private destination(portal:ScenePortal):Trip{
-  if('return' in portal.destination){const back=this.route.at(-1);if(!back)throw Error('No return route is available.');return{portal,sceneId:back.sceneId,spawn:back.spawn,returning:true}}
+  if('return' in portal.destination){const back=this.route.at(-1);if(!back)throw Error('No return route is available.');return{portal,sceneId:back.sceneId,spawn:portal.destination.spawn??back.spawn,returning:true}}
   const scene=this.scenes.get(portal.destination.sceneId),spawn=scene?.spawns[portal.destination.spawnId];
   if(!scene||!spawn)throw Error('This map entrance has not been configured.');
   return{portal,sceneId:scene.id,spawn,returning:false};

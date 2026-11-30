@@ -16,7 +16,7 @@ export const BUNDLED_ART:Record<string,number>={
  "/survival/reclamation-depot-v2/charger-unit.webp":require("./../public/survival/reclamation-depot-v2/charger-unit.webp"),
  "/survival/reclamation-depot-v2/drive-shop-floor.webp":require("./../public/survival/reclamation-depot-v2/drive-shop-floor.webp"),
  "/survival/reclamation-depot-v2/drive-shop-masonry.webp":require("./../public/survival/reclamation-depot-v2/drive-shop-masonry.webp"),
- "/survival/reclamation-depot-v2/drive-shop-roof.webp":require("./../public/survival/reclamation-depot-v2/drive-shop-roof.webp"),
+ "/survival/reclamation-depot-v3/drive-shop-roof.webp":require("./../public/survival/reclamation-depot-v3/drive-shop-roof.webp"),
  "/survival/reclamation-depot-v2/fence.webp":require("./../public/survival/reclamation-depot-v2/fence.webp"),
  "/survival/reclamation-depot-v2/field-cart.webp":require("./../public/survival/reclamation-depot-v2/field-cart.webp"),
  "/survival/reclamation-depot-v2/gate-pier-east.webp":require("./../public/survival/reclamation-depot-v2/gate-pier-east.webp"),
@@ -868,4 +868,6 @@ export const BUNDLED_ART:Record<string,number>={
  "/survival/foliage-v2/golden-shrub.webp":require("./../public/survival/foliage-v2/golden-shrub.webp"),
  "/survival/foliage-v2/olive-shrub.webp":require("./../public/survival/foliage-v2/olive-shrub.webp"),
  "/survival/foliage-v2/pale-flowers.webp":require("./../public/survival/foliage-v2/pale-flowers.webp"),
+ "/survival/reclamation-depot-v3/escape-shaft.webp":require("./../public/survival/reclamation-depot-v3/escape-shaft.webp"),
+ "/survival/reclamation-depot-v3/shaft-hatch.webp":require("./../public/survival/reclamation-depot-v3/shaft-hatch.webp"),
 };

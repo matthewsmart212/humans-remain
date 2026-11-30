@@ -3,7 +3,7 @@ import type {Direction} from './survival-engine';
 import type {WorldLayout} from './world-layout';
 
 export type SceneSpawn={x:number;y:number;direction:Direction};
-export type SceneDestination={sceneId:string;spawnId:string}|{return:true};
+export type SceneDestination={sceneId:string;spawnId:string}|{return:true;spawn?:SceneSpawn};
 export type ScenePortal={id:string;area:CollisionPoint[];destination:SceneDestination;returnSpawn:SceneSpawn;animationPlacementId?:string};
 /** Registered pieces share one world scale, with a small source-pixel overlap. */
 export type SceneTerrainTile={key:string;url:string;x:number;y:number;width:number;height:number};

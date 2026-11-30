@@ -58,19 +58,30 @@ export const DEPOT_PATROLS={
 };
 export const DEPOT_OUTLINE=points([[8350,-2460],[8770,-3380],[9450,-3675],[10570,-3630],[11450,-2630],
  [11400,-1550],[11060,-1060],[9660,-1125],[9360,-1179],[8810,-1247],[8525,-1290],[8420,-1520],[8350,-1930]]);
-// Ends of each run are the physical jambs. The breach and front gate are always open.
+// Continuous security perimeter. Only the main gate can be opened, from inside.
 export const DEPOT_EAST_GATE_PIER=depotPoint(9360,-1179);
 export const DEPOT_FENCE=[
  points([[8350,-2130],[8350,-2460],[8500,-2790]]),
- // The loading spur and the motor-pool spur have permanent rail openings.
+ // Former rail openings are sealed by the final runs below.
  points([[8600,-3010],[8770,-3380],[9450,-3675],[10570,-3630],[11108,-3019]]),
  points([[8810,-1247],[8525,-1290],[8420,-1520],[8350,-1930]]),
  points([[11294,-2807],[11450,-2630],[11400,-1550],[11240,-1320]]),
  [...points([[11075,-1082],[11060,-1060],[9660,-1125]]),DEPOT_EAST_GATE_PIER],
 ];
+export const DEPOT_MAIN_BARRIER=[DEPOT_FENCE[2][0],DEPOT_EAST_GATE_PIER];
+// Close the old breach, service gate and both rail crossings with matching mesh.
+DEPOT_FENCE.push(
+ points([[8350,-1930],[8350,-2130]]),
+ points([[8500,-2790],[8600,-3010]]),
+ points([[11108,-3019],[11294,-2807]]),
+ points([[11240,-1320],[11075,-1082]]),
+);
+export const DEPOT_GATE_CONTROL=depotPoint(9090,-1430);
 export const DEPOT_SERVICE_BARRIER=[DEPOT_FENCE[0][2],DEPOT_FENCE[1][0]];
 export const DEPOT_WORKSHOP={...shopPoint(306,657),width:(1540-306)*shopPixel,height:(1189-657)*shopPixel};
 export const DEPOT_PATHS={
+ hatch:points([[9020,-2990],[9020,-2918]]),
+ shaft:points([[7880,-2540],[8000,-2930],[8210,-3270],[8510,-3438]]),
  main:points([[8400,-450],[8700,-750],[9070,-1210],[9470,-1540],[9600,-1770],[9490,-2010],[9480,-2540],[9780,-2690],[9820,-2780]]),
  scrap:points([[8700,-750],[8420,-1230],[8100,-1440],[8170,-1740],[8350,-2040],[8740,-2130],[9190,-2115],[9490,-2010]]),
  service:points([[10515,-3020],[10240,-3072],[9926,-3072],[9860,-3066],[9845,-3110],[9740,-3155],[9100,-3100],[8790,-3030],[8550,-2900],[8240,-2730],[7880,-2540],[7460,-2360],[6940,-2170],[6430,-2070],[5900,-1900]]),
@@ -141,8 +152,6 @@ const fixed:Collider[]=[
  plank(DEPOT_POINTS.searchTower,55,36,'depot-searchlight'),
  plank(DEPOT_FENCE[2][0],40,19,'depot-gate-west-jamb'),
  plank(DEPOT_EAST_GATE_PIER,40,19,'depot-gate-east-jamb'),
- ...edges(points([[8840,-1255],[8980,-1340]]),6,'depot-gate-west-leaf'),
- ...edges(points([[9320,-1188],[9232,-1305]]),6,'depot-gate-east-leaf'),
  plank(depotPoint(10870,-2540),175,55,'depot-dock'),
  ...DEPOT_RECEIVER_BERTHS.map((p,i)=>plank(p,63,21,'depot-receiver-'+i)),
  plank(depotPoint(8650,-2565),15,14,'depot-gantry-west'),
@@ -159,14 +168,15 @@ const fixed:Collider[]=[
  plank(depotPoint(10645,-2787),112,24,'depot-workshop-utilities'),
  plank(depotPoint(9930,-1287),81,22,'depot-watch-hut'),
 ];
-const barriers=edges(DEPOT_SERVICE_BARRIER,10,'depot-service-gate');
-export function depotBlocked(x:number,y:number,radius:number,serviceGateOpen:boolean){
+const barriers=edges(DEPOT_MAIN_BARRIER,10,'depot-main-gate');
+export function depotBlocked(x:number,y:number,radius:number,mainGateOpen:boolean){
  if(!intersects(envelope,x,y,radius))return false;
- return (!serviceGateOpen&&barriers.some(c=>hitCollider(c,x,y,radius)))||fixed.some(c=>hitCollider(c,x,y,radius));
+ return (!mainGateOpen&&barriers.some(c=>hitCollider(c,x,y,radius)))||fixed.some(c=>hitCollider(c,x,y,radius));
 }
 
 /** Only environmental placements from the original world planting are cleared.
  * Never remove an editor placement, mutate the owner's layout or uproot the island. */
+const shaftClearings=[DEPOT_PATHS.shaft,DEPOT_PATHS.hatch].flatMap(path=>edges(path,115,'shaft-clearing'));
 const clearings:Collider[]=Object.entries(DEPOT_PATHS).flatMap(([name,path])=>edges(path,name==='main'?155:68,'clearing-'+name));
 export function depotCoversPlacement(p:Placement){
  if(depotInPineIsland(p))return false;
@@ -174,6 +184,7 @@ export function depotCoversPlacement(p:Placement){
  // Older editor exports may already contain part of the former depot belt.
  if(!surveyedPlant&&!p.id.startsWith('reclamation-approach-plant-'))return false;
  if(depotTrackClearance(p,depotLength(p.solid?112:72))||depotTurnoutClearance(p,p.assetId.startsWith('art_tree_')))return true;
+ if(shaftClearings.some(c=>hitCollider(c,p.x,p.y,1)))return true;
  if(!surveyedPlant)return false;
  return intersects(approachBounds,p.x,p.y,0)&&(pointInPolygon([p.x,p.y],outlinePairs)||clearings.some(c=>hitCollider(c,p.x,p.y,1)));
 }
@@ -183,3 +194,5 @@ export function depotEnabled(layout?:WorldLayout){
 export function depotServiceGateOpen(w:{patchQuest?:{servoClaimed?:boolean;servoInstalled?:boolean}}){
  return !!(w.patchQuest?.servoClaimed||w.patchQuest?.servoInstalled);
 }
+
+export const depotMainGateOpen=(w:{gateMotions?:Record<string,{target:number}>})=>w.gateMotions?.['depot-main']?.target===1;

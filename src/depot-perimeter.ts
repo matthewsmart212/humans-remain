@@ -1,4 +1,4 @@
-import {depotLength,DEPOT_EAST_GATE_PIER,DEPOT_FENCE,DEPOT_SERVICE_BARRIER,depotServiceGateOpen} from './depot-layout';
+import {depotLength,DEPOT_EAST_GATE_PIER,DEPOT_FENCE,DEPOT_MAIN_BARRIER,depotMainGateOpen} from './depot-layout';
 import {depotOverlaps,type DepotGroundMesh} from './depot-ground';
 import type {FoliageViewport} from './foliage-renderer';
 import type {World} from './survival-engine';
@@ -106,19 +106,13 @@ for(const run of DEPOT_FENCE){
   }
  }
 }
-// The service gate slides north along the inside of the existing fence. Both
-// positions hug its real barrier and leave the post-quest exit clear.
-const [southJamb,northJamb]=DEPOT_SERVICE_BARRIER;
-const northRun=DEPOT_FENCE[1][1];
-const gateLength=Math.hypot(northJamb.x-southJamb.x,northJamb.y-southJamb.y);
-const storageEnd=mix(northJamb,northRun,gateLength/Math.hypot(northRun.x-northJamb.x,northRun.y-northJamb.y));
-function serviceGate(a:Point,b:Point){
- const inside=(p:Point)=>({x:p.x+depotLength(7),y:p.y});
- const from=inside(a),to=inside(b);
- return {panel:panel(from,to,0,true),posts:[post(from,0,true),post(to,1,true)]};
-}
-const closed=serviceGate(southJamb,northJamb),parked=serviceGate(northJamb,storageEnd);
-const gateFor=(w:World)=>depotServiceGateOpen(w)?parked:closed;
+// Main leaves park along the inside of the south fence after the interior latch is pulled.
+const [west,east]=DEPOT_MAIN_BARRIER;
+const middle=mix(west,east,.5);
+const closedGate=[panel(west,middle,0,true),panel(middle,east,1,true)];
+const parkedGate=[panel(west,{x:west.x+depotLength(95),y:west.y-depotLength(225)},0,true),
+ panel(east,{x:east.x-depotLength(95),y:east.y-depotLength(225)},1,true)];
+const gateFor=(w:World)=>depotMainGateOpen(w)?parkedGate:closedGate;
 
 function drawStrip(ctx:FenceContext,image:HTMLImageElement,s:Strip){
  if(s.mesh&&ctx.drawDepotMaterial){
@@ -141,7 +135,7 @@ export function drawDepotFenceShadows(ctx:SilhouetteContext,image:HTMLImageEleme
   ctx.drawDepotShadow!(image,{x:0,y:top,width:1,height},[p.cell+43,0,426,atlasHeight],opacity);
   ctx.restore();
  };
- panels.forEach(draw);draw(gateFor(w).panel);
+ panels.forEach(draw);gateFor(w).forEach(draw);
 }
 
 export function addDepotFence(ctx:CanvasRenderingContext2D,image:HTMLImageElement,w:World,view:FoliageViewport,draws:Draw[]){
@@ -154,5 +148,5 @@ export function addDepotFence(ctx:CanvasRenderingContext2D,image:HTMLImageElemen
   if(depotOverlaps(view,b))draws.push({y:p.foot.y+.02,draw:()=>ctx.drawImage(image,...p.crop,b.x,b.y,b.width,b.height)});
  };
  panels.forEach(addPanel);posts.forEach(addPost);
- const gate=gateFor(w);addPanel(gate.panel);gate.posts.forEach(addPost);
+ gateFor(w).forEach(addPanel);
 }

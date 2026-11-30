@@ -1,3 +1,4 @@
+import {drawDepotHatches} from './depot-shaft';
 import {DEPOT_WAGONS} from './depot-rail-plan';
 import {drawDepotRails} from './depot-rail-renderer';
 import {depotCabinetUnlocked} from './depot-raid-state';
@@ -186,12 +187,17 @@ const cabinetPilot={
 };
 // The painted floor, fixed masonry and removable roof share a single survey.
 const exteriorBounds=DEPOT_SHOP_ART_BOUNDS;
-const shopPatch=(x:number,y:number,width:number,height:number):Box=>({
- x:exteriorBounds.x+exteriorBounds.width*x/1600,y:exteriorBounds.y+exteriorBounds.height*y/1240,
- width:exteriorBounds.width*width/1600,height:exteriorBounds.height*height/1240,
-});
-const roofCrop:Crop=[0,400,1600,840],roofBounds=shopPatch(...roofCrop);
-const portal=shopPatch(425,880,265,280);
+const roofCrop:Crop=[0,0,1424,1105];
+// Register three painted masonry feet to the floor survey, rather than stretching
+// the roof to a nominal canvas (which shifts the threshold and foundation).
+const roofPins=[[244,1016],[1085,1061],[1392,630]];
+const [pa,pb,pc]=roofPins,da=[306,1120],db=[1214,1189],dc=[1540,725];
+const ux=pb[0]-pa[0],uy=pb[1]-pa[1],vx=pc[0]-pa[0],vy=pc[1]-pa[1],det=ux*vy-uy*vx;
+const ax=((db[0]-da[0])*vy-(dc[0]-da[0])*uy)/det,bx=(-(db[0]-da[0])*vx+(dc[0]-da[0])*ux)/det;
+const ay=((db[1]-da[1])*vy-(dc[1]-da[1])*uy)/det,by=(-(db[1]-da[1])*vx+(dc[1]-da[1])*ux)/det;
+const roofMatrix=[ax,ay,bx,by,da[0]-ax*pa[0]-bx*pa[1],da[1]-ay*pa[0]-by*pa[1]] as const;
+const roofBounds=exteriorBounds;
+
 const workshopShadows:Prop[]=[
  {art:'depotWorkshop',bounds:roofBounds,crop:roofCrop,foot:DEPOT_POINTS.workshopDoor},
  {art:'depotWorkshopWings',bounds:exteriorBounds,foot:DEPOT_POINTS.workshopDoor},
@@ -269,20 +275,15 @@ export function drawDepotGround(ctx:CanvasRenderingContext2D,images:Images,w:Wor
  (ctx as CanvasRenderingContext2D&{requestDepotArtwork?:(visible:boolean,bay?:'open'|'closed')=>void}).requestDepotArtwork?.(visible,bay);
  if(!visible)return;
  drawDepotSurface(ctx,images,view);drawDepotLeafFloor(ctx,images,w,view);
- drawDepotRails(ctx,images.depotTrack,view);markings(ctx,view);
+ drawDepotRails(ctx,images.depotTrack,view);markings(ctx,view);drawDepotHatches(ctx,w,images);
  if(images.depotFence)drawDepotFenceShadows(ctx,images.depotFence,w,view);
  for(const lead of chargingLeads)if(depotOverlaps(view,lead.viewBounds,20))drawProp(ctx,images,lead.prop);
- const reveal=workshopReveal(w,images);
  drawContacts(ctx,images,w,view);
  if(depotOverlaps(view,exteriorBounds)){
-  if(reveal>0){
+  if(images.depotInterior){
    const b=exteriorBounds;
    ctx.drawImage(images.depotInterior,b.x,b.y,b.width,b.height);
    drawWorkshopFixturesFloor(ctx,images,w);
-  }else if(images.depotWorkshop){
-   // Even on a cold approach, the open door is a backdrop behind the
-   // player. The roof's opaque portal frame occludes only its brickwork.
-   ctx.drawImage(images.depotWorkshop,0,0,265,280,portal.x,portal.y,portal.width,portal.height);
   }
  }
 }
@@ -294,7 +295,7 @@ export function addDepotDrawables(ctx:CanvasRenderingContext2D,images:Images,w:W
  if(images.depotTower)draws.push({y:tower.y+.01,draw:()=>searchBeam(ctx,w,view,1)});
  if(!depotOverlaps(view,exteriorBounds))return;
  const reveal=workshopReveal(w,images);
- if(reveal>0){
+ if(images.depotInterior){
   for(const p of [...receiverProps,pedestal,baySpares,(depotServiceGateOpen(w)&&images.depotEmptyCabinet)?emptyCabinet:cabinet])if(images[p.art])draws.push({y:p.foot.y,draw:()=>drawProp(ctx,images,p)});
   if(w.patchQuest?.depotCabinetScanned&&!w.patchQuest.servoClaimed){
    draws.push({y:cabinet.foot.y+.01,draw:()=>{
@@ -312,15 +313,16 @@ export function addDepotDrawables(ctx:CanvasRenderingContext2D,images:Images,w:W
   }
  }
  const b=exteriorBounds,front=DEPOT_POINTS.workshopDoor.y;
- // The two shop wings, south sill, bollards and brick jambs are the same
- // foreground pixels on every frame. They continue to occlude feet inside.
+ // Crossfade the exterior facade into the surveyed cutaway masonry at entry.
+ // Both layers stay pinned to their foundations.
  if(images.depotWorkshopWings)draws.push({y:front+.04,draw:()=>{
-  ctx.drawImage(images.depotWorkshopWings,b.x,b.y,b.width,b.height);
+  ctx.save();ctx.globalAlpha*=reveal;ctx.drawImage(images.depotWorkshopWings,b.x,b.y,b.width,b.height);ctx.restore();
  }});
  if(reveal<1&&images.depotWorkshop){
   draws.push({y:front+.03,draw:()=>{
-   ctx.save();ctx.globalAlpha*=1-reveal;ctx.translate(0,-depotLength(22)*reveal);
-   ctx.drawImage(images.depotWorkshop,...roofCrop,roofBounds.x,roofBounds.y,roofBounds.width,roofBounds.height);
+   ctx.save();ctx.globalAlpha*=1-reveal;
+   ctx.save();ctx.translate(b.x,b.y);ctx.scale(b.width/1600,b.height/1240);ctx.transform(...roofMatrix);
+   ctx.drawImage(images.depotWorkshop,0,0);ctx.restore();
    if(images.depotWorkshopSigns){
     // Register the enamel sign on the open bay's lintel, including its slight pitch.
     const width=b.width*.162;

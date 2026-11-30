@@ -5,6 +5,7 @@ import {PATCH_IMAGES,PATCH_ROUTE_ART,PATCH_SCENERY_IMAGE,PATCH_STATION_IMAGE} fr
 const directory='/survival/reclamation-depot-v1/';
 const repaint='/survival/reclamation-depot-v2/';
 export const DEPOT_IMAGES={
+ depotShaftHatch:'/survival/reclamation-depot-v3/shaft-hatch.webp',
  depotCachePoster:WOODEN_LOOT_POSTER,
  depotCacheSheet:WOODEN_LOOT_SHEET,
  depotRack:directory+'salvage-rack.webp',
@@ -29,7 +30,7 @@ export const DEPOT_IMAGES={
  depotServiceCart:repaint+'field-cart.webp',
  depotYardDetails:repaint+'service-furniture.webp',
  depotYardkeeper:repaint+'yardkeeper.webp',
- depotWorkshop:repaint+'drive-shop-roof.webp',
+ depotWorkshop:'/survival/reclamation-depot-v3/drive-shop-roof.webp',
  depotWorkshopSigns:repaint+'workshop-signs.webp',
  depotInterior:repaint+'drive-shop-floor.webp',
  depotWorkshopWings:repaint+'drive-shop-masonry.webp',

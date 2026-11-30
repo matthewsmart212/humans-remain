@@ -315,3 +315,5 @@ public/survival/expedition-menu-v2/loading-panel.webp -filter -diff -merge
 /public/survival/reclamation-depot-v1/*.webp -filter -diff -merge -text
 /public/survival/reclamation-depot-v2/*.webp -filter -diff -merge -text
 /docs/qa/reclamation-depot/*.webp -filter -diff -merge -text
+
+/public/survival/reclamation-depot-v3/*.webp -filter -diff -merge -text

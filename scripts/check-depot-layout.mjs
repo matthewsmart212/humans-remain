@@ -7,7 +7,7 @@ import {build} from 'esbuild';
 
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'reclamation-depot-layout-'));
 try{
- const modules=['depot-layout','depot-rail-plan','depot-caches','depot-woodland','layout-views','world-layout','authored-world','imported-art','survival-engine','studio-play','patch-placement','loot-chest','chest-animation','wooden-loot-art','run-save','scene-travel'];
+ const modules=['depot-layout','depot-rail-plan','depot-caches','depot-woodland','layout-views','world-layout','authored-world','imported-art','survival-engine','studio-play','patch-placement','loot-chest','chest-animation','wooden-loot-art','run-save','scene-travel','depot-shaft','scene-collision','world-scenes','play-interaction','outdoor-terrain'];
  const outfile=path.join(temp,'model.cjs');
  await build({stdin:{contents:modules.map(name=>`export * from './src/${name}';`).join('\n'),resolveDir:process.cwd()},outfile,bundle:true,platform:'node',format:'cjs',logLevel:'error'});
  const m=createRequire(import.meta.url)(outfile);
@@ -65,44 +65,57 @@ try{
   assert(m.DEPOT_RAIL.some(path=>m.nearestRail(w.center,path).distance<.01));
   assert(m.worldBlocked(world,w.center.x,w.center.y,8),'The railcar collision follows its parked body');
  }
- for(const [sx,sy] of [[11201,-2913],[11156,-1199]]){
-  const crossing=m.depotPoint(sx,sy);
-  for(const fence of m.DEPOT_FENCE)assert(m.nearestRail(crossing,fence).distance>m.depotLength(85),'Freight can pass through the fence opening');
- }
- assert(!m.depotCoversPlacement({...clipped[0],id:'independent-owner-placement'}));
  const custom={...layout,terrainImage:{...layout.terrainImage,url:'/owner/independent-terrain.webp'}};
  assert.equal(m.depotLandscape(custom),custom.items);
  assert.deepEqual(m.depotPoint(600,600),{x:0,y:0});
- assert(distance(points.mainGate,m.depotPoint(9070,-1210))<.01);
-
- clearPath('Main gate road',m.DEPOT_PATHS.main);
- clearPath('Scrapyard track',m.DEPOT_PATHS.scrap);
- for(const [id,patrol] of Object.entries(m.DEPOT_PATROLS))clearPath(id,patrol,26);
- for(const id of ['mainGate','breach','workshopDoor','cabinetApproach','scanner','yardkeeper']){
+ world.outdoorReady=new Set(m.OUTDOOR_TILES.map(t=>t.key));
+ for(const [sx,sy] of [[11201,-2913],[11156,-1199],[8350,-2040],[8550,-2900],[9070,-1210]]){
+  const p=m.depotPoint(sx,sy);
+  assert(m.worldBlocked(world,p.x,p.y,19),'Every former surface entrance is sealed');
+ }
+ assert.equal(m.depotWorkshopReveal(points.chargingYard),0);
+ for(const id of ['workshopDoor','cabinetApproach','scanner','yardkeeper']){
   const p=points[id];assert(!m.worldBlocked(world,p.x,p.y,id==='yardkeeper'?45:19),id+' has clear feet');
  }
- assert(m.depotWorkshopReveal(points.workshopDoor)<.015&&m.depotWorkshopReveal(points.scanner)>.90,'The roof opens only beyond the physical sill');
- assert.equal(m.depotWorkshopReveal(points.chargingYard),0);
- route(world.player,points.mainGate);route(points.mainGate,points.scanner);
- route(points.breach,points.scanner);route(points.scanner,points.cabinetApproach);
-
- const shelter=m.patchRescueSite(world.layout).approach;
- route(points.cabinetApproach,points.westRoad);route(points.cabinetApproach,shelter);
- const lockedRoad=route(points.serviceHatch,points.westRoad),lockedShelter=route(points.serviceHatch,shelter);
- assert(m.worldBlocked(world,points.serviceGate.x,points.serviceGate.y,19));
- assert(!m.worldBlocked(world,points.serviceHatch.x,points.serviceHatch.y,19),'The open workshop service door has no indoor wicket');
- world.patchQuest.servoClaimed=true;
- assert(!m.worldBlocked(world,points.serviceGate.x,points.serviceGate.y,19));
- assert(!m.worldBlocked(world,points.serviceHatch.x,points.serviceHatch.y,19));
- clearPath('Unlocked shortcut to the village road',m.DEPOT_PATHS.service);
- route(points.cabinetApproach,points.westRoad);route(points.cabinetApproach,shelter);
- const unlockedRoad=route(points.serviceHatch,points.westRoad),unlockedShelter=route(points.serviceHatch,shelter);
- assert(unlockedRoad.length+45<lockedRoad.length,'The open outdoor gate shortens the walk from the workshop service door to the village road');
- assert(unlockedShelter.length<=lockedShelter.length+.01,'The service exit preserves a shortest route all the way to the shelter');
- for(const [closed,open] of [[lockedRoad,unlockedRoad],[lockedShelter,unlockedShelter]]){
-  assert(near(closed.path,points.serviceGate)>110&&near(open.path,points.serviceGate)<110,'Pathfinding uses the open service gate and avoids the closed one');
+ for(const p of [m.DEPOT_SHAFT_ENTRANCE,m.DEPOT_SHAFT_HATCH]){
+  assert(!m.worldBlocked(world,p.x,p.y,19),'The hatch mouth is clear');
+  assert(!m.worldBlocked(world,p.x,p.y+m.depotLength(72),19),'The return landing is clear');
  }
+ clearPath('Northwest shaft approach',m.DEPOT_PATHS.shaft);
+ route(points.westRoad,m.DEPOT_SHAFT_ENTRANCE);
+ route(m.DEPOT_SHAFT_HATCH,m.DEPOT_GATE_CONTROL);
+ Object.assign(world.player,{...m.DEPOT_GATE_CONTROL,y:m.DEPOT_GATE_CONTROL.y+m.depotLength(50)});
+ let control=m.playInteraction(world);
+ assert.equal(control?.target?.id,'depot-main');assert(control.perform());
+ assert(m.depotMainGateOpen(world));
+ clearPath('Released main road',m.DEPOT_PATHS.main);
+ Object.assign(world.player,points.mainGate);
+ assert.notEqual(m.playInteraction(world)?.target?.id,'depot-main','The latch cannot be operated from outside');
+ Object.assign(world.player,m.DEPOT_GATE_CONTROL);
+ assert(m.playInteraction(world).perform());assert(!m.depotMainGateOpen(world));
+ world.patchQuest.servoClaimed=true;
+ assert(m.worldBlocked(world,points.serviceGate.x,points.serviceGate.y,19),'Claiming the servo cannot open a perimeter gap');
  world.patchQuest.servoClaimed=false;
+ const shaft=m.DEPOT_SHAFT_SCENE;
+ // Follow the actual floor centreline, including the narrow end landings.
+ for(let n=0;n<=100;n++){
+  const t=n/100,x=155+(1410-155)*t,y=885+(257-885)*t;
+  assert(!m.sceneBlocked(shaft,x,y,19),'The entire narrow escape shaft can be walked');
+ }
+ const travel=new m.SceneTravel(world,{pin(){},ready(){return true},async prepare(){}});
+ const advance=()=>{for(let n=0;n<30;n++)travel.tick(.1)};
+ for(const [entry,exit,spawn] of [[m.DEPOT_SHAFT_ENTRANCE,shaft.portals[1],m.DEPOT_SHAFT_HATCH],[m.DEPOT_SHAFT_HATCH,shaft.portals[0],m.DEPOT_SHAFT_ENTRANCE]]){
+  Object.assign(travel.current.player,entry);advance();
+  assert.equal(travel.current.scene?.id,shaft.id);
+  const saved=m.encodeRun(travel);assert(saved&&m.decodeRun(saved).currentId===shaft.id,'Saving inside the shaft retains the scene');
+  const [x,y]=exit.area.reduce(([x,y],[a,b])=>[x+a/4,y+b/4],[0,0]);
+  Object.assign(travel.current.player,{x,y});advance();
+  assert(!travel.current.scene,'Both ends return to the outdoor world');
+  assert(distance(travel.current.player,{...spawn,y:spawn.y+m.depotLength(72)})<1,'The correct exterior landing is used');
+ }
+ Object.assign(world.player,m.DEPOT_GATE_CONTROL);assert(m.playInteraction(world).perform());
+ const persisted=m.decodeRun(m.encodeRun(travel)).worlds.find(([id])=>id==='camp')[1];
+ assert(m.depotMainGateOpen(persisted),'The interior gate release survives saving');
 
  // Exercise actual latch positions, opening animation, inventory and the normal save/load path.
  const caches=m.layoutViews(world.layout).lootCamps.filter(p=>m.DEPOT_CACHES.some(c=>p.id===c.id));
@@ -132,6 +145,6 @@ try{
  }
  console.log('Depot geometry and loot passed.',{
   preservedEasternGrove:grove.length,coveredPlantings:clipped.length,newScenery:view.filter(p=>!originalIds.has(p.id)).length,
-  westRoad:[lockedRoad,unlockedRoad].map(r=>Math.round(r.length)),shelter:[lockedShelter,unlockedShelter].map(r=>Math.round(r.length)),
+  shaftTravel:true,sealedPerimeter:true,persistentGate:true,
  });
 }finally{fs.rmSync(temp,{recursive:true,force:true})}

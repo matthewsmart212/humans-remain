@@ -12,14 +12,14 @@ const require=createRequire(import.meta.url);
 const temporary=mkdtempSync(join(tmpdir(),'depot-render-'));
 // --phone walks the approach in Play, then exercises phone viewports, weather and zoom.
 // --cost repeats only three representative camera loads for a serial A/B measurement.
-const args=process.argv.slice(2).filter(arg=>arg!=='--phone'&&arg!=='--cost');
+const args=process.argv.slice(2).filter(arg=>arg!=='--phone'&&arg!=='--cost'&&arg!=='--hatches');
 const costOnly=process.argv.includes('--cost');
 const phone=costOnly||process.argv.includes('--phone');
 const output=resolve(args[0]||'.qa/depot-render');
 mkdirSync(output,{recursive:true});
 const modules=['authored-world','imported-art','studio-play','studio-combat','depot-encounter','camp-lighting','depot-art','depot-layout',
  'survival-engine','patch-quest','patch-scanner','player-gear','world-assets','world-ground','world-road-pilot','outdoor-terrain','editor-image-sources',
- 'gameplay-artwork','weather-model','placed-world-renderer','skia-adapter'];
+ 'depot-shaft','scene-terrain','world-layout','gameplay-artwork','weather-model','placed-world-renderer','skia-adapter'];
 const decoded=new Map();
 let adapter,font;
 try{
@@ -80,6 +80,8 @@ try{
   {id:'district-overview',focus:at(10000,-2400),feet:at(9130,-1440),editor:true,zoom:.30,width:1680,height:980,
    keys:['depotWorkshop','depotPier','depotFence','depotCharger','depotTower','depotGantry','depotDock','depotRailWagon',
     'depotConcrete','depotApronSlabs','depotBallast','depotVerge','depotGroundDetails','depotGroundScatter','depotAutumnUnderstory','depotAutumnCanopy']},
+  {id:'hidden-northwest-shaft',focus:game.DEPOT_SHAFT_ENTRANCE,feet:{...game.DEPOT_SHAFT_ENTRANCE,y:game.DEPOT_SHAFT_ENTRANCE.y+game.depotLength(72)},zoom:1.2,keys:['depotShaftHatch']},
+  {id:'yard-hatch',focus:game.DEPOT_SHAFT_HATCH,feet:{...game.DEPOT_SHAFT_HATCH,y:game.DEPOT_SHAFT_HATCH.y+game.depotLength(72)},zoom:1.2,keys:['depotShaftHatch']},
   {id:'main-gate',focus:at(9010,-1260),feet:at(8980,-1070),keys:['depotPier','depotFence']},
   {id:'workshop-front',focus:at(9920,-3040),feet:at(9874,-2540),zoom:.78,keys:['depotWorkshop','depotWorkshopSigns']},
   // Keep the camera locked to the building. Only the survivor crosses the sill.
@@ -105,7 +107,7 @@ try{
   {id:'offsite-culling',focus:at(4000,-3700),feet:at(4000,-3700),offsite:true,checkOnly:true,keys:[]},
   {id:'cleared-workshop',bay:'open',focus:at(9965,-3100),feet:p.cabinetApproach,width:1240,checkOnly:true,
    keys:['depotInterior','depotEmptyCabinet','depotWorkshopWings','depotReceivers']},
- ];
+ ].filter(shot=>!process.argv.includes('--hatches')||['hidden-northwest-shaft','yard-hatch'].includes(shot.id));
  if(phone){
   await runDepotPhoneChecks({game,world,images,sources,sourceKeys,output,skia,adapter,font,costOnly});
  }else{
@@ -203,7 +205,7 @@ try{
    surface.flush();
    if(!shot.checkOnly){
     const image=surface.makeImageSnapshot();
-    try{writeFileSync(join(temporary,shot.id+'.png'),image.encodeToBytes())}finally{image.dispose()}
+    try{writeFileSync(join(temporary,shot.id+'.png'),image.encodeToBytes());writeFileSync(join(output,shot.id+'.png'),image.encodeToBytes())}finally{image.dispose()}
    }
    assert.deepEqual(streamRequests.map(request=>request.visible),[!shot.offsite],shot.id+' must request depot artwork only on site');
    if(shot.offsite)assert(!castShadows.size&&!Object.keys(counts).some(k=>k.startsWith('depot')),'No depot draw was submitted off site');
@@ -265,8 +267,22 @@ try{
  for(const shot of views.filter(view=>!view.checkOnly)){
   const name=shot.id+'.png';copyFileSync(join(temporary,name),join(output,name));
  }
+ // Render the same underground scene through the production camera and adapter.
+ const shaft=game.DEPOT_SHAFT_SCENE;
+ sources[shaft.terrain.key]=shaft.terrain.url;
+ const indoor=game.createWorld(game.emptyLayout());indoor.scene=shaft;indoor.editorPreview=true;indoor.survivorRole='survivor';
+ for(const [id,feet] of Object.entries({stairs:{x:260,y:838},passage:{x:780,y:575},ladder:{x:1310,y:310}})){
+  Object.assign(indoor.player,feet,{direction:'up-right'});
+  const surface=skia.Surface.Make(1000,650),ctx=new adapter.SkiaContext(surface.getCanvas(),1000,650,font);
+  try{
+   game.drawWorldEditor(ctx,{},images,indoor,{x:feet.x,y:feet.y,zoom:1,playing:true,fullZoom:true,follow:false,grid:false,collision:false,selected:null,ghost:null,placingSpawn:false});
+   surface.flush();const frame=surface.makeImageSnapshot();
+   try{writeFileSync(join(output,'shaft-'+id+'.png'),frame.encodeToBytes())}finally{frame.dispose()}
+   assert(!game.worldBlocked(indoor,feet.x,feet.y,19));
+  }finally{ctx.dispose();surface.dispose()}
+ }
  writeFileSync(join(output,'render-checks.json'),JSON.stringify({basePlacements:saved.layout.items.length,snapshotRevision:saved.revision,renderer:'drawWorldEditor, production Skia adapter on software CanvasKit',captures},null,2)+'\n');
- console.log('PASS: '+captures.length+' depot views, fixed doorway, first-entry guardian, four rail turnouts and off-site culling in '+output);
+ console.log('PASS: '+captures.length+' outdoor views and 3 underground shaft views in '+output);
  }
 }finally{
  for(const image of decoded.values())image.dispose();
