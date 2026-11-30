@@ -15,6 +15,7 @@ import {NativeFrameWorkScheduler} from './frame-work-scheduler';
 import {stationMenuAnimating,stationMenuRevision} from '../src/station-menu-layout';
 import {normalizeAtlasZoom,settleAtlasZoom} from '../src/continuous-zoom-state';
 import {FULL_PLAY_ZOOM,MIN_PLAY_ZOOM,FULL_ZOOM_SETTING_KEY} from '../src/play-zoom';
+import {PLAY_TEST_OPTIONS,readPlayTestTools,setPlayTestTool,applyPlayTestVitals,type PlayTestTools,type PlayTestTool} from '../src/play-test-tools';
 import {continuousMapCamera} from '../src/continuous-zoom';
 import React,{Profiler,useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {View,Text,Pressable,ScrollView,StyleSheet,AppState,StatusBar,Alert,useWindowDimensions,AccessibilityInfo,Platform,PixelRatio,type StyleProp,type ViewStyle} from 'react-native';
@@ -81,6 +82,7 @@ function Game({role,onHome,entryVisible,onBootProgress,onBootError,coop}:{role:S
  const warmedPeerRoles=useRef(new Set<SurvivorRoleId>());
  useEffect(()=>{if(!coop)return;return coop.subscribe(event=>{if(event!=='update')return;setCoopInfo(coop.status+' · '+coop.players.length+'/4 survivors');const renderer=runtime.current?.renderer;if(!renderer)return;for(const peer of coop.players){if(peer.id===coop.id||warmedPeerRoles.current.has(peer.role))continue;warmedPeerRoles.current.add(peer.role);void renderer.warmImages(playerMovementImagesForRole(peer.role),'foreground').catch(()=>warmedPeerRoles.current.delete(peer.role))}})},[coop]);
  const [creativeMode,setCreativeMode]=useState(false);
+ const playTestTools=useRef<PlayTestTools>({invincible:false,unlimitedHealth:false,unlimitedStamina:false,freezeDayNight:false});
  const patchAudio=useMemo(()=>new NativePatchAudio(),[]),[patchSound,setPatchSound]=useState(true);
  const patchSoundEdited=useRef(false);
  useEffect(()=>{let live=true;void AsyncStorage.getItem(PATCH_SOUND_KEY).then(value=>{if(live&&!patchSoundEdited.current){patchAudio.enabled=value!=='off';setPatchSound(patchAudio.enabled)}}).catch(()=>{if(live&&!patchSoundEdited.current)patchAudio.enabled=true});return()=>{live=false;patchAudio.stop()}},[patchAudio]);
@@ -140,6 +142,7 @@ function Game({role,onHome,entryVisible,onBootProgress,onBootError,coop}:{role:S
  const openMap=()=>{gamePerformance.trace(performance.now(),'native-map-button');if(!enabled.current||runtime.current?.travel.busy||!world.current||world.current.phase==='over')return;const c=mapCamera();if(c){mapRequested.current=true;animateZoom(MIN_PLAY_ZOOM*Math.min(2.5,c.entry*.5)/c.entry)}};
  const pause=()=>{if(modeRef.current==='playing'||modeRef.current==='bag'||modeRef.current==='map'){clear();change('paused');saveRun()}};
  const bindTravel=(r:Runtime,next:World)=>{
+  if(!coop){next.playTestTools={...playTestTools.current};applyPlayTestVitals(next)}
   r.travel?.dispose();world.current=next;if(next.cycle){if(next.weather)next.weather.reducedMotion=r.reduced}else{setWorldTimeOfDay(next,'day',true);setWorldWeather(next,CLEAR_WEATHER,r.reduced)}
   r.travel=new SceneTravel(next,r.resources,w=>{world.current=w;clear();refresh(n=>n+1)},setStatus);
  };
@@ -153,6 +156,7 @@ function Game({role,onHome,entryVisible,onBootProgress,onBootError,coop}:{role:S
  const toggleFullZoom=()=>{if(modeRef.current!=='paused')return;const next=!fullZoomEnabled.current;fullZoomEnabled.current=next;playView.current.fullZoom=next;if(!next){mapRequested.current=false;playView.current.zoom=Math.max(MIN_PLAY_ZOOM,playView.current.zoom);continuousZoom.current=playView.current.zoom;atlasZoom.set(continuousZoom.current)}setFullZoom(next);void AsyncStorage.setItem(FULL_ZOOM_SETTING_KEY,next?'1':'0').catch(()=>{})};
  const toggleFishingAssist=(key:'autoHook'|'toggleReel')=>{const w=world.current;if(modeRef.current!=='paused'||!w?.fishing?.claimed||w.phase==='over'||saveBlocked.current)return;setFishingAssist(w,{[key]:!w.fishing[key]});saveRunRef.current();refresh(n=>n+1)};
   const toggleCreative=()=>{const w=world.current;if(coop||modeRef.current!=='paused'||!w?.progression||w.phase==='over')return;const next=!w.creativeMode;w.creativeMode=next;setCreativeMode(next);fieldKit.cancel();refresh(n=>n+1)};
+ const togglePlayTestTool=(key:PlayTestTool)=>{const w=world.current;if(coop||modeRef.current!=='paused'||!w||w.phase==='over')return;setPlayTestTool(w,key,!readPlayTestTools(w)[key]);playTestTools.current=readPlayTestTools(w);fieldKit.cancel();refresh(n=>n+1)};
   const changeCharacter=async(next:SurvivorRoleId)=>{
   const r=runtime.current,w=world.current;
   if(coop||!r||!w||modeRef.current!=='paused'||w.phase==='over'||characterLoading||next===activeRole)return;
@@ -326,10 +330,14 @@ function Game({role,onHome,entryVisible,onBootProgress,onBootError,coop}:{role:S
       {([{key:'autoHook',label:'Auto hook',detail:'Hook bites for me'},{key:'toggleReel',label:'Tap to reel',detail:'Tap again to ease off'}] as const).map(option=><Pressable key={option.key} accessibilityRole="switch" accessibilityLabel={option.label} accessibilityHint={option.detail} accessibilityState={{checked:!!w.fishing?.[option.key],disabled:saveBlocked.current}} disabled={saveBlocked.current} onPress={()=>toggleFishingAssist(option.key)} style={[s.button,wide&&s.menuItem,saveBlocked.current&&s.disabled]}><Text style={s.buttonText}>{option.label} · {w.fishing?.[option.key]?'ON':'OFF'}</Text><Text style={s.small}>{option.detail}</Text></Pressable>)}
      </>}
      </>}
-     {disclosure('tools','Play tools')}
+     {disclosure('tools','Dev tools')}
      {pauseSection==='tools'&&<>
       {!coop&&w?.phase!=='over'&&button('Creative Mode · '+(creativeMode?'ON':'OFF'),toggleCreative,false,wide&&s.menuItem)}
       {!coop&&creativeMode&&<Text style={s.description}>Unlimited building supplies · Instant repairs and upgrades. Off restores original quantities.</Text>}
+      {!coop&&w&&w.phase!=='over'&&<>
+       <Text style={s.description}>Testing options stay active for this play session, including new runs. They reset when you return to the starting screen.</Text>
+       {PLAY_TEST_OPTIONS.map(option=><Pressable key={option.key} accessibilityRole="switch" accessibilityLabel={option.label} accessibilityHint={option.description} accessibilityState={{checked:readPlayTestTools(w)[option.key]}} onPress={()=>togglePlayTestTool(option.key)} style={[s.button,wide&&s.menuItem]}><Text style={s.buttonText}>{option.label} · {readPlayTestTools(w)[option.key]?'ON':'OFF'}</Text><Text style={s.small}>{option.description}</Text></Pressable>)}
+      </>}
      <NativePerformanceMenuOptions recorder={gamePerformance} onOpen={()=>setPerformanceOpen(true)} style={wide&&s.menuItem}/>
      </>}
      {button('New Survival run',newRun,false,wide&&s.menuItem,w?.phase==='over')}

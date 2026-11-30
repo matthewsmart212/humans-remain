@@ -26,6 +26,7 @@ export function bruteLanding(w:World,e:Enemy,target:Vec){
  return to;
 }
 function capture(w:World,e:Enemy){
+ if(w.playTestTools?.invincible){finish(w,e,timeOf(w));return}
  const b=e.brute!,t=timeOf(w),p=w.player;w.bruteGrab={enemyId:e.id,since:t,escape:0,lastEscapeAt:-10,lift:0};b.pullDistance=distance(e,p);
  w.dodge=undefined;w.axeSwing=undefined;w.spearThrust=undefined;w.swordThrust=undefined;w.bowShot=undefined;w.attackUntil=0;w.attackQueuedUntil=undefined;w.stationPanel=undefined;
  p.moving=false;p.sprinting=false;p.walkBlend=0;p.runBlend=0;p.direction=facing(-Math.cos(b.angle),-Math.sin(b.angle));

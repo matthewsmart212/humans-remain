@@ -28,7 +28,7 @@ export function cycleNightAmount(w:World){
  return w.phase==='night'?Math.min(1,w.phaseLeft/DAWN_SECONDS):Math.max(0,1-w.phaseLeft/DUSK_SECONDS);
 }
 export function stepSurvivalCycle(w:World,dt:number){
- const c=w.cycle;if(!c||w.phase==='over'||dt<=0)return;
+ const c=w.cycle;if(!c||w.phase==='over'||w.playTestTools?.freezeDayNight||dt<=0)return;
  w.phaseLeft=Math.max(0,w.phaseLeft-dt);
  if(w.phase==='day'&&c.front===0&&w.phaseLeft<=RUN_DAY_SECONDS/2)applyFront(w,1);
  if(w.phase==='day'&&!c.warning&&w.phaseLeft<=DUSK_SECONDS)c.warning=true;

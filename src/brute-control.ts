@@ -16,7 +16,7 @@ export function releaseBruteGrab(w:World,reason='',safety=true){
  if(safety)w.player.hurtUntil=Math.max(w.player.hurtUntil,t+.35);
  if(reason){w.notice=reason;w.noticeUntil=t+1.2}
 }
-export function validateBruteGrab(w:World){if(w.bruteGrab&&(!bruteCaptor(w)||w.player.hp<=0||w.player.downedUntil||w.phase==='over'))releaseBruteGrab(w,'',false)}
+export function validateBruteGrab(w:World){if(w.bruteGrab&&(w.playTestTools?.invincible||!bruteCaptor(w)||w.player.hp<=0||w.player.downedUntil||w.phase==='over'))releaseBruteGrab(w,'',false)}
 export function struggleBruteGrab(w:World){
  validateBruteGrab(w);const g=w.bruteGrab,t=now(w);if(!g)return false;
  if(t-g.lastEscapeAt<BRUTE.escapeDebounce)return false;g.lastEscapeAt=t;g.escape++;

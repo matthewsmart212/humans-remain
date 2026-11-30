@@ -20,6 +20,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
+      - name: Test developer play tools
+        run: node scripts/check-play-test-tools.mjs
       - name: Verify camp milestones and HQ recipe availability
         run: |
           node scripts/check-camp-levels.mjs

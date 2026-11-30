@@ -1,3 +1,4 @@
+import {applyPlayTestVitals,type PlayTestTools} from './play-test-tools';
 /** Shared, fixed-step survival balance. Rates use real gameplay seconds. */
 export const SURVIVAL_BALANCE={
  sprintPerSecond:5,recoveryPerSecond:14,recoveryDelay:1.1,exhaustionRelease:25,
@@ -7,7 +8,7 @@ export const SURVIVAL_BALANCE={
  starvationDamagePerSecond:.35,dehydrationDamagePerSecond:.6,
 } as const;
 export type SurvivalCondition={lastStaminaUse:number;healthRecoveryAt:number;exhausted:boolean;pendingDamage?:number;mealRecovery?:{remaining:number;rate:number}};
-type Vitals={phase?:string;hunger:number;thirst:number;survival?:SurvivalCondition;player:{hp:number;stamina:number;sprinting:boolean;downedUntil:number;hurtUntil:number}};
+type Vitals={playTestTools?:Partial<PlayTestTools>;phase?:string;hunger:number;thirst:number;survival?:SurvivalCondition;player:{hp:number;stamina:number;sprinting:boolean;downedUntil:number;hurtUntil:number}};
 const clamp=(n:number)=>Math.max(0,Math.min(100,n));
 function condition(w:Vitals):SurvivalCondition{return w.survival??=( {lastStaminaUse:-1e9,healthRecoveryAt:0,exhausted:false} )}
 /** Meals and treatment beds restore health using gameplay time, never an animation timer. */
@@ -18,16 +19,18 @@ export function startHealthRecovery(w:Vitals,amount:number,seconds:number){
 }
 /** Only sprinting spends stamina; keep its recovery delay in one place. */
 export function spendStamina(w:Vitals,amount:number,now:number){
+ if(w.playTestTools?.unlimitedStamina){applyPlayTestVitals(w);return true}
  if(w.player.stamina+1e-8<amount)return false;
  w.player.stamina=clamp(w.player.stamina-amount);
  const state=condition(w);state.lastStaminaUse=now;state.healthRecoveryAt=now+SURVIVAL_BALANCE.healthRecoveryDelay;
  if(w.player.stamina<.001)state.exhausted=true;
  return true;
 }
-export function canSprint(w:Vitals){return w.player.stamina>0&&!w.survival?.exhausted}
+export function canSprint(w:Vitals){return !!w.playTestTools?.unlimitedStamina||w.player.stamina>0&&!w.survival?.exhausted}
 export function spendSprintStamina(w:Vitals,dt:number,now:number){return spendStamina(w,Math.min(w.player.stamina,SURVIVAL_BALANCE.sprintPerSecond*dt),now)}
 /** Called once per simulation step. The caller owns damage/downed handling. */
 export function stepSurvivalNeeds(w:Vitals,dt:number,now:number){
+ applyPlayTestVitals(w);
  if(dt<=0||w.phase==='over'||w.player.hp<=0||w.player.downedUntil)return 0;
  const p=w.player,state=condition(w),b=SURVIVAL_BALANCE;
  if(state.mealRecovery){
