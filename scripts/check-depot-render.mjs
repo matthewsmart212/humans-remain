@@ -12,16 +12,18 @@ const require=createRequire(import.meta.url);
 const temporary=mkdtempSync(join(tmpdir(),'depot-render-'));
 // --phone walks the approach in Play, then exercises phone viewports, weather and zoom.
 // --cost repeats only three representative camera loads for a serial A/B measurement.
-const args=process.argv.slice(2).filter(arg=>arg!=='--phone'&&arg!=='--cost'&&arg!=='--hatches');
+// --capture-only refreshes phone artifacts; --landscape-only repeats the landscape workload.
+const args=process.argv.slice(2).filter(arg=>arg!=='--phone'&&arg!=='--cost'&&arg!=='--hatches'&&arg!=='--capture-only'&&arg!=='--landscape-only');
 const costOnly=process.argv.includes('--cost');
-const phone=costOnly||process.argv.includes('--phone');
+const captureOnly=process.argv.includes('--capture-only'),landscapeOnly=process.argv.includes('--landscape-only');
+const phone=costOnly||captureOnly||landscapeOnly||process.argv.includes('--phone');
 const output=resolve(args[0]||'.qa/depot-render');
 mkdirSync(output,{recursive:true});
 const modules=['authored-world','imported-art','studio-play','studio-combat','depot-encounter','camp-lighting','depot-art','depot-layout',
  'survival-engine','patch-quest','patch-scanner','player-gear','world-assets','world-ground','world-road-pilot','outdoor-terrain','editor-image-sources',
- 'depot-shaft','scene-terrain','world-layout','gameplay-artwork','weather-model','placed-world-renderer','skia-adapter'];
+ 'depot-shaft','depot-rail-plan','depot-access','play-interaction','scene-terrain','world-layout','gameplay-artwork','weather-model','placed-world-renderer','skia-adapter'];
 const decoded=new Map();
-let adapter,font;
+let adapter,font,typeface;
 try{
  const file=join(temporary,'renderer.cjs');
  await build({stdin:{contents:modules.map(id=>"export * from './src/"+id+"';").join('\n')+
@@ -30,7 +32,10 @@ try{
  const game=require(file);
  const kit=await require('canvaskit-wasm')({locateFile:name=>join(dirname(require.resolve('canvaskit-wasm')),name)});
  const skia=game.JsiSkApi(kit);
- adapter=game.createSkiaAdapter(skia);font=skia.Font(undefined,18);
+ adapter=game.createSkiaAdapter(skia);
+ const fontData=skia.Data.fromBytes(readFileSync('public/fonts/barlow-condensed-black.ttf'));
+ try{typeface=skia.Typeface.MakeFreeTypeFaceFromData(fontData);assert(typeface,'The shipped signage font decodes')}finally{fontData.dispose()}
+ font=skia.Font(typeface,18);
  const saved=JSON.parse(readFileSync(args[1]||'native/assets/world-snapshot.json','utf8'));
  game.installImportedArt(saved.records);
  const layout=game.prepareAuthoredWorld(saved.layout);
@@ -74,12 +79,18 @@ try{
   },
  });
  const {depotPoint:at,DEPOT_POINTS:p}=game;
+ // This district owns its worksite art rather than borrowing camp landmarks.
+ for(const key of ['depotStore','depotCrusher','depotServiceCart','depotShed','depotFleet','depotInstruments','depotGroundWorks','depotBoulevardSurface','depotBoulevardPavers','depotArmatureWagon','depotCoolantWagon','depotHandBench']){
+  assert(game.DEPOT_IMAGES[key]?.includes('reclamation-depot'),key+' has dedicated depot artwork');
+ }
+ assert.equal(new Set(['depotStore','depotCrusher','depotServiceCart','depotShed'].map(key=>game.DEPOT_IMAGES[key])).size,4,'Intake, reclaim, service and dispatch landmarks have distinct artwork');
+ assert(!game.DEPOT_IMAGES.depotVan&&!game.DEPOT_IMAGES.depotIdleUnit,'The depot fleet uses its own machinery atlas');
  const doorOffset=(depth)=>({x:p.workshopDoor.x,y:p.workshopDoor.y-game.depotLength(depth)});
  const workshopCamera={focus:at(9900,-2970),zoom:.8,width:1240,height:640};
  const views=[
   {id:'district-overview',focus:at(10000,-2400),feet:at(9130,-1440),editor:true,zoom:.30,width:1680,height:980,
    keys:['depotWorkshop','depotPier','depotFence','depotCharger','depotTower','depotGantry','depotDock','depotRailWagon',
-    'depotConcrete','depotApronSlabs','depotBallast','depotVerge','depotGroundDetails','depotGroundScatter','depotAutumnUnderstory','depotAutumnCanopy']},
+    'depotFleet','depotGroundWorks','depotStore','depotShed','depotCrusher','depotConcrete','depotApronSlabs','depotBallast','depotVerge','depotGroundDetails','depotGroundScatter','depotAutumnUnderstory','depotAutumnCanopy']},
   {id:'hidden-northwest-shaft',focus:game.DEPOT_SHAFT_ENTRANCE,feet:{...game.DEPOT_SHAFT_ENTRANCE,y:game.DEPOT_SHAFT_ENTRANCE.y+game.depotLength(72)},zoom:1.2,keys:['depotShaftHatch']},
   {id:'yard-hatch',focus:game.DEPOT_SHAFT_HATCH,feet:{...game.DEPOT_SHAFT_HATCH,y:game.DEPOT_SHAFT_HATCH.y+game.depotLength(72)},zoom:1.2,keys:['depotShaftHatch']},
   {id:'main-gate',focus:at(9010,-1260),feet:at(8980,-1070),keys:['depotPier','depotFence']},
@@ -91,13 +102,14 @@ try{
   {id:'doorway-lifting',...workshopCamera,feet:doorOffset(31),roof:'lifting',keys:['depotWorkshop','depotInterior']},
   {id:'first-entry',...workshopCamera,feet:doorOffset(100),roof:'open',bay:'closed',keys:['depotCabinet','depotReceivers','depotYardkeeper']},
   {id:'workshop-first-look',focus:at(10185,-3079),feet:doorOffset(105),zoom:1,width:1480,height:850,
-   bay:'closed',keys:['depotInterior','depotWorkshopWings','depotReceivers','depotYardkeeper','depotCabinet']},
+   bay:'closed',keys:['depotInterior','depotWorkshopWings','depotReceivers','depotYardkeeper','depotCabinet','depotHandBench']},
   {id:'first-entry-night',...workshopCamera,feet:doorOffset(130),roof:'open',bay:'closed',night:true,keys:['depotCabinet','depotReceivers','depotYardkeeper']},
   {id:'doorway-return',...workshopCamera,feet:doorOffset(-90),roof:'covered',keys:['depotWorkshop']},
   {id:'scrap-annex',focus:at(8770,-2485),feet:at(8695,-2195),keys:['depotCrusher','depotGantry']},
   {id:'repair-bay',bay:'closed',focus:at(9965,-3100),feet:{x:p.yardkeeper.x-game.depotLength(92),y:p.yardkeeper.y+game.depotLength(54)},width:1240,
    keys:['depotInterior','depotCabinet','depotWorkshopSigns','depotWorkshopWings','depotReceivers','depotYardkeeper','campAxe']},
   {id:'east-rail-apron',focus:at(11130,-2720),feet:at(10910,-2368),zoom:.88,keys:['depotRailWagon','depotDock','depotTrack','depotBallast']},
+  {id:'storage-wagons',focus:at(12070,-2270),feet:at(12000,-2265),zoom:.88,width:1250,height:800,keys:['depotArmatureWagon','depotCoolantWagon','depotTrack','depotBallast']},
   {id:'north-turnout',follow:true,focus:at(11420,-3930),feet:at(11465,-3880),keys:['depotTrack','depotBallast']},
   {id:'storage-turnout',follow:true,focus:at(12070,-3170),feet:at(12115,-3165),keys:['depotTrack','depotBallast']},
   {id:'factory-turnout',follow:true,focus:at(11875,-1650),feet:at(11885,-1680),keys:['depotTrack','depotBallast']},
@@ -109,7 +121,7 @@ try{
    keys:['depotInterior','depotEmptyCabinet','depotWorkshopWings','depotReceivers']},
  ].filter(shot=>!process.argv.includes('--hatches')||['hidden-northwest-shaft','yard-hatch'].includes(shot.id));
  if(phone){
-  await runDepotPhoneChecks({game,world,images,sources,sourceKeys,output,skia,adapter,font,costOnly});
+  await runDepotPhoneChecks({game,world,images,sources,sourceKeys,output,skia,adapter,font,costOnly,captureOnly,landscapeOnly});
  }else{
  const captures=[];
  let firstKeeper,registeredShell;
@@ -269,7 +281,7 @@ try{
  }
  // Render the same underground scene through the production camera and adapter.
  const shaft=game.DEPOT_SHAFT_SCENE;
- sources[shaft.terrain.key]=shaft.terrain.url;
+ Object.assign(sources,shaft.images,{[shaft.terrain.key]:shaft.terrain.url});
  const indoor=game.createWorld(game.emptyLayout());indoor.scene=shaft;indoor.editorPreview=true;indoor.survivorRole='survivor';
  for(const [id,feet] of Object.entries({stairs:shaft.spawns.outside,passage:{x:2130,y:1246},ladder:shaft.spawns.inside})){
   Object.assign(indoor.player,feet,{direction:'up-right'});
@@ -286,5 +298,5 @@ try{
  }
 }finally{
  for(const image of decoded.values())image.dispose();
- font?.dispose();adapter?.disposeLighting();rmSync(temporary,{recursive:true,force:true});
+ font?.dispose();typeface?.dispose();adapter?.disposeLighting();rmSync(temporary,{recursive:true,force:true});
 }

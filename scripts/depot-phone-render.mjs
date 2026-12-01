@@ -2,12 +2,12 @@ import assert from 'node:assert/strict';
 import {writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 
-// Raster sizes match landscape phone screenshots. The game uses pixelRatio for
+// Raster sizes cover portrait and landscape gameplay framing. The game uses pixelRatio for
 // weather and screen-space effects. The CPU CanvasKit timings are comparable
 // on the same host, but don't estimate frame rates on Apple/Android GPUs.
-export async function runDepotPhoneChecks({game,world,images,sources,sourceKeys,output,skia,adapter,font,costOnly=false}){
+export async function runDepotPhoneChecks({game,world,images,sources,sourceKeys,output,skia,adapter,font,costOnly=false,captureOnly=false,landscapeOnly=false}){
  const view={zoom:1,playing:true,follow:true,fullZoom:true,grid:false,collision:false,selected:null,ghost:null,placingSpawn:false};
- const dimensions=costOnly?[[1280,590,2]]:[[844,390,1],[1280,590,2]];
+ const dimensions=costOnly||landscapeOnly?[[1280,590,2]]:[[590,1064,1],[1280,590,2]];
  const timings=[],saves=[],frameKeys=new Set();
  const at=game.depotPoint,approach=game.DEPOT_PATHS.main;
  const door=game.DEPOT_POINTS.workshopDoor;
@@ -15,11 +15,11 @@ export async function runDepotPhoneChecks({game,world,images,sources,sourceKeys,
  const waypoints=[...approach,inside,outside,inside];
  let depotSprites=0,weatherPasses=0,enemyPeak=0,walkSteps=0;
  const storm={rain:true,fog:true,heavyRain:true,lightning:false};
- function draw(surface,ctx,name){
+ function draw(surface,ctx,name,active=world){
   frameKeys.clear();
-  Object.assign(sources,game.gameplayImageSources(world),game.nearbyPlacedArtwork(world));
+  Object.assign(sources,game.gameplayImageSources(active),game.nearbyPlacedArtwork(active));
   const start=performance.now();
-  game.drawWorldEditor(ctx,{},images,world,view);
+  game.drawWorldEditor(ctx,{},images,active,view);
   surface.flush();
   const elapsed=performance.now()-start;
   if(name){
@@ -27,7 +27,8 @@ export async function runDepotPhoneChecks({game,world,images,sources,sourceKeys,
    try{writeFileSync(join(output,name+'.png'),image.encodeToBytes())}finally{image.dispose()}
    saves.push(name);
   }
-  assert(frameKeys.has('depotSurface'),'The camera draws the depot surface');
+  assert(frameKeys.has(active.scene?.terrain.key??'depotSurface'),'The camera draws the active terrain');
+  assert([...frameKeys].some(key=>key.startsWith('survivor')||key.startsWith('runnerCycle')),'The normal gameplay survivor is drawn');
   enemyPeak=Math.max(enemyPeak,world.enemies.filter(e=>e.depot).length);
   return elapsed;
  }
@@ -50,8 +51,16 @@ export async function runDepotPhoneChecks({game,world,images,sources,sourceKeys,
   const weather=ctx.drawWeather.bind(ctx);
   ctx.drawWeather=(state,...args)=>{if(state.rain===1&&state.heavy===1)weatherPasses++;return weather(state,...args)};
   try{
-   if(dpr===2&&!costOnly){
+   if(dpr===2&&!costOnly&&!captureOnly){
     view.zoom=1;
+    // The perimeter starts shut. Release its actual interior latch before the
+    // surface-road walk; entering the base itself is covered by the shaft test.
+    Object.assign(world.player,game.DEPOT_GATE_CONTROL);
+    const latch=game.playInteraction(world);
+    assert.equal(latch?.target?.id,'depot-main');assert(latch.perform());
+    assert(!game.depotMainGateOpen(world),'The opening doors initially still block the threshold');
+    for(let n=0;n<75;n++)game.stepCampPlaySession(world,{x:0,y:0},false,false);
+    assert(game.depotMainGateOpen(world),'The interior latch opens the actual animated doors');
     // Exercise movement/collision, approaching patrols and player-follow camera.
     // The survivor starts on the authored woodland road, then walks the whole
     // boulevard normally and physically crosses the workshop cutaway boundary.
@@ -91,16 +100,22 @@ export async function runDepotPhoneChecks({game,world,images,sources,sourceKeys,
    updateWeather(game.CLEAR_WEATHER);
    const shots=[
     {id:'gate-day',feet:at(8980,-1070),key:'depotPier'},
-    {id:'scrap-annex',feet:at(8695,-2195),key:'depotCrusher'},
-    {id:'chargers',feet:game.DEPOT_POINTS.chargingYard,key:'depotCharger'},
+    {id:'intake',feet:at(9750,-1280),key:'depotFleet'},
+    {id:'parts-library',feet:at(8735,-1800),key:'depotStore'},
+    {id:'reclaim',feet:at(8695,-2195),key:'depotCrusher'},
+    {id:'recharge',feet:at(10060,-1940),key:'depotFleet'},
+    {id:'restoration-bank',feet:at(10060,-2080),key:'depotFleet',landscapeOnly:true},
+    {id:'intake-dispatch',feet:at(10210,-1500),key:'depotFleet',landscapeOnly:true},
     {id:'rail-apron',feet:at(10910,-2368),key:'depotDock'},
-    {id:'motor-pool',feet:game.DEPOT_POINTS.vehicleApron,key:'depotVan'},
+    {id:'fleet-apron',feet:game.DEPOT_POINTS.vehicleApron,key:'depotFleet'},
+    {id:'dispatch',feet:at(10675,-1420),key:'depotFleet'},
+    {id:'signal-box',feet:at(9950,-1180),key:'depotShed'},
     {id:'workshop-front',feet:at(9874,-2540),key:'depotWorkshop'},
     {id:'workshop-bay',feet:game.DEPOT_POINTS.cabinetApproach,key:'depotCabinet'},
-    {id:'gate-night',feet:game.DEPOT_POINTS.mainGate,key:'depotPier',night:true},
+    {id:'gate-night',feet:at(9020,-1070),key:'depotPier',night:true},
     {id:'wet-yard-wide',feet:game.DEPOT_POINTS.chargingYard,key:'depotCharger',wet:true,zoom:.35},
    ];
-   const selected=costOnly?shots.filter(shot=>['gate-day','rail-apron','wet-yard-wide'].includes(shot.id)):shots;
+   const selected=shots.filter(shot=>(!shot.landscapeOnly||width>height)&&(!costOnly||['gate-day','rail-apron','wet-yard-wide'].includes(shot.id)));
    for(const shot of selected){
     console.log(`Rendering ${shot.id} at ${width} × ${height} (DPR ${dpr})`);
     Object.assign(world.player,shot.feet,{moving:false,direction:'up',equipped:shot.night?'torch':null});
@@ -111,16 +126,22 @@ export async function runDepotPhoneChecks({game,world,images,sources,sourceKeys,
     view.zoom=shot.zoom??1;
     world.tick=Math.ceil(world.tick/24)*24;
     game.stepDepotRoster(world,game.spawnCombatEnemyAt);
-    draw(surface,ctx,dpr===2&&!costOnly?shot.id:undefined);
+    const framing=width<height?'portrait':'landscape';
+    draw(surface,ctx,!costOnly&&(dpr===2||width<height)?framing+'-'+shot.id:undefined);
+    assert(!game.worldBlocked(world,world.player.x,world.player.y,19),shot.id+' has clear player footing');
+    if(['intake','reclaim','recharge','restoration-bank','intake-dispatch','dispatch','workshop-front'].includes(shot.id)){
+     const route=game.pathTo(game.DEPOT_GATE_CONTROL,world.player,world,Infinity,21);
+     assert(route.length,shot.id+' is reachable through the ordinary depot collision routes');
+    }
     assert(frameKeys.has(shot.key),shot.id+' draws its landmark at regular player camera height');
     const samples=[],startDraws=depotSprites;
-    for(let n=0;n<5;n++){
+    for(let n=0;n<(captureOnly?0:5);n++){
      world.tick++;game.stepWeather(world,game.STEP);
      samples.push(draw(surface,ctx));
     }
-    timings.push({view:shot.id,width,height,dpr,depotDrawsPerFrame:(depotSprites-startDraws)/samples.length,samplesMs:samples.map(n=>+n.toFixed(2))});
+    if(samples.length)timings.push({view:shot.id,width,height,dpr,depotDrawsPerFrame:(depotSprites-startDraws)/samples.length,samplesMs:samples.map(n=>+n.toFixed(2))});
    }
-   if(dpr===2&&!costOnly){
+   if(dpr===2&&!costOnly&&!captureOnly){
     // Inspect the actual scanned, powered and looted room in low light. The
     // cabinet switches paintings via the same quest actions as a live run.
     const points=game.DEPOT_POINTS;
@@ -151,10 +172,38 @@ export async function runDepotPhoneChecks({game,world,images,sources,sourceKeys,
    }
   }finally{ctx.dispose();surface.dispose()}
  }
- assert(enemyPeak>0&&weatherPasses>0,'Active patrols and heavy rain both participated in the stress render');
+ if(!costOnly){
+  const shaft=game.DEPOT_SHAFT_SCENE;
+  Object.assign(sources,shaft.images,{[shaft.terrain.key]:shaft.terrain.url});
+  const indoor=game.createWorld(game.emptyLayout());
+  indoor.scene=shaft;indoor.editorPreview=true;indoor.survivorRole='survivor';
+  for(const [width,height,dpr] of [[590,1064,1],[1280,590,2]]){
+   const surface=skia.Surface.Make(width,height),ctx=new adapter.SkiaContext(surface.getCanvas(),width,height,font);ctx.pixelRatio=dpr;
+   const drawImage=ctx.drawImage.bind(ctx);
+   ctx.drawImage=(image,...args)=>{const key=sourceKeys.get(image);if(key)frameKeys.add(key);return drawImage(image,...args)};
+   try{
+    for(const [location,feet] of Object.entries({stairs:shaft.spawns.outside,pipes:{x:2130,y:1246},ladder:shaft.spawns.inside})){
+     Object.assign(indoor.player,feet,{direction:'up-right'});indoor.tick=300;
+     assert(!game.worldBlocked(indoor,feet.x,feet.y,19),'The tunnel capture uses the walkable passage');
+     view.zoom=1;
+     draw(surface,ctx,(width<height?'portrait':'landscape')+'-tunnel-'+location,indoor);
+     if(location==='pipes'){
+      const first=surface.makeImageSnapshot();indoor.tick+=39;
+      draw(surface,ctx,(width<height?'portrait':'landscape')+'-tunnel-pipes-flow-b',indoor);const second=surface.makeImageSnapshot();
+      try{
+       assert.notDeepEqual(Buffer.from(first.encodeToBytes()),Buffer.from(second.encodeToBytes()),'Water and lamp animation changes the production tunnel frame');
+      }finally{first.dispose();second.dispose()}
+      indoor.tick+=39;draw(surface,ctx,(width<height?'portrait':'landscape')+'-tunnel-pipes-flow-c',indoor);
+     }
+    }
+   }finally{ctx.dispose();surface.dispose()}
+  }
+ }
+ if(!captureOnly)assert(enemyPeak>0&&weatherPasses>0,'Active patrols and heavy rain both participated in the stress render');
  const ms=timings.flatMap(s=>s.samplesMs).sort((a,b)=>a-b);
  const report={renderer:'Production world renderer / CanvasKit CPU raster surface',walkSteps,enemyPeak,weatherPasses,depotDraws:depotSprites,
   warmedFrames:ms.length,medianMs:ms[Math.floor(ms.length*.5)],p95Ms:ms[Math.floor(ms.length*.95)],timings,captures:saves};
- writeFileSync(join(output,costOnly?'cost-checks.json':'phone-checks.json'),JSON.stringify(report,null,2)+'\n');
- console.log(`PASS phone depot: ${walkSteps} gameplay steps, ${ms.length} timed frames, ${saves.length} screenshots. Median ${report.medianMs} ms, p95 ${report.p95Ms} ms (software renderer).`);
+ writeFileSync(join(output,costOnly?'cost-checks.json':captureOnly?'capture-checks.json':'phone-checks.json'),JSON.stringify(report,null,2)+'\n');
+ if(captureOnly)console.log(`PASS curated depot: ${saves.length} portrait/landscape captures with reachable landmarks and animated tunnel frames.`);
+ else console.log(`PASS phone depot: ${walkSteps} gameplay steps, ${ms.length} timed frames, ${saves.length} screenshots. Median ${report.medianMs} ms, p95 ${report.p95Ms} ms (software renderer).`);
 }

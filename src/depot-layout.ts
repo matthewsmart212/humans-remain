@@ -88,8 +88,9 @@ export const DEPOT_PATHS={
 };
 // Feet of the three numbered rescue cradles, nearest to farthest along the west wall.
 export const DEPOT_RECEIVER_BERTHS=points([[9724,-2905],[9855,-3015],[9950,-3120]]);
-export const DEPOT_CHARGERS=points([[9770,-2225],[10065,-2185],[10355,-2150]]);
-export const DEPOT_VANS=points([[10715,-1580],[9700,-1455]]);
+export const DEPOT_CHARGERS=points([[9900,-2320],[10230,-2170],[10560,-2020]]);
+export const DEPOT_DISPATCH_TUG=depotPoint(10715,-1580);
+export const DEPOT_WEIGHHOUSE=depotPoint(9700,-1455);
 // The photographed ridge-8 pine, boulder and their understorey survive beside the apron.
 export const DEPOT_PINE_ISLAND={...depotPoint(11425,-2230),rx:depotLength(355),ry:depotLength(565)};
 export const DEPOT_PADS={
@@ -142,13 +143,14 @@ const fixed:Collider[]=[
  ...walls.flatMap((line,i)=>edges(line,12,'depot-wall-'+i+'-')),
  ...DEPOT_CHARGERS.map((p,i)=>plank(p,28,19,'charger-'+i)),
  ...DEPOT_CHARGERS.map((p,i)=>plank({x:p.x-depotLength(22),y:p.y+depotLength(108)},51,24,'charging-unit-'+i)),
- ...DEPOT_VANS.map((p,i)=>plank(p,104,40,'depot-van-'+i)),
+ plank(DEPOT_DISPATCH_TUG,128,32,'depot-dispatch-tug'),
+ plank(DEPOT_WEIGHHOUSE,89,37,'depot-weighhouse'),
  plank(DEPOT_YARD_FIXTURES.dockLift,66,26,'depot-dock-lift'),
  plank(DEPOT_YARD_FIXTURES.scrapTruck,106,34,'depot-scrap-truck'),
  plank(DEPOT_POINTS.cabinet,39,19,'depot-cabinet'),
  plank(depotPoint(8600,-2615),114,48,'depot-press'),
  plank(depotPoint(8475,-2365),85,36,'depot-stripped-hauler'),
- plank(depotPoint(8810,-2440),80,28,'depot-wreck-crate'),
+ plank(depotPoint(8810,-2440),80,28,'depot-quarantine-cage'),
  plank(DEPOT_POINTS.searchTower,55,36,'depot-searchlight'),
  plank(DEPOT_FENCE[2][0],40,19,'depot-gate-west-jamb'),
  plank(DEPOT_EAST_GATE_PIER,40,19,'depot-gate-east-jamb'),
@@ -165,7 +167,6 @@ const fixed:Collider[]=[
  plank(depotPoint(8555,-1880),101,32,'depot-annex-store'),
  plank(depotPoint(10405,-2470),96,30,'depot-field-workbench'),
  plank(depotPoint(10830,-1310),72,28,'depot-pressure-tank'),
- plank(depotPoint(10645,-2787),112,24,'depot-workshop-utilities'),
  plank(depotPoint(9930,-1287),81,22,'depot-watch-hut'),
 ];
 const barriers=edges(DEPOT_MAIN_BARRIER,10,'depot-main-gate');

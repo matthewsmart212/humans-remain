@@ -3,8 +3,8 @@ import type {ArtworkPriority} from './artwork-loading';
 import {GameplayArtwork} from './gameplay-artwork';
 
 export type DepotBayArt='closed'|'open';
-const {depotInterior,depotReceivers,depotCabinet,depotEmptyCabinet,depotSwitch,depotYardkeeper,depotPressShoe,...exterior}=DEPOT_IMAGES;
-const bay={depotInterior,depotReceivers,depotSwitch,depotYardkeeper,depotPressShoe};
+const {depotInterior,depotHandBench,depotReceivers,depotCabinet,depotEmptyCabinet,depotSwitch,depotYardkeeper,depotPressShoe,...exterior}=DEPOT_IMAGES;
+const bay={depotInterior,depotHandBench,depotReceivers,depotSwitch,depotYardkeeper,depotPressShoe};
 // The W-6 can be collected while looking directly at the wall and cabinet.
 // Warm the empty cabinet before the interaction so the open shelves appear that frame.
 const closed={...exterior,...bay,depotCabinet,depotEmptyCabinet};
@@ -13,7 +13,8 @@ const open={...exterior,...bay,depotEmptyCabinet};
 // The road, gate and building silhouette should be complete together when a
 // saved expedition opens here. Yard props can continue loading during play.
 const structuralKeys=new Set([
- 'depotShaftHatch',
+ 'depotShaftHatch','depotFleet','depotInstruments',
+ 'depotGroundWorks','depotBoulevardSurface','depotBoulevardPavers',
  'depotSurface','depotConcrete','depotVerge','depotAutumnCanopy','depotAutumnUnderstory',
  'depotApronSlabs','depotBallast','depotTrack','depotPier','depotPierEast','depotFence','depotWorksFixtures',
  'depotWorkshop','depotWorkshopWings','depotWorkshopSigns','depotInterior',

@@ -1,5 +1,5 @@
 import {drawDepotHatch,depotAccessAmount} from './depot-access';
-import {depotPoint,depotLength,depotEnabled,DEPOT_GATE_CONTROL,depotMainGateOpen} from './depot-layout';
+import {depotPoint,depotLength,depotEnabled} from './depot-layout';
 import type {SceneDefinition,ScenePortal,SceneTerrainTile} from './scene-model';
 import type {World} from './survival-engine';
 
@@ -55,10 +55,4 @@ export function drawDepotHatches(ctx:CanvasRenderingContext2D,w:World,images:Rec
  if(hatch)[DEPOT_SHAFT_ENTRANCE,DEPOT_SHAFT_HATCH].forEach((p,i)=>{
   drawDepotHatch(ctx,hatch,p,depotLength(i?132:160),depotAccessAmount(w,i?'depot-hatch-inside':'depot-hatch-outside'));
  });
- const p=DEPOT_GATE_CONTROL;
- ctx.save();ctx.translate(p.x,p.y);ctx.scale(depotLength(1),depotLength(1));
- ctx.fillStyle='#302c22';ctx.fillRect(-17,-12,34,19);ctx.strokeStyle='#ad8652';ctx.lineWidth=3;ctx.strokeRect(-17,-12,34,19);
- ctx.fillStyle='#49655e';ctx.fillRect(-13,-55,26,44);ctx.strokeStyle='#bca57b';ctx.strokeRect(-13,-55,26,44);
- ctx.fillStyle=depotMainGateOpen(w)?'#9dda95':'#f5b74e';ctx.beginPath();ctx.arc(0,-44,4,0,Math.PI*2);ctx.fill();
- ctx.strokeStyle='#dfba78';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(0,-22);ctx.lineTo(depotMainGateOpen(w)?11:-11,-35);ctx.stroke();ctx.restore();
 }

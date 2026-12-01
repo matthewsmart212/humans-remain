@@ -1,5 +1,6 @@
 import {DEPOT_OUTLINE,DEPOT_PATHS,DEPOT_PINE_ISLAND,DEPOT_RAIL,depotLength,depotPoint} from './depot-layout';
 import type {FoliageViewport} from './foliage-renderer';
+import {drawDepotGroundWorks} from './depot-ground-works';
 
 type Point={x:number;y:number};
 export type DepotGroundMesh={positions:Point[];uv:Point[];alpha:number[];indices:number[]};
@@ -88,15 +89,12 @@ const railBeds=DEPOT_RAIL.flatMap(line=>{
 });
 const gravel=Object.values(gravelWorks);
 
-// The hall, dock and chargers sit on poured service floors. Keep their edges
-// straight at the doors, with missing corners where the slabs meet the gravel.
+// The threshold and dock retain the original poured concrete. The hall,
+// recharge bank, salvage bed and dispatch apron use their authored work surfaces
+// instead; keeping old rectangular slab pads underneath exposed duplicate floors.
 const slabFloors=[
  apron([[8785,-1280],[9030,-1300],[9325,-1200],[9310,-1145],[9075,-1165],[8990,-1135],[8760,-1210]]),
- apron([[9450,-3065],[10445,-2980],[10420,-2675],[10255,-2590],[10185,-2585],[10135,-2565],[9720,-2600],[9510,-2605],[9420,-2670]]),
- apron([[9665,-2295],[10485,-2190],[10452,-1938],[10205,-1945],[10130,-1980],[9630,-2040]]),
  apron([[10570,-2640],[11085,-2690],[11100,-2500],[10990,-2390],[10830,-2340],[10620,-2390]]),
- apron([[8540,-2710],[8800,-2760],[8905,-2580],[8800,-2415],[8500,-2450]]),
- apron([[10615,-1740],[11005,-1700],[11050,-1530],[10950,-1470],[10605,-1510]]),
 ];
 // Years of traffic compacted the entire working yard. This common layer ties the
 // original forecourt, loading apron and service loops together across repairs.
@@ -143,13 +141,10 @@ function weights(x:number,y:number){
  const verge=entry*Math.max(smoothstep((30-vergeEdge)/53),
   smoothstep((125+irregular-rim)/103)*(.69+.11*Math.sin(x*.012+y*.007)));
  const slabEdge=closest(x,y,slabFloors)+chip*.29;
- // On the boulevard the same slabs occasionally show through patching, tying
- // the front gate to the hall without paving the entire yard like a plaza.
- const exposedRoad=smoothstep((-30-pavementEdge)/48)*smoothstep((-22-distance(x,y,boulevard))/41);
  // Opaque slab cores retain their fine aggregate and joints. The old constant
  // translucent wash mixed gravel into every slab, making repaired paving muddy.
  // Blend only at broken edges and let traffic wear vary the surrounding asphalt.
- const slabs=Math.max(.56*exposedRoad,smoothstep((13-slabEdge)/27))*entry;
+ const slabs=smoothstep((13-slabEdge)/27)*entry;
  // The dark aggregate continues beneath the sleepers. Windblown grit softens
  // its bank without erasing the ridge as it passes the old boulder island.
  const ballast=smoothstep((13+chip*.28-trackEdge)/37)*(.84+.09*Math.cos(y*.026+x*.013));
@@ -331,8 +326,7 @@ function drawScatter(ctx:CanvasRenderingContext2D,atlas:HTMLImageElement,view:Fo
 }
 export function drawDepotSurface(ctx:CanvasRenderingContext2D,images:Record<string,HTMLImageElement>,view:FoliageViewport){
  const draw=ctx as CanvasRenderingContext2D&{drawDepotMaterial?:(image:HTMLImageElement,mesh:DepotGroundMesh)=>void};
- if(!draw.drawDepotMaterial)return;
- for(const patch of patches)if(depotOverlaps(view,patch.bounds)){
+ if(draw.drawDepotMaterial)for(const patch of patches)if(depotOverlaps(view,patch.bounds)){
   const meshes=patch.meshes??(patch.meshes=buildPatch(patch));
   for(let i=0;i<materials.length;i++){
    const image=images[materials[i].key],mesh=meshes[i];
@@ -340,16 +334,16 @@ export function drawDepotSurface(ctx:CanvasRenderingContext2D,images:Record<stri
   }
  }
  const ballast=images.depotBallast;
- if(ballast)for(const route of wheelRoutes){
+ if(ballast&&draw.drawDepotMaterial)for(const route of wheelRoutes){
   if(depotOverlaps(view,route.bounds))draw.drawDepotMaterial(ballast,route.mesh);
  }
  const debris=images.depotGroundScatter;
  if(debris)drawScatter(ctx,debris,view);
  const atlas=images.depotGroundDetails;
- if(!atlas)return;
- for(const {center,w,h,angle,frame,opacity} of marks){
+ if(atlas)for(const {center,w,h,angle,frame,opacity} of marks){
   if(!depotOverlaps(view,{x:center.x-w*.5,y:center.y-w*.5,width:w,height:w}))continue;
   ctx.save();ctx.globalAlpha*=opacity;ctx.translate(center.x,center.y);ctx.rotate(angle);
   ctx.drawImage(atlas,frame[0]*512,frame[1]*512,512,512,-w*.5,-h*.5,w,h);ctx.restore();
  }
+ drawDepotGroundWorks(ctx,images,view);
 }

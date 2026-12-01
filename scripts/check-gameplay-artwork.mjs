@@ -48,8 +48,8 @@ try{
  },()=>{});
  depotStream.request(false);await depotStream.prepareVisible();assert.equal(depotLoads.size,0);
  depotStream.request(true);
- for(const key of ['depotPier','depotPierEast','depotFence','depotAutumnCanopy','depotAutumnUnderstory'])assert.equal(depotLoads.get(key)?.priority,'foreground');
- assert.equal(depotLoads.get('depotRack')?.priority,'background');
+ for(const key of ['depotPier','depotPierEast','depotFence','depotAutumnCanopy','depotAutumnUnderstory','depotFleet','depotInstruments','depotGroundWorks','depotBoulevardSurface','depotBoulevardPavers'])assert.equal(depotLoads.get(key)?.priority,'foreground');
+ assert.equal(depotLoads.get('depotTools')?.priority,'background');
  let playable=false;
  const entering=depotStream.prepareVisible().then(()=>{playable=true});
  for(const [key,job] of depotLoads)if(job.priority==='foreground'&&key!=='depotPierEast')job.resolve();

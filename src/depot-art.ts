@@ -1,14 +1,17 @@
 import {WOODEN_LOOT_POSTER,WOODEN_LOOT_SHEET} from './wooden-loot-art';
-import {EVACUATION_VAN_IMAGE} from './evacuation-van-art';
-import {PATCH_IMAGES,PATCH_ROUTE_ART,PATCH_SCENERY_IMAGE,PATCH_STATION_IMAGE} from './patch-art';
+import {PATCH_SCENERY_IMAGE} from './patch-art';
 
 const directory='/survival/reclamation-depot-v1/';
 const repaint='/survival/reclamation-depot-v2/';
 export const DEPOT_IMAGES={
+ depotGroundWorks:'/survival/reclamation-depot-v4/works-ground-atlas.webp',
+ depotBoulevardSurface:'/survival/reclamation-depot-v4/boulevard-asphalt.webp',
+ depotBoulevardPavers:'/survival/reclamation-depot-v4/boulevard-pavers.webp',
  depotShaftHatch:'/survival/reclamation-depot-v3/shaft-hatch.webp',
  depotCachePoster:WOODEN_LOOT_POSTER,
  depotCacheSheet:WOODEN_LOOT_SHEET,
- depotRack:directory+'salvage-rack.webp',
+ depotFleet:'/survival/reclamation-depot-v4/reclamation-fleet.webp',
+ depotInstruments:'/survival/reclamation-depot-v4/service-instruments.webp',
  depotConcrete:repaint+'weathered-pavement.webp',
  depotApronSlabs:directory+'apron-concrete.webp',
  depotBallast:repaint+'rail-ballast.webp',
@@ -16,7 +19,7 @@ export const DEPOT_IMAGES={
  depotEmptyCabinet:repaint+'w6-drawers-open.webp',
  depotSubstation:directory+'substation.webp',
  depotTrack:directory+'track.webp',
- depotStore:'/survival/warehouse-storage-v1/half.webp',
+ depotStore:'/survival/reclamation-depot-v4/parts-library.webp',
  depotSurface:repaint+'service-road-gravel.webp',
  depotVerge:repaint+'autumn-verge.webp',
  depotGroundDetails:repaint+'ground-details.webp',
@@ -26,13 +29,13 @@ export const DEPOT_IMAGES={
  depotWorksFixtures:repaint+'rail-works-fixtures.webp',
  depotYardVehicles:repaint+'yard-vehicles.webp',
  depotPress:repaint+'salvage-press.webp',
- depotIdleUnit:repaint+'charger-unit.webp',
- depotServiceCart:repaint+'field-cart.webp',
+ depotServiceCart:'/survival/reclamation-depot-v4/diagnostic-trolley.webp',
  depotYardDetails:repaint+'service-furniture.webp',
  depotYardkeeper:repaint+'yardkeeper.webp',
  depotWorkshop:'/survival/reclamation-depot-v3/drive-shop-roof.webp',
  depotWorkshopSigns:repaint+'workshop-signs.webp',
  depotInterior:repaint+'drive-shop-floor.webp',
+ depotHandBench:'/survival/reclamation-depot-v4/hand-calibration-bench.webp',
  depotWorkshopWings:repaint+'drive-shop-masonry.webp',
  depotReceivers:repaint+'rescue-berths.webp',
  depotCabinet:repaint+'w6-drawers.webp',
@@ -43,17 +46,17 @@ export const DEPOT_IMAGES={
  depotTower:repaint+'searchlight.webp',
  depotGantry:directory+'gantry.webp',
  depotRailWagon:directory+'rail-wagon.webp',
+ depotArmatureWagon:'/survival/reclamation-depot-v4/copper-armature-flatcar.webp',
+ depotCoolantWagon:'/survival/reclamation-depot-v4/ceramic-coolant-tanker.webp',
  depotDock:directory+'loading-dock.webp',
  depotPressShoe:directory+'press-shoe.webp',
  // Independent keys let the camera stream retire these references without
  // releasing active quest, placed-object or inventory artwork.
- depotVan:EVACUATION_VAN_IMAGE,
- depotCrusher:PATCH_ROUTE_ART.hauler.image,
- depotShed:PATCH_STATION_IMAGE,
+ depotCrusher:'/survival/reclamation-depot-v4/armature-shear.webp',
+ depotShed:'/survival/reclamation-depot-v4/dispatch-signal-box.webp',
  depotSalvage:'/survival/scrap-salvage-v1/machine.webp',
  depotPipes:'/survival/scrap-salvage-v1/pipes.webp',
  depotSheets:'/survival/scrap-salvage-v1/sheet.webp',
- depotDormantRobot:PATCH_IMAGES.patchDamaged,
  depotTools:PATCH_SCENERY_IMAGE,
 } as const;
 export type DepotImage=keyof typeof DEPOT_IMAGES;
