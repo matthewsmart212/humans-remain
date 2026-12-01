@@ -44,8 +44,8 @@ export const DEPOT_POINTS={
  chargingYard:yardPoint(790,565),scrapYard:yardPoint(225,578),vehicleApron:yardPoint(1150,586),
 };
 export const DEPOT_PATROLS={
- 'outer-west':yardLine([[570,908],[563,925]]),
- 'outer-east':yardLine([[745,908],[757,926]]),
+ 'outer-west':yardLine([[559,918],[563,925]]),
+ 'outer-east':yardLine([[771,920],[757,926]]),
  'yard-west':yardLine([[303,560],[358,570]]),
  'yard-east':yardLine([[1010,487],[1110,470]]),
 };
@@ -93,6 +93,9 @@ const annexes=[
  shopLine([[1255,1130],[1360,1102],[1514,1038],[1552,962],[1528,886]]),
 ];
 const fixed:Collider[]=[
+ // The top stores are fenced. The pedestrian opening sits at the striped gate.
+ ...edges(yardLine([[1143,166],[1042,163],[1005,154],[1007,119],[1084,96]]),7,'upper-stores-west-'),
+ ...edges(yardLine([[1207,101],[1281,111],[1321,127],[1320,160],[1248,176],[1188,176]]),7,'upper-stores-east-'),
  ...TERRACES.flatMap((line,i)=>edges(line,12,'terrace-'+i+'-')),
  ...annexes.flatMap((line,i)=>edges(line,10,'depot-annex-wall-'+i+'-')),
  ...DEPOT_FENCE.flatMap((line,i)=>edges(line,9,'depot-fence-'+i+'-')),

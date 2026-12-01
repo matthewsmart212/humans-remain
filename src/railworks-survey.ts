@@ -11,9 +11,10 @@ export const YARD_OUTLINE=[...WEST_WALL,...EAST_WALL];
 // ends meet the compound boundary so the stairs cannot be bypassed at the ends.
 export const TERRACES=[
  yardLine([[71,290],[205,299],[401,301]]),
- yardLine([[491,301],[720,306],[1008,306],[1172,278],[1398,245],[1421,243]]),
+ yardLine([[491,301],[720,306],[992,306]]),
+ yardLine([[1032,302],[1172,278],[1398,245],[1421,243]]),
  yardLine([[168,188],[289,199],[528,208],[733,208]]),
  yardLine([[815,208],[1032,222],[1220,217],[1364,183]]),
 ];
-export const STAIRS=[{x:446,y:301,width:90,depth:47},{x:774,y:208,width:82,depth:43}];
+export const STAIRS=[{x:446,y:301,width:90,depth:47},{x:774,y:208,width:82,depth:43},{x:1008,y:321,width:33,depth:47}];
 export const CULVERT=yardPoint(294,872),YARD_HATCH=yardPoint(196,588);

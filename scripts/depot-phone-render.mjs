@@ -9,8 +9,8 @@ export async function runDepotPhoneChecks({game,world,images,sources,sourceKeys,
  const view={zoom:1,playing:true,follow:true,fullZoom:true,grid:false,collision:false,selected:null,ghost:null,placingSpawn:false};
  const dimensions=costOnly||landscapeOnly?[[1280,590,2]]:[[590,1064,1],[1280,590,2]];
  const timings=[],saves=[],frameKeys=new Set();
- const at=game.yardPoint,art=kind=>game.assetImageKey('/survival/reclamation-depot-v5/'+kind+'.webp'),approach=game.DEPOT_PATHS.main;
- const detail=kind=>game.assetImageKey('/survival/reclamation-depot-v6/'+kind+'.webp');
+ const at=game.yardPoint,approach=game.DEPOT_PATHS.main;
+ const piece=kind=>game.assetImageKey('/survival/reclamation-depot-v7/'+kind+'.webp');
  const door=game.DEPOT_POINTS.workshopDoor;
  const inside={x:door.x,y:door.y-game.depotLength(130)},outside={x:door.x,y:door.y+game.depotLength(80)};
  const waypoints=[...approach,inside,outside,inside];
@@ -28,7 +28,7 @@ export async function runDepotPhoneChecks({game,world,images,sources,sourceKeys,
    try{writeFileSync(join(output,name+'.png'),image.encodeToBytes())}finally{image.dispose()}
    saves.push(name);
   }
-  assert(active.scene?frameKeys.has(active.scene.terrain.key):[...frameKeys].some(k=>k.startsWith('outdoor')||k==='depotSurface'||k==='depotInterior'),'The camera draws the active terrain');
+  assert(active.scene?frameKeys.has(active.scene.terrain.key):[...frameKeys].some(k=>k.startsWith('outdoor')||k==='depotYardPainting'||k==='depotSurface'||k==='depotInterior'),'The camera draws the active terrain');
   assert([...frameKeys].some(key=>key.startsWith('survivor')||key.startsWith('runnerCycle')),'The normal gameplay survivor is drawn');
   enemyPeak=Math.max(enemyPeak,world.enemies.filter(e=>e.depot).length);
   return elapsed;
@@ -91,7 +91,7 @@ export async function runDepotPhoneChecks({game,world,images,sources,sourceKeys,
        if(firstKeeper===undefined)firstKeeper=keeper.id;
        else assert.equal(keeper.id,firstKeeper,'Exiting and entering keeps the same Yardkeeper');
       }
-      if(name==='exit-walk')assert(frameKeys.has('depotWorkshop'),'The roof closes after walking out');
+      if(name==='exit-walk')assert(frameKeys.has('depotHallPainting'),'The roof closes after walking out');
      }
     }
     assert(firstKeeper!==undefined,'The walked approach reaches the live repair bay');
@@ -100,16 +100,16 @@ export async function runDepotPhoneChecks({game,world,images,sources,sourceKeys,
    // draw warms the decoded images before recording samples on each visit.
    updateWeather(game.CLEAR_WEATHER);
    const shots=[
-    {id:'gate-day',feet:at(658,920),key:'depotGate'},
-    {id:'parts-library',feet:at(260,707),key:detail('sorting-sheds')},
-    {id:'reclaim',feet:at(220,577),key:art('gantry')},
-    {id:'rail-apron',feet:at(1215,557),key:art('dispatch-platform')},
-    {id:'upper-stairs',feet:at(774,220),key:'depotStairs'},
-    {id:'signal-box',feet:at(877,174),key:detail('control-house')},
-    {id:'workshop-front',feet:outside,key:'depotWorkshop'},
+    {id:'gate-day',feet:at(658,920),key:'depotGatePainting'},
+    {id:'parts-library',feet:at(260,707),key:piece('parts-library')},
+    {id:'reclaim',feet:at(220,577),key:piece('wreck-crane')},
+    {id:'rail-apron',feet:at(1215,583),key:piece('dispatch-platform')},
+    {id:'upper-stairs',feet:at(774,220),key:'depotMasonryPainting'},
+    {id:'signal-box',feet:at(877,174),key:piece('control-room')},
+    {id:'workshop-front',feet:outside,key:'depotHallPainting'},
     {id:'workshop-bay',feet:game.DEPOT_POINTS.cabinetApproach,key:'depotCabinet'},
-    {id:'gate-night',feet:at(658,920),key:'depotGate',night:true},
-    {id:'wet-yard-wide',feet:game.DEPOT_POINTS.vehicleApron,key:'depotTrack',wet:true,zoom:.35},
+    {id:'gate-night',feet:at(658,920),key:'depotGatePainting',night:true},
+    {id:'wet-yard-wide',feet:game.DEPOT_POINTS.vehicleApron,key:'depotYardPainting',wet:true,zoom:.35},
    ];
    const selected=shots.filter(shot=>(!shot.landscapeOnly||width>height)&&(!costOnly||['gate-day','rail-apron','wet-yard-wide'].includes(shot.id)));
    for(const shot of selected){
@@ -129,7 +129,9 @@ export async function runDepotPhoneChecks({game,world,images,sources,sourceKeys,
      const route=game.pathTo(game.DEPOT_GATE_CONTROL,world.player,world,Infinity,21);
      assert(route.length,shot.id+' is reachable through the ordinary depot collision routes');
     }
-    assert(frameKeys.has(shot.key),shot.id+' draws its landmark at regular player camera height');
+    if(shot.key==='depotGatePainting'&&world.gateMotions?.['depot-main']?.amount===1){
+     assert(frameKeys.has('depotYardPainting')&&!frameKeys.has('depotGatePainting'),'The fully open gateway reveals the walkable approach');
+    }else assert(frameKeys.has(shot.key),shot.id+' draws its landmark at regular player camera height');
     const samples=[],startDraws=depotSprites;
     for(let n=0;n<(captureOnly?0:5);n++){
      world.tick++;game.stepWeather(world,game.STEP);

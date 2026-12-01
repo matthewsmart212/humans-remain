@@ -79,8 +79,7 @@ try{
   },
  });
  const {shopSurveyPoint:at,yardPoint:site,DEPOT_POINTS:p}=game;
- const detail=kind=>game.assetImageKey('/survival/reclamation-depot-v6/'+kind+'.webp');
- const art=kind=>game.assetImageKey('/survival/reclamation-depot-v5/'+kind+'.webp');
+ const piece=id=>game.assetImageKey('/survival/reclamation-depot-v7/'+id+'.webp');
  // This district owns its worksite art rather than borrowing camp landmarks.
  for(const key of ['depotStore','depotCrusher','depotServiceCart','depotShed','depotFleet','depotInstruments','depotGroundWorks','depotBoulevardSurface','depotBoulevardPavers','depotArmatureWagon','depotCoolantWagon','depotHandBench']){
   assert(game.DEPOT_IMAGES[key]?.includes('reclamation-depot'),key+' has dedicated depot artwork');
@@ -90,33 +89,33 @@ try{
  const doorOffset=(depth)=>({x:p.workshopDoor.x,y:p.workshopDoor.y-game.depotLength(depth)});
  const workshopCamera={focus:at(9900,-2970),zoom:.8,width:1240,height:640};
  const views=[
-  {id:'district-overview',focus:site(755,465),feet:site(650,925),editor:true,zoom:.1575,width:1680,height:980,
-   keys:['depotWorkshop','depotGate','depotWall','depotRetaining','depotStairs','depotTrack',art('gantry'),art('dispatch-platform'),art('engine-shed'),art('signal-house')]},
-  {id:'west-wall-portrait',focus:site(20,531),feet:site(8,531),width:710,height:1140,zoom:1,keys:['depotWall']},
-  {id:'salvage-walk',focus:site(277,602),feet:site(277,602),width:1536,height:709,zoom:.8,keys:[detail('rotor-wagon'),detail('crawler-wagon'),'depotBoulevardPavers']},
-  {id:'sorting-sheds',focus:site(259,673),feet:site(260,707),width:1536,height:709,zoom:.8,keys:[detail('sorting-sheds')]},
+  {id:'district-overview',focus:site(768,512),feet:site(638,935),editor:true,zoom:900/(1024*game.yardUnit),width:1536,height:1024,
+   keys:['depotHallPainting','depotGatePainting','depotMasonryPainting','depotYardPainting',piece('wreck-crane'),piece('dispatch-platform'),piece('engine-shed'),piece('points-cabin')]},
+  {id:'west-wall-portrait',focus:site(20,531),feet:site(8,531),width:710,height:1140,zoom:1,keys:['depotMasonryPainting']},
+  {id:'salvage-walk',focus:site(277,602),feet:site(277,602),width:1536,height:709,zoom:.8,keys:[piece('incoming-2'),piece('incoming-3'),'depotYardPainting']},
+  {id:'sorting-sheds',focus:site(259,673),feet:site(260,707),width:1536,height:709,zoom:.8,keys:[piece('parts-library')]},
   {id:'southwest-culvert',focus:game.DEPOT_SHAFT_ENTRANCE,feet:{...game.DEPOT_SHAFT_ENTRANCE,y:game.DEPOT_SHAFT_ENTRANCE.y+game.depotLength(72)},zoom:1.2,keys:['depotShaftHatch']},
   {id:'yard-hatch',focus:game.DEPOT_SHAFT_HATCH,feet:{...game.DEPOT_SHAFT_HATCH,y:game.DEPOT_SHAFT_HATCH.y+game.depotLength(72)},zoom:1.2,keys:['depotShaftHatch']},
-  {id:'main-gate',focus:site(660,886),feet:site(655,925),keys:['depotGate','depotWall']},
-  {id:'restoration-hall-exterior',focus:site(735,436),feet:site(687,555),width:1536,height:860,zoom:.58,keys:[detail('boiler-house'),'depotWorkshop']},
-  {id:'workshop-front',focus:at(9920,-3040),feet:at(9874,-2540),zoom:.78,keys:['depotWorkshop','depotWorkshopSigns']},
+  {id:'main-gate',focus:site(660,886),feet:site(655,925),keys:['depotGatePainting','depotMasonryPainting']},
+  {id:'restoration-hall-exterior',focus:site(735,436),feet:site(687,555),width:1536,height:860,zoom:.58,keys:[piece('hall-stack'),'depotHallPainting']},
+  {id:'workshop-front',focus:at(9920,-3040),feet:at(9874,-2540),zoom:.78,keys:['depotHallPainting','depotDoorwayPainting']},
   // Keep the camera locked to the building. Only the survivor crosses the sill.
-  {id:'doorway-outside',...workshopCamera,feet:doorOffset(-90),roof:'covered',keys:['depotWorkshop']},
-  {id:'doorway-side',...workshopCamera,feet:{x:p.workshopDoor.x-game.depotLength(220),y:p.workshopDoor.y+game.depotLength(66)},roof:'covered',keys:['depotWorkshop']},
-  {id:'doorway-sill',...workshopCamera,feet:doorOffset(0),roof:'covered',keys:['depotWorkshop']},
-  {id:'doorway-lifting',...workshopCamera,feet:doorOffset(31),roof:'lifting',keys:['depotWorkshop','depotInterior']},
+  {id:'doorway-outside',...workshopCamera,feet:doorOffset(-90),roof:'covered',keys:['depotHallPainting']},
+  {id:'doorway-side',...workshopCamera,feet:{x:p.workshopDoor.x-game.depotLength(220),y:p.workshopDoor.y+game.depotLength(66)},roof:'covered',keys:['depotHallPainting']},
+  {id:'doorway-sill',...workshopCamera,feet:doorOffset(0),roof:'covered',keys:['depotHallPainting']},
+  {id:'doorway-lifting',...workshopCamera,feet:doorOffset(31),roof:'lifting',keys:['depotHallPainting','depotInterior']},
   {id:'first-entry',...workshopCamera,feet:doorOffset(100),roof:'open',bay:'closed',keys:['depotCabinet','depotReceivers','depotYardkeeper']},
   {id:'workshop-first-look',focus:at(10185,-3079),feet:doorOffset(105),zoom:1,width:1480,height:850,
    bay:'closed',keys:['depotInterior','depotWorkshopWings','depotReceivers','depotYardkeeper','depotCabinet','depotHandBench']},
   {id:'first-entry-night',...workshopCamera,feet:doorOffset(130),roof:'open',bay:'closed',night:true,keys:['depotCabinet','depotReceivers','depotYardkeeper']},
-  {id:'doorway-return',...workshopCamera,feet:doorOffset(-90),roof:'covered',keys:['depotWorkshop']},
-  {id:'scrap-annex',focus:site(220,510),feet:site(230,575),keys:[art('gantry'),art('flatcar')]},
+  {id:'doorway-return',...workshopCamera,feet:doorOffset(-90),roof:'covered',keys:['depotHallPainting']},
+  {id:'scrap-annex',focus:site(220,510),feet:site(230,575),keys:[piece('wreck-crane'),piece('incoming-1')]},
   {id:'repair-bay',bay:'closed',focus:at(9965,-3100),feet:{x:p.yardkeeper.x-game.depotLength(92),y:p.yardkeeper.y+game.depotLength(54)},width:1240,
-   keys:['depotInterior','depotCabinet','depotWorkshopSigns','depotWorkshopWings','depotReceivers','depotYardkeeper','campAxe']},
-  {id:'dispatch',focus:site(1200,515),feet:site(1220,565),zoom:.82,keys:[art('dispatch-platform'),'depotTrack']},
-  {id:'upper-control',focus:site(842,158),feet:site(780,153),keys:[detail('control-house'),'depotStairs','depotRetaining']},
-  ...game.DEPOT_TURNOUTS.map(({toe},i)=>({id:'turnout-'+i,focus:toe,feet:{x:toe.x,y:toe.y+175},keys:['depotTrack','depotBallast']})),
-  {id:'night-gate',focus:site(650,870),feet:site(645,925),night:true,zoom:.62,width:1680,height:900,keys:['depotGate','depotWall']},
+   keys:['depotInterior','depotCabinet','depotWorkshopWings','depotReceivers','depotYardkeeper','campAxe']},
+  {id:'dispatch',focus:site(1200,515),feet:site(1220,583),zoom:.82,keys:[piece('dispatch-platform'),'depotYardPainting']},
+  {id:'upper-control',focus:site(842,158),feet:site(780,153),keys:[piece('control-room'),'depotMasonryPainting','depotMasonryPainting']},
+  ...game.DEPOT_TURNOUTS.map(({toe},i)=>({id:'turnout-'+i,focus:toe,feet:{x:toe.x,y:toe.y+175},keys:['depotYardPainting']})),
+  {id:'night-gate',focus:site(650,870),feet:site(645,925),night:true,zoom:.62,width:1680,height:900,keys:['depotGatePainting','depotMasonryPainting']},
   {id:'offsite-culling',focus:site(-490,610),feet:site(-490,610),offsite:true,checkOnly:true,keys:[]},
   {id:'cleared-workshop',bay:'open',focus:at(9965,-3100),feet:p.cabinetApproach,width:1240,checkOnly:true,
    keys:['depotInterior','depotEmptyCabinet','depotWorkshopWings','depotReceivers']},
@@ -207,7 +206,7 @@ try{
     if(key)counts[key]=(counts[key]||0)+1;
     if(shot.roof&&method==='drawImage'){
      if(key==='depotWorkshopWings')shellFootprints.push(args);
-     if(key==='depotWorkshop')roofAlpha.push(ctx.globalAlpha);
+     if(key==='depotHallPainting')roofAlpha.push(ctx.globalAlpha);
     }
     return draw(image,...args);
    };
@@ -225,13 +224,15 @@ try{
    else{
     for(const key of shot.keys)assert(counts[key],shot.id+' must draw '+key);
     if(shot.roof){
-     assert(shellFootprints.length,'The persistent architecture was actually drawn in '+shot.id);
-     if(registeredShell===undefined)registeredShell=shellFootprints;
-     else assert.deepEqual(shellFootprints,registeredShell,'The entrance and wings keep their screen registration');
+     if(shot.roof==='open'||shot.roof==='lifting')assert(shellFootprints.length,'The cutaway shell is visible inside the Hall');
+     if(shellFootprints.length){
+      registeredShell??=shellFootprints;
+      assert.deepEqual(shellFootprints,registeredShell,'The interior shell retains its registration throughout the roof lift');
+     }
      if(shot.roof==='covered')assert(roofAlpha.some(alpha=>alpha===1),'The roof stays solid before entering');
      if(shot.roof==='lifting')assert(roofAlpha.some(alpha=>alpha>0&&alpha<1),'Only the overhead layer fades as the survivor steps inside');
      if(shot.roof==='open'){
-      assert(!counts.depotWorkshop,'The overhead roof lifts inside');
+      assert(!counts.depotHallPainting,'The overhead roof lifts inside');
       assert.equal(counts.depotReceivers,3,'Three individually mounted Patch units line the left wall');
      }
     }
@@ -262,14 +263,14 @@ try{
       assert(visible>=160,'The doorway must leave the survivor visibly on top of the floor ('+visible+' pixels at '+shot.id+')');
      }finally{normal.dispose();withoutActor?.dispose();background.dispose();reference.dispose()}
     }
-    if(shot.id==='main-gate')assert(counts.depotGate>=2,'Both independently moving steel door leaves are visible');
-    if(shot.id==='workshop-front'||shot.id==='first-entry')assert(castShadows.has('depotWorkshop')&&castShadows.has('depotWorkshopWings'),'The roof and masonry keep casting their outside shadows as the survivor enters');
+    if(shot.id==='main-gate')assert(counts.depotGatePainting>=2,'Both independently moving steel door leaves are visible');
+    if(shot.id==='workshop-front')assert(counts.depotHallPainting&&counts.depotDoorwayPainting,'Doorway and removable exterior render independently');
     if(shot.night)assert(nightSources>=3&&counts.torch,'The standard night renderer illuminates the gate and worksite');
     assert(counts.survivorBase||counts.survivorRear,shot.id+' must draw the production player');
     assert(!game.worldBlocked(world,world.player.x,world.player.y,19),shot.id+' must have walkable player footing');
     if(shot.bay)assert.equal(streamRequests[0].bay,shot.bay,'Request the cutaway for this quest state');
-    const hidden=shot.bay==='open'?['depotWorkshop','depotCabinet','depotYardkeeper']
-     :shot.bay==='closed'?['depotWorkshop','depotEmptyCabinet']
+    const hidden=shot.bay==='open'?['depotHallPainting','depotCabinet','depotYardkeeper']
+     :shot.bay==='closed'?['depotHallPainting','depotEmptyCabinet']
      :[];
     for(const key of hidden)assert(!counts[key],shot.id+' must hide '+key);
    }

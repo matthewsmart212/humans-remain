@@ -20,18 +20,22 @@ function drawSprite(ctx:CanvasRenderingContext2D,imgs:Record<string,HTMLImageEle
 function gateGuardRow(enemy:Enemy){
  return enemy.depot==='outer-west'?0:enemy.depot==='outer-east'?1:undefined;
 }
-function drawGateGuard(ctx:CanvasRenderingContext2D,sheet:HTMLImageElement,e:Enemy,row:number,direction:Direction,t:number,reduced:boolean){
+function drawGateGuard(ctx:CanvasRenderingContext2D,sheet:HTMLImageElement,e:Enemy,row:number,direction:Direction,t:number,reduced:boolean,front?:HTMLImageElement){
  const side=direction==='left'||direction==='right',back=direction.startsWith('up');
  const column=back?2:side?1:direction==='down'?0:3;
  const mirror=side?direction==='left':column===3&&direction==='down-right';
- const size=row===0?145:204,phase=e.motion?.phase;
+ const size=front?(row===0?182:253):(row===0?145:204),phase=e.motion?.phase;
+ ctx.fillStyle='#211c1950';ctx.beginPath();ctx.ellipse(0,-2,size*.40,size*.077,0,0,Math.PI*2);ctx.fill();
  const step=e.moving&&!reduced?Math.sin((e.walkDistance??0)/13):0;
  const strike=phase==='strike'?Math.sin(Math.PI*clamp((t-e.motion!.since)/WALKER_ATTACK.strike)):0;
  ctx.save();
  ctx.translate(Math.cos(e.motion?.angle??0)*strike*15,Math.sin(e.motion?.angle??0)*strike*10-Math.abs(step)*3);
  ctx.rotate(reduced?0:step*.026);
  ctx.scale(mirror?-1:1,phase==='windup'?.97:1);
- ctx.drawImage(sheet,column*256,row*256,256,256,-size/2,-size*244/256,size,size);
+ if(front&&column===0){
+  const unit=size/(row===0?76:102);
+  ctx.drawImage(front,row*128,0,128,96,-64*unit,-94*unit,128*unit,96*unit);
+ }else ctx.drawImage(sheet,column*256,row*256,256,256,-size/2,-size*244/256,size,size);
  ctx.restore();
 }
 function sector(ctx:CanvasRenderingContext2D,x:number,y:number,angle:number,r:number){
@@ -64,10 +68,10 @@ export function combatDrawables(ctx:CanvasRenderingContext2D,imgs:Record<string,
   const recoil=walkerRecoil(e,t,!!w.weather?.reducedMotion);ctx.translate(recoil.x,recoil.y);
   if(e.flashUntil>t)ctx.filter='brightness(2)';
   const row=gateGuardRow(e),guard=row!==undefined&&imgs.depotGuardFaces;
-  if(guard&&row!==undefined)drawGateGuard(ctx,guard,e,row,direction,t,!!w.weather?.reducedMotion);
+  if(guard&&row!==undefined)drawGateGuard(ctx,guard,e,row,direction,t,!!w.weather?.reducedMotion,w.layout?.railworksVersion===4?imgs.depotWatchmen:undefined);
   else drawSprite(ctx,imgs,direction,walkerFrame(e,t));
   ctx.restore();
-  const barY=e.y-(row===1&&guard?200:153);
+  const barY=e.y-(row!==undefined&&guard&&w.layout?.railworksVersion===4?(row===1?234:181):row===1&&guard?200:153);
   if(e.hp<e.maxHp||m?.phase==='windup'){
    const hp=clamp(e.hp/e.maxHp),lag=m?clamp((m.healthFrom+(e.hp-m.healthFrom)*clamp((t-m.hitAt-.1)/.45))/e.maxHp):hp;
    ctx.save();ctx.fillStyle='#0e2228eb';ctx.fillRect(e.x-31,barY,62,7);

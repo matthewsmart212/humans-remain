@@ -1,3 +1,5 @@
+import railworksPaintings from './railworks-paintings.json';
+import {yardUnit} from './depot-space';
 import railworksArt from './railworks-sprites.json';
 import {PATCH_ROUTE_ART,PATCH_ROUTE_SIZE,PATCH_ROUTE_COLLISIONS,PATCH_STATION_ID,PATCH_LOCKER_ID,PATCH_STATION_IMAGE,PATCH_LOCKER_IMAGE,PATCH_STATION_SIZE,PATCH_LOCKER_SIZE,PATCH_STATION_ANCHOR,PATCH_LOCKER_ANCHOR,PATCH_STATION_COLLISION,PATCH_LOCKER_COLLISION} from './patch-art';
 import {SMALLHOLDING_YARD_ASSETS,YARD_IMAGE,YARD_IMAGE_SIZE} from './smallholding-yard';
@@ -91,6 +93,16 @@ for(const {kind,size,image:existingImage} of railworksArt){
   [{x:0,y:-depth*.45,hw:width*.47,hh:depth*.55}];
  assets.push({id:'railworks-'+kind,name,group:'Reclamation railworks',role:'prop',image,crop:[0,0,...size],
   anchor:[size[0]/2,size[1]*.97],width,height,body,solid:true});
+}
+// The position of each painted object is surveyed in the same coordinates as
+// its track, doorway and stairs. A saved editor transform still acts on its pivot.
+for(const part of railworksPaintings){
+ if(!part.body.length)continue;
+ const [, ,w,h]=part.rect,image='/survival/reclamation-depot-v7/'+part.id+'.webp';
+ sizes[image]=[w,h];
+ assets.push({id:'railworks-painted-'+part.id,name:part.id.split('-').join(' '),group:'Reclamation railworks',role:'prop',
+  image,crop:[0,0,w,h],anchor:part.pivot,width:w*yardUnit/part.scale,height:h*yardUnit/part.scale,solid:true,body:[],
+  collision:{lineWidth:.012,paths:part.body.map(vertices=>({closed:true,points:vertices.map(([x,y]):[number,number]=>[x,y])}))}});
 }
 const sourceKey=(image:string,crop:number[])=>image+':'+crop.join(',');
 const seen=new Map<string,WorldAsset>();

@@ -7,6 +7,12 @@ const works='/survival/reclamation-depot-v5/';
 export const DEPOT_IMAGES={
  depotYardStone:'/survival/world-rocks-v1/mossy-flat-shelf.webp',
  depotYardShingle:'/survival/world-rocks-v1/forest-pebble-patch.webp',
+ depotYardPainting:'/survival/reclamation-depot-v7/yard.webp',
+ depotMasonryPainting:'/survival/reclamation-depot-v7/masonry.webp',
+ depotHallPainting:'/survival/reclamation-depot-v7/hall.webp',
+ depotDoorwayPainting:'/survival/reclamation-depot-v7/entry.webp',
+ depotWatchmen:'/survival/reclamation-depot-v7/gate-watch.webp',
+ depotGatePainting:'/survival/reclamation-depot-v7/gate.webp',
  depotGuardFaces:works+'gate-guards.webp',
  depotWall:works+'wall.webp',depotGate:works+'gate.webp',depotStairs:works+'stairs.webp',
  depotRetaining:works+'retaining-wall.webp',depotCulvert:works+'culvert.webp',

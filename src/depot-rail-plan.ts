@@ -19,12 +19,13 @@ function rail(start:Pin,arcs:Arc[]){
  }
  return path;
 }
-const entrance:Pin=[1490,780],dispatchToe:Pin=[896,625],engineToe:Pin=[766,625];
-const main=rail([1490,1130],[
- [[1490,1000],[1490,870],entrance],[[1490,600],[1495,220],[1490,-4]],
+const entrance:Pin=[1476,780],dispatchToe:Pin=[896,625],engineToe:Pin=[766,625];
+const main=rail([1441,1130],[
+ [[1443,1010],[1469,865],entrance],[[1483,695],[1495,520],[1494,390]],
+ [[1493,232],[1471,65],[1454,-4]],
 ]);
 const salvage=rail(entrance,[
- [[1490,716],[1453,677],[1393,659]],
+ [[1481,719],[1450,677],[1393,659]],
  [[1293,629],[1050,625],dispatchToe],
  [[853,625],[810,625],engineToe],
  [[620,625],[560,626],[454,604]],

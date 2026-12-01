@@ -8,7 +8,7 @@ const legacy:Record<string,string>={'railworks-control-room':'signal-house','rai
  'railworks-incoming-2':'flatcar','railworks-incoming-3':'flatcar','railworks-incoming-4':'flatcar'};
 
 export function placeRailworks(layout:WorldLayout):WorldLayout{
- if(layout.railworksVersion===3||!usesPaintedHomeTerrain(layout.terrainImage)||
+ if(layout.railworksVersion===4||!usesPaintedHomeTerrain(layout.terrainImage)||
     !layout.items.some(p=>p.id.startsWith('world-plant-v1-factory-ridge-')))return layout;
  const pieces:Placement[]=[];
  function place(kind:string,id:string,p:{x:number;y:number},scale=1,rotation=0){
@@ -34,24 +34,32 @@ export function placeRailworks(layout:WorldLayout):WorldLayout{
   ['boiler-house','hall-stack',808,457],['pressure-bank','hall-boilers',861,480],['parts-store','hall-stores',600,501],
  ] as const;
  for(const [kind,id,u,v] of extensions)place(kind,id,yardPoint(u,v));
+ function painted(item:Placement,original:Placement){
+  if(item.assetId!==original.assetId||item.frame)return item;
+  // The surveyed image contains the rail angle. Preserve hand-set rotations.
+  return {...item,assetId:'railworks-painted-'+item.id.slice('railworks-'.length),
+   rotation:item.rotation===original.rotation?0:item.rotation};
+ }
  if(layout.railworksVersion){
   const defaults=new Map(pieces.map(p=>[p.id,p])),origin=yardPoint(0,0);
   const items=layout.items.map(item=>{
    const next=defaults.get(item.id);
    if(!next)return item;
    const reskinned=item.assetId==='railworks-'+legacy[item.id]?{...item,assetId:next.assetId}:item;
+   if(layout.railworksVersion===3)return painted(item,next);
    const was=item.id==='railworks-reclaim-counter'?yardPoint(344,664):next;
    const old=layout.railworksVersion===2?was:previousYardPoint((was.x-origin.x)/yardUnit,(was.y-origin.y)/yardUnit);
    // Only move unedited factory positions. Existing transforms and removals belong to the editor.
-   return Math.hypot(item.x-old.x,item.y-old.y)<3?{...reskinned,x:next.x,y:next.y}:reskinned;
+   const positioned=Math.hypot(item.x-old.x,item.y-old.y)<3?{...reskinned,x:next.x,y:next.y}:reskinned;
+   return painted(positioned,next);
   });
   const newIds=new Set(extensions.map(([,id])=>'railworks-'+id));
-  const additions=pieces.filter(p=>newIds.has(p.id)&&!items.some(i=>i.id===p.id));
+  const additions=layout.railworksVersion===3?[]:pieces.filter(p=>newIds.has(p.id)&&!items.some(i=>i.id===p.id)).map(p=>painted(p,p));
   if(items.length+additions.length>MAX_LAYOUT_ITEMS)return layout;
-  return {...layout,items:[...items,...additions],railworksVersion:3};
+  return {...layout,items:[...items,...additions],railworksVersion:4};
  }
  const ids=new Set(layout.items.map(p=>p.id));
- const additions=pieces.filter(p=>!ids.has(p.id));
+ const additions=pieces.filter(p=>!ids.has(p.id)).map(p=>painted(p,p));
  if(layout.items.length+additions.length>MAX_LAYOUT_ITEMS)return layout;
- return {...layout,railworksVersion:3,items:[...layout.items,...additions]};
+ return {...layout,railworksVersion:4,items:[...layout.items,...additions]};
 }

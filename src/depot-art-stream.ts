@@ -4,6 +4,7 @@ import {GameplayArtwork} from './gameplay-artwork';
 
 export type DepotBayArt='closed'|'open';
 const {depotInterior,depotHandBench,depotReceivers,depotCabinet,depotEmptyCabinet,depotSwitch,depotYardkeeper,depotPressShoe}=DEPOT_IMAGES;
+const paintedKeys=['depotYardPainting','depotMasonryPainting','depotHallPainting','depotDoorwayPainting','depotGatePainting'] as const;
 const exteriorKeys=[
  'depotYardStone','depotYardShingle','depotPier','depotPierEast','depotGuardFaces','depotWall','depotGate','depotStairs','depotRetaining','depotCulvert','depotShaftHatch','depotTrack',
  'depotWorkshop','depotWorkshopWings','depotVerge','depotSurface','depotBoulevardPavers','depotBallast',
@@ -15,12 +16,11 @@ const bay={depotInterior,depotHandBench,depotReceivers,depotSwitch,depotYardkeep
  depotGroundScatter:DEPOT_IMAGES.depotGroundScatter,depotTools:DEPOT_IMAGES.depotTools};
 // The W-6 can be collected while looking directly at the wall and cabinet.
 // Warm the empty cabinet before the interaction so the open shelves appear that frame.
-const closed={...exterior,...bay,depotCabinet,depotEmptyCabinet};
-const open={...exterior,...bay,depotEmptyCabinet};
+
 
 // The road, gate and building silhouette should be complete together when a
 // saved expedition opens here. Yard props can continue loading during play.
-const structuralKeys=new Set([
+const structuralKeys=new Set([...paintedKeys,
  'depotGuardFaces','depotWall','depotGate','depotStairs','depotRetaining','depotCulvert','depotShaftHatch',
  'depotGroundWorks','depotBoulevardSurface','depotBoulevardPavers',
  'depotSurface','depotConcrete','depotVerge','depotAutumnCanopy','depotAutumnUnderstory',
@@ -35,7 +35,13 @@ function splitArt(sources:Record<string,string>){
  }
  return {structure,details};
 }
-const exteriorArt=splitArt(exterior),closedArt=splitArt(closed),openArt=splitArt(open),offsite=splitArt({});
+function region(exterior:Record<string,string>){
+ const room={...exterior,...bay,depotWorkshopWings:DEPOT_IMAGES.depotWorkshopWings};
+ return {exterior:splitArt(exterior),closed:splitArt({...room,depotCabinet,depotEmptyCabinet}),open:splitArt({...room,depotEmptyCabinet})};
+}
+const paintedExterior=[...paintedKeys,'depotWatchmen','depotGuardFaces','depotTrack','depotShaftHatch','depotSwitch','depotAutumnCanopy','depotAutumnUnderstory','depotCachePoster','depotCacheSheet'] as const;
+const paintedRegion=region(Object.fromEntries(paintedExterior.map(key=>[key,DEPOT_IMAGES[key]])));
+const legacyRegion=region(exterior),offsite=splitArt({});
 
 /** Follows the camera instead of the survivor, including Build and whole-map views. */
 export function createDepotArtStream(warm:(images:Record<string,string>,priority:ArtworkPriority)=>Promise<void>,release:(keys:string[])=>void){
@@ -43,9 +49,10 @@ export function createDepotArtStream(warm:(images:Record<string,string>,priority
  const details=new GameplayArtwork(sources=>warm(sources,'background'),release);
  let current=offsite,lastUpdate=-Infinity;
  return {
-  request(visible:boolean,workshop?:DepotBayArt){
+  request(visible:boolean,workshop?:DepotBayArt,painted=false){
    const now=performance.now();
-   const next=!visible?offsite:workshop==='open'?openArt:workshop==='closed'?closedArt:exteriorArt;
+   const art=painted?paintedRegion:legacyRegion;
+   const next=visible?art[workshop??'exterior']:offsite;
    if(next===current&&now-lastUpdate<1000)return;
    current=next;lastUpdate=now;
    void structure.update(current.structure,now).catch(()=>{/* Retries on the next camera update. */});
