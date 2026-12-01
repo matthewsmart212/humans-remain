@@ -1,4 +1,4 @@
-import {depotLength,depotPoint,shopSurveyPoint} from './depot-space';
+import {depotLength,depotPoint,shopSurveyPoint,previousYardPoint,previousYardLocation,yardPoint} from './depot-space';
 import {inDepotWorkshop,DEPOT_PATROLS} from './depot-layout';
 import {CULVERT,YARD_HATCH} from './railworks-survey';
 import {placeRailworks} from './railworks-placement';
@@ -150,12 +150,17 @@ export function decodeRun(text:string):TravelSnapshot{
    if(!garden||!placementBodies(garden).some(c=>landings.some(landing=>hitCollider(c,landing.x,landing.y,19))))w.layout=next;
    const previousRailworks=w.layout.railworksVersion;
    w.layout=placeRailworks(refineCampVegetation(w.layout));
-   if(!previousRailworks&&w.layout.railworksVersion){
-    const oldDoor=depotPoint(9820,-2780),door=shopSurveyPoint(9820,-2780);
+   if(previousRailworks!==w.layout.railworksVersion&&w.layout.railworksVersion){
+    const oldDoor=previousRailworks?previousYardPoint(690,542):depotPoint(9820,-2780),door=shopSurveyPoint(9820,-2780);
     const exits=[[depotPoint(8510,-3510),CULVERT],[depotPoint(8820,-3230),YARD_HATCH]];
     for(const p of landings){
      const translated={x:p.x+door.x-oldDoor.x,y:p.y+door.y-oldDoor.y};
      if(inDepotWorkshop(translated)){Object.assign(p,translated);continue}
+     if(previousRailworks===1){
+      const {u,v}=previousYardLocation(p);
+      if(u>=0&&u<=1510&&v>=0&&v<=985)Object.assign(p,yardPoint(u,v));
+      continue;
+     }
      for(const [oldExit,exit] of exits){
       if(Math.hypot(p.x-oldExit.x,p.y-oldExit.y)<depotLength(135)){
        p.x+=exit.x-oldExit.x;p.y+=exit.y-oldExit.y;break;

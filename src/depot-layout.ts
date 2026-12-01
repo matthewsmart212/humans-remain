@@ -74,7 +74,7 @@ export function depotWorkshopReveal(player:Point){
  return t*t*(3-2*t);
 }
 const outlinePairs:PlanPoint[]=DEPOT_OUTLINE.map(p=>[p.x,p.y]);
-const envelope=rect(3880,-6190,8920,6800);
+const envelope=rect(2800,-6350,10200,7700);
 const approachBounds=envelope;
 function intersects(r:Rect,x:number,y:number,radius:number){
  return x+radius>=r.x&&x-radius<=r.x+r.width&&y+radius>=r.y&&y-radius<=r.y+r.height;

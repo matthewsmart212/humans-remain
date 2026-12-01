@@ -1,5 +1,6 @@
 import {readPlayTestTools,setPlayTestTool,applyPlayTestVitals,type PlayTestTool} from './play-test-tools';
-import {depotEnabled,depotLength,depotPoint} from './depot-layout';
+import {depotEnabled} from './depot-layout';
+import {yardPoint,yardUnit} from './depot-space';
 import {worldBounds} from './world-bounds';
 import {closePatchChat,patchChat} from './patch-chat';
 import {waitForStartingWorld} from './start-world-ready';
@@ -657,9 +658,9 @@ if(k==='e'){e.preventDefault();if(!e.repeat){const gate=nearbyGate(world.current
  const frameDepot=()=>{
   switchMode('edit');setLibraryOpen(false);setInspectorOpen(false);setToolsOpen(false);
   const {width,height}=canvas.current?.getBoundingClientRect()??{width:window.innerWidth,height:window.innerHeight};
-  const scale=Math.min(width/depotLength(8800),height/depotLength(5600));
+  const scale=Math.min(width/(1530*yardUnit),height/(974*yardUnit));
   const zoom=scale/Math.max(width/1800,height/900);
-  const focus=depotPoint(8360,-3340),bounds=worldBounds(world.current);
+  const focus=yardPoint(750,480),bounds=worldBounds(world.current);
   const halfWidth=width/(2*scale),halfHeight=height/(2*scale);
   updateView({x:Math.max(bounds.left+halfWidth,Math.min(bounds.right-halfWidth,focus.x)),
    y:Math.max(bounds.top+halfHeight,Math.min(bounds.bottom-halfHeight,focus.y)),zoom,follow:false});

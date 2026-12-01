@@ -1,11 +1,11 @@
 import {DEPOT_OUTLINE,DEPOT_PATHS,DEPOT_RAIL,depotLength,depotPoint} from './depot-layout';
 import type {FoliageViewport} from './foliage-renderer';
-import {yardLine,yardPoint} from './depot-space';
+import {yardLine,yardPoint,yardUnit} from './depot-space';
 
 type Point={x:number;y:number};
 export type DepotGroundMesh={positions:Point[];uv:Point[];alpha:number[];indices:number[]};
 type Region=Point&{width:number;height:number};
-export const DEPOT_VIEW_BOUNDS={...yardPoint(-12,-6),width:depotLength(8840),height:depotLength(6610)};
+export const DEPOT_VIEW_BOUNDS={...yardPoint(-12,-6),width:1545*yardUnit,height:1150*yardUnit};
 export function depotOverlaps(view:Region,b:Region,margin=0){
  return view.x<=b.x+b.width+margin&&view.x+view.width>=b.x-margin&&view.y<=b.y+b.height+margin&&view.y+view.height>=b.y-margin;
 }

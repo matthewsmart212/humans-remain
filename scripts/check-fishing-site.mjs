@@ -10,7 +10,7 @@ const nativeCache=new Map(),previousNativeStorage=globalThis.__fishingNativeStor
 globalThis.__fishingNativeStorage={getItem:async key=>nativeCache.get(key)??null,setItem:async(key,value)=>{nativeCache.set(key,value)}};
 try{
  const modules=['fishing-site-art','fishing-site-placement','fishing-site-geometry','fishing-site-metadata','fishing-site-renderer',
-  'layout-limits','world-layout','world-assets','world-bounds','authored-world',
+  'railworks-placement','layout-limits','world-layout','world-assets','world-bounds','authored-world',
   'imported-art','river-collision','studio-play','survival-engine','outdoor-terrain',
   'player-map','player-map-labels','player-map-camp-wall','run-save','scene-travel'];
  const outfile=path.join(temp,'game.cjs');
@@ -206,7 +206,10 @@ try{
    const beforeRoute=offlineOwner.layout.items.length+approvedPatchSite.length;
    assert.deepEqual(loaded.layout.items.slice(0,beforeRoute),[...offlineOwner.layout.items,...approvedPatchSite],
     'Offline loading preserves every owner placement including its active pier');
-   assert(loaded.layout.items.slice(beforeRoute).every(p=>/^(stillwater-evacuation-shelter|west-bank-dispatch-post|logging-road-cable-works)(-|$)/.test(p.id)),
+   const newItems=loaded.layout.items.slice(beforeRoute);
+   const expectedYard=m.placeRailworks(offlineOwner.layout).items.slice(offlineOwner.layout.items.length);
+   assert.deepEqual(newItems.filter(p=>p.id.startsWith('railworks-')),expectedYard,'Offline loading adds the surveyed railworks placements');
+   assert(newItems.filter(p=>!p.id.startsWith('railworks-')).every(p=>/^(stillwater-evacuation-shelter|west-bank-dispatch-post|logging-road-cable-works)(-|$)/.test(p.id)),
     'The new evacuation route only adds its own authored scenery');
    assert.equal(loaded.layout.patchRouteVersion,1);
    assert.equal(loaded.layout.patchSiteVersion,1,'The offline site migration is recorded once');

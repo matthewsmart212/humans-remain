@@ -45,9 +45,25 @@ try{
  assert.equal(new Set(view.map(p=>p.id)).size,view.length,'Every scenery and chest ID is unique');
  const retained=layout.items.filter(p=>!m.depotCoversPlacement(p));
  assert(retained.every(p=>visibleIds.has(p.id)),'Every placement outside the new clearing survives');
- assert.equal(layout.railworksVersion,1);
+ assert.equal(layout.railworksVersion,2);
+ const boundary=m.DEPOT_OUTLINE;
+ const area=Math.abs(boundary.reduce((sum,a,i)=>{const b=boundary[(i+1)%boundary.length];return sum+a.x*b.y-b.x*a.y},0))/2;
+ assert(Math.abs(area/(6750052.5*m.depotLength(1)**2)-6)<.001,'The enclosed railworks has six times the original playable footprint');
  const edited=layout.items.filter(p=>p.id!=='railworks-control-room');
  assert(!m.prepareAuthoredWorld({...layout,items:edited}).items.some(p=>p.id==='railworks-control-room'),'Editor deletions survive reload');
+ const origin=m.yardPoint(0,0);
+ const oldItems=edited.map(item=>{
+  if(!item.id.startsWith('railworks-'))return item;
+  if(item.id==='railworks-points-cabin')return {...item,x:item.x+900,y:item.y-90};
+  return {...item,...m.previousYardPoint((item.x-origin.x)/m.yardUnit,(item.y-origin.y)/m.yardUnit)};
+ });
+ const migrated=m.prepareAuthoredWorld({...layout,items:oldItems,railworksVersion:1});
+ assert.equal(migrated.railworksVersion,2);
+ assert(!migrated.items.some(item=>item.id==='railworks-control-room'));
+ for(const id of ['railworks-engine-shed','railworks-incoming-1','railworks-points-cabin']){
+  const expected=(id==='railworks-points-cabin'?oldItems:edited).find(p=>p.id===id);
+  assert(distance(migrated.items.find(p=>p.id===id),expected)<.01,'Migrated railworks position '+id);
+ }
  // Inspect the same rail curves that drive the mesh, player map and ballast.
  // Diverging rails start on the stock line with the same direction of travel.
  for(const {toe,through,branch,reverse} of m.DEPOT_TURNOUTS){

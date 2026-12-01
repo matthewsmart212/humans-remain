@@ -89,7 +89,7 @@ try{
  const doorOffset=(depth)=>({x:p.workshopDoor.x,y:p.workshopDoor.y-game.depotLength(depth)});
  const workshopCamera={focus:at(9900,-2970),zoom:.8,width:1240,height:640};
  const views=[
-  {id:'district-overview',focus:site(755,465),feet:site(650,925),editor:true,zoom:.175,width:1680,height:980,
+  {id:'district-overview',focus:site(755,465),feet:site(650,925),editor:true,zoom:.1575,width:1680,height:980,
    keys:['depotWorkshop','depotGate','depotWall','depotRetaining','depotStairs','depotTrack',art('gantry'),art('dispatch-platform'),art('engine-shed'),art('signal-house')]},
   {id:'southwest-culvert',focus:game.DEPOT_SHAFT_ENTRANCE,feet:{...game.DEPOT_SHAFT_ENTRANCE,y:game.DEPOT_SHAFT_ENTRANCE.y+game.depotLength(72)},zoom:1.2,keys:['depotShaftHatch']},
   {id:'yard-hatch',focus:game.DEPOT_SHAFT_HATCH,feet:{...game.DEPOT_SHAFT_HATCH,y:game.DEPOT_SHAFT_HATCH.y+game.depotLength(72)},zoom:1.2,keys:['depotShaftHatch']},

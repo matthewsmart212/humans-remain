@@ -9,8 +9,15 @@ export const depotPoint=(x:number,y:number)=>({
 
 // Positions in the approved 1536 × 1024 yard survey. This expands the land,
 // independently of the world-space dimensions of doors, vehicles and survivors.
-export const yardUnit=depotLength(5.75);
-export const yardSource=(u:number,v:number):[number,number]=>[3940+5.75*u,-6190+5.75*v];
+// The original fenced polygon encloses 6,750,052.5 source-pixel².
+const surveyScale=6.38154;
+export const yardUnit=depotLength(surveyScale);
+export const yardSource=(u:number,v:number):[number,number]=>[12507.5+(u-1490)*surveyScale,-6190+surveyScale*v];
+export const previousYardPoint=(u:number,v:number)=>depotPoint(3940+5.75*u,-6190+5.75*v);
+export function previousYardLocation(p:{x:number;y:number}){
+ const origin=previousYardPoint(0,0),unit=depotLength(5.75);
+ return {u:(p.x-origin.x)/unit,v:(p.y-origin.y)/unit};
+}
 export const yardPoint=(u:number,v:number)=>depotPoint(...yardSource(u,v));
 export const yardLine=(pins:readonly (readonly [number,number])[])=>pins.map(([u,v])=>yardPoint(u,v));
 // Keep all the existing roof, floor and quest fixture registrations together.
