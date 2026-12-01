@@ -1,0 +1,118 @@
+[
+ {
+  "kind": "engine-shed",
+  "size": [
+   487,
+   391
+  ]
+ },
+ {
+  "kind": "signal-house",
+  "size": [
+   399,
+   407
+  ]
+ },
+ {
+  "kind": "dispatch-platform",
+  "size": [
+   483,
+   245
+  ]
+ },
+ {
+  "kind": "gate",
+  "size": [
+   422,
+   291
+  ]
+ },
+ {
+  "kind": "wall",
+  "size": [
+   463,
+   264
+  ]
+ },
+ {
+  "kind": "parts-store",
+  "size": [
+   468,
+   260
+  ]
+ },
+ {
+  "kind": "gantry",
+  "size": [
+   472,
+   360
+  ]
+ },
+ {
+  "kind": "flatcar",
+  "size": [
+   429,
+   179
+  ]
+ },
+ {
+  "kind": "shunter",
+  "size": [
+   456,
+   258
+  ]
+ },
+ {
+  "kind": "stairs",
+  "size": [
+   372,
+   414
+  ]
+ },
+ {
+  "kind": "retaining-wall",
+  "size": [
+   479,
+   204
+  ]
+ },
+ {
+  "kind": "culvert",
+  "size": [
+   398,
+   234
+  ]
+ },
+ {
+  "kind": "transformer",
+  "size": [
+   720,
+   638
+  ],
+  "image": "/survival/reclamation-depot-v1/substation.webp"
+ },
+ {
+  "kind": "test-bench",
+  "size": [
+   450,
+   392
+  ],
+  "image": "/survival/reclamation-depot-v4/diagnostic-trolley.webp"
+ },
+ {
+  "kind": "shear",
+  "size": [
+   456,
+   377
+  ],
+  "image": "/survival/reclamation-depot-v4/armature-shear.webp"
+ },
+ {
+  "kind": "spares",
+  "size": [
+   540,
+   509
+  ],
+  "image": "/survival/reclamation-depot-v4/parts-library.webp"
+ }
+]

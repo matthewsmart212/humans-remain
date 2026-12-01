@@ -9,7 +9,7 @@ export async function runDepotPhoneChecks({game,world,images,sources,sourceKeys,
  const view={zoom:1,playing:true,follow:true,fullZoom:true,grid:false,collision:false,selected:null,ghost:null,placingSpawn:false};
  const dimensions=costOnly||landscapeOnly?[[1280,590,2]]:[[590,1064,1],[1280,590,2]];
  const timings=[],saves=[],frameKeys=new Set();
- const at=game.depotPoint,approach=game.DEPOT_PATHS.main;
+ const at=game.yardPoint,art=kind=>game.assetImageKey('/survival/reclamation-depot-v5/'+kind+'.webp'),approach=game.DEPOT_PATHS.main;
  const door=game.DEPOT_POINTS.workshopDoor;
  const inside={x:door.x,y:door.y-game.depotLength(130)},outside={x:door.x,y:door.y+game.depotLength(80)};
  const waypoints=[...approach,inside,outside,inside];
@@ -27,7 +27,7 @@ export async function runDepotPhoneChecks({game,world,images,sources,sourceKeys,
    try{writeFileSync(join(output,name+'.png'),image.encodeToBytes())}finally{image.dispose()}
    saves.push(name);
   }
-  assert(frameKeys.has(active.scene?.terrain.key??'depotSurface'),'The camera draws the active terrain');
+  assert(active.scene?frameKeys.has(active.scene.terrain.key):[...frameKeys].some(k=>k.startsWith('outdoor')||k==='depotSurface'||k==='depotInterior'),'The camera draws the active terrain');
   assert([...frameKeys].some(key=>key.startsWith('survivor')||key.startsWith('runnerCycle')),'The normal gameplay survivor is drawn');
   enemyPeak=Math.max(enemyPeak,world.enemies.filter(e=>e.depot).length);
   return elapsed;
@@ -99,21 +99,16 @@ export async function runDepotPhoneChecks({game,world,images,sources,sourceKeys,
    // draw warms the decoded images before recording samples on each visit.
    updateWeather(game.CLEAR_WEATHER);
    const shots=[
-    {id:'gate-day',feet:at(8980,-1070),key:'depotPier'},
-    {id:'intake',feet:at(9750,-1280),key:'depotFleet'},
-    {id:'parts-library',feet:at(8735,-1800),key:'depotStore'},
-    {id:'reclaim',feet:at(8695,-2195),key:'depotCrusher'},
-    {id:'recharge',feet:at(10060,-1940),key:'depotFleet'},
-    {id:'restoration-bank',feet:at(10060,-2080),key:'depotFleet',landscapeOnly:true},
-    {id:'intake-dispatch',feet:at(10210,-1500),key:'depotFleet',landscapeOnly:true},
-    {id:'rail-apron',feet:at(10910,-2368),key:'depotDock'},
-    {id:'fleet-apron',feet:game.DEPOT_POINTS.vehicleApron,key:'depotFleet'},
-    {id:'dispatch',feet:at(10675,-1420),key:'depotFleet'},
-    {id:'signal-box',feet:at(9950,-1180),key:'depotShed'},
-    {id:'workshop-front',feet:at(9874,-2540),key:'depotWorkshop'},
+    {id:'gate-day',feet:at(658,920),key:'depotGate'},
+    {id:'parts-library',feet:at(260,703),key:art('parts-store')},
+    {id:'reclaim',feet:at(220,577),key:art('gantry')},
+    {id:'rail-apron',feet:at(1215,557),key:art('dispatch-platform')},
+    {id:'upper-stairs',feet:at(774,220),key:'depotStairs'},
+    {id:'signal-box',feet:at(877,171),key:art('signal-house')},
+    {id:'workshop-front',feet:outside,key:'depotWorkshop'},
     {id:'workshop-bay',feet:game.DEPOT_POINTS.cabinetApproach,key:'depotCabinet'},
-    {id:'gate-night',feet:at(9020,-1070),key:'depotPier',night:true},
-    {id:'wet-yard-wide',feet:game.DEPOT_POINTS.chargingYard,key:'depotCharger',wet:true,zoom:.35},
+    {id:'gate-night',feet:at(658,920),key:'depotGate',night:true},
+    {id:'wet-yard-wide',feet:game.DEPOT_POINTS.vehicleApron,key:'depotTrack',wet:true,zoom:.35},
    ];
    const selected=shots.filter(shot=>(!shot.landscapeOnly||width>height)&&(!costOnly||['gate-day','rail-apron','wet-yard-wide'].includes(shot.id)));
    for(const shot of selected){

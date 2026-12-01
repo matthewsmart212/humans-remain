@@ -7,7 +7,7 @@ const retiredCustomIds=new Set(retired.customAssetIds);
 /** One-time library cleanup, not a live 'placed only' filter. New uploads remain
  * available before placement, and removing a placement never deletes its asset. */
 export function isLibraryAssetId(id:string){
- return catalogueIds.has(id)||(id.startsWith('misc_')&&!retiredCustomIds.has(id));
+ return id.startsWith('railworks-')||catalogueIds.has(id)||(id.startsWith('misc_')&&!retiredCustomIds.has(id));
 }
 
 /** Tier 2 walls are selected on a placed wall, rather than duplicating every

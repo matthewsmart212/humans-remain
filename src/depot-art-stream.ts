@@ -3,8 +3,16 @@ import type {ArtworkPriority} from './artwork-loading';
 import {GameplayArtwork} from './gameplay-artwork';
 
 export type DepotBayArt='closed'|'open';
-const {depotInterior,depotHandBench,depotReceivers,depotCabinet,depotEmptyCabinet,depotSwitch,depotYardkeeper,depotPressShoe,...exterior}=DEPOT_IMAGES;
-const bay={depotInterior,depotHandBench,depotReceivers,depotSwitch,depotYardkeeper,depotPressShoe};
+const {depotInterior,depotHandBench,depotReceivers,depotCabinet,depotEmptyCabinet,depotSwitch,depotYardkeeper,depotPressShoe}=DEPOT_IMAGES;
+const exteriorKeys=[
+ 'depotGuardFaces','depotWall','depotGate','depotStairs','depotRetaining','depotCulvert','depotShaftHatch','depotTrack',
+ 'depotWorkshop','depotWorkshopWings','depotVerge','depotSurface','depotBoulevardPavers','depotBallast',
+ 'depotAutumnCanopy','depotAutumnUnderstory','depotYardDetails','depotSwitch','depotCachePoster','depotCacheSheet',
+] as const;
+const exterior=Object.fromEntries(exteriorKeys.map(key=>[key,DEPOT_IMAGES[key]]));
+const bay={depotInterior,depotHandBench,depotReceivers,depotSwitch,depotYardkeeper,depotPressShoe,
+ depotWorkshopSigns:DEPOT_IMAGES.depotWorkshopSigns,depotGroundDetails:DEPOT_IMAGES.depotGroundDetails,
+ depotGroundScatter:DEPOT_IMAGES.depotGroundScatter,depotTools:DEPOT_IMAGES.depotTools};
 // The W-6 can be collected while looking directly at the wall and cabinet.
 // Warm the empty cabinet before the interaction so the open shelves appear that frame.
 const closed={...exterior,...bay,depotCabinet,depotEmptyCabinet};
@@ -13,7 +21,7 @@ const open={...exterior,...bay,depotEmptyCabinet};
 // The road, gate and building silhouette should be complete together when a
 // saved expedition opens here. Yard props can continue loading during play.
 const structuralKeys=new Set([
- 'depotShaftHatch','depotFleet','depotInstruments',
+ 'depotGuardFaces','depotWall','depotGate','depotStairs','depotRetaining','depotCulvert','depotShaftHatch',
  'depotGroundWorks','depotBoulevardSurface','depotBoulevardPavers',
  'depotSurface','depotConcrete','depotVerge','depotAutumnCanopy','depotAutumnUnderstory',
  'depotApronSlabs','depotBallast','depotTrack','depotPier','depotPierEast','depotFence','depotWorksFixtures',

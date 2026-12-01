@@ -1,3 +1,4 @@
+import railworksArt from './railworks-sprites.json';
 import {PATCH_ROUTE_ART,PATCH_ROUTE_SIZE,PATCH_ROUTE_COLLISIONS,PATCH_STATION_ID,PATCH_LOCKER_ID,PATCH_STATION_IMAGE,PATCH_LOCKER_IMAGE,PATCH_STATION_SIZE,PATCH_LOCKER_SIZE,PATCH_STATION_ANCHOR,PATCH_LOCKER_ANCHOR,PATCH_STATION_COLLISION,PATCH_LOCKER_COLLISION} from './patch-art';
 import {SMALLHOLDING_YARD_ASSETS,YARD_IMAGE,YARD_IMAGE_SIZE} from './smallholding-yard';
 import {FISHING_PIER_ID,FISHING_REEDS_ID,FISHING_PIER_IMAGE,FISHING_REEDS_IMAGE,FISHING_PIER_SIZE,FISHING_REEDS_SIZE,FISHING_PIER_ANCHOR,FISHING_REEDS_ANCHOR,FISHING_PIER_COLLISION} from './fishing-site-art';
@@ -70,6 +71,23 @@ sizes[COTTAGE_EXTERIOR]=sizes[COTTAGE_INTERIOR]=[...COTTAGE_SIZE];
 sizes[CAMP_POSTER]=sizes[CAMP_SCENERY]=[...ABANDONED_CAMP_SIZE];
 sizes[WOODEN_LOOT_POSTER]=[WOODEN_LOOT_SPRITE.width,WOODEN_LOOT_SPRITE.height];
 const assets:WorldAsset[]=[];
+// Pixel sizes are measured after alpha-trimming. World widths use the
+// survivor's 112-unit standing height, independently of the yard footprint.
+const railworksProps:Record<string,[string,number,number]>={
+ 'engine-shed':['Locomotive shed',1280,175], 'signal-house':['Railway signal house',623,83],
+ 'dispatch-platform':['Dispatch platform',1100,65], 'parts-store':['Railworks parts store',535,75],
+ transformer:['Traction substation',355,55],'test-bench':['Servo test bench',143,28],shear:['Salvage shear',240,36],spares:['Railway spares counter',270,43],
+ gantry:['Wreck gantry',780,45], flatcar:['Wreck flatcar',350,32], shunter:['Yard shunter',365,38],
+};
+for(const {kind,size,image:existingImage} of railworksArt){
+ const config=railworksProps[kind];if(!config)continue;
+ const [name,width,depth]=config,height=width*size[1]/size[0],image=existingImage??('/survival/reclamation-depot-v5/'+kind+'.webp');
+ sizes[image]=size;
+ const body=kind==='gantry'?[-.41,.41].map(x=>({x:x*width,y:-16,hw:58,hh:30})):
+  [{x:0,y:-depth*.45,hw:width*.47,hh:depth*.55}];
+ assets.push({id:'railworks-'+kind,name,group:'Reclamation railworks',role:'prop',image,crop:[0,0,...size],
+  anchor:[size[0]/2,size[1]*.97],width,height,body,solid:true});
+}
 const sourceKey=(image:string,crop:number[])=>image+':'+crop.join(',');
 const seen=new Map<string,WorldAsset>();
 function add(a:WorldAsset,deduplicate=true){const key=sourceKey(a.image,a.crop);if(deduplicate&&seen.has(key))return seen.get(key)!;assets.push(a);seen.set(key,a);return a}
@@ -187,7 +205,7 @@ for(const f of circularWallArt){sizes[f.image]=f.size;assets.push({id:f.id,catal
 const catalogueIds=new Set(entries.map(e=>e.id));
 // Saved custom placements can still use the prior NE shapes, although the
 // editor catalogue offers only the corrected sixteen pieces.
-export const WORLD_ASSETS=assets.filter(a=>catalogueIds.has(a.id)||circularWallArt.some(piece=>piece.id===a.id)).map(addCampGround);
+export const WORLD_ASSETS=assets.filter(a=>catalogueIds.has(a.id)||a.id.startsWith('railworks-')||circularWallArt.some(piece=>piece.id===a.id)).map(addCampGround);
 WORLD_ASSETS.push(ironMineDoor);
 imageDimensions[ironMineDoor.image]=ironMineDoor.crop.slice(2);
 for(const a of WORLD_ASSETS)if(a.ground)imageDimensions[a.ground.image]=a.ground.size;

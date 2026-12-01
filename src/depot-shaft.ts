@@ -1,10 +1,11 @@
+import {CULVERT,YARD_HATCH} from './railworks-survey';
 import {drawDepotHatch,depotAccessAmount} from './depot-access';
-import {depotPoint,depotLength,depotEnabled} from './depot-layout';
+import {depotLength,depotEnabled} from './depot-layout';
 import type {SceneDefinition,ScenePortal,SceneTerrainTile} from './scene-model';
 import type {World} from './survival-engine';
 
-export const DEPOT_SHAFT_ENTRANCE=depotPoint(8510,-3510);
-export const DEPOT_SHAFT_HATCH=depotPoint(8820,-3230);
+export const DEPOT_SHAFT_ENTRANCE=CULVERT;
+export const DEPOT_SHAFT_HATCH=YARD_HATCH;
 const landing=(p:{x:number;y:number})=>({...p,y:p.y+depotLength(72),direction:'down' as const});
 const area=(x:number,y:number,r=38):[number,number][]=>[[x-r,y-r],[x+r,y-r],[x+r,y+r],[x-r,y+r]];
 // Repeat only the middle timber bays. End stairs and the ladder remain unique,

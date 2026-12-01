@@ -2,7 +2,7 @@ import {patchChat} from './patch-chat';
 import {DEPOT_POINTS,inDepotWorkshop} from './depot-layout';
 import {depotCabinetUnlocked} from './depot-raid-state';
 import {canTalkToPatch,type PatchQuestState} from './patch-quest';
-import {onPatchBridge,patchScannerTrail,type PatchTrack,type PatchTrailStage} from './patch-scanner-trail';
+import {depotApproachTracks,onPatchBridge,patchScannerTrail,type PatchTrack,type PatchTrailStage} from './patch-scanner-trail';
 import {DIRECTION_ANGLES,STEP,timeOf,type Vec,type World} from './survival-engine';
 
 const RADIUS=410,HALF_ANGLE=52*Math.PI/180;
@@ -61,7 +61,7 @@ function reading(w:World,prints:readonly PatchTrack[]){
  }
  if(!prints.length){
   if(onPatchBridge(w.player,100))return 'Dry boards. Depot marked northeast on the map.';
-  return 'W-6 search · Northeast rail yard. Look for the workshop’s cream cross.';
+  return 'W-6 search · Restoration Hall, northeast railworks.';
  }
  const has=(kind:PatchTrack['kind'])=>prints.some(mark=>mark.kind===kind);
  if(has('crawler'))return 'Broad crawler cleats pressed into the ground.';
@@ -81,7 +81,9 @@ export function stepPatchScanner(w:World,force=false){
  if(!scan){scan={tick:w.tick,stage,prints:new Map(),hint:''};scans.set(q,scan)}
  scan.tick=w.tick;
  const angle=DIRECTION_ANGLES[w.player.direction],origin=w.player;
- const visible=patchScannerTrail(w.layout!,stage).filter(mark=>{
+ const nearGate=Math.hypot(origin.x-DEPOT_POINTS.mainGate.x,origin.y-DEPOT_POINTS.mainGate.y)<2600;
+ const trail=nearGate?depotApproachTracks:patchScannerTrail(w.layout!,stage);
+ const visible=trail.filter(mark=>{
   const dx=mark.x-origin.x,dy=mark.y-origin.y;
   return dx*dx+dy*dy<=RADIUS*RADIUS&&Math.cos(Math.atan2(dy,dx)-angle)>=Math.cos(HALF_ANGLE);
  });

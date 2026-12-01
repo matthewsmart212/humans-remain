@@ -7,7 +7,7 @@ import {build} from 'esbuild';
 
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'reclamation-depot-layout-'));
 try{
- const modules=['depot-layout','depot-rail-plan','depot-caches','depot-woodland','layout-views','world-layout','authored-world','imported-art','survival-engine','studio-play','patch-placement','loot-chest','chest-animation','wooden-loot-art','run-save','scene-travel','depot-shaft','scene-collision','world-scenes','play-interaction','outdoor-terrain','depot-access'];
+ const modules=['depot-layout','depot-space','railworks-survey','depot-rail-plan','depot-caches','depot-woodland','layout-views','world-layout','authored-world','imported-art','survival-engine','studio-play','patch-placement','loot-chest','chest-animation','wooden-loot-art','run-save','scene-travel','depot-shaft','scene-collision','world-scenes','play-interaction','outdoor-terrain','depot-access'];
  const outfile=path.join(temp,'model.cjs');
  await build({stdin:{contents:modules.map(name=>`export * from './src/${name}';`).join('\n'),resolveDir:process.cwd()},outfile,bundle:true,platform:'node',format:'cjs',logLevel:'error'});
  const m=createRequire(import.meta.url)(outfile);
@@ -43,9 +43,11 @@ try{
  const clipped=layout.items.filter(p=>!visibleIds.has(p.id));
  assert(clipped.length>0&&clipped.every(p=>m.depotCoversPlacement(p)));
  assert.equal(new Set(view.map(p=>p.id)).size,view.length,'Every scenery and chest ID is unique');
- const grove=layout.items.filter(p=>p.id.startsWith('world-plant-v1-factory-ridge-8-'));
- assert(grove.some(p=>p.assetId.includes('tree'))&&grove.some(p=>p.assetId.includes('slate')));
- assert(grove.every(p=>visibleIds.has(p.id)),'Every original plant/tree/rock in the eastern rail-apron grove survives');
+ const retained=layout.items.filter(p=>!m.depotCoversPlacement(p));
+ assert(retained.every(p=>visibleIds.has(p.id)),'Every placement outside the new clearing survives');
+ assert.equal(layout.railworksVersion,1);
+ const edited=layout.items.filter(p=>p.id!=='railworks-control-room');
+ assert(!m.prepareAuthoredWorld({...layout,items:edited}).items.some(p=>p.id==='railworks-control-room'),'Editor deletions survive reload');
  // Inspect the same rail curves that drive the mesh, player map and ballast.
  // Diverging rails start on the stock line with the same direction of travel.
  for(const {toe,through,branch,reverse} of m.DEPOT_TURNOUTS){
@@ -59,8 +61,8 @@ try{
  const savedWithTree={...layout,items:[...layout.items,oldTree]};
  assert(!m.depotLandscape(savedWithTree).some(v=>v.id===oldTree.id),'Old generated trees cannot reappear on a switch');
  assert(!m.depotCoversPlacement({...oldTree,id:'owner-custom-tree'}),'Player placements keep their edit precedence');
- assert.equal(m.DEPOT_RAIL_STOPS.length,4,'The four terminal ends have buffers');
- assert(view.every(p=>!m.depotTrackClearance(p,m.depotLength(61))),'The sleeper bed stays clear of authored and generated planting');
+ assert.equal(m.DEPOT_RAIL_STOPS.length,2,'The salvage and dispatch stub ends have buffers');
+ assert(view.filter(p=>/plant|woodland|forage/.test(p.id)).every(p=>!m.depotTrackClearance(p,m.depotLength(61))),'The sleeper bed stays clear of authored and generated planting');
  for(const w of m.DEPOT_WAGONS){
   assert(m.DEPOT_RAIL.some(path=>m.nearestRail(w.center,path).distance<.01));
   assert(m.worldBlocked(world,w.center.x,w.center.y,8),'The railcar collision follows its parked body');
@@ -69,10 +71,11 @@ try{
  assert.equal(m.depotLandscape(custom),custom.items);
  assert.deepEqual(m.depotPoint(600,600),{x:0,y:0});
  world.outdoorReady=new Set(m.OUTDOOR_TILES.map(t=>t.key));
- for(const [sx,sy] of [[11201,-2913],[11156,-1199],[8350,-2040],[8550,-2900],[9070,-1210]]){
-  const p=m.depotPoint(sx,sy);
-  assert(m.worldBlocked(world,p.x,p.y,19),'Every former surface entrance is sealed');
+ for(const [a,b] of [...m.TERRACES,m.FREIGHT_GATE.slice(0,2),m.DEPOT_MAIN_BARRIER]){
+  const x=(a.x+b.x)/2,y=(a.y+b.y)/2;
+  assert(m.worldBlocked(world,x,y,19),'The retaining walls and closed gates block the player');
  }
+ for(const stair of m.STAIRS)clearPath('Northern staircase',m.yardLine([[stair.x,stair.y+8],[stair.x,stair.y-stair.depth-6]]));
  assert.equal(m.depotWorkshopReveal(points.chargingYard),0);
  for(const id of ['workshopDoor','cabinetApproach','scanner','yardkeeper']){
   const p=points[id];assert(!m.worldBlocked(world,p.x,p.y,id==='yardkeeper'?45:19),id+' has clear feet');
@@ -105,7 +108,7 @@ try{
  for(let n=0;n<12;n++)m.stepDepotAccess(world,.1);
  assert.equal(world.gateMotions['depot-main'].amount,0);
  world.patchQuest.servoClaimed=true;
- assert(m.worldBlocked(world,points.serviceGate.x,points.serviceGate.y,19),'Claiming the servo cannot open a perimeter gap');
+ assert(m.worldBlocked(world,points.mainGate.x,points.mainGate.y,19),'Claiming the servo cannot open the front gate');
  world.patchQuest.servoClaimed=false;
  const shaft=m.DEPOT_SHAFT_SCENE;
  // Follow the actual floor centreline, including the narrow end landings.
@@ -202,7 +205,7 @@ try{
   assert.equal(m.takeAllLootChestRewards(restored),0,'A previously scavenged cache stays empty after reloading');
  }
  console.log('Depot geometry and loot passed.',{
-  preservedEasternGrove:grove.length,coveredPlantings:clipped.length,newScenery:view.filter(p=>!originalIds.has(p.id)).length,
+  preservedPlacements:retained.length,coveredPlantings:clipped.length,newScenery:view.filter(p=>!originalIds.has(p.id)).length,
   shaftTravel:true,sealedPerimeter:true,persistentGate:true,
  });
 }finally{fs.rmSync(temp,{recursive:true,force:true})}

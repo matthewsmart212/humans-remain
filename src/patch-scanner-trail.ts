@@ -1,3 +1,4 @@
+import {yardLine} from './depot-space';
 import {EAST_TERRAIN_SCALE} from './east-approach';
 import {patchRescueSite,patchRouteSite} from './patch-placement';
 import {RIVER_BRIDGES} from './river-collision';
@@ -54,6 +55,7 @@ function layTracks(points:readonly Vec[],stage:PatchTrailStage){
  return tracks;
 }
 
+export const depotApproachTracks=layTracks(yardLine([[648,930],[565,935],[476,930],[388,908],[315,893],[294,872]]),'footprints');
 type Survey={shelter:Vec;post:Vec;hauler:Vec;footprints:PatchTrack[];haulage:PatchTrack[]};
 const surveys=new WeakMap<WorldLayout,Survey>();
 const same=(a:Vec,b:Vec)=>a.x===b.x&&a.y===b.y;

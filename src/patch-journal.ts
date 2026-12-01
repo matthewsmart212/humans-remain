@@ -32,7 +32,7 @@ export function patchObjective(world:World):string{
   case 'letter':return 'Cross Stillwater’s southern bridge. Follow the west bank south to the shelter with the flashing lamp.';
   case 'diagnose':return 'Talk to P-04 at the shelter and take his field scanner.';
   case 'scanner':return 'Borrow the field scanner from P-04 at his shelter.';
-  case 'depot':return 'Reach the maintenance depot in the northeast rail yard. Enter through the main gate or the scrapyard breach. In the workshop marked with a cream cross, sweep the green parts cabinet with the scanner.';
+  case 'depot':return 'Reach the maintenance depot in the northeast rail yard. Scan west along the front wall for the maintenance tunnel. Cross the salvage yard to Restoration Hall and sweep the green parts cabinet.';
   case 'bay':return 'The scanner found a W-6. Use the repair bay switch by the workshop entrance to power the cabinet lock.';
   case 'yardkeeper':return 'The Yardkeeper controls the cabinet lock. Dodge its marked swings and disable it.';
   case 'cabinet':return 'Take the W-6 from the green parts cabinet in the workshop.';

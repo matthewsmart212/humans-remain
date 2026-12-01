@@ -1,13 +1,14 @@
 import {drawDepotHatches} from './depot-shaft';
 import {drawRestorationHallFloor,drawRestorationHallLedger,drawRestorationHallSign,drawRestorationRoofCrest} from './depot-shop-art';
-import {DEPOT_WAGONS} from './depot-rail-plan';
+import {shopSurveyPoint,yardPoint} from './depot-space';
+import {WEST_GATE,EAST_GATE} from './railworks-survey';
 import {drawDepotRails} from './depot-rail-renderer';
 import {depotCabinetUnlocked} from './depot-raid-state';
 import {drawDepotLeafFloor} from './depot-autumn';
 import {type DepotImage} from './depot-art';
-import {addDepotFence,addDepotGateDoors,clipDepotGatePier,drawDepotFenceShadows,drawDepotGatePier,eastGateFoot,westGateFoot} from './depot-perimeter';
+import {addWorksWalls,drawWorksStairs} from './depot-perimeter';
 import {DEPOT_VIEW_BOUNDS,depotOverlaps,depotTerrainVisible,drawDepotSurface} from './depot-ground';
-import {DEPOT_SHOP_ART_BOUNDS,DEPOT_SHOP_FLOOR,DEPOT_CHARGERS,DEPOT_RECEIVER_BERTHS,DEPOT_POINTS,DEPOT_YARD_FIXTURES,DEPOT_WEIGHHOUSE,DEPOT_DISPATCH_TUG,DEPOT_GATE_CONTROL,depotEnabled,depotMainGateOpen,depotServiceGateOpen,depotLength,depotPoint,depotWorkshopReveal} from './depot-layout';
+import {DEPOT_SHOP_ART_BOUNDS,DEPOT_SHOP_FLOOR,DEPOT_RECEIVER_BERTHS,DEPOT_POINTS,DEPOT_GATE_CONTROL,depotEnabled,depotServiceGateOpen,depotLength,depotWorkshopReveal} from './depot-layout';
 import {PATCH_SCENERY_FRAMES} from './patch-art';
 import type {World} from './survival-engine';
 import type {FoliageViewport} from './foliage-renderer';
@@ -23,110 +24,23 @@ function sprite(art:DepotImage,foot:Point,w:number,h:number,u=.5,v=.92,options:P
  const width=depotLength(w),height=depotLength(h);
  return {art,foot,bounds:{x:foot.x-u*width,y:foot.y-v*height,width,height},...options};
 }
-const at=(x:number,y:number)=>depotPoint(x,y);
-const tower=DEPOT_POINTS.searchTower;
-const wagonArt:Readonly<Record<string,DepotImage>>={
- 'depot-rail-wagon':'depotArmatureWagon','depot-east-wagon':'depotCoolantWagon',
-};
-// Each cutout uses its painted footprint, so wheels, skids and foundations
-// line up with their colliders and with the service floors beneath them.
-const fleetCrops={
- weighhouse:[38,10,430,455],tug:[497,96,572,350],quarantine:[1085,2,432,472],
- diver:[14,490,450,477],medic:[555,471,339,499],lifter:[931,487,598,480],
-} as const;
-const instrumentCrops={lever:[48,6,224,352],monitor:[393,5,267,354],coil:[748,4,328,355]} as const;
-function paintedMachine(art:'depotFleet'|'depotInstruments',crop:Crop,foot:Point,width:number,anchor=.89){
- return sprite(art,foot,width,width*crop[3]/crop[2],.5,anchor,{crop});
+const at=shopSurveyPoint;
+const lever=sprite('depotSwitch',DEPOT_GATE_CONTROL,74,140);
+const lampFeet=[[610,888],[698,888],[662,665],[530,545],[438,310],[760,219],[1108,555],[1280,580],[233,578],[950,326]];
+const lampCrop:Crop=[8,8,177,528];
+const crateFeet=[[174,379,160],[320,360,170],[192,518,120],[336,677,175],[364,677,145],
+ [450,170,130],[545,176,170],[924,146,160],[1101,167,188],[1232,161,180],
+ [1310,389,160],[1281,535,125],[1098,535,166],[832,488,110]];
+const props:Prop[]=[lever,...crateFeet.map(([u,v,width])=>sprite('depotYardDetails',yardPoint(u,v),width,width*457/498,.5,.86,{crop:[236,8,498,457]})),...lampFeet.map(([x,y])=>sprite('depotYardDetails',yardPoint(x,y),64,191,.66,.95,{crop:lampCrop}))];
+function siteDetail(_kind:'freight',x:number,y:number,width:number){
+ return sprite('depotYardDetails',at(x,y),width,width*457/498,.5,.86,{crop:[236,8,498,457]});
 }
-const lever=paintedMachine('depotInstruments',instrumentCrops.lever,DEPOT_GATE_CONTROL,62);
-const monitor=paintedMachine('depotInstruments',instrumentCrops.monitor,DEPOT_CHARGERS[1],98);
-const coil=paintedMachine('depotInstruments',instrumentCrops.coil,DEPOT_CHARGERS[2],112);
-const weighhouse=paintedMachine('depotFleet',fleetCrops.weighhouse,DEPOT_WEIGHHOUSE,254);
-const tug=paintedMachine('depotFleet',fleetCrops.tug,DEPOT_DISPATCH_TUG,372,.80);
-const robots=DEPOT_CHARGERS.map((p,i)=>paintedMachine('depotFleet',
- [fleetCrops.diver,fleetCrops.medic,fleetCrops.lifter][i],
- {x:p.x-depotLength(22),y:p.y+depotLength(108)},[132,100,176][i],.89));
-const props:Prop[]=[
- // Distinct landmarks at the entry, winding station and wheel loading dock.
- sprite('depotWorksFixtures',DEPOT_YARD_FIXTURES.entranceSign,216,216*356/420,.50,.95,{crop:[3,3,420,356]}),
- sprite('depotWorksFixtures',DEPOT_YARD_FIXTURES.cableReel,110,110*339/300,.5,.90,{crop:[429,3,300,339]}),
- sprite('depotWorksFixtures',DEPOT_YARD_FIXTURES.wheelTrolley,143,143*344/380,.5,.85,{crop:[735,3,380,344]}),
- sprite('depotPier',westGateFoot,263,346,.28,.955),
- sprite('depotPierEast',eastGateFoot,221,346,.63,.95),
- sprite('depotTower',tower,221,424,.50,.947),
- sprite('depotPress',at(8600,-2615),345,310,.5,.87),
- sprite('depotGantry',at(8830,-2565),463,385,.5,.93),
- paintedMachine('depotFleet',fleetCrops.quarantine,at(8810,-2440),197),
- sprite('depotCrusher',at(8475,-2365),240,240*377/456,.5,.90),
- sprite('depotStore',at(8555,-1880),319,319*509/540,.50,.93),
- // Two sections of track serve the depot. One car stands at the dockside crane.
- sprite('depotDock',at(10870,-2540),563,372,.55,.86),
- // The shared 390×900 frames retain the surveyed couplers and wheelbase.
- // Keep the dock boxcar; the storage line carries armatures and ceramic coolant.
- ...DEPOT_WAGONS.map(w=>sprite(wagonArt[w.id]??'depotRailWagon',w.center,w.width,w.width*900/390,.55,.50,{angle:w.angle})),
- sprite('depotSubstation',at(10940,-3135),370,328,.5,.944),
- sprite('depotShed',at(9930,-1287),234,234*507/460,.53,.92),
- sprite('depotServiceCart',at(10405,-2470),229,229*392/450,.5,.86),
- sprite('depotYardVehicles',DEPOT_YARD_FIXTURES.dockLift,234,234*327/370,.62,.84,{crop:[4,4,370,327]}),
- sprite('depotYardVehicles',DEPOT_YARD_FIXTURES.scrapTruck,307,307*313/450,.50,.83,{crop:[378,4,450,313]}),
- weighhouse,tug,lever,monitor,coil,
- sprite('depotCharger',DEPOT_CHARGERS[0],81,154,.5,.94),
- ...robots,
-];
-// Real salvage and cable-works props. Group parts into working islands and
-// leave the three authored routes through this section free of visual clutter.
-const salvage:[DepotImage,number,number,number,number][]=[
- ['depotPipes',8520,-2470,76,60],['depotSheets',8470,-2550,65,49],
- ['depotSalvage',8645,-2360,51,40],
-];
-for(const [art,x,y,w,h] of salvage)props.push(sprite(art,at(x,y),w,h,.5,.8));
-const furniture={
- lamp:[8,8,177,528],freight:[236,8,498,457],tank:[752,8,498,403],
-} as const;
-const lampFeet=[[8845,-2705],[9820,-2505],[10475,-2675],[11015,-2285],[10840,-1470],[10065,-1280],[8770,-1920],[10960,-3235]] as const;
-function siteDetail(kind:keyof typeof furniture,x:number,y:number,width:number,flip=false){
- const crop=furniture[kind];
- return sprite('depotYardDetails',at(x,y),width,width*crop[3]/crop[2],kind==='lamp'?(flip ? .34 : .66):.5,kind==='lamp'?.95:.86,{crop,flip});
-}
-props.push(...lampFeet.map(([x,y],i)=>siteDetail('lamp',x,y,53,i%2===0)),
- siteDetail('tank',10830,-1310,250));
 type Tool=keyof typeof PATCH_SCENERY_FRAMES;
 function tool(kind:Tool,x:number,y:number,width:number){
  const crop=PATCH_SCENERY_FRAMES[kind];
  return sprite('depotTools',at(x,y),width,width*crop[3]/crop[2],.5,.88,{crop});
 }
-props.push(tool('brake',8510,-1450,43),tool('ropeDrag',8400,-1890,98),
- tool('taut',8605,-2490,115),tool('parcel',10910,-3080,64));
-
-// The leads sag to the floor between the real sockets and chassis. The
-// heavy coil has a pair of returns, the medical station a fine signal lead.
-const serviceLeads=DEPOT_CHARGERS.flatMap((foot,station)=>{
- const side=station===1?-1:1;
- const bounds={x:foot.x-depotLength(120),y:foot.y-depotLength(30),width:depotLength(240),height:depotLength(200)};
- return (station===2?[0,6]:[0]).map(offset=>{
-  const points=[[9,-4],[28,4],[46,21],[53,43],[48,63],[30,81],[17,91]].map(([x,y])=>({
-   x:foot.x+depotLength(side*x+offset),y:foot.y+depotLength(y),
-  }));
-  return {bounds,points,width:depotLength(station===1?4:7),highlight:station===1?'#709080':'#9d7752'};
- });
-});
-function drawServiceLeads(ctx:CanvasRenderingContext2D,view:FoliageViewport){
- ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
- for(const lead of serviceLeads){
-  if(!depotOverlaps(view,lead.bounds))continue;
-  ctx.beginPath();ctx.moveTo(lead.points[0].x,lead.points[0].y);
-  for(let i=1;i<lead.points.length;i++)ctx.lineTo(lead.points[i].x,lead.points[i].y);
-  ctx.lineWidth=lead.width;ctx.strokeStyle='#302a23';ctx.stroke();
-  ctx.lineWidth=depotLength(1.7);ctx.strokeStyle=lead.highlight;ctx.stroke();
- }
- ctx.restore();
-}
-const contactSize:Partial<Record<DepotImage,readonly [number,number]>>={
- depotYardVehicles:[.35,.095],depotWorksFixtures:[.39,.056],depotPier:[.22,.043],depotPierEast:[.27,.043],depotFleet:[.39,.075],depotInstruments:[.38,.07],depotCharger:[.38,.048],depotTower:[.37,.055],
- depotCrusher:[.36,.086],depotSubstation:[.38,.065],depotDock:[.4,.065],
- depotGantry:[.40,.04],depotShed:[.31,.07],depotStore:[.33,.063],depotServiceCart:[.33,.063],
- depotPress:[.40,.082],depotYardDetails:[.30,.042],depotRailWagon:[.33,.069],depotArmatureWagon:[.33,.069],depotCoolantWagon:[.33,.069],
-};
+const contactSize:Partial<Record<DepotImage,readonly [number,number]>>={depotYardDetails:[.28,.045],depotSwitch:[.34,.07]};
 type SilhouetteContext=CanvasRenderingContext2D&{drawDepotShadow?:(image:HTMLImageElement,bounds:Box,crop:Crop|undefined,opacity:number)=>void};
 function castShadow(ctx:SilhouetteContext,image:HTMLImageElement,p:Prop,strength:number){
  if(!ctx.drawDepotShadow)return;
@@ -137,7 +51,7 @@ function castShadow(ctx:SilhouetteContext,image:HTMLImageElement,p:Prop,strength
  // about its own footing, preserving open gantry trusses and tall lamp shapes.
  ctx.transform(1,0,-.31,-.20,.31*y,1.20*y);
  if(p.flip){ctx.translate(b.x*2+b.width,0);ctx.scale(-1,1)}
- if(p.art==='depotPier'||p.art==='depotPierEast')clipDepotGatePier(ctx,p.art,b);
+
  ctx.drawDepotShadow(image,b,p.crop,strength*ctx.globalAlpha);ctx.restore();
 }
 function drawContacts(ctx:SilhouetteContext,images:Images,w:World,view:FoliageViewport){
@@ -165,9 +79,6 @@ function drawContacts(ctx:SilhouetteContext,images:Images,w:World,view:FoliageVi
 function drawProp(ctx:CanvasRenderingContext2D,images:Images,p:Prop){
  const im=images[p.art];if(!im)return;
  const b=p.bounds;
- if(p.art==='depotPier'||p.art==='depotPierEast'){
-  drawDepotGatePier(ctx,im,p.art,b);return;
- }
  ctx.save();
  if(p.angle){ctx.translate(p.foot.x,p.foot.y);ctx.rotate(p.angle);ctx.translate(-p.foot.x,-p.foot.y)}
  if(p.flip){ctx.translate(b.x*2+b.width,0);ctx.scale(-1,1)}
@@ -182,34 +93,7 @@ function instrumentPoint(p:Prop,u:number,v:number){
  const b=p.bounds;
  return {x:b.x+b.width*u,y:b.y+b.height*v};
 }
-const gatePilot=instrumentPoint(lever,.277,.121);
-const scopeFace=instrumentPoint(monitor,.341,.213);
-const coilPilot=instrumentPoint(coil,.409,.667);
-const intakeWindow=instrumentPoint(weighhouse,.40,.39);
-function pilotLight(ctx:CanvasRenderingContext2D,p:Point,r:number,open:boolean){
- const glow=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,r);
- glow.addColorStop(0,open?'#e8ffd8':'#fff4bf');
- glow.addColorStop(.16,open?'#93f4a9':'#ffbb56');
- glow.addColorStop(.38,open?'#59dd9a6a':'#ff9d394a');
- glow.addColorStop(1,open?'#59dd9a00':'#ff9d3900');
- ctx.fillStyle=glow;ctx.fillRect(p.x-r,p.y-r,r*2,r*2);
-}
-function drawInstrumentLight(ctx:CanvasRenderingContext2D,w:World,p:Prop){
- ctx.save();
- if(p===lever)pilotLight(ctx,gatePilot,depotLength(11),depotMainGateOpen(w));
- if(p===coil)pilotLight(ctx,coilPilot,depotLength(8.5),false);
- if(p===monitor){
-  const {x,y}=scopeFace,rx=p.bounds.width*.116,ry=p.bounds.height*.087;
-  const phase=w.weather?.reducedMotion ? .5 : (w.tick%146)/146;
-  ctx.beginPath();ctx.ellipse(x,y,rx,ry,.22,0,2*Math.PI);ctx.clip();
-  const sweep=x+rx*(phase*2-1);
-  const glow=ctx.createLinearGradient(sweep-rx*.65,y,sweep,y);
-  glow.addColorStop(0,'#92ffc600');glow.addColorStop(1,'#bbffad70');
-  ctx.fillStyle=glow;ctx.fillRect(sweep-rx*.65,y-ry*1.2,rx*.65,ry*2.4);
- }
- ctx.restore();
-}
-
+const gatePilot=instrumentPoint(lever,.5,.24);
 const pedestal=sprite('depotSwitch',DEPOT_POINTS.scanner,47,107,.48,.96);
 // Each floor socket and its docked rescue robot share a painted 410px cell.
 const receiverProps=DEPOT_RECEIVER_BERTHS.map((foot,i)=>
@@ -248,7 +132,7 @@ const workshopShadows:Prop[]=[
  {art:'depotWorkshopWings',bounds:exteriorBounds,foot:DEPOT_POINTS.workshopDoor},
 ];
 const emptyCabinet:Prop={...cabinet,art:'depotEmptyCabinet'};
-const lens={x:tower.x+depotLength(44),y:tower.y-depotLength(363)};
+const lens={x:EAST_GATE.x,y:EAST_GATE.y-depotLength(180)};
 function workshopReveal(w:World,images?:Readonly<Record<string,unknown>>){
  return (!images||images.depotInterior&&images.depotWorkshopWings)?depotWorkshopReveal(w.player):0;
 }
@@ -344,8 +228,7 @@ export function drawDepotGround(ctx:CanvasRenderingContext2D,images:Images,w:Wor
  if(!visible)return;
  drawDepotSurface(ctx,images,view);drawDepotLeafFloor(ctx,images,w,view);
  drawDepotRails(ctx,images.depotTrack,view);drawDepotHatches(ctx,w,images);
- if(images.depotFence)drawDepotFenceShadows(ctx,images.depotFence,w,view);
- drawServiceLeads(ctx,view);
+ drawWorksStairs(ctx,images,view);
  drawContacts(ctx,images,w,view);
  if(depotOverlaps(view,exteriorBounds)){
   if(images.depotInterior){
@@ -369,11 +252,9 @@ export function addDepotDrawables(ctx:CanvasRenderingContext2D,images:Images,w:W
  if(w.scene||!depotEnabled(w.layout)||!depotOverlaps(view,DEPOT_VIEW_BOUNDS,450))return;
  for(const p of props)if(images[p.art]&&depotOverlaps(view,p.bounds,8))draws.push({y:p.foot.y,draw:()=>{
   drawProp(ctx,images,p);
-  if(p.art==='depotInstruments')drawInstrumentLight(ctx,w,p);
+
  }});
- if(images.depotFence)addDepotFence(ctx,images.depotFence,w,view,draws);
- addDepotGateDoors(ctx,images,w,view,draws);
- if(images.depotTower)draws.push({y:tower.y+.01,draw:()=>searchBeam(ctx,w,view,1)});
+ addWorksWalls(ctx,images,w,view,draws);
  if(!depotOverlaps(view,exteriorBounds))return;
  const reveal=workshopReveal(w,images);
  if(images.depotInterior){
@@ -435,13 +316,11 @@ export function depotNightLights(w:World,view:FoliageViewport,images?:Readonly<R
  if(w.scene||!depotEnabled(w.layout)||!depotOverlaps(view,DEPOT_VIEW_BOUNDS))return [];
  return [
   {...lens,radius:190,strength:.75},
-  ...[westGateFoot,eastGateFoot].map(p=>({x:p.x,y:p.y-depotLength(281),radius:178,strength:.91})),
+  ...[WEST_GATE,EAST_GATE].map(p=>({x:p.x,y:p.y-depotLength(281),radius:178,strength:.91})),
   {x:DEPOT_POINTS.workshopDoor.x,y:DEPOT_POINTS.workshopDoor.y-depotLength(115),radius:290,strength:.87},
   ...workshopLamps(w,images),
-  {x:DEPOT_CHARGERS[0].x,y:DEPOT_CHARGERS[0].y-depotLength(128),radius:143,strength:.71},
-  {...scopeFace,radius:79,strength:.53},{...coilPilot,radius:84,strength:.52},
-  {...gatePilot,radius:80,strength:.55},{...intakeWindow,radius:134,strength:.66},
-  ...lampFeet.filter((_,i)=>i%2===1).map(([x,y])=>({...at(x,y-132),radius:137,strength:.68})),
+  {...gatePilot,radius:86,strength:.55},
+  ...lampFeet.map(([x,y])=>{const p=yardPoint(x,y);return {...p,y:p.y-depotLength(153),radius:156,strength:.67}}),
  ];
 }
 

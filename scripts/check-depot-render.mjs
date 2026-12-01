@@ -19,7 +19,7 @@ const captureOnly=process.argv.includes('--capture-only'),landscapeOnly=process.
 const phone=costOnly||captureOnly||landscapeOnly||process.argv.includes('--phone');
 const output=resolve(args[0]||'.qa/depot-render');
 mkdirSync(output,{recursive:true});
-const modules=['authored-world','imported-art','studio-play','studio-combat','depot-encounter','camp-lighting','depot-art','depot-layout',
+const modules=['authored-world','imported-art','studio-play','studio-combat','depot-encounter','camp-lighting','depot-art','depot-layout','depot-space',
  'survival-engine','patch-quest','patch-scanner','player-gear','world-assets','world-ground','world-road-pilot','outdoor-terrain','editor-image-sources',
  'depot-shaft','depot-rail-plan','depot-access','play-interaction','scene-terrain','world-layout','gameplay-artwork','weather-model','placed-world-renderer','skia-adapter'];
 const decoded=new Map();
@@ -78,7 +78,8 @@ try{
    return image;
   },
  });
- const {depotPoint:at,DEPOT_POINTS:p}=game;
+ const {shopSurveyPoint:at,yardPoint:site,DEPOT_POINTS:p}=game;
+ const art=kind=>game.assetImageKey('/survival/reclamation-depot-v5/'+kind+'.webp');
  // This district owns its worksite art rather than borrowing camp landmarks.
  for(const key of ['depotStore','depotCrusher','depotServiceCart','depotShed','depotFleet','depotInstruments','depotGroundWorks','depotBoulevardSurface','depotBoulevardPavers','depotArmatureWagon','depotCoolantWagon','depotHandBench']){
   assert(game.DEPOT_IMAGES[key]?.includes('reclamation-depot'),key+' has dedicated depot artwork');
@@ -88,12 +89,11 @@ try{
  const doorOffset=(depth)=>({x:p.workshopDoor.x,y:p.workshopDoor.y-game.depotLength(depth)});
  const workshopCamera={focus:at(9900,-2970),zoom:.8,width:1240,height:640};
  const views=[
-  {id:'district-overview',focus:at(10000,-2400),feet:at(9130,-1440),editor:true,zoom:.30,width:1680,height:980,
-   keys:['depotWorkshop','depotPier','depotFence','depotCharger','depotTower','depotGantry','depotDock','depotRailWagon',
-    'depotFleet','depotGroundWorks','depotStore','depotShed','depotCrusher','depotConcrete','depotApronSlabs','depotBallast','depotVerge','depotGroundDetails','depotGroundScatter','depotAutumnUnderstory','depotAutumnCanopy']},
-  {id:'hidden-northwest-shaft',focus:game.DEPOT_SHAFT_ENTRANCE,feet:{...game.DEPOT_SHAFT_ENTRANCE,y:game.DEPOT_SHAFT_ENTRANCE.y+game.depotLength(72)},zoom:1.2,keys:['depotShaftHatch']},
+  {id:'district-overview',focus:site(755,465),feet:site(650,925),editor:true,zoom:.175,width:1680,height:980,
+   keys:['depotWorkshop','depotGate','depotWall','depotRetaining','depotStairs','depotTrack',art('gantry'),art('dispatch-platform'),art('engine-shed'),art('signal-house')]},
+  {id:'southwest-culvert',focus:game.DEPOT_SHAFT_ENTRANCE,feet:{...game.DEPOT_SHAFT_ENTRANCE,y:game.DEPOT_SHAFT_ENTRANCE.y+game.depotLength(72)},zoom:1.2,keys:['depotShaftHatch']},
   {id:'yard-hatch',focus:game.DEPOT_SHAFT_HATCH,feet:{...game.DEPOT_SHAFT_HATCH,y:game.DEPOT_SHAFT_HATCH.y+game.depotLength(72)},zoom:1.2,keys:['depotShaftHatch']},
-  {id:'main-gate',focus:at(9010,-1260),feet:at(8980,-1070),keys:['depotPier','depotFence']},
+  {id:'main-gate',focus:site(660,886),feet:site(655,925),keys:['depotGate','depotWall']},
   {id:'workshop-front',focus:at(9920,-3040),feet:at(9874,-2540),zoom:.78,keys:['depotWorkshop','depotWorkshopSigns']},
   // Keep the camera locked to the building. Only the survivor crosses the sill.
   {id:'doorway-outside',...workshopCamera,feet:doorOffset(-90),roof:'covered',keys:['depotWorkshop']},
@@ -105,21 +105,17 @@ try{
    bay:'closed',keys:['depotInterior','depotWorkshopWings','depotReceivers','depotYardkeeper','depotCabinet','depotHandBench']},
   {id:'first-entry-night',...workshopCamera,feet:doorOffset(130),roof:'open',bay:'closed',night:true,keys:['depotCabinet','depotReceivers','depotYardkeeper']},
   {id:'doorway-return',...workshopCamera,feet:doorOffset(-90),roof:'covered',keys:['depotWorkshop']},
-  {id:'scrap-annex',focus:at(8770,-2485),feet:at(8695,-2195),keys:['depotCrusher','depotGantry']},
+  {id:'scrap-annex',focus:site(220,510),feet:site(230,575),keys:[art('gantry'),art('flatcar')]},
   {id:'repair-bay',bay:'closed',focus:at(9965,-3100),feet:{x:p.yardkeeper.x-game.depotLength(92),y:p.yardkeeper.y+game.depotLength(54)},width:1240,
    keys:['depotInterior','depotCabinet','depotWorkshopSigns','depotWorkshopWings','depotReceivers','depotYardkeeper','campAxe']},
-  {id:'east-rail-apron',focus:at(11130,-2720),feet:at(10910,-2368),zoom:.88,keys:['depotRailWagon','depotDock','depotTrack','depotBallast']},
-  {id:'storage-wagons',focus:at(12070,-2270),feet:at(12000,-2265),zoom:.88,width:1250,height:800,keys:['depotArmatureWagon','depotCoolantWagon','depotTrack','depotBallast']},
-  {id:'north-turnout',follow:true,focus:at(11420,-3930),feet:at(11465,-3880),keys:['depotTrack','depotBallast']},
-  {id:'storage-turnout',follow:true,focus:at(12070,-3170),feet:at(12115,-3165),keys:['depotTrack','depotBallast']},
-  {id:'factory-turnout',follow:true,focus:at(11875,-1650),feet:at(11885,-1680),keys:['depotTrack','depotBallast']},
-  {id:'south-turnout',follow:true,focus:at(12370,-615),feet:at(12315,-700),keys:['depotTrack','depotBallast']},
-  {id:'night-gate',focus:at(9410,-2010),feet:at(9020,-1135),night:true,zoom:.50,width:1680,height:900,
-   keys:['depotPier','depotFence','depotTower','depotCharger']},
-  {id:'offsite-culling',focus:at(4000,-3700),feet:at(4000,-3700),offsite:true,checkOnly:true,keys:[]},
+  {id:'dispatch',focus:site(1200,515),feet:site(1220,565),zoom:.82,keys:[art('dispatch-platform'),'depotTrack']},
+  {id:'upper-control',focus:site(842,158),feet:site(780,153),keys:[art('signal-house'),'depotStairs','depotRetaining']},
+  ...game.DEPOT_TURNOUTS.map(({toe},i)=>({id:'turnout-'+i,focus:toe,feet:{x:toe.x,y:toe.y+175},keys:['depotTrack','depotBallast']})),
+  {id:'night-gate',focus:site(650,870),feet:site(645,925),night:true,zoom:.62,width:1680,height:900,keys:['depotGate','depotWall']},
+  {id:'offsite-culling',focus:site(-490,610),feet:site(-490,610),offsite:true,checkOnly:true,keys:[]},
   {id:'cleared-workshop',bay:'open',focus:at(9965,-3100),feet:p.cabinetApproach,width:1240,checkOnly:true,
    keys:['depotInterior','depotEmptyCabinet','depotWorkshopWings','depotReceivers']},
- ].filter(shot=>!process.argv.includes('--hatches')||['hidden-northwest-shaft','yard-hatch'].includes(shot.id));
+ ].filter(shot=>!process.argv.includes('--hatches')||['southwest-culvert','yard-hatch'].includes(shot.id));
  if(phone){
   await runDepotPhoneChecks({game,world,images,sources,sourceKeys,output,skia,adapter,font,costOnly,captureOnly,landscapeOnly});
  }else{
@@ -222,7 +218,7 @@ try{
    assert.deepEqual(streamRequests.map(request=>request.visible),[!shot.offsite],shot.id+' must request depot artwork only on site');
    if(shot.offsite)assert(!castShadows.size&&!Object.keys(counts).some(k=>k.startsWith('depot')),'No depot draw was submitted off site');
    else{
-    for(const key of [...shot.keys,'depotSurface'])assert(counts[key],shot.id+' must draw '+key);
+    for(const key of shot.keys)assert(counts[key],shot.id+' must draw '+key);
     if(shot.roof){
      assert(shellFootprints.length,'The persistent architecture was actually drawn in '+shot.id);
      if(registeredShell===undefined)registeredShell=shellFootprints;
@@ -261,7 +257,7 @@ try{
       assert(visible>=160,'The doorway must leave the survivor visibly on top of the floor ('+visible+' pixels at '+shot.id+')');
      }finally{normal.dispose();withoutActor?.dispose();background.dispose();reference.dispose()}
     }
-    if(shot.id==='main-gate')assert(castShadows.has('depotPier')&&castShadows.has('depotPierEast')&&castShadows.has('depotFence'),'The gate pillars and chain-link fence cast silhouettes');
+    if(shot.id==='main-gate')assert(counts.depotGate>=2,'Both independently moving steel door leaves are visible');
     if(shot.id==='workshop-front'||shot.id==='first-entry')assert(castShadows.has('depotWorkshop')&&castShadows.has('depotWorkshopWings'),'The roof and masonry keep casting their outside shadows as the survivor enters');
     if(shot.night)assert(nightSources>=3&&counts.torch,'The standard night renderer illuminates the gate and worksite');
     assert(counts.survivorBase||counts.survivorRear,shot.id+' must draw the production player');

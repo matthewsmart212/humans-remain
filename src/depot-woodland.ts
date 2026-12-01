@@ -1,3 +1,4 @@
+import {yardSource} from './depot-space';
 import {DEPOT_CANOPY_FRAMES,DEPOT_UNDERSTORY_FRAMES} from './depot-foliage-art';
 import {depotTrackClearance,depotTurnoutClearance} from './depot-rail-plan';
 import {DEPOT_CACHES} from './depot-caches';
@@ -83,6 +84,14 @@ function plantBelt(path:[number,number][],side:1|-1){
   }
  }
 }
+// The outer forest follows the enlarged railworks. Two staggered banks frame
+// the northern terraces and leave the gate approach and working rails clear.
+const yardForest:[number,number][]=[
+ [550,937],[388,921],[240,887],[113,831],[38,750],[-16,650],[-22,490],
+ [6,342],[79,220],[190,137],[365,78],[550,55],[779,49],[1000,50],
+ [1188,66],[1349,118],[1432,194],[1481,295],
+];
+plantBelt(yardForest.map(([u,v])=>yardSource(u,v)),1);
 plantBelt(forestEdge,1);
 plantBelt(southernEdge,1);
 // Beyond the main railway the original wooded district continues on its far bank.
@@ -188,7 +197,7 @@ export function depotLandscape(layout:WorldLayout):Placement[]{
  const existing=layout.items.filter(p=>!depotCoversPlacement(p));
  if(!layout.worldPlantingVersion)return existing;
  const available=new Set(layout.items.map(p=>p.assetId));
- const northwest=depotPoint(6900,-4670),southeast=depotPoint(12795,100);
+ const northwest=depotPoint(3300,-6450),southeast=depotPoint(13000,100);
  const nearby=existing.filter(p=>p.x>=northwest.x&&p.x<=southeast.x&&p.y>=northwest.y&&p.y<=southeast.y);
  const occupied=(p:Placement,clearance:number)=>nearby.some(other=>Math.abs(p.x-other.x)<clearance&&Math.abs(p.y-other.y)<clearance);
  const additions=planting.filter(p=>available.has(p.assetId)&&!depotCoversPlacement(p)&&!depotTurnoutClearance(p,!!p.solid)&&!depotTrackClearance(p,depotLength(p.solid?125:72))&&!depotBlocked(p.x,p.y,p.solid?64:12,false)&&!occupied(p,p.solid?72:30));

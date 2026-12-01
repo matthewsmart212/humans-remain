@@ -55,7 +55,12 @@ function spawnSlot(w:World,id:DepotMember,spawn:typeof spawnCombatEnemyAt){
  if(!enemy)return;
  enemy.maxHp=maxHealth(id);
  enemy.hp=Math.min(enemy.maxHp,w.depotRaid?.health?.[id]??enemy.maxHp);
- if(enemy.motion)enemy.motion.healthFrom=enemy.hp;
+ if(enemy.motion){
+  enemy.motion.healthFrom=enemy.hp;
+  if(id==='outer-west'||id==='outer-east'){
+   enemy.motion.direction='down';enemy.motion.angle=Math.PI/2;
+  }
+ }
  if(id==='yardkeeper'){
   enemy.attackAt=timeOf(w)+1.2;
   // The resident faces the workshop entrance while the survivor approaches.

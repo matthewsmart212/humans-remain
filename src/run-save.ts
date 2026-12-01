@@ -1,3 +1,7 @@
+import {depotLength,depotPoint,shopSurveyPoint} from './depot-space';
+import {inDepotWorkshop,DEPOT_PATROLS} from './depot-layout';
+import {CULVERT,YARD_HATCH} from './railworks-survey';
+import {placeRailworks} from './railworks-placement';
 import {validDepotRaid,validDepotEnemies} from './depot-raid-state';
 import {prepareDepotResident} from './depot-encounter';
 import {spawnCombatEnemyAt} from './studio-combat';
@@ -144,7 +148,24 @@ export function decodeRun(text:string):TravelSnapshot{
    // a later load once clear rather than trapping or teleporting the player.
    const landings=[w.player,next.spawn,...data.route.filter((r:any)=>r?.sceneId===CAMP_SCENE_ID&&point(r.spawn)).map((r:any)=>r.spawn)];
    if(!garden||!placementBodies(garden).some(c=>landings.some(landing=>hitCollider(c,landing.x,landing.y,19))))w.layout=next;
-   w.layout=refineCampVegetation(w.layout);
+   const previousRailworks=w.layout.railworksVersion;
+   w.layout=placeRailworks(refineCampVegetation(w.layout));
+   if(!previousRailworks&&w.layout.railworksVersion){
+    const oldDoor=depotPoint(9820,-2780),door=shopSurveyPoint(9820,-2780);
+    const exits=[[depotPoint(8510,-3510),CULVERT],[depotPoint(8820,-3230),YARD_HATCH]];
+    for(const p of landings){
+     const translated={x:p.x+door.x-oldDoor.x,y:p.y+door.y-oldDoor.y};
+     if(inDepotWorkshop(translated)){Object.assign(p,translated);continue}
+     for(const [oldExit,exit] of exits){
+      if(Math.hypot(p.x-oldExit.x,p.y-oldExit.y)<depotLength(135)){
+       p.x+=exit.x-oldExit.x;p.y+=exit.y-oldExit.y;break;
+      }
+     }
+    }
+    for(const guard of w.enemies){
+     if(guard.depot&&guard.depot!=='yardkeeper')Object.assign(guard,DEPOT_PATROLS[guard.depot][0],{depotAlert:false,depotLeg:1});
+    }
+   }
    // Rebuild the ignored IDs from the current geometry. A depleted boulder
    // saved with the old rectangular body remains walkable after retracing.
    if(w.rockMining)for(const p of w.layout.items){

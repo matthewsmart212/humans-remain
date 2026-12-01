@@ -2,7 +2,7 @@ import {houndDrawables,drawHoundGround,drawHoundEffects} from './hound-renderer'
 import {bomberDrawables} from './bomber-renderer';
 import {skitterDrawables,drawSkitterEffects} from './skitter-renderer';
 import {bruteDrawables,drawBruteGround,drawBruteEffects} from './brute-renderer';
-import {timeOf,type World,type Direction} from './survival-engine';
+import {timeOf,type World,type Enemy,type Direction} from './survival-engine';
 import {WALKER_ATTACK} from './combat-model';
 import {walkerFrame,walkerView,walkerEyes,walkerRecoil,walkerFistOffset,WALKER_CELL,WALKER_ANCHOR,WALKER_DISPLAY} from './walker-sprites';
 
@@ -15,6 +15,23 @@ function drawSprite(ctx:CanvasRenderingContext2D,imgs:Record<string,HTMLImageEle
   // Disabled glass is dark even if a generated fall pose retained red pixels.
   for(const [x,y,r] of walkerEyes(direction,frame)){ctx.fillStyle='#10191c';ctx.beginPath();ctx.ellipse((x-WALKER_ANCHOR[0])*k,(y-WALKER_ANCHOR[1])*k,r*k*1.25,r*k*1.1,0,0,TAU);ctx.fill()}
  }
+ ctx.restore();
+}
+function gateGuardRow(enemy:Enemy){
+ return enemy.depot==='outer-west'?0:enemy.depot==='outer-east'?1:undefined;
+}
+function drawGateGuard(ctx:CanvasRenderingContext2D,sheet:HTMLImageElement,e:Enemy,row:number,direction:Direction,t:number,reduced:boolean){
+ const side=direction==='left'||direction==='right',back=direction.startsWith('up');
+ const column=back?2:side?1:direction==='down'?0:3;
+ const mirror=side?direction==='left':column===3&&direction==='down-right';
+ const size=row===0?145:204,phase=e.motion?.phase;
+ const step=e.moving&&!reduced?Math.sin((e.walkDistance??0)/13):0;
+ const strike=phase==='strike'?Math.sin(Math.PI*clamp((t-e.motion!.since)/WALKER_ATTACK.strike)):0;
+ ctx.save();
+ ctx.translate(Math.cos(e.motion?.angle??0)*strike*15,Math.sin(e.motion?.angle??0)*strike*10-Math.abs(step)*3);
+ ctx.rotate(reduced?0:step*.026);
+ ctx.scale(mirror?-1:1,phase==='windup'?.97:1);
+ ctx.drawImage(sheet,column*256,row*256,256,256,-size/2,-size*244/256,size,size);
  ctx.restore();
 }
 function sector(ctx:CanvasRenderingContext2D,x:number,y:number,angle:number,r:number){
@@ -46,12 +63,16 @@ export function combatDrawables(ctx:CanvasRenderingContext2D,imgs:Record<string,
   ctx.save();ctx.translate(e.x,e.y);ctx.globalAlpha=clamp((t-(e.spawnedAt??-1))/.2);
   const recoil=walkerRecoil(e,t,!!w.weather?.reducedMotion);ctx.translate(recoil.x,recoil.y);
   if(e.flashUntil>t)ctx.filter='brightness(2)';
-  drawSprite(ctx,imgs,direction,walkerFrame(e,t));ctx.restore();
+  const row=gateGuardRow(e),guard=row!==undefined&&imgs.depotGuardFaces;
+  if(guard&&row!==undefined)drawGateGuard(ctx,guard,e,row,direction,t,!!w.weather?.reducedMotion);
+  else drawSprite(ctx,imgs,direction,walkerFrame(e,t));
+  ctx.restore();
+  const barY=e.y-(row===1&&guard?200:153);
   if(e.hp<e.maxHp||m?.phase==='windup'){
    const hp=clamp(e.hp/e.maxHp),lag=m?clamp((m.healthFrom+(e.hp-m.healthFrom)*clamp((t-m.hitAt-.1)/.45))/e.maxHp):hp;
-   ctx.save();ctx.fillStyle='#0e2228eb';ctx.fillRect(e.x-31,e.y-153,62,7);
-   ctx.fillStyle='#fce2ad';ctx.fillRect(e.x-29,e.y-151,58*Math.max(hp,lag),3);
-   ctx.fillStyle='#d88457';ctx.fillRect(e.x-29,e.y-151,58*hp,3);ctx.restore();
+   ctx.save();ctx.fillStyle='#0e2228eb';ctx.fillRect(e.x-31,barY,62,7);
+   ctx.fillStyle='#fce2ad';ctx.fillRect(e.x-29,barY+2,58*Math.max(hp,lag),3);
+   ctx.fillStyle='#d88457';ctx.fillRect(e.x-29,barY+2,58*hp,3);ctx.restore();
   }
  }}));
  // Defeated enemies leave a brief, depth-sorted collapse rather than vanishing.
@@ -64,7 +85,7 @@ export function combatDrawables(ctx:CanvasRenderingContext2D,imgs:Record<string,
 /** Self-lit visor lenses keep the same registration as the painted pose. */
 export function drawWalkerEmissives(ctx:CanvasRenderingContext2D,w:World){
  const t=timeOf(w),k=SIZE/WALKER_CELL;
- for(const e of w.enemies){if(e.hp<=0||e.kind!=='scrap-walker')continue;
+ for(const e of w.enemies){if(e.hp<=0||e.kind!=='scrap-walker'||gateGuardRow(e)!==undefined)continue;
   const direction=e.motion?.direction??'down',view=walkerView(direction),frame=walkerFrame(e,t),recoil=walkerRecoil(e,t,!!w.weather?.reducedMotion);
   ctx.save();ctx.translate(e.x+recoil.x,e.y+recoil.y);if(view.mirror)ctx.scale(-1,1);ctx.globalAlpha=clamp((t-(e.spawnedAt??-1))/.2);
   for(const [ex,ey,radius] of walkerEyes(direction,frame)){

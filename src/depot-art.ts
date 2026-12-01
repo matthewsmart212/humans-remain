@@ -3,7 +3,11 @@ import {PATCH_SCENERY_IMAGE} from './patch-art';
 
 const directory='/survival/reclamation-depot-v1/';
 const repaint='/survival/reclamation-depot-v2/';
+const works='/survival/reclamation-depot-v5/';
 export const DEPOT_IMAGES={
+ depotGuardFaces:works+'gate-guards.webp',
+ depotWall:works+'wall.webp',depotGate:works+'gate.webp',depotStairs:works+'stairs.webp',
+ depotRetaining:works+'retaining-wall.webp',depotCulvert:works+'culvert.webp',
  depotGroundWorks:'/survival/reclamation-depot-v4/works-ground-atlas.webp',
  depotBoulevardSurface:'/survival/reclamation-depot-v4/boulevard-asphalt.webp',
  depotBoulevardPavers:'/survival/reclamation-depot-v4/boulevard-pavers.webp',

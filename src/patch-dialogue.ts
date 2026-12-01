@@ -83,7 +83,7 @@ export function patchDialogueFollowup(world:World,id:PatchTopicId):Followup|unde
 
 function patchSearchReminder(q:NonNullable<World['patchQuest']>){
  if(q.depotCabinetScanned)return 'You found the right cabinet. Its lock is tied to the Yardkeeper. Bring the drive back when it’s safe.';
- return 'The workshop’s the long building with a cream cross. Sweep the cabinets with my scanner and look for the W-6 signal.';
+ return 'Look for the copper pipe west of the front gate. The maintenance tunnel comes up in salvage. Restoration Hall is across the tracks. Sweep the cabinets for my W-6.';
 }
 
 export function patchOpeningLine(world:World):string{
