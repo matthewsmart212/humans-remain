@@ -1,3 +1,4 @@
+import {depotAccessReady} from './depot-access';
 import {closePatchChat} from './patch-chat';
 import {stopFishing} from './fishing';
 import {cancelPatchRepair} from './patch-quest';
@@ -76,7 +77,7 @@ export class SceneTravel{
   const existing=this.worlds.get(id);if(existing)return existing;
   const scene=this.scenes.get(id);if(!scene)throw Error('The destination map is unavailable.');
   const layout=scene.layout?JSON.parse(JSON.stringify(scene.layout)):{...emptyLayout(),name:scene.name,spawn:{x:spawn.x,y:spawn.y}};
-  const world=createWorld(layout);world.scene=scene;world.editorPreview=true;world.notice='';world.noticeUntil=0;
+  const world=createWorld(layout);world.scene=scene;if(id==='depot-escape-shaft')world.depotShaftRevision=2;world.editorPreview=true;world.notice='';world.noticeUntil=0;
   this.worlds.set(id,world);return world;
  }
  private safeArrival(world:World,desired:SceneSpawn):SceneSpawn{
@@ -95,6 +96,8 @@ export class SceneTravel{
   const from=this.current;stopFishing(from);stopFishing(next);cancelPatchRepair(from);cancelPatchRepair(next);cancelBuildingRepair(from,false);cancelBuildingRepair(next,false);releaseBruteGrab(from);releaseBruteGrab(next);
   // Local entities, doors, drops, cooking and collision stay on their own map.
   shareRun(from,next);
+  // Both faces belong to the same physical hatch, while other doors stay local.
+  for(const [id,motion] of Object.entries(from.gateMotions??{}))if(id.startsWith('depot-hatch-'))(next.gateMotions??={})[id]={...motion};
   next.player={...from.player,...spawn,moving:false,sprinting:false,walkBlend:0,runBlend:0};
   next.furnaceId=undefined;next.smithyId=undefined;next.stationPanel=undefined;next.axeSwing=undefined;next.spearThrust=undefined;next.swordThrust=undefined;next.attackUntil=0;next.attackQueuedUntil=undefined;next.dodge=undefined;next.dodgeReady=from.dodgeReady;next.combatStats=from.combatStats;
   // An inactive map must not resume a half-finished strike at the doorway.
@@ -132,6 +135,7 @@ export class SceneTravel{
    const inside=inSceneArea(portal.area,w.player.x,w.player.y);
    if(!inside){if(this.cooldown===0)this.suppressed.delete(portal.id);continue}
    if(this.cooldown>0||this.suppressed.has(portal.id))continue;
+   if(portal.accessMotionId&&!depotAccessReady(w,portal.accessMotionId))continue;
    if(portal.animationPlacementId){
     const p=w.layout?.items.find(p=>p.id===portal.animationPlacementId),asset=p&&ASSET_BY_ID.get(p.assetId);
     if(asset?.animationMode==='step-on'&&asset.frames?.length&&(w.stepOnMotions?.[p!.id]?.position||0)<asset.frames.length-1)continue;

@@ -6,6 +6,7 @@ try{
  await build({stdin:{contents:`export * from './src/scene-travel';export * from './src/scene-resources';export * from './src/world-scenes';export * from './src/scene-collision';export * from './src/world-layout';export * from './src/world-assets';export * from './src/imported-art';export * from './src/studio-play';export * from './src/player-presentation';export {worldBlocked,createWorld,movePlayer,STEP} from './src/survival-engine';export {placedAnimationFrame} from './src/step-on-animation';`,resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'model.cjs')});
  const m=createRequire(import.meta.url)(path.join(temp,'model.cjs'));
  const fixture=JSON.parse(fs.readFileSync('scripts/fixtures/bunker-step-on.json')),record=fixture.record,savedLayout=process.argv[3]?JSON.parse(fs.readFileSync(process.argv[3])).draft:null,placement=savedLayout?.items.find(p=>p.assetId===fixture.placement.assetId)??fixture.placement;m.installImportedArt(process.argv[2]?JSON.parse(fs.readFileSync(process.argv[2])).records:[record]);
+ const assetPortal=(world,p)=>{const portal=m.scenePortals(world).find(portal=>portal.id==='asset:'+p.id);assert(portal,'The placed bunker has its own registered portal');return portal};
  const point=(p,u,v)=>{const b=m.placementBounds(p),[x,y]=m.placementPoint(p,b.x+u*b.width,b.y+v*b.height);return{x,y}};
  const outside=point(placement,.405,1.04),step=point(placement,.405,.94),door=point(placement,.405,.85);
  const layout={...(savedLayout??{...m.emptyLayout(),items:[placement]}),spawn:outside},before=JSON.stringify(layout),camp=m.createCampPlaySession(layout);
@@ -29,7 +30,7 @@ try{
  walk({x:936,y:649},'bunker');walk({x:969,y:492},'bunker');tick(40);
  assert.equal(travel.current,camp,'Walking up the interior stairs returns to the same camp');
  assert.equal(camp.phase,'night');assert.equal(camp.nightAmount,1,'Return preserves the outdoor lighting');
- const exit=m.scenePortals(camp)[0].returnSpawn;assert(Math.hypot(camp.player.x-exit.x,camp.player.y-exit.y)<1);assert.equal(camp.player.hp,73);assert(camp.loot.some(l=>l.id===1234));assert.equal(camp.chestMotions.chest.target,1);assert.equal(camp.gateMotions.gate.amount,1,'Gate state survives a bunker trip');
+ const exit=assetPortal(camp,placement).returnSpawn;assert(Math.hypot(camp.player.x-exit.x,camp.player.y-exit.y)<1);assert.equal(camp.player.hp,73);assert(camp.loot.some(l=>l.id===1234));assert.equal(camp.chestMotions.chest.target,1);assert.equal(camp.gateMotions.gate.amount,1,'Gate state survives a bunker trip');
  tick(120);assert.equal(travel.current,camp,'Return cannot immediately re-enter');
  for(let i=0;i<5;i++){
   walk(door,'camp');tick(40);assert.equal(travel.current,inside,'Revisit retains the interior instance');
@@ -39,10 +40,10 @@ try{
  // Geometry follows artwork changes, including copies, frozen dimensions and flips.
  for(const rotation of [0,37,90,231])for(const flipX of [false,true])for(const flipY of [false,true]){
   const p={...placement,rotation,flipX,flipY,scale:.65},w=m.createWorld({...layout,items:[p]});
-  const portal=m.scenePortals(w)[0],a=point(p,.405,.85),b=point(p,.405,1.03);assert(m.inSceneArea(portal.area,a.x,a.y));assert.equal(portal.returnSpawn.x,b.x);assert.equal(portal.returnSpawn.y,b.y);
+  const portal=assetPortal(w,p),a=point(p,.405,.85),b=point(p,.405,1.03);assert(m.inSceneArea(portal.area,a.x,a.y));assert.equal(portal.returnSpawn.x,b.x);assert.equal(portal.returnSpawn.y,b.y);
  }
  // A destination is kept invisible until it is ready; errors leave the source usable.
- let finish,failed=false;const pendingResources={ready:()=>false,prepare:()=>new Promise((resolve,reject)=>{finish=()=>failed?reject(Error('offline')):resolve()}),pin:()=>{}};
+ let finish,failed=false;const pendingResources={ready:()=>false,prepare:id=>{assert.equal(id,'bunker','Slow-load checks request the placed bunker');return new Promise((resolve,reject)=>{finish=()=>failed?reject(Error('offline')):resolve()})},pin:()=>{}};
  const source=m.createCampPlaySession(layout);Object.assign(source.player,door);source.stepOnMotions={[placement.id]:{position:2,active:true}};
  const slow=new m.SceneTravel(source,pendingResources);slow.tick(m.STEP);assert.equal(slow.phase,'loading');slow.tick(1);assert.equal(slow.opacity,0);assert.equal(slow.current,source);
  failed=true;finish();await new Promise(r=>setTimeout(r,0));assert.equal(slow.phase,'idle');assert.match(slow.error,/offline/);assert.equal(slow.current,source);

@@ -1,4 +1,4 @@
-import {depotLength,DEPOT_EAST_GATE_PIER,DEPOT_FENCE,DEPOT_MAIN_BARRIER,depotMainGateOpen} from './depot-layout';
+import {depotLength,DEPOT_EAST_GATE_PIER,DEPOT_FENCE} from './depot-layout';
 import {depotOverlaps,type DepotGroundMesh} from './depot-ground';
 import type {FoliageViewport} from './foliage-renderer';
 import type {World} from './survival-engine';
@@ -106,13 +106,75 @@ for(const run of DEPOT_FENCE){
   }
  }
 }
-// Main leaves park along the inside of the south fence after the interior latch is pulled.
-const [west,east]=DEPOT_MAIN_BARRIER;
-const middle=mix(west,east,.5);
-const closedGate=[panel(west,middle,0,true),panel(middle,east,1,true)];
-const parkedGate=[panel(west,{x:west.x+depotLength(95),y:west.y-depotLength(225)},0,true),
- panel(east,{x:east.x-depotLength(95),y:east.y-depotLength(225)},1,true)];
-const gateFor=(w:World)=>depotMainGateOpen(w)?parkedGate:closedGate;
+type Box=Point&{width:number;height:number};
+type PierArt='depotPier'|'depotPierEast';
+type Door={art:PierArt;sourceWidth:number;hinge:Point;tip:Point;outline:Point[];pier:Point[];bounds:Box};
+const doorBounds=(foot:Point,width:number,height:number,u:number,v:number):Box=>({
+ x:foot.x-depotLength(width)*u,y:foot.y-depotLength(height)*v,width:depotLength(width),height:depotLength(height),
+});
+// The original pier paintings also contain parked doors. Separate those same
+// pixels at the hinges, so one pair of ornate leaves owns every visible pose.
+const doors:Door[]=[
+ {art:'depotPier',sourceWidth:546,hinge:{x:294,y:637},tip:{x:546,y:471},
+  outline:[[291,294],[546,128],[546,477],[291,644]].map(([x,y])=>({x,y})),
+  pier:[[0,0],[326,0],[326,213],[291,245],[291,644],[273,667],[273,720],[0,720]].map(([x,y])=>({x,y})),
+  bounds:doorBounds(westGateFoot,263,346,.28,.955)},
+ {art:'depotPierEast',sourceWidth:461,hinge:{x:160,y:636},tip:{x:0,y:455},
+  outline:[[164,289],[0,114],[0,463],[164,643]].map(([x,y])=>({x,y})),
+  pier:[[164,0],[461,0],[461,720],[128,720],[128,670],[164,643]].map(([x,y])=>({x,y})),
+  bounds:doorBounds(eastGateFoot,221,346,.63,.95)},
+];
+function polygon(ctx:CanvasRenderingContext2D,points:Point[]){
+ ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();
+}
+export function clipDepotGatePier(ctx:CanvasRenderingContext2D,art:PierArt,b:Box){
+ const d=doors[art==='depotPier'?0:1];
+ polygon(ctx,d.pier.map(p=>({x:b.x+p.x/d.sourceWidth*b.width,y:b.y+p.y/720*b.height})));ctx.clip();
+}
+export function drawDepotGatePier(ctx:CanvasRenderingContext2D,image:HTMLImageElement,art:PierArt,b:Box){
+ ctx.save();clipDepotGatePier(ctx,art,b);ctx.drawImage(image,b.x,b.y,b.width,b.height);ctx.restore();
+}
+const doorHinge=(d:Door)=>({x:d.bounds.x+d.hinge.x/d.sourceWidth*d.bounds.width,y:d.bounds.y+d.hinge.y/720*d.bounds.height});
+const doorMiddle=mix(doorHinge(doors[0]),doorHinge(doors[1]),.5);
+/** Closed and parked vectors form the two axes of the projected swing. */
+function doorPose(d:Door,amount:number){
+ const hinge=doorHinge(d),t=Math.max(0,Math.min(1,amount))*Math.PI/2;
+ const dx=d.tip.x-d.hinge.x,dy=d.tip.y-d.hinge.y,scale=d.bounds.height/720;
+ const latchOverlap=depotLength(d===doors[0]?5:-5);
+ const closed={x:doorMiddle.x-hinge.x+latchOverlap,y:doorMiddle.y-hinge.y};
+ const open={x:dx/d.sourceWidth*d.bounds.width,y:dy*scale};
+ const end={x:hinge.x+closed.x*Math.cos(t)+open.x*Math.sin(t),y:hinge.y+closed.y*Math.cos(t)+open.y*Math.sin(t)};
+ const a=(end.x-hinge.x)/dx,b=(end.y-hinge.y-dy*scale)/dx;
+ const matrix:[number,number,number,number,number,number]=[a,b,0,scale,hinge.x-a*d.hinge.x,hinge.y-b*d.hinge.x-scale*d.hinge.y];
+ const points=d.outline.map(p=>({x:matrix[0]*p.x+matrix[4],y:matrix[1]*p.x+matrix[3]*p.y+matrix[5]}));
+ const xs=points.map(p=>p.x),ys=points.map(p=>p.y);
+ return {hinge,end,matrix,bounds:{x:Math.min(...xs),y:Math.min(...ys),width:Math.max(...xs)-Math.min(...xs),height:Math.max(...ys)-Math.min(...ys)}};
+}
+export function addDepotGateDoors(ctx:CanvasRenderingContext2D,images:Record<string,HTMLImageElement>,w:World,view:FoliageViewport,draws:Draw[]){
+ const amount=w.gateMotions?.['depot-main']?.amount??0;
+ for(const d of doors){
+  const image=images[d.art],pose=doorPose(d,amount);
+  if(!image||!depotOverlaps(view,pose.bounds,3))continue;
+  draws.push({y:(pose.hinge.y+pose.end.y)/2+.015,draw:()=>{
+   ctx.save();ctx.transform(...pose.matrix);polygon(ctx,d.outline);ctx.clip();ctx.drawImage(image,0,0);ctx.restore();
+  }});
+ }
+}
+export function drawDepotGateDoorShadows(ctx:SilhouetteContext,images:Record<string,HTMLImageElement>,w:World,view:FoliageViewport){
+ if(!ctx.drawDepotShadow)return;
+ const opacity=.22*(1-.83*(w.nightAmount??(w.phase==='night'?1:0)));
+ for(const door of doors){
+  const image=images[door.art],pose=doorPose(door,w.gateMotions?.['depot-main']?.amount??0);
+  if(!image||!depotOverlaps(view,pose.bounds,depotLength(160)))continue;
+  const [a,b,,d,e,f]=pose.matrix;
+  const groundSlope=(pose.end.y-pose.hinge.y)/(door.tip.x-door.hinge.x),groundOffset=pose.hinge.y-groundSlope*door.hinge.x;
+  // Project each pixel about the sloping bottom rail, keeping both hinge feet
+  // and the free end grounded as the actual leaf turns.
+  ctx.save();ctx.transform(a-.31*(b-groundSlope),groundSlope-.20*(b-groundSlope),-.31*d,-.20*d,e-.31*(f-groundOffset),groundOffset-.20*(f-groundOffset));
+  polygon(ctx,door.outline);ctx.clip();
+  ctx.drawDepotShadow(image,{x:0,y:0,width:door.sourceWidth,height:720},[0,0,door.sourceWidth,720],opacity*ctx.globalAlpha);ctx.restore();
+ }
+}
 
 function drawStrip(ctx:FenceContext,image:HTMLImageElement,s:Strip){
  if(s.mesh&&ctx.drawDepotMaterial){
@@ -135,7 +197,7 @@ export function drawDepotFenceShadows(ctx:SilhouetteContext,image:HTMLImageEleme
   ctx.drawDepotShadow!(image,{x:0,y:top,width:1,height},[p.cell+43,0,426,atlasHeight],opacity);
   ctx.restore();
  };
- panels.forEach(draw);gateFor(w).forEach(draw);
+ panels.forEach(draw);
 }
 
 export function addDepotFence(ctx:CanvasRenderingContext2D,image:HTMLImageElement,w:World,view:FoliageViewport,draws:Draw[]){
@@ -148,5 +210,4 @@ export function addDepotFence(ctx:CanvasRenderingContext2D,image:HTMLImageElemen
   if(depotOverlaps(view,b))draws.push({y:p.foot.y+.02,draw:()=>ctx.drawImage(image,...p.crop,b.x,b.y,b.width,b.height)});
  };
  panels.forEach(addPanel);posts.forEach(addPost);
- gateFor(w).forEach(addPanel);
 }

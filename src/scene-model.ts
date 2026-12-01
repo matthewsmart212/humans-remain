@@ -4,9 +4,9 @@ import type {WorldLayout} from './world-layout';
 
 export type SceneSpawn={x:number;y:number;direction:Direction};
 export type SceneDestination={sceneId:string;spawnId:string}|{return:true;spawn?:SceneSpawn};
-export type ScenePortal={id:string;area:CollisionPoint[];destination:SceneDestination;returnSpawn:SceneSpawn;animationPlacementId?:string};
+export type ScenePortal={id:string;area:CollisionPoint[];destination:SceneDestination;returnSpawn:SceneSpawn;accessMotionId?:string;animationPlacementId?:string};
 /** Registered pieces share one world scale, with a small source-pixel overlap. */
-export type SceneTerrainTile={key:string;url:string;x:number;y:number;width:number;height:number};
+export type SceneTerrainTile={key:string;url:string;x:number;y:number;width:number;height:number;crop?:readonly [number,number,number,number];opacity?:number};
 /** Geometry is in world units. Images and collision never define each other's size.
  * Registry data can later come from saved maps without changing travel or rendering. */
 export type SceneDefinition={

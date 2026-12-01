@@ -4,7 +4,7 @@ import {drawDepotRails} from './depot-rail-renderer';
 import {depotCabinetUnlocked} from './depot-raid-state';
 import {drawDepotLeafFloor} from './depot-autumn';
 import {type DepotImage} from './depot-art';
-import {addDepotFence,drawDepotFenceShadows,eastGateFoot,westGateFoot} from './depot-perimeter';
+import {addDepotFence,addDepotGateDoors,clipDepotGatePier,drawDepotFenceShadows,drawDepotGatePier,eastGateFoot,westGateFoot} from './depot-perimeter';
 import {DEPOT_VIEW_BOUNDS,depotOverlaps,depotTerrainVisible,drawDepotSurface} from './depot-ground';
 import {DEPOT_SHOP_ART_BOUNDS,DEPOT_SHOP_FLOOR,DEPOT_CHARGERS,DEPOT_RECEIVER_BERTHS,DEPOT_POINTS,DEPOT_YARD_FIXTURES,DEPOT_VANS,depotEnabled,depotServiceGateOpen,depotLength,depotPoint,depotWorkshopReveal} from './depot-layout';
 import {PATCH_SCENERY_FRAMES} from './patch-art';
@@ -110,6 +110,7 @@ function castShadow(ctx:SilhouetteContext,image:HTMLImageElement,p:Prop,strength
  // about its own footing, preserving open gantry trusses and tall lamp shapes.
  ctx.transform(1,0,-.31,-.20,.31*y,1.20*y);
  if(p.flip){ctx.translate(b.x*2+b.width,0);ctx.scale(-1,1)}
+ if(p.art==='depotPier'||p.art==='depotPierEast')clipDepotGatePier(ctx,p.art,b);
  ctx.drawDepotShadow(image,b,p.crop,strength*ctx.globalAlpha);ctx.restore();
 }
 function drawContacts(ctx:SilhouetteContext,images:Images,w:World,view:FoliageViewport){
@@ -137,6 +138,9 @@ function drawContacts(ctx:SilhouetteContext,images:Images,w:World,view:FoliageVi
 function drawProp(ctx:CanvasRenderingContext2D,images:Images,p:Prop){
  const im=images[p.art];if(!im)return;
  const b=p.bounds;
+ if(p.art==='depotPier'||p.art==='depotPierEast'){
+  drawDepotGatePier(ctx,im,p.art,b);return;
+ }
  ctx.save();
  if(p.angle){ctx.translate(p.foot.x,p.foot.y);ctx.rotate(p.angle);ctx.translate(-p.foot.x,-p.foot.y)}
  if(p.flip){ctx.translate(b.x*2+b.width,0);ctx.scale(-1,1)}
@@ -213,6 +217,29 @@ const mountShadows=[
  {prop:pedestal,x:.035,y:-.015,rx:.40,ry:.09},
  {prop:baySpares,x:.02,y:-.02,rx:.46,ry:.14},
 ];
+// Soft reflected light and cool wall contact give the service floor depth.
+// These are painted onto the floor: the central aisle stays entirely walkable.
+function drawWorkshopFloorLight(ctx:CanvasRenderingContext2D,w:World){
+ const [frontWest,frontEast,backEast,backWest]=DEPOT_SHOP_FLOOR;
+ ctx.save();ctx.beginPath();
+ ctx.moveTo(frontWest.x,frontWest.y);
+ for(const p of [frontEast,backEast,backWest])ctx.lineTo(p.x,p.y);
+ ctx.closePath();ctx.clip();
+ const ambient=ctx.createLinearGradient(backWest.x,backWest.y,frontWest.x,frontWest.y);
+ ambient.addColorStop(0,'#14232740');ambient.addColorStop(.20,'#1a24221c');ambient.addColorStop(.70,'#19211d00');
+ ctx.fillStyle=ambient;ctx.fillRect(exteriorBounds.x,exteriorBounds.y,exteriorBounds.width,exteriorBounds.height);
+ // Keep the light at the wall-side benches and receiver platforms, rather than
+ // washing the sunlit walking lane with a full-screen glow.
+ for(const [x,y,r] of [[9860,-3070,155],[10235,-3155,175],[10450,-3110,150]]){
+  const p=at(x,y),radius=depotLength(r);
+  ctx.save();ctx.translate(p.x,p.y);ctx.scale(1,.52);
+  const pool=ctx.createRadialGradient(0,0,0,0,0,radius);
+  pool.addColorStop(0,w.depotRaid?.bayActive?'#ffd79520':'#ffbf6a16');
+  pool.addColorStop(.48,'#ffcb7e0c');pool.addColorStop(1,'#ffcb7e00');
+  ctx.fillStyle=pool;ctx.fillRect(-radius,-radius,radius*2,radius*2);ctx.restore();
+ }
+ ctx.restore();
+}
 // Fixtures on the exposed floor need the same contact and low-angle window
 // shadows as the yard props. The platform and shadows lie below feet.
 function drawWorkshopFixturesFloor(ctx:SilhouetteContext,images:Images,w:World){
@@ -283,6 +310,7 @@ export function drawDepotGround(ctx:CanvasRenderingContext2D,images:Images,w:Wor
   if(images.depotInterior){
    const b=exteriorBounds;
    ctx.drawImage(images.depotInterior,b.x,b.y,b.width,b.height);
+   drawWorkshopFloorLight(ctx,w);
    drawWorkshopFixturesFloor(ctx,images,w);
   }
  }
@@ -292,6 +320,7 @@ export function addDepotDrawables(ctx:CanvasRenderingContext2D,images:Images,w:W
  if(w.scene||!depotEnabled(w.layout)||!depotOverlaps(view,DEPOT_VIEW_BOUNDS,450))return;
  for(const p of props)if(images[p.art]&&depotOverlaps(view,p.bounds,8))draws.push({y:p.foot.y,draw:()=>drawProp(ctx,images,p)});
  if(images.depotFence)addDepotFence(ctx,images.depotFence,w,view,draws);
+ addDepotGateDoors(ctx,images,w,view,draws);
  if(images.depotTower)draws.push({y:tower.y+.01,draw:()=>searchBeam(ctx,w,view,1)});
  if(!depotOverlaps(view,exteriorBounds))return;
  const reveal=workshopReveal(w,images);
@@ -313,10 +342,10 @@ export function addDepotDrawables(ctx:CanvasRenderingContext2D,images:Images,w:W
   }
  }
  const b=exteriorBounds,front=DEPOT_POINTS.workshopDoor.y;
- // Crossfade the exterior facade into the surveyed cutaway masonry at entry.
- // Both layers stay pinned to their foundations.
+ // Masonry and annexes are permanent structure. Only the main roof lifts;
+ // fading the masonry hid the entire west annex whenever the player was outside.
  if(images.depotWorkshopWings)draws.push({y:front+.04,draw:()=>{
-  ctx.save();ctx.globalAlpha*=reveal;ctx.drawImage(images.depotWorkshopWings,b.x,b.y,b.width,b.height);ctx.restore();
+  ctx.drawImage(images.depotWorkshopWings,b.x,b.y,b.width,b.height);
  }});
  if(reveal<1&&images.depotWorkshop){
   draws.push({y:front+.03,draw:()=>{

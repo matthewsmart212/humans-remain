@@ -127,7 +127,7 @@ function weights(x:number,y:number){
  const hardscape=entry*smoothstep((roundedIsland+18+chip*.28)/37);
  const courtyard=distance(x,y,workingCourt);
  const court=smoothstep((55+irregular+chip-courtyard)/95);
- const repairs=.78+.12*Math.sin(x*.0083+y*.0041)+.09*Math.cos(y*.015-x*.0105);
+ const repairs=.91+.055*Math.sin(x*.0083+y*.0041)+.035*Math.cos(y*.015-x*.0105);
  const concrete=smoothstep((24-pavementEdge)/(27+court*37))*hardscape*(1-court*(1-repairs));
  let leafPocket=0;
  for(const p of windfall){
@@ -146,8 +146,10 @@ function weights(x:number,y:number){
  // On the boulevard the same slabs occasionally show through patching, tying
  // the front gate to the hall without paving the entire yard like a plaza.
  const exposedRoad=smoothstep((-30-pavementEdge)/48)*smoothstep((-22-distance(x,y,boulevard))/41);
- const slabs=Math.max(.31*exposedRoad,.86*smoothstep((9-slabEdge)/25))*
-  (.91+.07*Math.sin(x*.0141-y*.006))*entry;
+ // Opaque slab cores retain their fine aggregate and joints. The old constant
+ // translucent wash mixed gravel into every slab, making repaired paving muddy.
+ // Blend only at broken edges and let traffic wear vary the surrounding asphalt.
+ const slabs=Math.max(.56*exposedRoad,smoothstep((13-slabEdge)/27))*entry;
  // The dark aggregate continues beneath the sleepers. Windblown grit softens
  // its bank without erasing the ridge as it passes the old boulder island.
  const ballast=smoothstep((13+chip*.28-trackEdge)/37)*(.84+.09*Math.cos(y*.026+x*.013));
@@ -156,9 +158,9 @@ function weights(x:number,y:number){
 
 const materials=[
  {key:'depotVerge',pitch:depotLength(355),angle:.18,offset:.35},
- {key:'depotSurface',pitch:depotLength(620),angle:-.35,offset:1.38},
- {key:'depotConcrete',pitch:depotLength(710),angle:.57,offset:.91},
- {key:'depotApronSlabs',pitch:depotLength(570),angle:.095,offset:.21},
+ {key:'depotSurface',pitch:depotLength(430),angle:-.35,offset:1.38},
+ {key:'depotConcrete',pitch:depotLength(490),angle:.57,offset:.91},
+ {key:'depotApronSlabs',pitch:depotLength(440),angle:.075,offset:.21},
  {key:'depotBallast',pitch:depotLength(380),angle:-.57,offset:.12},
 ] as const;
 // Static world UVs cross patch boundaries. A gentle continuous warp keeps a

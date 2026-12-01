@@ -20,7 +20,7 @@ import type {Direction,Vec,World} from './survival-engine';
  * Only ground is baked: engraved objects and landmarks follow the live layout. */
 export const PLAYER_MAP_TERRAIN_URL='/maps/world-illustrated.webp';
 export const PLAYER_MAP_MAX_ZOOM=12;
-export type PlayerMapImage={id:string;url:string;x:number;y:number;width:number;height:number};
+export type PlayerMapImage={id:string;url:string;x:number;y:number;width:number;height:number;crop?:readonly [number,number,number,number];opacity?:number};
 export type PlayerMapScene={id:string;name:string;bounds:WorldBounds;images:PlayerMapImage[];footprint:Vec[][]};
 /** `parts` joined is `path`; `bounds` holds [left,top,right,bottom] for each
  * part so a region can be drawn from only the subpaths that reach it. */
@@ -42,7 +42,7 @@ export function playerMapScene(world:World):PlayerMapScene{
  const bounds=worldBounds(world);
  if(world.scene){
   const scene=world.scene;
-  const images=scene.terrain.tiles?.length?scene.terrain.tiles.map(t=>({id:t.key,url:t.url,x:t.x,y:t.y,width:t.width,height:t.height})):[{id:scene.terrain.key,url:scene.terrain.url,x:0,y:0,width:scene.width,height:scene.height}];
+  const images=scene.terrain.tiles?.length?scene.terrain.tiles.map((t,i)=>({id:t.key+':'+i,url:t.url,x:t.x,y:t.y,width:t.width,height:t.height,crop:t.crop,opacity:t.opacity})):[{id:scene.terrain.key,url:scene.terrain.url,x:0,y:0,width:scene.width,height:scene.height}];
   // Retain the complete interior artwork, including walls and furnishings.
   // Walkability describes movement, not which parts belong on its map.
   return{id:scene.id,name:scene.name,bounds,images,footprint:[rectangle(bounds.left,bounds.top,bounds.width,bounds.height)]};

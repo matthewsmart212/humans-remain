@@ -1,3 +1,4 @@
+import {stepDepotAccess} from './depot-access';
 import {ASSET_BY_ID,type WorldAsset} from './world-assets';
 import {placementBounds,placementPoint,type Placement} from './world-layout';
 import {hitCollider,type Collider} from './camp-collision';
@@ -71,6 +72,7 @@ export function toggleGate(w:World,id:string){
  w.noticeUntil=w.tick/60+2;for(const e of w.enemies){e.path=[];e.repathAt=0}return true;
 }
 export function stepGates(w:World,seconds:number){
+ stepDepotAccess(w,seconds);
  for(const p of layoutViews(w.layout).gates){const motion=w.gateMotions?.[p.id];if(!motion||motion.amount===motion.target)continue;
   if(motion.target===1){motion.amount=1;motion.held=false;continue}
   if(occupied(w,p,0)){motion.held=true;motion.clearFor=0;continue}

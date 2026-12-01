@@ -69,7 +69,7 @@ function PlayerMapContent({world,onClose,continuous}:Props&{titleId:string}){
   ctx.fillStyle='#252b19';ctx.fillRect(0,0,size.width,size.height);
   ctx.save();ctx.scale(view.scale,view.scale);ctx.translate(-view.x,-view.y);
   ctx.fillStyle='#c3ad79';ctx.fill(footprint);ctx.save();ctx.clip(footprint);
-  for(const item of model.images){const img=images.current.get(item.id);if(img)ctx.drawImage(img,item.x,item.y,item.width,item.height)}
+  for(const item of model.images){const img=images.current.get(item.id);if(img){ctx.save();ctx.globalAlpha*=item.opacity??1;if(item.crop)ctx.drawImage(img,...item.crop,item.x,item.y,item.width,item.height);else ctx.drawImage(img,item.x,item.y,item.width,item.height);ctx.restore()}}
   // Engraved symbols follow the live placements over the illustrated atlas.
   for(const item of paths){ctx.fillStyle=item.fill;ctx.fill(item.shape);if(item.stroke){ctx.strokeStyle=item.stroke;ctx.lineWidth=item.strokeWidth??1;ctx.stroke(item.shape)}}
   const art=images.current.get('camp-art');

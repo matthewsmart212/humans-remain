@@ -271,7 +271,7 @@ try{
  const shaft=game.DEPOT_SHAFT_SCENE;
  sources[shaft.terrain.key]=shaft.terrain.url;
  const indoor=game.createWorld(game.emptyLayout());indoor.scene=shaft;indoor.editorPreview=true;indoor.survivorRole='survivor';
- for(const [id,feet] of Object.entries({stairs:{x:260,y:838},passage:{x:780,y:575},ladder:{x:1310,y:310}})){
+ for(const [id,feet] of Object.entries({stairs:shaft.spawns.outside,passage:{x:2130,y:1246},ladder:shaft.spawns.inside})){
   Object.assign(indoor.player,feet,{direction:'up-right'});
   const surface=skia.Surface.Make(1000,650),ctx=new adapter.SkiaContext(surface.getCanvas(),1000,650,font);
   try{

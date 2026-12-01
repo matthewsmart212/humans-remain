@@ -7,7 +7,7 @@ import {build} from 'esbuild';
 
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'reclamation-depot-layout-'));
 try{
- const modules=['depot-layout','depot-rail-plan','depot-caches','depot-woodland','layout-views','world-layout','authored-world','imported-art','survival-engine','studio-play','patch-placement','loot-chest','chest-animation','wooden-loot-art','run-save','scene-travel','depot-shaft','scene-collision','world-scenes','play-interaction','outdoor-terrain'];
+ const modules=['depot-layout','depot-rail-plan','depot-caches','depot-woodland','layout-views','world-layout','authored-world','imported-art','survival-engine','studio-play','patch-placement','loot-chest','chest-animation','wooden-loot-art','run-save','scene-travel','depot-shaft','scene-collision','world-scenes','play-interaction','outdoor-terrain','depot-access'];
  const outfile=path.join(temp,'model.cjs');
  await build({stdin:{contents:modules.map(name=>`export * from './src/${name}';`).join('\n'),resolveDir:process.cwd()},outfile,bundle:true,platform:'node',format:'cjs',logLevel:'error'});
  const m=createRequire(import.meta.url)(outfile);
@@ -87,35 +87,93 @@ try{
  Object.assign(world.player,{...m.DEPOT_GATE_CONTROL,y:m.DEPOT_GATE_CONTROL.y+m.depotLength(50)});
  let control=m.playInteraction(world);
  assert.equal(control?.target?.id,'depot-main');assert(control.perform());
+ assert.equal(world.gateMotions['depot-main'].amount,0,'The heavy doors begin in the closed pose');
+ assert(!m.depotMainGateOpen(world),'Releasing the latch does not clear collision before the doors move');
+ m.stepDepotAccess(world,.1);
+ assert(world.gateMotions['depot-main'].amount>0&&world.gateMotions['depot-main'].amount<1,'The doors have an intermediate animated pose');
+ assert(!m.depotMainGateOpen(world),'A narrow initial opening remains blocked');
+ for(let n=0;n<12;n++)m.stepDepotAccess(world,.1);
  assert(m.depotMainGateOpen(world));
  clearPath('Released main road',m.DEPOT_PATHS.main);
  Object.assign(world.player,points.mainGate);
  assert.notEqual(m.playInteraction(world)?.target?.id,'depot-main','The latch cannot be operated from outside');
  Object.assign(world.player,m.DEPOT_GATE_CONTROL);
  assert(m.playInteraction(world).perform());assert(!m.depotMainGateOpen(world));
+ assert.equal(world.gateMotions['depot-main'].amount,1,'Closing starts from the open pose');
+ m.stepDepotAccess(world,.1);
+ assert(world.gateMotions['depot-main'].amount>0&&world.gateMotions['depot-main'].amount<1,'Closing also animates');
+ for(let n=0;n<12;n++)m.stepDepotAccess(world,.1);
+ assert.equal(world.gateMotions['depot-main'].amount,0);
  world.patchQuest.servoClaimed=true;
  assert(m.worldBlocked(world,points.serviceGate.x,points.serviceGate.y,19),'Claiming the servo cannot open a perimeter gap');
  world.patchQuest.servoClaimed=false;
  const shaft=m.DEPOT_SHAFT_SCENE;
  // Follow the actual floor centreline, including the narrow end landings.
- for(let n=0;n<=100;n++){
-  const t=n/100,x=155+(1410-155)*t,y=885+(257-885)*t;
-  assert(!m.sceneBlocked(shaft,x,y,19),'The entire narrow escape shaft can be walked');
+ const portalCenter=portal=>portal.area.reduce((p,[x,y])=>({x:p.x+x/portal.area.length,y:p.y+y/portal.area.length}),{x:0,y:0});
+ const [westEnd,eastEnd]=shaft.portals.map(portalCenter);
+ const originalShaftLength=Math.hypot(1410-155,257-885);
+ assert(distance(westEnd,eastEnd)>=originalShaftLength*2.9,'The underground walk is at least three times its former length');
+ for(let n=0;n<=300;n++){
+  const t=n/300,x=westEnd.x+(eastEnd.x-westEnd.x)*t,y=westEnd.y+(eastEnd.y-westEnd.y)*t;
+  assert(!m.sceneBlocked(shaft,x,y,19),'The entire extended escape shaft can be walked');
  }
  const travel=new m.SceneTravel(world,{pin(){},ready(){return true},async prepare(){}});
- const advance=()=>{for(let n=0;n<30;n++)travel.tick(.1)};
- for(const [entry,exit,spawn] of [[m.DEPOT_SHAFT_ENTRANCE,shaft.portals[1],m.DEPOT_SHAFT_HATCH],[m.DEPOT_SHAFT_HATCH,shaft.portals[0],m.DEPOT_SHAFT_ENTRANCE]]){
+ const advance=(steps=30)=>{for(let n=0;n<steps;n++){m.stepDepotAccess(travel.current,.1);travel.tick(.1)}};
+ const openHatch=id=>{
+  const action=m.playInteraction(travel.current);
+  assert.equal(action?.target?.id,id,'The nearby closed hatch has an explicit opening action');
+  assert.equal(action.shortLabel,'OPEN');assert(action.perform());
+  assert.equal(travel.current.gateMotions[id].amount,0,'Clicking Open begins at the closed lid pose');
+  assert(!m.depotAccessReady(travel.current,id));
+  const scene=travel.current.scene;
+  advance(3);
+  const amount=travel.current.gateMotions[id].amount;
+  assert(amount>0&&amount<1,'The hatch lid visibly passes through a partial opening');
+  assert.equal(travel.current.scene,scene,'A partially opened lid cannot trigger travel');
+  assert.equal(m.playInteraction(travel.current)?.shortLabel,'OPENING');
+  advance();
+ };
+ for(const [entry,id,exit,spawn] of [
+  [m.DEPOT_SHAFT_ENTRANCE,'depot-hatch-outside',shaft.portals[1],m.DEPOT_SHAFT_HATCH],
+  [m.DEPOT_SHAFT_HATCH,'depot-hatch-inside',shaft.portals[0],m.DEPOT_SHAFT_ENTRANCE],
+ ]){
+  // Exercise each direction from a fresh closed physical pair. Entering one
+  // face and leaving the other must propagate their poses between maps.
+  for(const hatch of ['depot-hatch-outside','depot-hatch-inside'])(travel.current.gateMotions??={})[hatch]={amount:0,target:0};
   Object.assign(travel.current.player,entry);advance();
+  assert(!travel.current.scene,'Walking onto a closed surface hatch does not enter the shaft');
+  openHatch(id);
   assert.equal(travel.current.scene?.id,shaft.id);
+  assert(m.depotAccessReady(travel.current,id),'An opened surface cover is also open from below');
+  assert.equal(travel.current.depotShaftRevision,2,'New shaft worlds record their extended geometry revision');
+  advance();
+  assert.equal(travel.current.scene?.id,shaft.id,'Arrival does not immediately send the survivor back up');
   const saved=m.encodeRun(travel);assert(saved&&m.decodeRun(saved).currentId===shaft.id,'Saving inside the shaft retains the scene');
-  const [x,y]=exit.area.reduce(([x,y],[a,b])=>[x+a/4,y+b/4],[0,0]);
-  Object.assign(travel.current.player,{x,y});advance();
-  assert(!travel.current.scene,'Both ends return to the outdoor world');
+  const legacy=JSON.parse(saved),legacyShaft=legacy.worlds.find(([id])=>id===shaft.id)[1];
+  delete legacyShaft.depotShaftRevision;
+  Object.assign(legacyShaft.player,{x:782.5,y:571});
+  Object.assign(legacyShaft.layout.spawn,{x:782.5,y:571});
+  const upgraded=m.decodeRun(JSON.stringify(legacy)),upgradedShaft=upgraded.worlds.find(([id])=>id===shaft.id)[1];
+  assert.equal(upgradedShaft.depotShaftRevision,2,'Legacy shaft saves acquire the current revision');
+  const extendedMidpoint={x:(westEnd.x+eastEnd.x)/2,y:(westEnd.y+eastEnd.y)/2};
+  assert(distance(upgradedShaft.player,extendedMidpoint)<.01,'A legacy survivor halfway through remains halfway along the extended shaft');
+  assert(distance(upgradedShaft.layout.spawn,extendedMidpoint)<.01,'Legacy saved spawn geometry moves with the corridor');
+  assert(!m.sceneBlocked(shaft,upgradedShaft.player.x,upgradedShaft.player.y,19),'The migrated survivor stands on the new walkway');
+  const reloaded=m.decodeRun(JSON.stringify({...legacy,...upgraded},m.runSaveValue)).worlds.find(([id])=>id===shaft.id)[1];
+  assert(distance(reloaded.player,upgradedShaft.player)<.01,'Loading an upgraded save again does not extend its coordinates twice');
+  Object.assign(travel.current.player,portalCenter(exit));advance();
+  assert.equal(travel.current.scene?.id,shaft.id,'A closed hatch also blocks travel from below');
+  openHatch(exit.accessMotionId);
+  assert(!travel.current.scene,'Both ends return to the outdoor world after the lid opens');
+  assert(m.depotAccessReady(travel.current,exit.accessMotionId),'Opening from below leaves the same surface cover open');
   assert(distance(travel.current.player,{...spawn,y:spawn.y+m.depotLength(72)})<1,'The correct exterior landing is used');
+  advance();assert(!travel.current.scene,'The return landing prevents an immediate trip back down');
  }
  Object.assign(world.player,m.DEPOT_GATE_CONTROL);assert(m.playInteraction(world).perform());
+ for(let n=0;n<12;n++)m.stepDepotAccess(world,.1);
  const persisted=m.decodeRun(m.encodeRun(travel)).worlds.find(([id])=>id==='camp')[1];
  assert(m.depotMainGateOpen(persisted),'The interior gate release survives saving');
+ for(const id of ['depot-hatch-outside','depot-hatch-inside'])assert(m.depotAccessReady(persisted,id),'Opened surface hatches retain their state when saving');
 
  // Exercise actual latch positions, opening animation, inventory and the normal save/load path.
  const caches=m.layoutViews(world.layout).lootCamps.filter(p=>m.DEPOT_CACHES.some(c=>p.id===c.id));
@@ -124,7 +182,7 @@ try{
  const inspect=(w,cache)=>{
   const latch=m.placementArtPoint(cache,...m.WOODEN_LOOT_LATCH),id=m.placedLootChestId(cache.id);
   Object.assign(w.player,latch);w.stationPanel=undefined;w.rareCacheMenuAt=undefined;
-  assert(!m.worldBlocked(w,latch.x,latch.y,19));
+  assert(!m.worldBlocked(w,latch.x,latch.y,19),JSON.stringify({cache:cache.id,latch}));
   assert.equal(m.nearbyLootChest(w)?.id,id);
   assert(m.openLootChest(w,id));w.tick+=90;m.stepLootChest(w);
   assert.equal(w.stationPanel,'rare-cache');return id;

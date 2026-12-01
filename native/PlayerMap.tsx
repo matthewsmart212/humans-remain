@@ -250,7 +250,12 @@ function NativePlayerMap({world,width,height,safe,onClose,active=true,fullZoom=f
     <Canvas pointerEvents="none" style={StyleSheet.absoluteFill}>
      <Rect x={0} y={0} width={size.width} height={size.height} color="#252b19"/>
      <Group transform={cameraTransform} clip={{x:scene.bounds.left,y:scene.bounds.top,width:scene.bounds.width,height:scene.bounds.height}}>
-      {scene.images.map(image=>{const decoded=textures[image.id+'|'+image.url];return decoded?<SkiaImage key={image.id} image={decoded} x={image.x} y={image.y} width={image.width} height={image.height} fit="fill"/>:null})}
+      {scene.images.map(image=>{
+       const decoded=textures[image.id+'|'+image.url];if(!decoded)return null;
+       if(!image.crop)return <SkiaImage key={image.id} image={decoded} x={image.x} y={image.y} width={image.width} height={image.height} fit="fill"/>;
+       const [sx,sy,sw,sh]=image.crop,scaleX=image.width/sw,scaleY=image.height/sh;
+       return <Group key={image.id} opacity={image.opacity??1} clip={{x:image.x,y:image.y,width:image.width,height:image.height}}><SkiaImage image={decoded} x={image.x-sx*scaleX} y={image.y-sy*scaleY} width={decoded.width()*scaleX} height={decoded.height()*scaleY} fit="fill"/></Group>;
+      })}
       {tilePicture&&<Picture picture={tilePicture}/>}
       {features.illustrations.length>0&&<MapIllustrations key={'camp-art|'+retry} features={features} bounds={scene.bounds} view={presentationView} image={textures['camp-art']}/>}
      </Group>

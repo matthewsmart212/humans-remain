@@ -126,6 +126,13 @@ export function decodeRun(text:string):TravelSnapshot{
   w.fire.queue??=[];w.fire.rack??=[];w.effects=[];w.patchRepair=undefined;w.fishingSession=undefined;w.buildingRepair=undefined;w.buildingHits=undefined;w.repairCheckpoint=undefined;w.stationPanel=undefined;w.attackUntil=0;w.attackQueuedUntil=undefined;w.axeSwing=undefined;w.spearThrust=undefined;w.swordThrust=undefined;w.bowShot=undefined;w.dodge=undefined;w.bruteGrab=undefined;
   w.player.moving=false;w.player.sprinting=false;w.player.hurtUntil=Math.max(w.player.hurtUntil,w.tick/60+1);
   for(const e of w.enemies){resetHound(w,e);e.path=[];e.repathAt=w.tick/60+.3;e.attackAt=w.tick/60+1;if(e.motion){e.motion.phase='recover';e.motion.since=w.tick/60;e.motion.resolved=true}if(e.brute){e.brute.phase='stalk';e.brute.since=w.tick/60;e.brute.hook=undefined;e.brute.jump=undefined;e.brute.recovery=undefined;e.brute.meleeAt=w.tick/60+1}}
+  if(id==='depot-escape-shaft'&&w.depotShaftRevision!==2){
+   // Preserve progress along the old short corridor when continuing a run.
+   const extend=(p:SavedPoint)=>{const t=Math.max(0,Math.min(1,(p.x-155)/1255));p.y+=1350*(1-t);p.x+=2700*t};
+   extend(w.player);extend(w.layout.spawn);
+   for(const route of data.route)if(route?.sceneId===id&&point(route.spawn))extend(route.spawn);
+   w.depotShaftRevision=2;
+  }
   w.scene=id===CAMP_SCENE_ID?undefined:SCENES.get(id);
   if(id===CAMP_SCENE_ID){
    // Older expeditions added a separate furniture chest for the furnace bellows.

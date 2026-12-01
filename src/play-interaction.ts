@@ -1,4 +1,5 @@
-import {DEPOT_GATE_CONTROL,depotBlocked,depotEnabled,depotMainGateOpen} from './depot-layout';
+import {depotHatchInteractions} from './depot-hatch-interaction';
+import {DEPOT_GATE_CONTROL,depotBlocked,depotEnabled} from './depot-layout';
 import {PATCH_PORTRAIT} from './patch-art';
 import {IRON_MINE_DOOR_ID} from './iron-mine-door';
 import {beginBuildingRepair,holdBuildingRepair,repairProgress,repairAnchor} from './building-repair';
@@ -104,6 +105,7 @@ export function playInteraction(world:World):PlayInteraction|null{
  const candidates:FocusCandidate<PlayInteraction>[]=[],add=(value:PlayInteraction)=>{
   const target=value.target!,available=value.available??!value.disabled;candidates.push({id:target.id!,x:target.x,y:target.y,available,value:{...value,available}});
  };
+ for(const action of depotHatchInteractions(world))add(action);
  const companion=patchInteraction(world);
  if(companion){
   const kind=companion.target;
@@ -149,16 +151,16 @@ export function playInteraction(world:World):PlayInteraction|null{
  const furnace=nearbyFurnace(world);
  const rareCache=nearbyLootChest(world);if(rareCache){const opened=lootChestOpened(world,rareCache.id),remaining=lootChestRemaining(world,rareCache.id);add({key:'rare-chest:'+rareCache.id,...lootChestAction(rareCache.id,opened),icon:'chest',disabled:false,target:{id:'rare-chest:'+rareCache.id,x:rareCache.x,y:rareCache.y,label:lootChestName(rareCache.id),detail:opened?(remaining?remaining+' supplies':rareCache.id===LOOT_CHEST_ID&&world.progression?'Folded note':'Empty'):undefined},perform:()=>openLootChest(world,rareCache.id)});}
  if(!world.scene&&depotEnabled(world.layout)&&withinActionReach(world,DEPOT_GATE_CONTROL,85)){
-  const open=depotMainGateOpen(world);
-  add({key:'depot-main:'+open,label:open?'Close depot main gate':'Release depot main gate',shortLabel:open?'CLOSE':'OPEN',icon:'gate',disabled:false,
+  const open=world.gateMotions?.['depot-main']?.target===1;
+  add({key:'depot-main:'+open,label:open?'Close depot entrance doors':'Open depot entrance doors',shortLabel:open?'CLOSE':'OPEN',icon:'gate',disabled:false,
    target:{id:'depot-main',...DEPOT_GATE_CONTROL,label:'Interior gate control',detail:'Mechanical security latch'},
    perform:()=>{
-    if(world.scene||!withinActionReach(world,DEPOT_GATE_CONTROL,85)||depotMainGateOpen(world)!==open)return false;
+    if(world.scene||!withinActionReach(world,DEPOT_GATE_CONTROL,85)||(world.gateMotions?.['depot-main']?.target===1)!==open)return false;
     // Refuse to close on a person or robot in the threshold.
     if(open&&[world.player,...(world.patchQuest?.servoInstalled?[world.patchQuest.position]:[]),...world.enemies.filter(e=>e.hp>0),...world.animals.filter(e=>e.hp>0)].some(p=>depotBlocked(p.x,p.y,24,false)&&!depotBlocked(p.x,p.y,24,true))){world.notice='Gate threshold occupied';world.noticeUntil=world.tick/60+2;return false}
-    (world.gateMotions??={})['depot-main']={amount:open?0:1,target:open?0:1};
+    (world.gateMotions??={})['depot-main']={amount:world.gateMotions?.['depot-main']?.amount??0,target:open?0:1};
     for(const e of world.enemies){e.path=[];e.repathAt=0}
-    world.notice=open?'Depot main gate secured':'Depot main gate released from inside';world.noticeUntil=world.tick/60+3;world.repairCheckpoint=true;return true;
+    world.notice=open?'Entrance doors closing':'Entrance doors opening from inside';world.noticeUntil=world.tick/60+3;world.repairCheckpoint=true;return true;
    }});
  }
  const gatePoint=nearbyGateAction(world);

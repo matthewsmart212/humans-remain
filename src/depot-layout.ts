@@ -38,7 +38,7 @@ const distanceToOpening=(p:Point,[a,b]:Point[])=>{
 export const DEPOT_POINTS={
  mainGate:depotPoint(9070,-1210),breach:depotPoint(8350,-2040),serviceGate:depotPoint(8550,-2900),
  searchTower:depotPoint(8150,-1300),
- workshopDoor:frontDoor,scanner:depotPoint(9900,-2835),cabinet:depotPoint(10515,-3100),
+ workshopDoor:frontDoor,scanner:depotPoint(10060,-2810),cabinet:depotPoint(10515,-3100),
  cabinetApproach:depotPoint(10515,-3020),yardkeeper:depotPoint(10202,-2990),
  receiverApproach:depotPoint(9955,-3000),serviceHatch:serviceDoor,westRoad:depotPoint(5900,-1900),
  chargingYard:depotPoint(10060,-2190),scrapYard:depotPoint(8880,-2430),vehicleApron:depotPoint(10945,-1710),
@@ -46,9 +46,9 @@ export const DEPOT_POINTS={
 // Shared ground pins for the sign feet and the two heavy maintenance fixtures.
 export const DEPOT_YARD_FIXTURES={
  entranceSign:depotPoint(8660,-1194),
- cableReel:depotPoint(9575,-2255),
+ cableReel:depotPoint(10690,-2370),
  wheelTrolley:depotPoint(10948,-2442),
- dockLift:depotPoint(10870,-2220),scrapTruck:depotPoint(9195,-2260),
+ dockLift:depotPoint(10870,-2220),scrapTruck:depotPoint(8995,-2270),
 };
 export const DEPOT_PATROLS={
  'outer-west':points([[8110,-1480],[8155,-1810]]),
@@ -80,7 +80,7 @@ export const DEPOT_GATE_CONTROL=depotPoint(9090,-1430);
 export const DEPOT_SERVICE_BARRIER=[DEPOT_FENCE[0][2],DEPOT_FENCE[1][0]];
 export const DEPOT_WORKSHOP={...shopPoint(306,657),width:(1540-306)*shopPixel,height:(1189-657)*shopPixel};
 export const DEPOT_PATHS={
- hatch:points([[9020,-2990],[9020,-2918]]),
+ hatch:points([[8820,-3230],[8820,-3158]]),
  shaft:points([[7880,-2540],[8000,-2930],[8210,-3270],[8510,-3438]]),
  main:points([[8400,-450],[8700,-750],[9070,-1210],[9470,-1540],[9600,-1770],[9490,-2010],[9480,-2540],[9780,-2690],[9820,-2780]]),
  scrap:points([[8700,-750],[8420,-1230],[8100,-1440],[8170,-1740],[8350,-2040],[8740,-2130],[9190,-2115],[9490,-2010]]),
@@ -195,4 +195,6 @@ export function depotServiceGateOpen(w:{patchQuest?:{servoClaimed?:boolean;servo
  return !!(w.patchQuest?.servoClaimed||w.patchQuest?.servoInstalled);
 }
 
-export const depotMainGateOpen=(w:{gateMotions?:Record<string,{target:number}>})=>w.gateMotions?.['depot-main']?.target===1;
+export const depotMainGateOpen=(w:{gateMotions?:Record<string,{amount:number;target:number}>})=>{
+ const motion=w.gateMotions?.['depot-main'];return !!motion&&motion.target===1&&motion.amount>=.85;
+};
