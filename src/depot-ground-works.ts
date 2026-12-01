@@ -120,29 +120,26 @@ label('RESTORATION HALL',9660,-2625,20);
 pad(3,10842,-2370,275,61);
 pad(8,10990,-2490,110,100);
 
-// DISPATCH: rubbed wheel lanes lead up to the tug, with the station code on
-// its southern edge. Registration corners are in the painted atlas itself.
+// The wheel-worn dispatch apron has painted registration corners and a grip strip.
 pad(5,10715,-1625,475,365);
 pad(4,10800,-1424,257,65);
 line([[10480,-1705],[10467,-1655]],5,'#dfd0a786');
 
-// A short dispatch siding ties the rail-wheeled tug back into the yard loop.
-// Flush steel sleepers sit in the wheel-worn apron, with the railhead polished
-// by travel. Its turnout points east toward the existing dock railway.
-const siding=[[10495,-1635],[10715,-1603],[10955,-1520]];
-for(let i=0;i<siding.length-1;i++){
- const [ax,ay]=siding[i],[bx,by]=siding[i+1],dx=bx-ax,dy=by-ay,len=Math.hypot(dx,dy);
- for(let t=0;t<len;t+=47){
-  const center=at(ax+dx*t/len,ay+dy*t/len);
-  plate(0,center,{x:depotLength(dx/len*10),y:depotLength(dy/len*10)},
-   {x:depotLength(-dy/len*83),y:depotLength(dx/len*83)});
- }
- for(const side of [-1,1]){
-  const x=-dy/len*27*side,y=dx/len*27*side;
-  const rail=[[ax+x,ay+y],[bx+x,by+y]];
-  line(rail,7,'#322c25');line(rail,3.8,'#b5a37e');
-  line(rail.map(([px,py])=>[px,py-1]),1.3,'#e1d4b0');
- }
+// The near rail runs through the bottoms of the five painted wheels, from
+// (162,336) to (520,264) in the tug frame. The bench track shares that slope.
+const sidingStart={x:10480,y:-1536},sidingEnd={x:10950,y:-1631};
+const railDx=sidingEnd.x-sidingStart.x,railDy=sidingEnd.y-sidingStart.y;
+const railLength=Math.hypot(railDx,railDy),railX=railDx/railLength,railY=railDy/railLength;
+for(let t=0;t<=railLength;t+=42){
+ const center=at(sidingStart.x+railX*t,sidingStart.y+railY*t);
+ plate(0,center,{x:depotLength(railX*11),y:depotLength(railY*11)},
+  {x:depotLength(-railY*65),y:depotLength(railX*65)});
+}
+for(const side of [-1,1]){
+ const x=-railY*22*side,y=railX*22*side;
+ const rail=[[sidingStart.x+x,sidingStart.y+y],[sidingEnd.x+x,sidingEnd.y+y]];
+ line(rail,7,'#322c25');line(rail,3.8,'#b5a37e');
+ line(rail.map(([px,py])=>[px,py-1]),1.3,'#e1d4b0');
 }
 
 // Deliberate service hatches sit beside hardware rather than in the boulevard.
