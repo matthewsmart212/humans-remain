@@ -4,6 +4,7 @@ import {shopSurveyPoint,yardPoint} from './depot-space';
 import {WEST_GATE,EAST_GATE} from './railworks-survey';
 import {drawDepotRails} from './depot-rail-renderer';
 import {depotCabinetUnlocked} from './depot-raid-state';
+import {DEPOT_UNDERSTORY_FRAMES} from './depot-foliage-art';
 import {drawDepotLeafFloor} from './depot-autumn';
 import {type DepotImage} from './depot-art';
 import {addWorksWalls,drawWorksStairs} from './depot-perimeter';
@@ -26,12 +27,42 @@ function sprite(art:DepotImage,foot:Point,w:number,h:number,u=.5,v=.92,options:P
 }
 const at=shopSurveyPoint;
 const lever=sprite('depotSwitch',DEPOT_GATE_CONTROL,74,140);
-const lampFeet=[[610,888],[698,888],[662,665],[530,545],[438,310],[760,219],[1108,555],[1280,580],[233,578],[950,326]];
+const lampFeet=[[662,665],[530,545],[438,310],[760,219],[1108,555],[1280,580],[233,578],[950,326]];
 const lampCrop:Crop=[8,8,177,528];
-const crateFeet=[[174,379,160],[320,360,170],[192,518,120],[336,677,175],[364,677,145],
+const crateFeet=[[174,379,160],[320,360,170],[192,518,120],[373,687,112],[386,689,90],
  [450,170,130],[545,176,170],[924,146,160],[1101,167,188],[1232,161,180],
  [1310,389,160],[1281,535,125],[1098,535,166],[832,488,110]];
 const props:Prop[]=[lever,...crateFeet.map(([u,v,width])=>sprite('depotYardDetails',yardPoint(u,v),width,width*457/498,.5,.86,{crop:[236,8,498,457]})),...lampFeet.map(([x,y])=>sprite('depotYardDetails',yardPoint(x,y),64,191,.66,.95,{crop:lampCrop}))];
+// Grass and ferns gather at masonry feet, broken paving margins and the quiet
+// islands between sidings. Keep the centre of each operational lane open.
+const verges=[
+ [[87,727],[181,809],[334,852],[500,867]],[[748,878],[960,842],[1106,791],[1260,730]],
+ [[51,603],[62,430],[109,333]],[[150,637],[221,623],[336,637]],
+ [[362,730],[435,730],[514,708]],[[743,750],[853,741],[944,707]],
+ [[347,397],[380,371],[400,350]],[[516,338],[639,327],[785,325],[974,321]],
+ [[247,273],[328,254],[388,248]],[[952,455],[978,419],[1039,398]],
+ [[1174,689],[1251,659],[1322,607]],[[1081,184],[1178,183],[1234,175]],
+];
+let plantSeed=794;
+function drift(){plantSeed=(Math.imul(1664525,plantSeed)+1013904223)>>>0;return plantSeed/4294967296}
+for(const line of verges)for(let i=1;i<line.length;i++){
+ const [x,y]=line[i-1],[ex,ey]=line[i],count=Math.ceil(Math.hypot(ex-x,ey-y)/27);
+ for(let j=0;j<count;j++){
+  const t=(j+drift()*.8)/count,foot=yardPoint(x+(ex-x)*t+(drift()-.5)*13,y+(ey-y)*t+(drift()-.5)*9);
+  const frame=DEPOT_UNDERSTORY_FRAMES[Math.floor(drift()*4)],width=85+drift()*125;
+  props.push(sprite('depotAutumnUnderstory',foot,width,width*frame[3]/frame[2],frame[4],frame[5],{crop:[frame[0],frame[1],frame[2],frame[3]],flip:drift()>.5}));
+ }
+}
+// Low exposed stones interrupt the turf on the approach to the hall. Leave
+// clear shoulders on both sides of the main walk and the maintenance hatch.
+for(const [u,v,w] of [[389,771,134],[462,797,92],[530,735,105],[782,779,138],[871,824,108],
+ [1009,685,97],[303,765,100],[427,475,107],[362,391,80],[997,352,92],[907,452,86],
+ [578,855,96],[829,864,76],[211,257,82],[1020,186,68]]){
+ const frame=DEPOT_UNDERSTORY_FRAMES[0];
+ props.push(sprite('depotAutumnUnderstory',yardPoint(u+5,v-2),w*2.3,w*.99,.5,.86,{crop:[frame[0],frame[1],frame[2],frame[3]]}),
+  sprite('depotYardStone',yardPoint(u,v),w*1.42,w*.54,.5,.89),
+  sprite('depotYardShingle',yardPoint(u-12,v+5),w*.78,w*.32,.5,.79,{flip:u%2===1}));
+}
 function siteDetail(_kind:'freight',x:number,y:number,width:number){
  return sprite('depotYardDetails',at(x,y),width,width*457/498,.5,.86,{crop:[236,8,498,457]});
 }

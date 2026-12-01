@@ -5,7 +5,7 @@ import {GameplayArtwork} from './gameplay-artwork';
 export type DepotBayArt='closed'|'open';
 const {depotInterior,depotHandBench,depotReceivers,depotCabinet,depotEmptyCabinet,depotSwitch,depotYardkeeper,depotPressShoe}=DEPOT_IMAGES;
 const exteriorKeys=[
- 'depotGuardFaces','depotWall','depotGate','depotStairs','depotRetaining','depotCulvert','depotShaftHatch','depotTrack',
+ 'depotYardStone','depotYardShingle','depotPier','depotPierEast','depotGuardFaces','depotWall','depotGate','depotStairs','depotRetaining','depotCulvert','depotShaftHatch','depotTrack',
  'depotWorkshop','depotWorkshopWings','depotVerge','depotSurface','depotBoulevardPavers','depotBallast',
  'depotAutumnCanopy','depotAutumnUnderstory','depotYardDetails','depotSwitch','depotCachePoster','depotCacheSheet',
 ] as const;

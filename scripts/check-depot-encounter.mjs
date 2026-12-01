@@ -42,6 +42,17 @@ try{
   m.stepWildlife(loaded);
   assert(!loaded.animals.some(a=>a.wildlife?.slot===retired),'The depot wolf does not return after the respawn cooldown');
  }
+ const before=JSON.parse(save()),grazingCamp=before.worlds.find(([id])=>id===m.CAMP_SCENE_ID)[1];
+ for(const [id,x,y] of [['north-herd:0',4895,-3000],['boar-1:0',2500,-3000]]){
+  const grazing=grazingCamp.ecology.slots.find(s=>s.id===id),animal=grazingCamp.animals.find(a=>a.id===grazing.entityId);
+  grazing.home={x,y};Object.assign(animal,{x,y,hp:12});
+ }
+ const corrected=m.decodeRun(JSON.stringify(before)).worlds.find(([id])=>id===m.CAMP_SCENE_ID)[1];
+ for(const [id,x,y] of [['north-herd:0',1345,-2400],['boar-1:0',950,-3520]]){
+  const grazing=corrected.ecology.slots.find(s=>s.id===id),animal=corrected.animals.find(a=>a.id===grazing.entityId);
+  assert.deepEqual(grazing.home,{x,y});assert.equal(animal.hp,12);
+  assert(m.distance(grazing.home,animal)<700,'Saved grazing animals move to viable woodland');
+ }
  const slot=id=>w.enemies.find(e=>e.depot===id);
  const arrow=(e,world=w)=>{
   world.bowArrows=[{id:world.serial++,x:e.x,y:e.y,born:m.timeOf(world),angle:0,travelled:0}];m.stepBow(world);

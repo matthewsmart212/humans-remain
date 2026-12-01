@@ -41,34 +41,49 @@ function closest(x:number,y:number,shapes:Footprint[]){
  return d;
 }
 const lanes=[
- footprint(DEPOT_PATHS.main,159),footprint(DEPOT_PATHS.service,102),footprint(DEPOT_PATHS.scrap,105),
+ footprint(DEPOT_PATHS.main,195),footprint(DEPOT_PATHS.service,102),footprint(DEPOT_PATHS.scrap,105),
  footprint(yardLine([[123,570],[171,395],[312,369],[446,315],[531,357],[605,394]]),118),
  footprint(yardLine([[225,697],[396,702],[535,675],[665,648],[909,613],[1068,588],[1372,563]]),113),
  footprint(yardLine([[1372,563],[1390,469],[1330,430],[1175,410],[987,426],[845,542],[690,575]]),128),
  footprint(yardLine([[446,235],[539,228],[776,235],[936,247],[1254,246]]),109),
  footprint(yardLine([[774,159],[869,160],[1014,164],[1185,169]]),96),
 ];
+// Service surfaces widen into real working aprons and narrow back to paths.
+const aprons=[
+ [[91,523],[108,454],[271,460],[316,539],[261,557]],
+ [[103,682],[136,633],[340,643],[389,688],[319,710],[134,706]],
+ [[532,499],[563,437],[850,440],[896,509],[795,557],[676,580],[572,546]],
+ [[1045,553],[1043,523],[1318,451],[1400,474],[1350,526],[1104,578]],
+ [[1039,412],[1096,338],[1341,324],[1373,388],[1300,427],[1140,426]],
+ [[205,191],[370,122],[581,108],[1000,100],[1240,135],[1311,186],[1150,207],[884,196],[755,180],[532,190]],
+ [[420,263],[474,224],[988,238],[1246,225],[1284,244],[1008,288],[517,281]],
+].map(p=>footprint(yardLine(p.map(([u,v])=>[u,v])),0,true));
 const railBeds=DEPOT_RAIL.flatMap(line=>{
  const beds:Footprint[]=[];for(let i=0;i<line.length-1;i+=16)beds.push(footprint(line.slice(i,i+17),69));return beds;
 });
 const compound=footprint(DEPOT_OUTLINE,0,true);
 function weights(x:number,y:number){
  const noise=10*Math.cos(y*.034+x*.017)+17*Math.sin(x*.027-y*.018);
- const lane=closest(x,y,lanes)+noise,ballast=closest(x,y,railBeds)+noise*.35;
- return [smoothstep((28-distance(x,y,compound))/95)*.19,smoothstep((50-lane)/73)*.60,
-  smoothstep((15-lane)/64)*(.70+.16*Math.cos(y*.004+x*.005)),smoothstep((12-ballast)/37)*.9];
+ const lane=Math.min(closest(x,y,lanes),closest(x,y,aprons))+noise,ballast=closest(x,y,railBeds)+noise*.35;
+ // Compacted grit extends past the pavers under yard traffic. Let the
+ // grass recover in islands instead of drawing isolated pale road ribbons.
+ const yard=smoothstep((38-distance(x,y,compound))/110);
+ const wear=.27+.11*Math.cos(x*.0029+y*.0038)+.09*Math.sin(x*.0051-y*.0023);
+ const gravel=Math.max(yard*wear,smoothstep((depotLength(300)-lane)/depotLength(350))*.72);
+ return [smoothstep((65-distance(x,y,compound))/125)*(.57+.12*Math.cos(x*.003+y*.004)),gravel,
+  smoothstep((45-lane)/96)*(.82+.11*Math.cos(y*.004+x*.005)),smoothstep((12-ballast)/37)*.9];
 }
 const materials=[
  {key:'depotVerge',pitch:depotLength(355),angle:.18,offset:.35},
  {key:'depotSurface',pitch:depotLength(430),angle:-.35,offset:1.38},
- {key:'depotBoulevardPavers',pitch:depotLength(102),angle:.06,offset:.5},
+ {key:'depotBoulevardPavers',pitch:depotLength(312),angle:.12,offset:.5},
  {key:'depotBallast',pitch:depotLength(380),angle:-.57,offset:.12},
 ] as const;
 // Static world UVs cross patch boundaries. A gentle continuous warp keeps a
 // repaired fissure or leaf drift from repeating at perfectly regular intervals.
 const projection=materials.map(m=>({
  ...m,cos:Math.cos(m.angle),sin:Math.sin(m.angle),
- warp:m.key==='depotBoulevardPavers'?0:.055,aspect:m.key==='depotBoulevardPavers'?1.48:1,
+ warp:m.key==='depotBoulevardPavers'?.035:.055,aspect:m.key==='depotBoulevardPavers'?1.48:1,
 }));
 const step=38,cells=14,size=step*cells;
 type GroundPatch={bounds:Region;meshes?:(DepotGroundMesh|null)[]};

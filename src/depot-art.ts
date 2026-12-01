@@ -5,12 +5,14 @@ const directory='/survival/reclamation-depot-v1/';
 const repaint='/survival/reclamation-depot-v2/';
 const works='/survival/reclamation-depot-v5/';
 export const DEPOT_IMAGES={
+ depotYardStone:'/survival/world-rocks-v1/mossy-flat-shelf.webp',
+ depotYardShingle:'/survival/world-rocks-v1/forest-pebble-patch.webp',
  depotGuardFaces:works+'gate-guards.webp',
  depotWall:works+'wall.webp',depotGate:works+'gate.webp',depotStairs:works+'stairs.webp',
  depotRetaining:works+'retaining-wall.webp',depotCulvert:works+'culvert.webp',
  depotGroundWorks:'/survival/reclamation-depot-v4/works-ground-atlas.webp',
  depotBoulevardSurface:'/survival/reclamation-depot-v4/boulevard-asphalt.webp',
- depotBoulevardPavers:'/survival/reclamation-depot-v4/boulevard-pavers.webp',
+ depotBoulevardPavers:'/survival/reclamation-depot-v6/sett-paving.webp',
  depotShaftHatch:'/survival/reclamation-depot-v3/shaft-hatch.webp',
  depotCachePoster:WOODEN_LOOT_POSTER,
  depotCacheSheet:WOODEN_LOOT_SHEET,

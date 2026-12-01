@@ -86,15 +86,15 @@ export function depotTurnoutClearance(p:Point,tree:boolean){
 }
 // Vehicle axes follow the local tangent; the artwork looks south with its
 // couplers horizontal. Normalize to keep its wheels below its body.
-function wagon(path:Point[],u:number,v:number,width:number,id:string,kind:'flatcar'|'shunter'){
+function wagon(path:Point[],u:number,v:number,width:number,id:string,kind:'flatcar'|'shunter'|'rotor-wagon'|'empty-wagon'|'crawler-wagon'){
  const center=nearestRail(yardPoint(u,v),path);
  const angle=Math.atan2(center.dy,center.dx);
  const rotation=(angle>Math.PI/2?angle-Math.PI:angle< -Math.PI/2?angle+Math.PI:angle)*180/Math.PI;
  return {id,kind,center,width,rotation};
 }
 export const DEPOT_WAGONS=[
- wagon(salvage,158,549,370,'incoming-1','flatcar'),wagon(salvage,232,563,370,'incoming-2','flatcar'),
- wagon(salvage,306,576,370,'incoming-3','flatcar'),wagon(salvage,380,590,370,'incoming-4','flatcar'),
+ wagon(salvage,158,549,370,'incoming-1','flatcar'),wagon(salvage,232,563,370,'incoming-2','rotor-wagon'),
+ wagon(salvage,306,576,370,'incoming-3','crawler-wagon'),wagon(salvage,380,590,370,'incoming-4','empty-wagon'),
  wagon(dispatch,1037,592,386,'dispatch-engine','shunter'),
 ];
 export const DEPOT_RAIL_STOPS=[{path:salvage,start:false},{path:dispatch,start:true}].map(({path,start})=>{

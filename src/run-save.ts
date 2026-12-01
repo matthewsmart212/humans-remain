@@ -37,7 +37,7 @@ import {fitHeadquartersInterior,headquartersRefitReturnPoint} from './headquarte
 import {hitCollider} from './camp-collision';
 import {addApprovedCampPerimeter} from './camp-perimeter';
 import {requiredImages} from './world-assets';
-import {migrateCableWorksWolfDen,retireDepotWolfDen,seedSmallholdingRabbits,seedWoodlandChestWolves} from './wildlife-population';
+import {migrateCableWorksWolfDen,migrateRailworksGrazing,retireDepotWolfDen,seedSmallholdingRabbits,seedWoodlandChestWolves} from './wildlife-population';
 
 export const RUN_SAVE_KEY='safety-last-expedition-v1';
 /** Saved camps may retain older or owner-edited assets. Prepare their own
@@ -150,7 +150,7 @@ export function decodeRun(text:string):TravelSnapshot{
    if(!garden||!placementBodies(garden).some(c=>landings.some(landing=>hitCollider(c,landing.x,landing.y,19))))w.layout=next;
    const previousRailworks=w.layout.railworksVersion;
    w.layout=placeRailworks(refineCampVegetation(w.layout));
-   if(previousRailworks!==w.layout.railworksVersion&&w.layout.railworksVersion){
+   if((!previousRailworks||previousRailworks===1)&&previousRailworks!==w.layout.railworksVersion&&w.layout.railworksVersion){
     const oldDoor=previousRailworks?previousYardPoint(690,542):depotPoint(9820,-2780),door=shopSurveyPoint(9820,-2780);
     const exits=[[depotPoint(8510,-3510),CULVERT],[depotPoint(8820,-3230),YARD_HATCH]];
     for(const p of landings){
@@ -183,6 +183,7 @@ export function decodeRun(text:string):TravelSnapshot{
     if(clear&&clear!==target)Object.assign(target,clear);
    }
    migrateCableWorksWolfDen(w);
+   migrateRailworksGrazing(w);
    retireDepotWolfDen(w);
    seedWoodlandChestWolves(w);
    seedSmallholdingRabbits(w);

@@ -114,5 +114,69 @@
    509
   ],
   "image": "/survival/reclamation-depot-v4/parts-library.webp"
+ },
+ {
+  "kind": "sorting-sheds",
+  "size": [
+   850,
+   367
+  ],
+  "image": "/survival/reclamation-depot-v6/sorting-sheds.webp"
+ },
+ {
+  "kind": "pressure-bank",
+  "size": [
+   661,
+   455
+  ],
+  "image": "/survival/reclamation-depot-v6/pressure-bank.webp"
+ },
+ {
+  "kind": "control-house",
+  "size": [
+   654,
+   556
+  ],
+  "image": "/survival/reclamation-depot-v6/control-house.webp"
+ },
+ {
+  "kind": "service-jib",
+  "size": [
+   670,
+   425
+  ],
+  "image": "/survival/reclamation-depot-v6/service-jib.webp"
+ },
+ {
+  "kind": "crawler-wagon",
+  "size": [
+   590,
+   156
+  ],
+  "image": "/survival/reclamation-depot-v6/crawler-wagon.webp"
+ },
+ {
+  "kind": "rotor-wagon",
+  "size": [
+   590,
+   147
+  ],
+  "image": "/survival/reclamation-depot-v6/rotor-wagon.webp"
+ },
+ {
+  "kind": "empty-wagon",
+  "size": [
+   590,
+   85
+  ],
+  "image": "/survival/reclamation-depot-v6/empty-wagon.webp"
+ },
+ {
+  "kind": "boiler-house",
+  "size": [
+   500,
+   780
+  ],
+  "image": "/survival/reclamation-depot-v6/boiler-house.webp"
  }
 ]

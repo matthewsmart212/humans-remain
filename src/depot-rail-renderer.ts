@@ -1,5 +1,5 @@
 import {DEPOT_RAIL,DEPOT_RAIL_STOPS,DEPOT_TURNOUTS,nearestRail} from './depot-rail-plan';
-import {depotLength} from './depot-space';
+import {depotLength,yardPoint} from './depot-space';
 import {depotOverlaps,type DepotGroundMesh} from './depot-ground';
 import type {FoliageViewport} from './foliage-renderer';
 
@@ -136,6 +136,22 @@ function buffer(ctx:Context,track:HTMLImageElement|undefined,{foot,dx,dy}:typeof
  }
  ctx.restore();
 }
+// Crossing boards run parallel to the rail. Leave a flangeway on each side
+// of each railhead and use the same timber painting as the switch sleepers.
+const hallCrossing=nearestRail(yardPoint(666,625),DEPOT_RAIL[1]);
+function drawHallCrossing(ctx:Context,track:HTMLImageElement,view:FoliageViewport){
+ const p=hallCrossing,unit=depotLength(1);
+ if(!inView(view,p,unit*178))return;
+ ctx.save();ctx.translate(p.x,p.y);ctx.rotate(Math.atan2(p.dy,p.dx));ctx.scale(unit,unit);
+ for(const [y,h] of [[-66,30],[-24,48],[36,30]]){
+  for(let row=0;row<3;row++){
+   const py=y+row*h/3;
+   ctx.drawImage(track,80+row*9,159,52,20,-142,py,284,h/3-.9);
+   ctx.fillStyle='#443a2c';ctx.fillRect((row%2?40:-54),py,1.6,h/3);
+  }
+ }
+ ctx.restore();
+}
 export function drawDepotRails(ctx:Context,track:HTMLImageElement|undefined,view:FoliageViewport){
  if(track&&ctx.drawDepotMaterial){
   for(const s of longSleepers)if(depotOverlaps(view,s.bounds))ctx.drawDepotMaterial(track,s.mesh);
@@ -149,6 +165,7 @@ export function drawDepotRails(ctx:Context,track:HTMLImageElement|undefined,view
    for(const u of [.247,.752])stroke(ctx,rowPos(a,u),rowPos(b,u),depotLength(5),'#938875');
   }
  }
+ if(track)drawHallCrossing(ctx,track,view);
  for(const stop of DEPOT_RAIL_STOPS)if(inView(view,stop.foot,depotLength(100)))buffer(ctx,track,stop);
  for(const stand of stands)if(inView(view,stand.toe,depotLength(125)))operatingStand(ctx,stand);
 }

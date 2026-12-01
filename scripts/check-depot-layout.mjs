@@ -45,7 +45,7 @@ try{
  assert.equal(new Set(view.map(p=>p.id)).size,view.length,'Every scenery and chest ID is unique');
  const retained=layout.items.filter(p=>!m.depotCoversPlacement(p));
  assert(retained.every(p=>visibleIds.has(p.id)),'Every placement outside the new clearing survives');
- assert.equal(layout.railworksVersion,2);
+ assert.equal(layout.railworksVersion,3);
  const boundary=m.DEPOT_OUTLINE;
  const area=Math.abs(boundary.reduce((sum,a,i)=>{const b=boundary[(i+1)%boundary.length];return sum+a.x*b.y-b.x*a.y},0))/2;
  assert(Math.abs(area/(6750052.5*m.depotLength(1)**2)-6)<.001,'The enclosed railworks has six times the original playable footprint');
@@ -58,12 +58,23 @@ try{
   return {...item,...m.previousYardPoint((item.x-origin.x)/m.yardUnit,(item.y-origin.y)/m.yardUnit)};
  });
  const migrated=m.prepareAuthoredWorld({...layout,items:oldItems,railworksVersion:1});
- assert.equal(migrated.railworksVersion,2);
+ assert.equal(migrated.railworksVersion,3);
  assert(!migrated.items.some(item=>item.id==='railworks-control-room'));
  for(const id of ['railworks-engine-shed','railworks-incoming-1','railworks-points-cabin']){
   const expected=(id==='railworks-points-cabin'?oldItems:edited).find(p=>p.id===id);
   assert(distance(migrated.items.find(p=>p.id===id),expected)<.01,'Migrated railworks position '+id);
  }
+ const previousProps=layout.items.filter(p=>!['railworks-upper-jib','railworks-terrace-pumps','railworks-hall-boilers','railworks-hall-stores','railworks-incoming-4'].includes(p.id)).map(p=>{
+  if(p.id==='railworks-incoming-2')return {...p,x:p.x+84,rotation:12,scale:.8,assetId:'railworks-flatcar'};
+  if(p.id==='railworks-incoming-3')return {...p,assetId:'railworks-shunter'};
+  return p;
+ });
+ const upgraded=m.prepareAuthoredWorld({...layout,items:previousProps,railworksVersion:2});
+ const customCar=previousProps.find(p=>p.id==='railworks-incoming-2');
+ assert.deepEqual(upgraded.items.find(p=>p.id===customCar.id),{...customCar,assetId:'railworks-rotor-wagon'});
+ assert.equal(upgraded.items.find(p=>p.id==='railworks-incoming-3').assetId,'railworks-shunter');
+ assert(!upgraded.items.some(p=>p.id==='railworks-incoming-4'));
+ assert.equal(upgraded.items.filter(p=>p.id==='railworks-upper-jib').length,1);
  // Inspect the same rail curves that drive the mesh, player map and ballast.
  // Diverging rails start on the stock line with the same direction of travel.
  for(const {toe,through,branch,reverse} of m.DEPOT_TURNOUTS){

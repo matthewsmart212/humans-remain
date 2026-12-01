@@ -77,6 +77,10 @@ const railworksProps:Record<string,[string,number,number]>={
  'engine-shed':['Locomotive shed',1280,175], 'signal-house':['Railway signal house',623,83],
  'dispatch-platform':['Dispatch platform',1100,65], 'parts-store':['Railworks parts store',535,75],
  transformer:['Traction substation',355,55],'test-bench':['Servo test bench',143,28],shear:['Salvage shear',240,36],spares:['Railway spares counter',270,43],
+ 'boiler-house':['Restoration Hall chimney and boiler room',505,92],
+ 'sorting-sheds':['Salvage sorting sheds',1130,100],'pressure-bank':['Boiler and pressure bank',522,95],
+ 'control-house':['Terrace control house',840,128],'service-jib':['Cable works service crane',510,78],
+ 'crawler-wagon':['Crawler recovery wagon',365,32],'rotor-wagon':['Armature wagon',365,32],'empty-wagon':['Return flatcar',365,32],
  gantry:['Wreck gantry',780,45], flatcar:['Wreck flatcar',350,32], shunter:['Yard shunter',365,38],
 };
 for(const {kind,size,image:existingImage} of railworksArt){

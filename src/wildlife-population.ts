@@ -30,12 +30,12 @@ export const WILDLIFE_HABITATS:Habitat[]=[
  habitat('south-warren','South warren',-1200,8000,Array(3).fill('rabbit')),
  ...[[-4500,800],[1500,-4300],[8600,800],[9000,10000],[-4500,10500],[4000,11000]].map(([x,y],i)=>habitat(`rabbit-${i}`,'Woodland rabbit',x,y,['rabbit'])),
  habitat('west-herd','Western clearing',-3000,3500,['doe','doe','stag']),
- habitat('north-herd','Northern clearing',4800,-3000,['doe','doe','stag']),
+ habitat('north-herd','Northern clearing',1250,-2400,['doe','doe','stag']),
  habitat('south-herd','Southern clearing',5600,9500,['doe','doe','stag']),
  ...[[-5200,-4500],[9300,4000],[-4500,9000]].map(([x,y],i)=>habitat(`stag-${i}`,'Roaming stag',x,y,['stag'])),
  habitat('west-boars','West thicket',-700,3500,['boar','boar']),
  habitat('east-boars','East thicket',5500,1000,['boar','boar']),
- ...[[-4500,8000],[2500,-3000],[8000,1500]].map(([x,y],i)=>habitat(`boar-${i}`,'Boar territory',x,y,['boar'])),
+ ...[[-4500,8000],[950,-3520],[8000,1500]].map(([x,y],i)=>habitat(`boar-${i}`,'Boar territory',x,y,['boar'])),
  habitat('south-wolves','Southeastern hunting grounds',8500,7500,['wolf','wolf']),
  northWolves,
  ...[[5000,4300],[-2500,6500]].map(([x,y],i)=>habitat(`wolf-${i}`,'Lone wolf territory',x,y,['wolf'])),
@@ -97,6 +97,34 @@ export function migrateCableWorksWolfDen(w:World){
     wolf.x=home.x;wolf.y=home.y;
    }
   }
+ }
+}
+
+/** The expanded salvage siding covers two earlier grazing territories. Keep
+ * the existing animals and respawn timers when loading those expeditions. */
+export function migrateRailworksGrazing(w:World){
+ if(w.scene||!w.ecology)return;
+ const oldCentres:Record<string,Vec>={'north-herd':{x:4800,y:-3000},'boar-1':{x:2500,y:-3000}};
+ for(const [index,slot] of w.ecology.slots.entries()){
+  const old=oldCentres[slot.group];if(!old)continue;
+  const h=WILDLIFE_HABITATS.find(candidate=>candidate.id===slot.group);
+  if(!h)continue;
+  const member=h.members.findIndex((_,i)=>slot.id===h.id+':'+i);
+  if(member<0)continue;
+  const previous=habitatHome({...h,at:old},member);
+  if(Math.hypot(slot.home.x-previous.x,slot.home.y-previous.y)>1)continue;
+  const next=habitatHome(h,member);
+  const animal=w.animals.find(a=>a.id===slot.entityId);
+  const motion=animal?.deer??animal?.predator;
+  if(animal&&motion&&animal.hp>0){
+   const home=clearHome(w,next,index,w.animals.filter(a=>a!==animal&&a.hp>0));
+   if(!home)continue;
+   motion.home={...home};motion.target={...home};
+   if(!animal.predator?.engaged&&!animal.deer?.retaliation){
+    Object.assign(animal,home);animal.moving=false;motion.state='idle';
+   }
+  }
+  slot.home=next;
  }
 }
 

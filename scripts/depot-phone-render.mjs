@@ -10,6 +10,7 @@ export async function runDepotPhoneChecks({game,world,images,sources,sourceKeys,
  const dimensions=costOnly||landscapeOnly?[[1280,590,2]]:[[590,1064,1],[1280,590,2]];
  const timings=[],saves=[],frameKeys=new Set();
  const at=game.yardPoint,art=kind=>game.assetImageKey('/survival/reclamation-depot-v5/'+kind+'.webp'),approach=game.DEPOT_PATHS.main;
+ const detail=kind=>game.assetImageKey('/survival/reclamation-depot-v6/'+kind+'.webp');
  const door=game.DEPOT_POINTS.workshopDoor;
  const inside={x:door.x,y:door.y-game.depotLength(130)},outside={x:door.x,y:door.y+game.depotLength(80)};
  const waypoints=[...approach,inside,outside,inside];
@@ -100,11 +101,11 @@ export async function runDepotPhoneChecks({game,world,images,sources,sourceKeys,
    updateWeather(game.CLEAR_WEATHER);
    const shots=[
     {id:'gate-day',feet:at(658,920),key:'depotGate'},
-    {id:'parts-library',feet:at(260,703),key:art('parts-store')},
+    {id:'parts-library',feet:at(260,707),key:detail('sorting-sheds')},
     {id:'reclaim',feet:at(220,577),key:art('gantry')},
     {id:'rail-apron',feet:at(1215,557),key:art('dispatch-platform')},
     {id:'upper-stairs',feet:at(774,220),key:'depotStairs'},
-    {id:'signal-box',feet:at(877,171),key:art('signal-house')},
+    {id:'signal-box',feet:at(877,174),key:detail('control-house')},
     {id:'workshop-front',feet:outside,key:'depotWorkshop'},
     {id:'workshop-bay',feet:game.DEPOT_POINTS.cabinetApproach,key:'depotCabinet'},
     {id:'gate-night',feet:at(658,920),key:'depotGate',night:true},

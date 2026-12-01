@@ -79,6 +79,7 @@ try{
   },
  });
  const {shopSurveyPoint:at,yardPoint:site,DEPOT_POINTS:p}=game;
+ const detail=kind=>game.assetImageKey('/survival/reclamation-depot-v6/'+kind+'.webp');
  const art=kind=>game.assetImageKey('/survival/reclamation-depot-v5/'+kind+'.webp');
  // This district owns its worksite art rather than borrowing camp landmarks.
  for(const key of ['depotStore','depotCrusher','depotServiceCart','depotShed','depotFleet','depotInstruments','depotGroundWorks','depotBoulevardSurface','depotBoulevardPavers','depotArmatureWagon','depotCoolantWagon','depotHandBench']){
@@ -91,9 +92,13 @@ try{
  const views=[
   {id:'district-overview',focus:site(755,465),feet:site(650,925),editor:true,zoom:.1575,width:1680,height:980,
    keys:['depotWorkshop','depotGate','depotWall','depotRetaining','depotStairs','depotTrack',art('gantry'),art('dispatch-platform'),art('engine-shed'),art('signal-house')]},
+  {id:'west-wall-portrait',focus:site(20,531),feet:site(8,531),width:710,height:1140,zoom:1,keys:['depotWall']},
+  {id:'salvage-walk',focus:site(277,602),feet:site(277,602),width:1536,height:709,zoom:.8,keys:[detail('rotor-wagon'),detail('crawler-wagon'),'depotBoulevardPavers']},
+  {id:'sorting-sheds',focus:site(259,673),feet:site(260,707),width:1536,height:709,zoom:.8,keys:[detail('sorting-sheds')]},
   {id:'southwest-culvert',focus:game.DEPOT_SHAFT_ENTRANCE,feet:{...game.DEPOT_SHAFT_ENTRANCE,y:game.DEPOT_SHAFT_ENTRANCE.y+game.depotLength(72)},zoom:1.2,keys:['depotShaftHatch']},
   {id:'yard-hatch',focus:game.DEPOT_SHAFT_HATCH,feet:{...game.DEPOT_SHAFT_HATCH,y:game.DEPOT_SHAFT_HATCH.y+game.depotLength(72)},zoom:1.2,keys:['depotShaftHatch']},
   {id:'main-gate',focus:site(660,886),feet:site(655,925),keys:['depotGate','depotWall']},
+  {id:'restoration-hall-exterior',focus:site(735,436),feet:site(687,555),width:1536,height:860,zoom:.58,keys:[detail('boiler-house'),'depotWorkshop']},
   {id:'workshop-front',focus:at(9920,-3040),feet:at(9874,-2540),zoom:.78,keys:['depotWorkshop','depotWorkshopSigns']},
   // Keep the camera locked to the building. Only the survivor crosses the sill.
   {id:'doorway-outside',...workshopCamera,feet:doorOffset(-90),roof:'covered',keys:['depotWorkshop']},
@@ -109,7 +114,7 @@ try{
   {id:'repair-bay',bay:'closed',focus:at(9965,-3100),feet:{x:p.yardkeeper.x-game.depotLength(92),y:p.yardkeeper.y+game.depotLength(54)},width:1240,
    keys:['depotInterior','depotCabinet','depotWorkshopSigns','depotWorkshopWings','depotReceivers','depotYardkeeper','campAxe']},
   {id:'dispatch',focus:site(1200,515),feet:site(1220,565),zoom:.82,keys:[art('dispatch-platform'),'depotTrack']},
-  {id:'upper-control',focus:site(842,158),feet:site(780,153),keys:[art('signal-house'),'depotStairs','depotRetaining']},
+  {id:'upper-control',focus:site(842,158),feet:site(780,153),keys:[detail('control-house'),'depotStairs','depotRetaining']},
   ...game.DEPOT_TURNOUTS.map(({toe},i)=>({id:'turnout-'+i,focus:toe,feet:{x:toe.x,y:toe.y+175},keys:['depotTrack','depotBallast']})),
   {id:'night-gate',focus:site(650,870),feet:site(645,925),night:true,zoom:.62,width:1680,height:900,keys:['depotGate','depotWall']},
   {id:'offsite-culling',focus:site(-490,610),feet:site(-490,610),offsite:true,checkOnly:true,keys:[]},
