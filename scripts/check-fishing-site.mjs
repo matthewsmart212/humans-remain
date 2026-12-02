@@ -208,8 +208,9 @@ try{
     'Offline loading preserves every owner placement including its active pier');
    const newItems=loaded.layout.items.slice(beforeRoute);
    const expectedYard=m.placeRailworks(offlineOwner.layout).items.slice(offlineOwner.layout.items.length);
-   assert.deepEqual(newItems.filter(p=>p.id.startsWith('railworks-')),expectedYard,'Offline loading adds the surveyed railworks placements');
-   assert(newItems.filter(p=>!p.id.startsWith('railworks-')).every(p=>/^(stillwater-evacuation-shelter|west-bank-dispatch-post|logging-road-cable-works)(-|$)/.test(p.id)),
+   const yardIds=new Set(expectedYard.map(p=>p.id));
+   assert.deepEqual(newItems.filter(p=>yardIds.has(p.id)),expectedYard,'Offline loading adds the surveyed railworks placements');
+   assert(newItems.filter(p=>!yardIds.has(p.id)).every(p=>/^(stillwater-evacuation-shelter|west-bank-dispatch-post|logging-road-cable-works)(-|$)/.test(p.id)),
     'The new evacuation route only adds its own authored scenery');
    assert.equal(loaded.layout.patchRouteVersion,1);
    assert.equal(loaded.layout.patchSiteVersion,1,'The offline site migration is recorded once');
