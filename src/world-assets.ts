@@ -1,3 +1,4 @@
+import {railworksArtRoot,railworksArtScale} from './railworks-terrain';
 import railworksPaintings from './railworks-paintings.json';
 import {yardUnit} from './depot-space';
 import railworksArt from './railworks-sprites.json';
@@ -98,10 +99,11 @@ for(const {kind,size,image:existingImage} of railworksArt){
 // its track, doorway and stairs. A saved editor transform still acts on its pivot.
 for(const part of railworksPaintings){
  if(!part.body.length)continue;
- const [, ,w,h]=part.rect,image='/survival/reclamation-depot-v7/'+part.id+'.webp';
- sizes[image]=[w,h];
+ const [, ,w,h]=part.rect,image=railworksArtRoot+part.id+'.webp';
+ const sw=w*railworksArtScale,sh=h*railworksArtScale;
+ sizes[image]=[sw,sh];
  assets.push({id:'railworks-painted-'+part.id,name:part.id.split('-').join(' '),group:'Reclamation railworks',role:'prop',
-  image,crop:[0,0,w,h],anchor:part.pivot,width:w*yardUnit/part.scale,height:h*yardUnit/part.scale,solid:true,body:[],
+  image,crop:[0,0,sw,sh],anchor:part.pivot.map(n=>n*railworksArtScale),width:w*yardUnit/part.scale,height:h*yardUnit/part.scale,solid:true,body:[],
   collision:{lineWidth:.012,paths:part.body.map(vertices=>({closed:true,points:vertices.map(([x,y]):[number,number]=>[x,y])}))}});
 }
 const sourceKey=(image:string,crop:number[])=>image+':'+crop.join(',');

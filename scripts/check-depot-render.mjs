@@ -79,7 +79,7 @@ try{
   },
  });
  const {shopSurveyPoint:at,yardPoint:site,DEPOT_POINTS:p}=game;
- const piece=id=>game.assetImageKey('/survival/reclamation-depot-v7/'+id+'.webp');
+ const piece=id=>game.assetImageKey('/survival/reclamation-depot-v8/'+id+'.webp');
  // This district owns its worksite art rather than borrowing camp landmarks.
  for(const key of ['depotStore','depotCrusher','depotServiceCart','depotShed','depotFleet','depotInstruments','depotGroundWorks','depotBoulevardSurface','depotBoulevardPavers','depotArmatureWagon','depotCoolantWagon','depotHandBench']){
   assert(game.DEPOT_IMAGES[key]?.includes('reclamation-depot'),key+' has dedicated depot artwork');
@@ -94,6 +94,9 @@ try{
   {id:'west-wall-portrait',focus:site(20,531),feet:site(8,531),width:710,height:1140,zoom:1,keys:['depotMasonryPainting']},
   {id:'salvage-walk',focus:site(277,602),feet:site(277,602),width:1536,height:709,zoom:.8,keys:[piece('incoming-2'),piece('incoming-3'),'depotYardPainting']},
   {id:'sorting-sheds',focus:site(259,673),feet:site(260,707),width:1536,height:709,zoom:.8,keys:[piece('parts-library')]},
+  {id:'engine-shed-walk',focus:site(1224,354),feet:site(1204,413),width:1536,height:709,keys:[piece('engine-shed'),'depotGroundTile-4-1']},
+  {id:'boiler-walk',focus:site(922,463),feet:site(970,493),width:1280,height:590,keys:[piece('hall-boilers')]},
+  {id:'culvert-phone',focus:site(350,860),feet:site(353,905),width:710,height:1140,keys:['depotCulvertFace','depotGroundTile-1-3']},
   {id:'southwest-culvert',focus:game.DEPOT_SHAFT_ENTRANCE,feet:{...game.DEPOT_SHAFT_ENTRANCE,y:game.DEPOT_SHAFT_ENTRANCE.y+game.depotLength(72)},zoom:1.2,keys:['depotShaftHatch']},
   {id:'yard-hatch',focus:game.DEPOT_SHAFT_HATCH,feet:{...game.DEPOT_SHAFT_HATCH,y:game.DEPOT_SHAFT_HATCH.y+game.depotLength(72)},zoom:1.2,keys:['depotShaftHatch']},
   {id:'main-gate',focus:site(660,886),feet:site(655,925),keys:['depotGatePainting','depotMasonryPainting']},
@@ -222,7 +225,7 @@ try{
    assert.deepEqual(streamRequests.map(request=>request.visible),[!shot.offsite],shot.id+' must request depot artwork only on site');
    if(shot.offsite)assert(!castShadows.size&&!Object.keys(counts).some(k=>k.startsWith('depot')),'No depot draw was submitted off site');
    else{
-    for(const key of shot.keys)assert(counts[key],shot.id+' must draw '+key);
+    for(const key of shot.keys)assert(counts[key]||(key==='depotYardPainting'&&Object.keys(counts).some(k=>k.startsWith('depotGroundTile-'))),shot.id+' must draw '+key);
     if(shot.roof){
      if(shot.roof==='open'||shot.roof==='lifting')assert(shellFootprints.length,'The cutaway shell is visible inside the Hall');
      if(shellFootprints.length){

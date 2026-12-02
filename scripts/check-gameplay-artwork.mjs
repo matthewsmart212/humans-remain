@@ -7,7 +7,7 @@ import {build} from 'esbuild';
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'gameplay-art-'));
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 try{
- await build({stdin:{contents:`export * from './src/gameplay-artwork';export * from './src/depot-art-stream';export * from './src/editor-image-sources';export * from './src/play-spawns';export * from './src/studio-play';export * from './src/imported-art';export * from './src/authored-world';export * from './src/ironworks-data';export * from './src/depot-woodland';export * from './src/world-assets';`,resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'model.cjs'),logLevel:'error'});
+ await build({stdin:{contents:`export * from './src/gameplay-artwork';export * from './src/depot-art-stream';export * from './src/depot-space';export * from './src/editor-image-sources';export * from './src/play-spawns';export * from './src/studio-play';export * from './src/imported-art';export * from './src/authored-world';export * from './src/ironworks-data';export * from './src/depot-woodland';export * from './src/world-assets';`,resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'model.cjs'),logLevel:'error'});
  const m=createRequire(import.meta.url)(path.join(temp,'model.cjs'));
  const snapshot=JSON.parse(fs.readFileSync('native/assets/world-snapshot.json'));m.installImportedArt(snapshot.records);
  const w=m.createCampPlaySession(m.prepareAuthoredWorld(snapshot.layout),undefined,'survival');w.animals=[];
@@ -61,6 +61,15 @@ try{
  assert.equal(depotLoads.get('depotYardkeeper')?.priority,'foreground','The resident is part of the first playable workshop frame');
  for(const job of depotLoads.values())job.resolve();
  await depotStream.prepareVisible();
+ const camera={...m.yardPoint(610,606),width:600,height:360,scale:1};
+ depotStream.request(true,undefined,true,camera);
+ const tiles=[...depotLoads.keys()].filter(key=>key.startsWith('depotGroundTile-'));
+ assert(tiles.length>0&&tiles.length<=4,'A walking camera warms just its nearby detailed ground');
+ for(const key of tiles)depotLoads.get(key).resolve();
+ await depotStream.prepareVisible();
+ depotStream.request(true,undefined,true,{...camera,...m.yardPoint(1150,268)});
+ assert([...depotLoads.keys()].some(key=>key.startsWith('depotGroundTile-4-')),'Panning across the yard requests newly visible tiles immediately');
+ for(const job of depotLoads.values())job.resolve();
  await tick();depotStream.dispose();
  const releases=[],loads=[],finish=new Map();
  const stream=new m.GameplayArtwork(s=>{const key=Object.keys(s)[0];loads.push(key);return new Promise((resolve,reject)=>finish.set(key,{resolve,reject}))},keys=>releases.push(...keys),new Set(['core']),100);

@@ -1,3 +1,5 @@
+import {visibleYardTiles,detailView} from './railworks-terrain';
+import type {FoliageViewport} from './foliage-renderer';
 import {DEPOT_IMAGES} from './depot-art';
 import type {ArtworkPriority} from './artwork-loading';
 import {GameplayArtwork} from './gameplay-artwork';
@@ -39,7 +41,7 @@ function region(exterior:Record<string,string>){
  const room={...exterior,...bay,depotWorkshopWings:DEPOT_IMAGES.depotWorkshopWings};
  return {exterior:splitArt(exterior),closed:splitArt({...room,depotCabinet,depotEmptyCabinet}),open:splitArt({...room,depotEmptyCabinet})};
 }
-const paintedExterior=[...paintedKeys,'depotWatchmen','depotGuardFaces','depotTrack','depotShaftHatch','depotSwitch','depotAutumnCanopy','depotAutumnUnderstory','depotCachePoster','depotCacheSheet'] as const;
+const paintedExterior=[...paintedKeys,'depotCulvertFace','depotWatchmen','depotGuardFaces','depotTrack','depotShaftHatch','depotSwitch','depotAutumnCanopy','depotAutumnUnderstory','depotCachePoster','depotCacheSheet'] as const;
 const paintedRegion=region(Object.fromEntries(paintedExterior.map(key=>[key,DEPOT_IMAGES[key]])));
 const legacyRegion=region(exterior),offsite=splitArt({});
 
@@ -47,20 +49,29 @@ const legacyRegion=region(exterior),offsite=splitArt({});
 export function createDepotArtStream(warm:(images:Record<string,string>,priority:ArtworkPriority)=>Promise<void>,release:(keys:string[])=>void){
  const structure=new GameplayArtwork(sources=>warm(sources,'foreground'),release);
  const details=new GameplayArtwork(sources=>warm(sources,'background'),release);
+ const ground=new GameplayArtwork(sources=>warm(sources,'foreground'),release,new Set(),1800);
+ let tileSources:Record<string,string>={},tileSignature='';
  let current=offsite,lastUpdate=-Infinity;
  return {
-  request(visible:boolean,workshop?:DepotBayArt,painted=false){
+  request(visible:boolean,workshop?:DepotBayArt,painted=false,view?:FoliageViewport){
    const now=performance.now();
    const art=painted?paintedRegion:legacyRegion;
    const next=visible?art[workshop??'exterior']:offsite;
-   if(next===current&&now-lastUpdate<1000)return;
+   const tiles=visible&&painted&&view&&detailView(view)?visibleYardTiles(view,120):[];
+   const signature=tiles.map(t=>t.key).join('|');
+   if(next===current&&signature===tileSignature&&now-lastUpdate<1000)return;
+   if(signature!==tileSignature){
+    tileSignature=signature;
+    tileSources=Object.fromEntries(tiles.map(t=>[t.key,t.url]));
+   }
+   void ground.update(tileSources,now).catch(()=>{/* The overview covers a pending tile. */});
    current=next;lastUpdate=now;
    void structure.update(current.structure,now).catch(()=>{/* Retries on the next camera update. */});
    void details.update(current.details,now).catch(()=>{/* Optional dressing retries in play. */});
   },
   // The initial camera draw chooses the same regional set as during play.
   // Reuse pending loads and retry failed structural art on an explicit launch.
-  prepareVisible:()=>structure.update(current.structure,performance.now(),true),
-  dispose(){structure.dispose();details.dispose()},
+  prepareVisible:()=>Promise.all([structure.update(current.structure,performance.now(),true),ground.update(tileSources,performance.now(),true)]).then(()=>{}),
+  dispose(){structure.dispose();details.dispose();ground.dispose()},
  };
 }

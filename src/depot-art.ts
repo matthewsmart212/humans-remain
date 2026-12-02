@@ -1,18 +1,22 @@
 import {WOODEN_LOOT_POSTER,WOODEN_LOOT_SHEET} from './wooden-loot-art';
 import {PATCH_SCENERY_IMAGE} from './patch-art';
 
+import {yardTileImages} from './railworks-terrain';
+
 const directory='/survival/reclamation-depot-v1/';
 const repaint='/survival/reclamation-depot-v2/';
 const works='/survival/reclamation-depot-v5/';
 export const DEPOT_IMAGES={
+ ...yardTileImages,
  depotYardStone:'/survival/world-rocks-v1/mossy-flat-shelf.webp',
  depotYardShingle:'/survival/world-rocks-v1/forest-pebble-patch.webp',
+ depotCulvertFace:'/survival/reclamation-depot-v8/culvert-face.webp',
  depotYardPainting:'/survival/reclamation-depot-v7/yard.webp',
- depotMasonryPainting:'/survival/reclamation-depot-v7/masonry.webp',
- depotHallPainting:'/survival/reclamation-depot-v7/hall.webp',
- depotDoorwayPainting:'/survival/reclamation-depot-v7/entry.webp',
+ depotMasonryPainting:'/survival/reclamation-depot-v8/masonry.webp',
+ depotHallPainting:'/survival/reclamation-depot-v8/hall.webp',
+ depotDoorwayPainting:'/survival/reclamation-depot-v8/entry.webp',
  depotWatchmen:'/survival/reclamation-depot-v7/gate-watch.webp',
- depotGatePainting:'/survival/reclamation-depot-v7/gate.webp',
+ depotGatePainting:'/survival/reclamation-depot-v8/gate.webp',
  depotGuardFaces:works+'gate-guards.webp',
  depotWall:works+'wall.webp',depotGate:works+'gate.webp',depotStairs:works+'stairs.webp',
  depotRetaining:works+'retaining-wall.webp',depotCulvert:works+'culvert.webp',

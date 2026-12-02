@@ -10,7 +10,7 @@ export async function runDepotPhoneChecks({game,world,images,sources,sourceKeys,
  const dimensions=costOnly||landscapeOnly?[[1280,590,2]]:[[590,1064,1],[1280,590,2]];
  const timings=[],saves=[],frameKeys=new Set();
  const at=game.yardPoint,approach=game.DEPOT_PATHS.main;
- const piece=kind=>game.assetImageKey('/survival/reclamation-depot-v7/'+kind+'.webp');
+ const piece=kind=>game.assetImageKey('/survival/reclamation-depot-v8/'+kind+'.webp');
  const door=game.DEPOT_POINTS.workshopDoor;
  const inside={x:door.x,y:door.y-game.depotLength(130)},outside={x:door.x,y:door.y+game.depotLength(80)};
  const waypoints=[...approach,inside,outside,inside];
@@ -28,7 +28,7 @@ export async function runDepotPhoneChecks({game,world,images,sources,sourceKeys,
    try{writeFileSync(join(output,name+'.png'),image.encodeToBytes())}finally{image.dispose()}
    saves.push(name);
   }
-  assert(active.scene?frameKeys.has(active.scene.terrain.key):[...frameKeys].some(k=>k.startsWith('outdoor')||k==='depotYardPainting'||k==='depotSurface'||k==='depotInterior'),'The camera draws the active terrain');
+  assert(active.scene?frameKeys.has(active.scene.terrain.key):[...frameKeys].some(k=>k.startsWith('outdoor')||k==='depotYardPainting'||k.startsWith('depotGroundTile-')||k==='depotSurface'||k==='depotInterior'),'The camera draws the active terrain');
   assert([...frameKeys].some(key=>key.startsWith('survivor')||key.startsWith('runnerCycle')),'The normal gameplay survivor is drawn');
   enemyPeak=Math.max(enemyPeak,world.enemies.filter(e=>e.depot).length);
   return elapsed;
@@ -130,8 +130,8 @@ export async function runDepotPhoneChecks({game,world,images,sources,sourceKeys,
      assert(route.length,shot.id+' is reachable through the ordinary depot collision routes');
     }
     if(shot.key==='depotGatePainting'&&world.gateMotions?.['depot-main']?.amount===1){
-     assert(frameKeys.has('depotYardPainting')&&!frameKeys.has('depotGatePainting'),'The fully open gateway reveals the walkable approach');
-    }else assert(frameKeys.has(shot.key),shot.id+' draws its landmark at regular player camera height');
+     assert([...frameKeys].some(k=>k==='depotYardPainting'||k.startsWith('depotGroundTile-'))&&!frameKeys.has('depotGatePainting'),'The fully open gateway reveals the walkable approach');
+    }else assert(frameKeys.has(shot.key)||(shot.key==='depotYardPainting'&&[...frameKeys].some(k=>k.startsWith('depotGroundTile-'))),shot.id+' draws its landmark at regular player camera height');
     const samples=[],startDraws=depotSprites;
     for(let n=0;n<(captureOnly?0:5);n++){
      world.tick++;game.stepWeather(world,game.STEP);

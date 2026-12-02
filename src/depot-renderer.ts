@@ -258,7 +258,7 @@ export function drawDepotGround(ctx:CanvasRenderingContext2D,images:Images,w:Wor
  const visible=!w.scene&&depotEnabled(w.layout)&&depotTerrainVisible(view,450);
  const nearBay=visible&&(depotWorkshopReveal(w.player)>0||Math.hypot(w.player.x-DEPOT_POINTS.workshopDoor.x,w.player.y-DEPOT_POINTS.workshopDoor.y)<1000);
  const bay=nearBay?(depotServiceGateOpen(w)?'open':'closed'):undefined;
- (ctx as CanvasRenderingContext2D&{requestDepotArtwork?:(visible:boolean,bay?:'open'|'closed',painted?:boolean)=>void}).requestDepotArtwork?.(visible,bay,w.layout?.railworksVersion===4);
+ (ctx as CanvasRenderingContext2D&{requestDepotArtwork?:(visible:boolean,bay?:'open'|'closed',painted?:boolean,view?:FoliageViewport)=>void}).requestDepotArtwork?.(visible,bay,w.layout?.railworksVersion===4,view);
  if(!visible)return;
  const painted=paintedYardReady(w,images),reveal=workshopReveal(w,images);
  if(painted){
