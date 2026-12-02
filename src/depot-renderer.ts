@@ -3,6 +3,7 @@ import {drawDepotHatches} from './depot-shaft';
 import {drawRestorationHallFloor,drawRestorationHallLedger,drawRestorationHallSign,drawRestorationRoofCrest} from './depot-shop-art';
 import {shopSurveyPoint,yardPoint,yardUnit} from './depot-space';
 import {WEST_GATE,EAST_GATE,FREIGHT_GATE} from './railworks-survey';
+import {detailView} from './railworks-terrain';
 import {drawDepotRails} from './depot-rail-renderer';
 import {depotCabinetUnlocked} from './depot-raid-state';
 import {DEPOT_UNDERSTORY_FRAMES} from './depot-foliage-art';
@@ -28,14 +29,22 @@ function sprite(art:DepotImage,foot:Point,w:number,h:number,u=.5,v=.92,options:P
 }
 const at=shopSurveyPoint;
 const lever=sprite('depotSwitch',DEPOT_GATE_CONTROL,74,140);
-const lampFeet=[[622,673],[530,545],[378,349],[711,222],[1108,555],[1280,580],[233,578],[950,326],
- [582,849],[727,848],[300,719],[127,606],[316,467],[114,431],[613,581],[787,557],[1000,431],
- [1190,420],[1331,409],[556,183],[847,176],[1134,185],[485,265],[794,265]];
+// Survey points mark the pedestal on the ground. The glass hangs on the left
+// side of this fixture, so its light follows the painted lens at every zoom.
+const lampFeet=[
+ [139,400],[116,463],[319,510],[465,471],[421,567],[127,641],[309,766],
+ [1041,547],[1058,371],[1329,503],[1412,445],[1151,752],
+ [582,299],[792,301],[955,302],[282,289],
+ [573,168],[745,126],[838,160],[1020,136],[1294,154],
+];
 const lampCrop:Crop=[8,8,177,528];
-const crateFeet=[[174,379,160],[320,360,170],[192,518,120],[373,687,112],[386,689,90],
+const yardLamps=lampFeet.map(([x,y])=>sprite('depotYardDetails',yardPoint(x,y),89,266,.66,.95,{crop:lampCrop}));
+const lampGlass=(p:Prop)=>instrumentPoint(p,.19,.17);
+const crateFeet=[[158,341,214],[184,348,173],[320,360,170],[192,518,120],[376,699,185],[411,707,176],
  [450,170,130],[545,176,170],[924,146,160],[1101,167,188],[1232,161,180],
- [1310,389,160],[1281,535,125],[1098,535,166],[832,488,110]];
-const props:Prop[]=[lever,...crateFeet.map(([u,v,width])=>sprite('depotYardDetails',yardPoint(u,v),width,width*457/498,.5,.86,{crop:[236,8,498,457]})),...lampFeet.map(([x,y])=>sprite('depotYardDetails',yardPoint(x,y),64,191,.66,.95,{crop:lampCrop}))];
+ [521,330,213],[550,322,187],[1310,394,200],[1358,410,178],[1281,535,125],[1098,535,166],[832,488,110]];
+const props:Prop[]=[lever,...yardLamps,...crateFeet.map(([u,v,width])=>
+ sprite('depotYardDetails',yardPoint(u,v),width,width*457/498,.5,.86,{crop:[236,8,498,457]}))];
 // Grass and ferns gather at masonry feet, broken paving margins and the quiet
 // islands between sidings. Keep the centre of each operational lane open.
 const verges=[
@@ -122,6 +131,16 @@ function drawProp(ctx:CanvasRenderingContext2D,images:Images,p:Prop){
  if(p.flip){ctx.translate(b.x*2+b.width,0);ctx.scale(-1,1)}
  if(p.crop)ctx.drawImage(im,...p.crop,b.x,b.y,b.width,b.height);
  else ctx.drawImage(im,b.x,b.y,b.width,b.height);
+ if(p.crop===lampCrop){
+  const glass=lampGlass(p),radius=p.bounds.width*.64;
+  const glow=ctx.createRadialGradient(glass.x,glass.y,0,glass.x,glass.y,radius);
+  glow.addColorStop(0,'rgba(255,239,168,.91)');
+  glow.addColorStop(.17,'rgba(255,194,91,.67)');
+  glow.addColorStop(.45,'rgba(255,158,60,.22)');
+  glow.addColorStop(1,'rgba(255,147,50,0)');
+  ctx.fillStyle=glow;
+  ctx.fillRect(glass.x-radius,glass.y-radius,2*radius,2*radius);
+ }
  ctx.restore();
 }
 
@@ -269,7 +288,8 @@ export function drawDepotGround(ctx:CanvasRenderingContext2D,images:Images,w:Wor
  const painted=w.layout?.railworksVersion===4,reveal=workshopReveal(w,images);
  if(painted){
   drawPaintedYard(ctx,images,view,reveal);
-  drawDepotRails(ctx,images.depotTrack,view);
+  if(!hideFoliage)drawDepotLeafFloor(ctx,images,w,view);
+  drawDepotRails(ctx,images.depotTrack,view,detailView(view)?undefined:images.depotOverviewTrack);
   drawContacts(ctx,images,w,view);
   drawDepotHatches(ctx,w,images);
  }else{
@@ -365,7 +385,8 @@ function workshopLamps(w:World,images?:Readonly<Record<string,unknown>>){
 }
 
 const paintedLamps=[
- ...lampFeet.map(([u,v])=>{const p=yardPoint(u,v);return {...p,y:p.y-depotLength(151),radius:156,strength:.72}}),
+ {...gatePilot,radius:86,strength:.55},
+ ...yardLamps.map(p=>({...lampGlass(p),radius:156,strength:.72})),
  ...[yardPoint(590,902),yardPoint(721,902),...FREIGHT_GATE].map(p=>({...p,y:p.y-86*yardUnit,radius:184,strength:.9})),
  ...[[886,129],[1182,358],[665,498],[760,498],[880,468]].map(([u,v])=>({...yardPoint(u,v),radius:157,strength:.69})),
 ];
@@ -381,7 +402,7 @@ export function depotNightLights(w:World,view:FoliageViewport,images?:Readonly<R
   {x:DEPOT_POINTS.workshopDoor.x,y:DEPOT_POINTS.workshopDoor.y-depotLength(115),radius:290,strength:.87},
   ...workshopLamps(w,images),
   {...gatePilot,radius:86,strength:.55},
-  ...lampFeet.map(([x,y])=>{const p=yardPoint(x,y);return {...p,y:p.y-depotLength(153),radius:156,strength:.67}}),
+  ...yardLamps.map(p=>({...lampGlass(p),radius:156,strength:.67})),
  ];
 }
 

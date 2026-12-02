@@ -58,7 +58,7 @@ export type WorldRole='prop'|'generator'|'hearth'|'well'|'storage'|'lamp'|'scrap
 export type LocalRect={x:number;y:number;hw:number;hh:number};
 /** Ground artwork is normalized to the original sprite canvas, independently of selection/collision bounds. */
 export type GroundArtwork={image:string;rect:[number,number,number,number];size:[number,number]};
-export type WorldAsset={perimeterCurve?:number[][];perimeterDrawOrder?:number;perimeterRise?:number;gate?:import('./camp-gates').GateArt;perimeter?:'wall'|'post'|'gate';id:string;name:string;group:string;image:string;crop:number[];anchor:number[];width:number;height:number;solid:boolean;allowTransparency?:boolean;foliage?:boolean;groundDetail?:boolean;puddle?:{water:number[][]};role:WorldRole;body:LocalRect[];collision?:AssetCollision;segments?:{x:number;y:number;ex:number;ey:number;r:number}[];interior?:{x:number;y:number;width:number;height:number;outline?:[number,number][]};roof?:string;roofRect?:number[];foreground?:number[][];ground?:GroundArtwork;openFrames?:string[];frames?:string[];animationMode?:AnimationMode;animationArea?:AnimationArea;fps?:number;unlitSize?:number[];unlit?:string;unlitAnchor?:number[];catalogueId?:string;note?:string};
+export type WorldAsset={perimeterCurve?:number[][];perimeterDrawOrder?:number;perimeterRise?:number;gate?:import('./camp-gates').GateArt;perimeter?:'wall'|'post'|'gate';id:string;name:string;group:string;image:string;crop:number[];anchor:number[];sortPoint?:[number,number];width:number;height:number;solid:boolean;allowTransparency?:boolean;foliage?:boolean;groundDetail?:boolean;puddle?:{water:number[][]};role:WorldRole;body:LocalRect[];collision?:AssetCollision;segments?:{x:number;y:number;ex:number;ey:number;r:number}[];interior?:{x:number;y:number;width:number;height:number;outline?:[number,number][]};roof?:string;roofRect?:number[];foreground?:number[][];ground?:GroundArtwork;openFrames?:string[];frames?:string[];animationMode?:AnimationMode;animationArea?:AnimationArea;fps?:number;unlitSize?:number[];unlit?:string;unlitAnchor?:number[];catalogueId?:string;note?:string};
 export const imageDimensions=metadata as Record<string,number[]>;
 const sizes=imageDimensions;
 for(const f of [...foliageArt,...puddleArt,...treeArt,...sceneryArt,...FORAGE_ART,...IRONWORKS_WORLD_ART,...GARDEN_ART])sizes[f.image]=f.size;
@@ -99,11 +99,12 @@ for(const {kind,size,image:existingImage} of railworksArt){
 // its track, doorway and stairs. A saved editor transform still acts on its pivot.
 for(const part of railworksPaintings){
  if(!part.body.length)continue;
- const [, ,w,h]=part.rect,image=railworksSprite(part.id);
+ const [x,y,w,h]=part.rect,image=railworksSprite(part.id);
  const sw=w*railworksArtScale,sh=h*railworksArtScale;
  sizes[image]=[sw,sh];
  assets.push({id:'railworks-painted-'+part.id,name:part.id.split('-').join(' '),group:'Reclamation railworks',role:'prop',
   image,crop:[0,0,sw,sh],anchor:part.pivot.map(n=>n*railworksArtScale),width:w*yardUnit/part.scale,height:h*yardUnit/part.scale,solid:true,body:[],
+  sortPoint:[(part.foot[0]-x)/w,(part.foot[1]-y)/h],
   collision:{lineWidth:.012,paths:part.body.map(vertices=>({closed:true,points:vertices.map(([x,y]):[number,number]=>[x,y])}))}});
 }
 const sourceKey=(image:string,crop:number[])=>image+':'+crop.join(',');

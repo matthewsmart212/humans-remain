@@ -94,6 +94,28 @@ const yardForest:[number,number][]=[
 plantBelt(yardForest.map(([u,v])=>yardSource(u,v)),1);
 plantBelt(forestEdge,1);
 plantBelt(southernEdge,1);
+// Light-barked trees and green ferns interrupt the red canopy on the two
+// banks below the entrance. Coordinates are roots in the yard painting.
+const fern='art_foliage_world_blue_sword_fern';
+const foreground:Plant[]=[
+ [birch,62,911,1.90],[birch+'_bent',147,986,2.20],[rowan+'_forked',232,923,1.66],
+ [rowan,353,966,1.85],[oak,476,942,1.60],[birch,1068,999,2.42],
+ [birch+'_branching',1250,918,2.21],[rowan,1300,875,1.83],[birch,1371,779,1.38],
+ [birch+'_bent',1394,726,.90],[rowan,1503,842,1.22],[birch,43,152,2.21],
+ [birch+'_branching',1388,71,1.80],
+];
+for(const [kind,u,v,scale] of foreground){
+ const [x,y]=yardSource(u,v);
+ if(clearForTree(x,y))trees.push([kind,Math.round(x),Math.round(y),scale]);
+}
+for(const [u,v,scale] of [
+ [48,978,1.1],[107,928,.83],[194,960,1.08],[260,992,.84],[303,937,1.14],[437,983,.91],
+ [868,974,.89],[961,1005,1.06],[1099,982,1.10],[1166,939,.78],[1298,959,1.07],
+ [1334,906,.95],[1412,765,.94],[1407,731,.81],[1481,291,.9],[1384,64,1.07],[90,114,.86],
+]){
+ const [x,y]=yardSource(u,v);
+ ground.push([fern,Math.round(x),Math.round(y),1.6*scale]);
+}
 // Beyond the main railway the original wooded district continues on its far bank.
 // These separate, irregular copses prevent the woodland ending as a ring against the fence.
 const outerWoods:[number,number][]=[
@@ -155,6 +177,7 @@ for(const [i,p] of planting.entries()){
  const tree=i<trees.length,n=variance(p.x,p.y),id=p.assetId;
  // The old ridge has narrow green birches and pines. Carry their native
  // silhouettes into the depot belt, especially between broad autumn crowns.
+ if(id===fern)continue;
  if(tree&&(id.includes('pine')||id.includes('birch')&&n<.28)){
   // Mature world birches are much taller than the coppice at this margin.
   if(id.includes('birch')){p.scale*=.72+.10*n;p.flipX=variance(p.y,p.x)>.5}

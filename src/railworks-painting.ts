@@ -17,6 +17,7 @@ const shell=(id:string)=>{
 };
 const hall=shell('hall'),gate=shell('gate');
 const culvert=bounds(244,817,124,54);
+const inspectionPit=bounds(125,661,140,60);
 export function drawPaintedYard(ctx:CanvasRenderingContext2D,images:Images,view:FoliageViewport,reveal:number){
  const b=paintedYardBounds;
  if(!depotOverlaps(view,b))return;
@@ -31,6 +32,10 @@ export function drawPaintedYard(ctx:CanvasRenderingContext2D,images:Images,view:
    }
   }
  }else if(images.depotYardPainting)ctx.drawImage(images.depotYardPainting,b.x,b.y,b.width,b.height);
+ if(images.depotInspectionPit&&depotOverlaps(view,inspectionPit)){
+  const pit=inspectionPit;
+  ctx.drawImage(images.depotInspectionPit,pit.x,pit.y,pit.width,pit.height);
+ }
  drawRailworksStairs(ctx,images,view);
  if(images.depotDoorwayPainting&&reveal<1&&depotOverlaps(view,hall)){
   ctx.save();ctx.globalAlpha*=1-reveal;

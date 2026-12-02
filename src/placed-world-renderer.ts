@@ -63,7 +63,7 @@ import {drawWoodenLootChest} from './wooden-loot-renderer';
 import {chestFrame,placedLootChestId} from './chest-animation';
 import {ASSET_BY_ID,assetImageKey,type WorldAsset} from './world-assets';
 import {placedAnimationFrame} from './step-on-animation';
-import {buildingInteriorExposed,compareWorldDrawables,placementGeometryAsset,placementBounds,placementPoint,placementBodies,type Placement,type WorldLayout} from './world-layout';
+import {buildingInteriorExposed,compareWorldDrawables,placementGeometryAsset,placementBounds,placementPoint,placementArtPoint,placementBodies,type Placement,type WorldLayout} from './world-layout';
 import {timeOf,type World} from './survival-engine';
 import {MAP_WIDTH,MAP_HEIGHT} from './factory-map';
 import {drawWorker} from './worker-renderer';
@@ -269,7 +269,9 @@ export function placedDrawables(ctx:CanvasRenderingContext2D,imgs:Record<string,
    const originalBunker=p.id==='8cde8ee6-163e-4426-b328-f011b092f148'&&p.layer===2;
    for(const part of painting)add({...part,layer:southHQ||originalBunker?0:p.layer});
   }else{
-   add({y:a.interior?-10000:a.id==='art_hq_woven_rug'?-9999:placementPoint(p,p.x,p.y)[1],draw:drawBase});
+   // Railworks survey pivots retain old editor transforms. Their visible feet can be several metres away.
+   const depth=a.sortPoint&&!p.frame?placementArtPoint(p,...a.sortPoint).y:placementPoint(p,p.x,p.y)[1];
+   add({y:a.interior?-10000:a.id==='art_hq_woven_rug'?-9999:depth,draw:drawBase});
   }
   if(a.id===ABANDONED_CAMP_ID&&sheet&&scenery){
    const sx=b.width/ABANDONED_CAMP_SIZE[0],sy=b.height/ABANDONED_CAMP_SIZE[1];

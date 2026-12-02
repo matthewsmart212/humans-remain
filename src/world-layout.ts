@@ -61,7 +61,8 @@ function selectionDepth(p:Placement,viewer?:{x:number;y:number}){
  const a=ASSET_BY_ID.get(p.assetId);if(!a)return p.y;
  if(a.roof&&p.roof!=='hidden'&&!buildingInteriorExposed(p,viewer))return 100000;
  const b=placementBounds(p);
- return Math.max(a.interior?-10000:p.y,...(a.foreground||[]).map(f=>placementPoint(p,b.x+(f[0]+f[2]/2)/a.crop[2]*b.width,b.y+(f[1]+f[3])/a.crop[3]*b.height)[1]));
+ const depth=a.sortPoint&&!p.frame?placementArtPoint(p,...a.sortPoint).y:p.y;
+ return Math.max(a.interior?-10000:depth,...(a.foreground||[]).map(f=>placementPoint(p,b.x+(f[0]+f[2]/2)/a.crop[2]*b.width,b.y+(f[1]+f[3])/a.crop[3]*b.height)[1]));
 }
 export function placementHitStack(items:Placement[],x:number,y:number,viewer?:{x:number;y:number}){
  const hits=items.map((p,index)=>({p,index})).filter(({p})=>placementContains(p,x,y)).sort((a,b)=>compareWorldDrawables({layer:b.p.layer,y:selectionDepth(b.p,viewer)},{layer:a.p.layer,y:selectionDepth(a.p,viewer)})||b.index-a.index).map(({p})=>p);

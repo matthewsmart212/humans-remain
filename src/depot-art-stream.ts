@@ -41,7 +41,7 @@ function region(exterior:Record<string,string>){
  const room={...exterior,...bay,depotWorkshopWings:DEPOT_IMAGES.depotWorkshopWings};
  return {exterior:splitArt(exterior),closed:splitArt({...room,depotCabinet,depotEmptyCabinet}),open:splitArt({...room,depotEmptyCabinet})};
 }
-const paintedExterior=[...paintedKeys,'depotStackSmoke','depotWallIvy0','depotWallIvy1','depotWallIvy2','depotYardDetails','depotYardStone','depotYardShingle','depotCulvertFace','depotGuardFaces','depotTrack','depotShaftHatch','depotSwitch','depotAutumnCanopy','depotAutumnUnderstory','depotCachePoster','depotCacheSheet'] as const;
+const paintedExterior=[...paintedKeys,'depotInspectionPit','depotStackSmoke','depotWallIvy0','depotWallIvy1','depotWallIvy2','depotYardDetails','depotYardStone','depotYardShingle','depotCulvertFace','depotGuardFaces','depotTrack','depotOverviewTrack','depotShaftHatch','depotSwitch','depotAutumnCanopy','depotAutumnUnderstory','depotCachePoster','depotCacheSheet'] as const;
 const paintedRegion=region(Object.fromEntries(paintedExterior.map(key=>[key,DEPOT_IMAGES[key]])));
 const legacyRegion=region(exterior),offsite=splitArt({});
 
