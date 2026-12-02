@@ -1,3 +1,4 @@
+import {polygonCollider} from './scene-collision';
 import {CULVERT,YARD_HATCH,YARD_OUTLINE,WEST_WALL,EAST_WALL,WEST_GATE,EAST_GATE,FREIGHT_GATE,TERRACES,STORE_FENCES} from './railworks-survey';
 import {hitCollider,type Collider} from './camp-collision';
 import {depotLength,depotPoint,shopSurveyPoint,yardLine,yardPoint} from './depot-space';
@@ -107,10 +108,22 @@ const fixed:Collider[]=[
   return segment({x:foot.x-dy*half,y:foot.y+dx*half},{x:foot.x+dy*half,y:foot.y-dx*half},depotLength(9),'depot-buffer-'+i);
  }),
 ];
+// The cases inside the upper fence are fixed parts of the painted survey.
+const storeCases = [
+ [[1057.6,139.4],[1070.8,135.8],[1088.8,136.5],[1089.8,140.1],
+  [1081,143.6],[1075.5,142.9],[1070.2,144.5],[1058.9,142.4]],
+ [[1291.3,141.6],[1278.4,138],[1260.8,138.7],[1259.9,142.3],
+  [1268.5,145.8],[1273.8,145.1],[1279,146.7],[1290,144.6]],
+ [[1253,170.8],[1261.4,168.1],[1272.7,169.5],[1273,173.3],[1264.2,176.4],[1253,174.9]],
+].map((outline,i)=>polygonCollider(outline.map(([u,v])=>{
+ const {x,y}=yardPoint(u,v);
+ return [x,y];
+}),'upper-stores-case-'+i));
 const barriers=[...edges(DEPOT_MAIN_BARRIER,10,'depot-main-gate'),...edges(FREIGHT_GATE,10,'freight-grille')];
-export function depotBlocked(x:number,y:number,radius:number,mainGateOpen:boolean){
+export function depotBlocked(x:number,y:number,radius:number,mainGateOpen:boolean,surveyedCases=false){
  if(!intersects(envelope,x,y,radius))return false;
- return (!mainGateOpen&&barriers.some(c=>hitCollider(c,x,y,radius)))||fixed.some(c=>hitCollider(c,x,y,radius));
+ return (!mainGateOpen&&barriers.some(c=>hitCollider(c,x,y,radius)))||fixed.some(c=>hitCollider(c,x,y,radius))
+   ||(surveyedCases&&storeCases.some(c=>hitCollider(c,x,y,radius)));
 }
 
 /** Only environmental placements from the original world planting are cleared.

@@ -186,11 +186,13 @@ def deck_inlays(result,box,scale,wood):
         result[rows+lo[1]-box[1],cols+lo[0]-box[0],:3]=board.clip(0,255).astype("uint8")
 
 
-def paint_tracks(image, box, scale):
+def paint_tracks(image, box, scale, *, omit=()):
     """Return the tile with UV-mapped sleepers, switches and rails in-place on the survey."""
     traces, track, stone, timber = materials()
     overlays={}
     for name,trace in traces.items():
+        if name in omit:
+            continue
         mapped=coordinates(trace,image.size,box,scale)
         if mapped is not None:
             overlays[name]=mapped

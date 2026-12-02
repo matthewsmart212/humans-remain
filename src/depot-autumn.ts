@@ -1,4 +1,3 @@
-import {walkingDetailView} from './railworks-landmarks';
 import {SURVEY_FOLIAGE_IMAGE,surveyPlantByAsset} from './railworks-foliage';
 import {depotLeafBeds,depotFoliageArt,hasDepotWoodland} from './depot-woodland';
 import {activeTreeChop,treeCrownScale,treeFallProgress,treeGrowthScale} from './tree-chopping';
@@ -19,9 +18,8 @@ function stamp(ctx:CanvasRenderingContext2D,image:HTMLImageElement,frame:Frame,x
 }
 
 /** Use the same atlas even while the original species texture is unloaded. */
-export function depotFoliageImage(images:Images,p:Placement,view?:FoliageViewport){
+export function depotFoliageImage(images:Images,p:Placement){
  if(surveyPlantByAsset.has(p.assetId)){
-  if(view&&walkingDetailView(view)&&images.depotWalkFoliage)return images.depotWalkFoliage;
   return images.depotSurveyFoliage??images[assetImageKey(SURVEY_FOLIAGE_IMAGE)];
  }
  const skin=depotFoliageArt(p);

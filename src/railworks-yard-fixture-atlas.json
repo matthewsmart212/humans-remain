@@ -1,0 +1,44 @@
+{
+ "size": [
+  1416,
+  864
+ ],
+ "frames": {
+  "west-workshop-stores": [
+   2,
+   2,
+   576,
+   408
+  ],
+  "jib-service-tank": [
+   582,
+   2,
+   648,
+   376
+  ],
+  "stair-stores": [
+   2,
+   414,
+   616,
+   448
+  ],
+  "service-lamp": [
+   622,
+   414,
+   136,
+   392
+  ],
+  "service-bollard": [
+   762,
+   414,
+   80,
+   152
+  ],
+  "engine-spares": [
+   846,
+   414,
+   352,
+   224
+  ]
+ }
+}

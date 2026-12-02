@@ -1,10 +1,10 @@
 import {wallPageImages} from './railworks-wall-pages';
 import {walkLandmarkImages} from './railworks-landmarks';
-import {SURVEY_FOLIAGE_IMAGE,WALK_FOLIAGE_IMAGE} from './railworks-foliage';
+import {SURVEY_FOLIAGE_IMAGE} from './railworks-foliage';
 import {WOODEN_LOOT_POSTER,WOODEN_LOOT_SHEET} from './wooden-loot-art';
 import {PATCH_SCENERY_IMAGE} from './patch-art';
 
-import {railworksWalkRoot,railworksSprite,yardTileImages} from './railworks-terrain';
+import {railworksArtRoot,railworksCurrentRoot,railworksSprite,yardTileImages} from './railworks-terrain';
 
 const directory='/survival/reclamation-depot-v1/';
 const repaint='/survival/reclamation-depot-v2/';
@@ -14,19 +14,19 @@ export const DEPOT_IMAGES={
  ...walkLandmarkImages,
  ...wallPageImages,
  depotSurveyFoliage:SURVEY_FOLIAGE_IMAGE,
- depotWalkFoliage:WALK_FOLIAGE_IMAGE,
  depotYardStone:'/survival/world-rocks-v1/mossy-flat-shelf.webp',
  depotYardShingle:'/survival/world-rocks-v1/forest-pebble-patch.webp',
- depotLandmarksOverview:railworksSprite('landmarks-overview'),
- depotStackSmoke:railworksSprite('stack-smoke'),
- depotYardPainting:railworksWalkRoot+'yard.webp',
- depotYardMedium:railworksWalkRoot+'yard-medium.webp',
- depotBareYardMedium:railworksWalkRoot+'bare-medium.webp',
- depotBareYardPainting:railworksWalkRoot+'bare-yard.webp',
- depotMasonryPainting:railworksWalkRoot+'masonry-medium.webp',
- depotMasonryOverview:'/survival/reclamation-depot-v7/masonry.webp',
- depotBareMasonry:railworksSprite('bare-masonry'),
- depotStoreGate:railworksWalkRoot+'store-gate.webp',
+ depotLandmarksOverview:railworksCurrentRoot+'landmarks-overview.webp',
+ depotStackSmoke:railworksArtRoot+'stack-smoke.webp',
+ depotYardPainting:railworksCurrentRoot+'yard.webp',
+ depotYardMedium:railworksCurrentRoot+'yard-medium.webp',
+ depotBareYardMedium:railworksCurrentRoot+'bare-medium.webp',
+ depotBareYardPainting:railworksCurrentRoot+'bare-yard.webp',
+ depotMasonryPainting:railworksCurrentRoot+'masonry-medium.webp',
+ depotMasonryOverview:railworksCurrentRoot+'masonry-overview.webp',
+ depotBareMasonryOverview:railworksCurrentRoot+'bare-masonry-overview.webp',
+ depotBareMasonryMedium:railworksCurrentRoot+'bare-masonry-medium.webp',
+ depotStoreGate:railworksCurrentRoot+'store-gate.webp',
  depotHallPainting:railworksSprite('hall'),
  depotDoorwayPainting:railworksSprite('entry'),
  depotGatePainting:railworksSprite('gate'),

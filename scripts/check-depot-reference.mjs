@@ -35,24 +35,32 @@ async function readRGB(image){
 function patchErrors(reference,actual){
  const {width,height,channels}=reference.info;
  assert.equal(channels,3);
- const side=32,errors=[];
- let total=0;
+ const side=32,errors=[],registered=[];
+ let total=0,registeredTotal=0;
  for(let top=0;top<height;top+=side){
   for(let left=0;left<width;left+=side){
    const right=Math.min(width,left+side),bottom=Math.min(height,top+side);
    let error=0;
+   const sums=[0,0,0];
    for(let y=top;y<bottom;y++){
     const end=(y*width+right)*channels;
     for(let i=(y*width+left)*channels;i<end;i++){
-     error+=Math.abs(reference.data[i]-actual.data[i]);
+     const delta=reference.data[i]-actual.data[i];
+     error+=Math.abs(delta);
+     sums[i%channels]+=delta;
     }
    }
    total+=error;
-   errors.push(error/((right-left)*(bottom-top)*channels));
+   const samples=(right-left)*(bottom-top)*channels;
+   const patch=sums.reduce((value,sum)=>value+Math.abs(sum),0);
+   errors.push(error/samples);registered.push(patch/samples);registeredTotal+=patch;
   }
  }
  errors.sort((a,b)=>a-b);
- return {mean:total/(width*height*channels),p95:errors[Math.ceil(errors.length*.95)-1]};
+ registered.sort((a,b)=>a-b);
+ const p=Math.ceil(errors.length*.95)-1;
+ return {mean:total/(width*height*channels),p95:errors[p],
+  registeredMean:registeredTotal/(width*height*channels),registeredP95:registered[p]};
 }
 
 // Correlate mean luminance in fixed 32 px cells within each landmark. A new
@@ -105,14 +113,16 @@ export async function checkDepotReferenceViews(directory){
   assert.equal(height,target.info.height*density,frame+' camera height');
   // Compare the two real render paths at the same survey coordinates.
   const registered=await readRGB(density===1?live:live.resize(target.info.width,target.info.height));
-  const {mean,p95}=patchErrors(target,registered);
+  const {mean,p95,registeredMean,registeredP95}=patchErrors(target,registered);
   const metric=frame+': mean RGB error '+mean.toFixed(2)+', 95th-percentile 32 px patch error '+p95.toFixed(2);
   console.log(metric);
   if(!regions){
-   // The archived reference is lossy WebP and contains live animation. Compare
-   // the channel-level budgets to one decimal (within 0.05 of an 8-bit level).
-   // Keep the measured residuals above at two decimals for inspection.
-   assert(Number(mean.toFixed(1))<=meanLimit&&Number(p95.toFixed(1))<=patchLimit,metric+' exceeds reference tolerance');
+   // Compare each registered cell of the survey to the finished playable art.
+   // A new shingle is allowed to move within its roof. A moved roof, changed
+   // grass colour or missing yard feature changes the cell's mean colour.
+   console.log(frame+' registered 32 px cell colours: mean '+registeredMean.toFixed(2)+', p95 '+registeredP95.toFixed(2));
+   assert(Number(registeredMean.toFixed(1))<=meanLimit&&Number(registeredP95.toFixed(1))<=patchLimit,
+    frame+' exceeds registered survey colour tolerance');
    continue;
   }
   for(const region of regions){

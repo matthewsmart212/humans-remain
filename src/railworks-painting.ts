@@ -1,7 +1,8 @@
+import type {YardCover} from './railworks-cover';
 import {detailView,visibleYardTiles,groundArtScale} from './railworks-terrain';
 import {landmarkFrame,walkingDetailView} from './railworks-landmarks';
 import paintings from './railworks-paintings.json';
-import {addRailworksWalls,drawRailworksWallBases} from './railworks-walls';
+import {addRailworksWalls} from './railworks-walls';
 import {depotOverlaps} from './depot-ground';
 import {FREIGHT_GATE} from './railworks-survey';
 import {yardPoint,yardUnit} from './depot-space';
@@ -17,28 +18,28 @@ const shell=(id:string)=>{
  return bounds(x,y,w,h);
 };
 const hall=shell('hall'),gate=shell('gate');
-export function drawPaintedYard(ctx:CanvasRenderingContext2D,images:Images,view:FoliageViewport,player:World['player'],reveal:number,hideFoliage=false){
+export function drawPaintedYard(ctx:CanvasRenderingContext2D,images:Images,view:FoliageViewport,reveal:number,hideFoliage=false){
  const b=paintedYardBounds;
  if(!depotOverlaps(view,b))return;
  const overview=hideFoliage
   ?images.depotBareYardPainting??images.depotYardPainting
   :images.depotYardPainting??images.depotBareYardPainting;
+ const medium=detailView(view)?images[hideFoliage?'depotBareYardMedium':'depotYardMedium']:undefined;
+ const fallback=medium??overview;
  if(walkingDetailView(view)){
   for(const t of visibleYardTiles(view,0,hideFoliage)){
    const art=images[t.key];
    if(art){
     const side=t.cell*groundArtScale;
     ctx.drawImage(art,t.gutterX,t.gutterY,side,side,t.x,t.y,t.size,t.size);
-   }else if(overview){
-    ctx.drawImage(overview,t.u,t.v,t.cell,t.cell,t.x,t.y,t.size,t.size);
+   }else if(fallback){
+    const density=medium?2:1;
+    ctx.drawImage(fallback,t.u*density,t.v*density,t.cell*density,t.cell*density,t.x,t.y,t.size,t.size);
    }
   }
- }else{
-  const medium=detailView(view)?images[hideFoliage?'depotBareYardMedium':'depotYardMedium']:undefined;
-  const ground=medium||overview;
-  if(ground)ctx.drawImage(ground,b.x,b.y,b.width,b.height);
+ }else if(fallback){
+  ctx.drawImage(fallback,b.x,b.y,b.width,b.height);
  }
- drawRailworksWallBases(ctx,images,view,player,hideFoliage);
  const door=reveal<1&&depotOverlaps(view,hall)&&landmarkFrame('entry',images,'depotDoorwayPainting',view);
  if(door){
   ctx.save();ctx.globalAlpha*=1-reveal;
@@ -46,14 +47,15 @@ export function drawPaintedYard(ctx:CanvasRenderingContext2D,images:Images,view:
   ctx.restore();
  }
 }
-export function addPaintedYard(ctx:CanvasRenderingContext2D,images:Images,w:World,view:FoliageViewport,reveal:number,draws:Draw[],hideFoliage:boolean){
- addRailworksWalls(ctx,images,w,view,draws,hideFoliage);
+export function addPaintedYard(ctx:CanvasRenderingContext2D,images:Images,w:World,view:FoliageViewport,reveal:number,draws:Draw[],hideFoliage:boolean,cover?:YardCover){
+ addRailworksWalls(ctx,images,w,view,draws,hideFoliage,cover);
  const roof=reveal<1&&depotOverlaps(view,hall)&&landmarkFrame('hall',images,'depotHallPainting',view);
  if(roof){
-  draws.push({y:yardPoint(690,542).y+.03,draw:()=>{
+  const drawable={y:yardPoint(690,542).y+.03,draw:()=>{
    ctx.save();ctx.globalAlpha*=1-reveal;
    ctx.drawImage(roof.image,...roof.crop,hall.x,hall.y,hall.width,hall.height);ctx.restore();
-  }});
+  }};
+  draws.push(drawable);cover?.(drawable,hall);
  }
  const motion=w.gateMotions?.['depot-main']?.amount??0;
  // A low freight chain marks the otherwise open track mouth while the yard
@@ -72,11 +74,13 @@ export function addPaintedYard(ctx:CanvasRenderingContext2D,images:Images,w:Worl
   ctx.restore();
  }});
  const leaves=motion<1&&depotOverlaps(view,gate)&&landmarkFrame('gate',images,'depotGatePainting',view);
- if(leaves)draws.push({y:yardPoint(655,899).y,draw:()=>{
+ if(!leaves)return;
+ const drawable={y:yardPoint(655,899).y,draw:()=>{
   const [x,y,width,height]=leaves.crop,half=width/2;
   const shown=half*(1-motion),span=gate.width/2*(1-motion);
   // Each exposed leaf slides back into its surveyed pocket.
   ctx.drawImage(leaves.image,x+half-shown,y,shown,height,gate.x,gate.y,span,gate.height);
   ctx.drawImage(leaves.image,x+half,y,shown,height,gate.x+gate.width-span,gate.y,span,gate.height);
- }});
+ }};
+ draws.push(drawable);cover?.(drawable,gate);
 }

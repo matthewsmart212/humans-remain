@@ -326,4 +326,9 @@ public/survival/expedition-menu-v2/loading-panel.webp -filter -diff -merge
 /public/survival/reclamation-depot-v10/*.webp -filter -diff -merge -text
 /public/survival/reclamation-depot-v11/*.webp -filter -diff -merge -text
 /public/survival/reclamation-depot-v12/*.webp -filter -diff -merge -text
+/public/survival/reclamation-depot-v13/*.webp -filter -diff -merge -text
 /art-source/railworks/*.webp -filter -diff -merge -text
+
+# Walkthrough captures are repository evidence and stay out of the game bundle.
+/docs/qa/world-art-walkthrough/*.webp -filter -diff -merge -text
+/docs/qa/world-art-walkthrough/*.zip -filter -diff -merge -text

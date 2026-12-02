@@ -1,5 +1,4 @@
 import paintings from './railworks-paintings.json';
-import {WALK_FOLIAGE_IMAGE,surveyPlantByAsset} from './railworks-foliage';
 import {yardPoint,yardUnit} from './depot-space';
 import {depotOverlaps} from './depot-ground';
 import {walkingDetailView,walkLandmarkImages,walkLandmarkKey} from './railworks-landmarks';
@@ -26,16 +25,18 @@ function overlapsPlacement(view:FoliageViewport,p:Placement){
 
 /** Paintings can move, rotate or be removed in Build. Use their current
  * placements for streaming, including copies outside the original yard. */
-export function visibleWalkLandmarks(view:FoliageViewport|undefined,layout:WorldLayout|undefined,showShells:boolean,hideFoliage:boolean){
+export function visibleWalkLandmarks(view:FoliageViewport|undefined,layout:WorldLayout|undefined,showShells:boolean){
  const wanted=new Map<string,string>();
  if(!view||!walkingDetailView(view))return [];
+ // Include the next strip of ground so a roof or wagon can decode before its silhouette enters the camera.
+ const margin=120;
+ view={...view,x:view.x-margin,y:view.y-margin,width:view.width+2*margin,height:view.height+2*margin};
  if(showShells)for(const shell of shells)if(depotOverlaps(view,shell.bounds)){
   const key=walkLandmarkKey(shell.id);
   wanted.set(key,walkLandmarkImages[key]);
   if(shell.id==='hall'){const entry=walkLandmarkKey('entry');wanted.set(entry,walkLandmarkImages[entry])}
  }
  if(layout)for(const p of visiblePlacements(layout,view)){
-  if(!hideFoliage&&!wanted.has('depotWalkFoliage')&&surveyPlantByAsset.has(p.assetId)&&overlapsPlacement(view,p))wanted.set('depotWalkFoliage',WALK_FOLIAGE_IMAGE);
   if(!p.assetId.startsWith(assetPrefix))continue;
   const id=p.assetId.slice(assetPrefix.length),key=walkLandmarkKey(id);
   if(walkLandmarkImages[key]&&ASSET_BY_ID.get(p.assetId)?.image===railworksSprite(id)&&overlapsPlacement(view,p))wanted.set(key,walkLandmarkImages[key]);

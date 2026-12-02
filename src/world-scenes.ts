@@ -13,7 +13,7 @@ import {facing,type World} from './survival-engine';
 
 export const CAMP_SCENE_ID='camp';
 export const BUNKER_SCENE:SceneDefinition={
- id:'bunker',lighting:'baked',weather:'sheltered',name:'Emergency bunker',width:1254,height:1254,background:'#100e0c',
+ id:'bunker',lighting:'baked',weather:'sheltered',name:'Emergency bunker',width:1254,height:1254,background:'#151311',
  terrain:{key:'scene:bunker:terrain:v1',url:'/survival/maps/bunker/interior-v1.jpg'},
  // The raised stair landing joins the main floor. Everything beyond this outline is solid.
  walkable:[[503,361],[888,511],[935,446],[954,440],[1026,477],[1005,555],[1067,579],[764,989],[190,646]],

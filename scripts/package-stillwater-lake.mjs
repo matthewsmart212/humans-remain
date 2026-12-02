@@ -114,12 +114,14 @@ for(const p of manifest.patches.filter(p=>p.batch===spec.batch)){
 }
 for(const section of sections){
  const record=manifest.sections.find(p=>p.key===section.key),sy=Math.round(section.sourceY/source.height*batch.height),sh=Math.min(batch.height-sy,Math.round(section.height/source.height*batch.height));
- const sectionMask=await sharp(mask,{raw:{width:batch.width,height:batch.height,channels:1}}).extract({left:0,top:sy,width:batch.width,height:sh}).raw().toBuffer();
+ const sectionMask=await sharp(mask,{raw:{width:batch.width,height:batch.height,channels:1}}).extract({left:0,top:sy,width:batch.width,height:sh}).extractChannel(0).raw().toBuffer();
+ assert.equal(sectionMask.length,batch.width*sh,'One repaint weight per source pixel');
  if(!sectionMask.some(v=>v))continue;
  for(const kind of ['image','preview']){
   const old=record[kind],before=await sharp(hydrate('public'+old)).removeAlpha().raw().toBuffer({resolveWithObject:true}),w=before.info.width,h=before.info.height;
-  const proposed=await sharp(pixels,{raw}).extract({left:0,top:sy,width:batch.width,height:sh}).resize(w,h,{kernel:'lanczos3'}).raw().toBuffer();
-  const weights=await sharp(sectionMask,{raw:{width:batch.width,height:sh,channels:1}}).resize(w,h,{kernel:'nearest'}).raw().toBuffer();
+  const proposed=await sharp(pixels,{raw}).extract({left:0,top:sy,width:batch.width,height:sh}).resize(w,h,{fit:'fill',kernel:'lanczos3'}).raw().toBuffer();
+  const weights=await sharp(sectionMask,{raw:{width:batch.width,height:sh,channels:1}}).resize(w,h,{fit:'fill',kernel:'nearest'}).extractChannel(0).raw().toBuffer();
+  assert.equal(weights.length,w*h,'One repaint weight per exported pixel');
   // Decode the existing LOD and preserve its exact pixels wherever this edit
   // has zero coverage, rather than re-encoding an unrelated reach from scratch.
   const final=Buffer.from(before.data);for(let i=0;i<w*h;i++)if(weights[i])for(let c=0;c<3;c++)final[i*3+c]=proposed[i*3+c];

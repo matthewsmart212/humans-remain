@@ -282,7 +282,7 @@ export async function runDepotWalkingDetail({game,world,images,sources,sourceKey
     assert(keys.some(k=>k.startsWith('survivor')),'The survivor is drawn in the Play camera');
     const ground=[...drawn.values()].filter(a=>a.key.startsWith('depotGroundTile-'));
     assert(ground.length&&ground.every(a=>a.visible),'Walking uses the intersecting terrain tiles');
-    assert(ground.every(a=>a.source.includes('/reclamation-depot-v12/')&&requested.get(a.key)===a.source),
+    assert(ground.every(a=>a.source.startsWith(game.railworksCurrentRoot)&&requested.get(a.key)===a.source),
      'The Play stream requests the same ground textures that Skia draws');
     const closeRequests=[...requested.keys()].filter(key=>key.startsWith('depotWalk-'));
     const offscreen=stop.id==='salvage-wagons'?'hall':'incoming-4';
@@ -290,7 +290,7 @@ export async function runDepotWalkingDetail({game,world,images,sources,sourceKey
     const landmarks=stop.focus.map(id=>{
      const draw=drawn.get('depotWalk-'+id);
      assert(draw?.visible,stop.id+' must show the walking artwork for '+id);
-     assert(draw.source.endsWith('/reclamation-depot-v12/'+id+'.webp')&&requested.get(draw.key)===draw.source,
+     assert(draw.source===game.DEPOT_IMAGES['depotWalk-'+id]&&draw.source.endsWith('/'+id+'.webp')&&requested.get(draw.key)===draw.source,
       'The Play stream requests the actual drawn '+id+' walking texture');
      assert(draw.texelsPerPixel*dpr>=1,'At least one source pixel per logical phone pixel on '+id);
      return draw;

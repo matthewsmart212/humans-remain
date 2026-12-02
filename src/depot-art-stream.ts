@@ -10,7 +10,7 @@ import {GameplayArtwork} from './gameplay-artwork';
 
 export type DepotBayArt='closed'|'open';
 const {depotInterior,depotHandBench,depotReceivers,depotCabinet,depotEmptyCabinet,depotSwitch,depotYardkeeper,depotPressShoe}=DEPOT_IMAGES;
-const paintedKeys=['depotYardPainting','depotLandmarksOverview','depotMasonryOverview','depotHallPainting','depotDoorwayPainting','depotGatePainting','depotStoreGate'] as const;
+const paintedKeys=['depotYardPainting','depotLandmarksOverview','depotMasonryOverview','depotHallPainting','depotDoorwayPainting','depotGatePainting','depotStoreGate','depotBoundary','depotTerraceWings'] as const;
 const exteriorKeys=[
  'depotYardStone','depotYardShingle','depotPier','depotPierEast','depotGuardFaces','depotWall','depotGate','depotStairs','depotRetaining','depotCulvert','depotShaftHatch','depotTrack',
  'depotWorkshop','depotWorkshopWings','depotVerge','depotSurface','depotBoulevardPavers','depotBallast',
@@ -26,7 +26,7 @@ const bay={depotInterior,depotHandBench,depotReceivers,depotSwitch,depotYardkeep
 
 // The road, gate and building silhouette should be complete together when a
 // saved expedition opens here. Yard props can continue loading during play.
-const structuralKeys=new Set([...paintedKeys,'depotSurveyFoliage','depotBareYardPainting','depotBareMasonry',
+const structuralKeys=new Set([...paintedKeys,'depotSurveyFoliage','depotBareYardPainting','depotBareMasonryOverview',
  'depotGuardFaces','depotWall','depotGate','depotStairs','depotRetaining','depotCulvert','depotShaftHatch',
  'depotGroundWorks','depotBoulevardSurface','depotBoulevardPavers',
  'depotSurface','depotConcrete','depotVerge','depotAutumnCanopy','depotAutumnUnderstory',
@@ -47,10 +47,11 @@ function region(exterior:Record<string,string>){
 }
 const paintedExterior=[...paintedKeys,'depotWatchmen','depotStackSmoke','depotGuardFaces','depotTrack','depotShaftHatch','depotSwitch','depotAutumnCanopy','depotAutumnUnderstory','depotCachePoster','depotCacheSheet'] as const;
 const paintedRegion=region(Object.fromEntries(paintedExterior.map(key=>[key,DEPOT_IMAGES[key]])));
-const barePaintedRegion=region({...Object.fromEntries(paintedExterior.map(key=>{
- const name=key==='depotYardPainting'?'depotBareYardPainting':key;
+const barePaintedRegion=region(Object.fromEntries(paintedExterior.map(key=>{
+ const replacements={depotYardPainting:'depotBareYardPainting',depotMasonryOverview:'depotBareMasonryOverview'} as const;
+ const name=key in replacements?replacements[key as keyof typeof replacements]:key;
  return [name,DEPOT_IMAGES[name]];
-})),depotBareMasonry:DEPOT_IMAGES.depotBareMasonry});
+})));
 const legacyRegion=region(exterior),offsite=splitArt({});
 
 /** Follows the camera instead of the survivor, including Build and whole-map views. */
@@ -69,13 +70,14 @@ export function createDepotArtStream(warm:(images:Record<string,string>,priority
    const walking=surveyView&&walkingDetailView(surveyView);
    const tiles=walking?visibleYardTiles(surveyView,120,hideFoliage):[];
    const mediumKey=hideFoliage?'depotBareYardMedium':'depotYardMedium';
-   const walls=walking?visibleWallPages(surveyView):[];
+   const walls=walking?visibleWallPages(surveyView,hideFoliage):[];
+   const masonryKey=hideFoliage?'depotBareMasonryMedium':'depotMasonryPainting';
    const middle=surveyView&&!walking&&detailView(surveyView)?[
     {key:mediumKey,url:DEPOT_IMAGES[mediumKey]},
-    {key:'depotMasonryPainting',url:DEPOT_IMAGES.depotMasonryPainting},
+    {key:masonryKey,url:DEPOT_IMAGES[masonryKey]},
    ]:[];
-   const woodland=surveyView&&!walking&&!hideFoliage?[{key:'depotSurveyFoliage',url:DEPOT_IMAGES.depotSurveyFoliage}]:[];
-   const closeups=visibleWalkLandmarks(view,layout,!!surveyView,hideFoliage);
+   const woodland=surveyView&&!hideFoliage?[{key:'depotSurveyFoliage',url:DEPOT_IMAGES.depotSurveyFoliage}]:[];
+   const closeups=visibleWalkLandmarks(view,layout,!!surveyView);
    const visibleSources=[...tiles,...closeups,...walls,...middle,...woodland];
    const signature=visibleSources.map(t=>t.key).join('|');
    if(next===current&&signature===cameraSignature&&now-lastUpdate<1000)return;

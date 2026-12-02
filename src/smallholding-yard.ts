@@ -5,6 +5,8 @@ import type {Placement,WorldLayout} from './world-layout';
 type Point={x:number;y:number};
 export const YARD_IMAGE='/survival/smallholding-v2/yard.webp';
 export const YARD_IMAGE_SIZE=art.size;
+export const YARD_PROPS_IMAGE='/survival/smallholding-v2/loose-props.webp';
+export const YARD_PROPS_IMAGE_SIZE=art.propsSize;
 // All sockets and post feet use pixels in the ground frame of the atlas.
 // The cottage's threshold anchor fixes the painting to the same world site on Continue.
 const cottageAnchor=[818,362];
@@ -34,7 +36,7 @@ const rails=art.panels.map(({crop,offset,feet:[[ax,ay],[bx,by]]},index)=>{
 const props=art.props.map(({id,crop,anchor,foot:[u,v]})=>{
  const asset:WorldAsset={
   id:'smallholding-'+id,name:id==='kindling'?'Stack of kindling':'Tin watering can',group:'Smallholding',
-  image:YARD_IMAGE,crop,anchor,width:crop[2]*unitsPerPixel,height:crop[3]*unitsPerPixel,
+  image:YARD_PROPS_IMAGE,crop,anchor,width:crop[2]*unitsPerPixel/2,height:crop[3]*unitsPerPixel/2,
   solid:false,role:'prop',body:[],
  };
  return {asset,u,v};

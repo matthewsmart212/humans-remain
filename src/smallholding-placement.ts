@@ -51,6 +51,9 @@ function repairGarden(layout:WorldLayout):WorldLayout{
  // Bring detached dressing along too, without recreating optional props or
  // trees removed in the editor. Their nearby edits and forage/loot IDs stay.
  const existingDressing=yard.filter(p=>!requiredIds.has(p.id)&&byId.has(p.id));
+ // The old watering-can socket coincided with the cottage's painted bucket.
+ // Move only an untouched default socket onto the open path beside the beds.
+ const oldCanSocket=yardPoint(cottage,943,428);
  const corrections=new Map<string,Placement>();
  for(const p of [...required,...existingDressing]){
   const old=byId.get(p.id);
@@ -61,6 +64,8 @@ function repairGarden(layout:WorldLayout):WorldLayout{
     old.solid&&old.role===p.role&&!old.footprint&&JSON.stringify(old.frame)===JSON.stringify(p.frame)&&
     JSON.stringify(old.collision)===JSON.stringify(p.collision);
    if(!aligned)corrections.set(p.id,{...p,locked:old.locked??p.locked,...(old.layer!==undefined?{layer:old.layer}:{})});
+  }else if(p.id==='smallholding-watering-can'&&old.assetId===p.assetId&&Math.hypot(old.x-oldCanSocket.x,old.y-oldCanSocket.y)<.01){
+   corrections.set(p.id,{...old,x:p.x,y:p.y});
   }else if(Math.hypot(old.x-p.x,old.y-p.y)>900){
    corrections.set(p.id,p);
   }

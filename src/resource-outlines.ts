@@ -98,7 +98,7 @@ export function drawResourceOutlines(ctx:OutlineContext,imgs:Record<string,HTMLI
   if(p){
    const asset=ASSET_BY_ID.get(p.assetId);if(!asset)continue;
    const frames=asset.openFrames?.length?asset.openFrames:asset.frames,ready=frames?.every(url=>!!imgs[assetImageKey(url)]),frame=ready?(asset.openFrames?.length?chestFrame(w,p.id,frames!.length):placedAnimationFrame(w,p,asset)):0;
-   const image=depotFoliageImage(imgs,p,v)??imgs[assetImageKey(frames?.[frame]||asset.image)]??imgs[assetImageKey(asset.image)];if(!image)continue;
+   const image=depotFoliageImage(imgs,p)??imgs[assetImageKey(frames?.[frame]||asset.image)]??imgs[assetImageKey(asset.image)];if(!image)continue;
    let b=placementBounds(p);const placement=p,off=p.role==='hearth'&&!placedFireLit(w,p)&&asset.unlit?imgs[assetImageKey(asset.unlit)]:undefined;
    if(off&&!p.frame){const anchor=asset.unlitAnchor??[627,1190],size=asset.unlitSize??[1254,1254];b={...b,x:p.x-anchor[0]/size[0]*b.width,y:p.y-anchor[1]/size[1]*b.height}}
    const forage=cue.kind==='forage'&&FORAGE_BY_ID.get(p.assetId);

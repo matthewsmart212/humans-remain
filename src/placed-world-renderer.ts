@@ -1,3 +1,4 @@
+import {yardPlayerCover} from './railworks-cover';
 import {landmarkFrame} from './railworks-landmarks';
 import {railworksSprite} from './railworks-terrain';
 import {drawDepotFoliage,depotFoliageImage} from './depot-autumn';
@@ -150,7 +151,7 @@ export function placedDrawables(ctx:CanvasRenderingContext2D,imgs:Record<string,
   const landmark=landmarkId&&requestedSource===railworksSprite(landmarkId)
    ?landmarkFrame(landmarkId,imgs,assetImageKey(requestedSource),viewport):undefined;
   const requestedImage=landmark?.image??imgs[assetImageKey(requestedSource)];
-  const b=placementBounds(p),im=depotFoliageImage(imgs,p,viewport)||requestedImage||imgs[assetImageKey(a.image)]||(a.id===WOODEN_LOOT_ID?imgs.depotCachePoster:undefined);if(!im)continue;
+  const b=placementBounds(p),im=depotFoliageImage(imgs,p)||requestedImage||imgs[assetImageKey(a.image)]||(a.id===WOODEN_LOOT_ID?imgs.depotCachePoster:undefined);if(!im)continue;
   if(a.id===FISHING_PIER_ID){
    for(const part of fishingPierForegroundDrawables(ctx,im,p))add(part);
    continue;
@@ -354,7 +355,7 @@ export function drawWorldEditor(ctx:CanvasRenderingContext2D,atlas:Atlas,imgs:Re
  if(campContacts)drawCampGroundContacts(ctx,campContacts,w,imgs.treeCanopyShade,view.hideFoliage);
  const pickupScale=c.scale/Math.min(2,(ctx as CanvasRenderingContext2D&{pixelRatio?:number}).pixelRatio||globalThis.devicePixelRatio||1);
  if(view.playing)drawLootChestGround(ctx,imgs,w,{x:c.x,y:c.y,width:ctx.canvas.width/c.scale,height:ctx.canvas.height/c.scale});
- addDepotDrawables(ctx,imgs,w,viewport,placed,view.hideFoliage);
+ addDepotDrawables(ctx,imgs,w,viewport,placed,view.hideFoliage,yardPlayerCover(outline));
  drawPatchScenery(ctx,imgs.patchScenery,w,viewport,placed);
  const scanFrame=view.playing?samplePatchScan(w):undefined;
  const scanner=scanFrame&&imgs.patchScenery?heldPatchScanner(w,scanFrame,imgs):undefined;

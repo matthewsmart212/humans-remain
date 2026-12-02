@@ -44,6 +44,14 @@ try {
   assert(game.insideBuilding(cottage, chest.x, chest.y));
   assert.deepEqual(game.validateLayout(layout).errors, []);
   assert.equal(game.placeSoutheastSmallholding(layout), layout, 'Preparing the same layout cannot duplicate the site');
+  const can = game.smallholdingYard(cottage).find(p => p.id === 'smallholding-watering-can');
+  const oldSocket = game.yardPoint(cottage, 943, 428);
+  const savedCan = (x,y) => ({...layout, items:[...layout.items.filter(p => p.id!==can.id),{...can,x,y}]});
+  const repairedCan = game.placeSoutheastSmallholding(savedCan(oldSocket.x, oldSocket.y)).items.find(p => p.id===can.id);
+  assert.deepEqual([repairedCan.x,repairedCan.y],[can.x,can.y]);
+  assert(Math.hypot(can.x-oldSocket.x,can.y-oldSocket.y)>70,'The loose watering can clears the painted cottage bucket');
+  const movedCan = savedCan(oldSocket.x+12,oldSocket.y);
+  assert.equal(game.placeSoutheastSmallholding(movedCan),movedCan,'Keep a nearby editor-adjusted watering can');
   const pin = game.playerMapFeatures(layout).landmarks.find(mark => mark.id === cottage.id);
   assert.equal(pin?.label, 'Overgrown smallholding');
   const beds = layout.items.filter(p => p.id.startsWith('smallholding-') && game.FORAGE_BY_ID.has(p.assetId));

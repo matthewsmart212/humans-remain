@@ -48,7 +48,7 @@ try{
  },()=>{});
  depotStream.request(false);await depotStream.prepareVisible();assert.equal(depotLoads.size,0);
  depotStream.request(true,undefined,true);
- for(const key of ['depotYardPainting','depotMasonryOverview','depotHallPainting','depotDoorwayPainting','depotGatePainting','depotAutumnCanopy','depotAutumnUnderstory'])assert.equal(depotLoads.get(key)?.priority,'foreground');
+ for(const key of ['depotYardPainting','depotMasonryOverview','depotHallPainting','depotDoorwayPainting','depotGatePainting','depotBoundary','depotTerraceWings','depotAutumnCanopy','depotAutumnUnderstory'])assert.equal(depotLoads.get(key)?.priority,'foreground');
  assert.equal(depotLoads.get('depotCachePoster')?.priority,'background');
  assert(!depotLoads.has('depotWorkshop')&&!depotLoads.has('depotBoulevardPavers'),'The surveyed yard does not warm the superseded exterior');
  let playable=false;
@@ -93,11 +93,11 @@ try{
  const moved={...wagon,x:start.x,y:start.y,rotation:25};
  const migrated={...w.layout,items:w.layout.items.map(p=>p===wagon?moved:p)};
  const focus=p=>({x:p.x-80,y:p.y-60,width:160,height:120,scale:1});
- const wanted=(p,layout)=>m.visibleWalkLandmarks(focus(p),layout,false,false).map(item=>item.key);
+ const wanted=(p,layout)=>m.visibleWalkLandmarks(focus(p),layout,false).map(item=>item.key);
  assert(wanted(moved,migrated).includes('depotWalk-incoming-4'));
  assert(!wanted(wagon,migrated).includes('depotWalk-incoming-4'));
  assert(!wanted(moved,migrated).includes('depotWalk-engine-shed'));
- assert.deepEqual(m.visibleWalkLandmarks({...focus(moved),scale:.12},migrated,false,false),[]);
+ assert.deepEqual(m.visibleWalkLandmarks({...focus(moved),scale:.12},migrated,false),[]);
  const releases=[],loads=[],finish=new Map();
  const stream=new m.GameplayArtwork(s=>{const key=Object.keys(s)[0];loads.push(key);return new Promise((resolve,reject)=>finish.set(key,{resolve,reject}))},keys=>releases.push(...keys),new Set(['core']),100);
  const pending=stream.update({core:'/core',a:'/a'},0);const duplicate=stream.update({a:'/a'},10);assert.deepEqual(loads,['a']);finish.get('a').resolve();await Promise.all([pending,duplicate]);assert.equal(stream.stats().resident,1);

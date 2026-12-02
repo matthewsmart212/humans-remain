@@ -6,6 +6,7 @@ import {createRequire} from 'node:module';
 import {tmpdir} from 'node:os';
 import {dirname,join,resolve} from 'node:path';
 import {build} from 'esbuild';
+import sharp from 'sharp';
 
 const require=createRequire(import.meta.url);
 const temp=mkdtempSync(join(tmpdir(),'smallholding-render-'));
@@ -34,7 +35,7 @@ try{
  const cottage=layout.items.find(p=>p.id===m.SOUTHEAST_SMALLHOLDING);
  assert(cottage,'The bundled world contains the smallholding');
  const site=layout.items.filter(p=>p.id.includes('smallholding'));
- const sources={...m.requiredImages(site.map(p=>p.assetId)),...m.WORLD_GROUND_MATERIAL_SOURCES,
+ const sources={...m.requiredImages([...site.map(p=>p.assetId),'smallholding-kindling','smallholding-watering-can']),...m.WORLD_GROUND_MATERIAL_SOURCES,
   hunterDown:'/survival/hunter-v1/down.webp'};
  for(const [key,url] of Object.entries(sources)){
   if(decoded.has(url)){images[key]=decoded.get(url);continue}
@@ -45,8 +46,14 @@ try{
   const data=skia.Data.fromBytes(bytes),image=skia.Image.MakeImageFromEncoded(data);
   data.dispose();assert(image,'Decode '+url);decoded.set(url,image);images[key]=image;
  }
- for(const url of [m.YARD_IMAGE,m.COTTAGE_EXTERIOR,m.COTTAGE_INTERIOR,sources.hunterDown,
+ for(const url of [m.YARD_IMAGE,m.YARD_PROPS_IMAGE,m.COTTAGE_EXTERIOR,m.COTTAGE_INTERIOR,sources.hunterDown,
   ...Object.values(m.WORLD_GROUND_MATERIAL_SOURCES)])assert(decoded.has(url),'Required visual QA artwork is available: '+url);
+ for(const id of ['smallholding-kindling','smallholding-watering-can']){
+  const asset=m.ASSET_BY_ID.get(id);
+  const [left,top,width,height]=asset.crop;
+  const alpha=await sharp(join('public',asset.image)).extract({left,top,width,height}).extractChannel('alpha').raw().toBuffer();
+  assert(alpha.filter(a=>a>128).length>width*height*.2,id+' has a visible painted silhouette inside its registered crop');
+ }
  // Each outdoor tile uses the real ground material and production shader.
  for(const tile of m.OUTDOOR_TILES)images[tile.key]=images.worldGroundWarm;
  const unavailable=new Set(site.filter(p=>Object.values(m.requiredImages([p.assetId])).some(url=>!decoded.has(url))).map(p=>p.id));

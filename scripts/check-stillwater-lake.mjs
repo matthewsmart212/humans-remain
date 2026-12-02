@@ -31,6 +31,25 @@ try{
    assert.equal(Math.round(patch.sample.width/source.width*batch.width),item.width);assert.equal(Math.round(patch.sample.height/source.height*batch.height),item.height);
   }else{const section=manifest.sections.find(p=>p.key===item.key.replace(/Preview$/,''));assert.equal(section[item.kind==='preview'?'preview':'image'],item.image)}
  }
+ // Compare the same quiet patch of lake water at every resolution. An RGB
+ // repaint mask read with a one-byte stride previously striped both small images.
+ const patch=manifest.patches.find(p=>p.key==='riverHD4_1536_1024');
+ const medium=manifest.sections.find(p=>p.key==='riverExtension2_2');
+ const section=JSON.parse(fs.readFileSync('src/river-extension-sections.json')).find(p=>p.key===medium.key);
+ const sampleRegion={x:-2020,y:7700,width:320,height:200};
+ async function registeredSample(url,bounds){
+  const sharp=require('sharp'),picture=sharp('public'+url);
+  const size=await picture.metadata(),sx=size.width/bounds.width,sy=size.height/bounds.height;
+  const crop={left:Math.round((sampleRegion.x-bounds.x)*sx),top:Math.round((sampleRegion.y-bounds.y)*sy),
+   width:Math.round(sampleRegion.width*sx),height:Math.round(sampleRegion.height*sy)};
+  return picture.extract(crop).resize(32,20,{fit:'fill'}).removeAlpha().raw().toBuffer();
+ }
+ const detailed=await registeredSample(patch.image,patch.sample);
+ for(const url of [medium.image,medium.preview]){
+  const reduced=await registeredSample(url,section);
+  const error=reduced.reduce((sum,v,i)=>sum+Math.abs(v-detailed[i]),0)/reduced.length;
+  assert(error<4,'Registered lake colour at '+url+' differs from walking detail by '+error.toFixed(2));
+ }
  const resources=[],keep=x=>{assert(x);resources.push(x);return x};
  const after=keep(kit.RuntimeEffect.Make(m.RIVER_SHADER));
  const oldLake=m.RIVER_SHADER.replace('float repaintedLake=lakeBatch*stillwaterPaintAmount(source);','float repaintedLake=0.;').replace('float lakeWater=lakeBatch*stillwaterWaterAmount(source);','float lakeWater=0.;');assert.notEqual(oldLake,m.RIVER_SHADER);

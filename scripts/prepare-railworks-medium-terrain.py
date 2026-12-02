@@ -1,17 +1,16 @@
-"""Build the 2× district terrain textures from the approved surveys and 6× walking tiles.
+"""Build the 1× and 2× district textures directly from the final 6× walking tiles.
 
 Run from the repository root after finishing the walking ground. The full district
-uses one normal or bare texture between the small survey and the tiled walking view.
+uses matching normal and bare textures at each whole-district detail level.
 Optional positional arguments select the source and destination directories for art QA.
 """
 from argparse import ArgumentParser
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image
 
-ART = Path('public/survival/reclamation-depot-v12')
+ART = Path('public/survival/reclamation-depot-v13')
 COLS, ROWS = 6, 4
 CELL = 256
 WALK_SCALE = 6
@@ -43,29 +42,6 @@ def walking_terrain(source, bare):
                            Image.Resampling.LANCZOS)
 
 
-def registered_terrain(source, bare):
-    walking = walking_terrain(source, bare).convert('RGBa')
-    survey_name = 'bare-yard.webp' if bare else 'yard.webp'
-    with Image.open(source / survey_name) as overview:
-        survey = overview.convert('RGBA').resize(walking.size, Image.Resampling.LANCZOS).convert('RGBa')
-
-    # The 2× view still reads as the approved survey. Keep its cobble grouping
-    # and moss pattern in the band resolvable at 1×, and keep the walking paint's
-    # finer mortar, pitting and rail grain. A weaker broad correction also
-    # preserves the survey's palette as this texture takes over at 1.15×.
-    result = np.array(walking, dtype=np.float32)
-    for radius, fraction in ((7.0, .20), (2.1, .12), (.68, .66)):
-        blur = ImageFilter.GaussianBlur(radius)
-        approved = np.asarray(survey.filter(blur), dtype=np.int16)
-        detail = np.asarray(walking.filter(blur), dtype=np.int16)
-        result[..., :3] += fraction * (approved[..., :3] - detail[..., :3])
-    alpha = np.asarray(survey)[..., 3]
-    result[..., :3] = np.clip(result[..., :3], 0, alpha[..., None])
-    result[..., 3] = alpha
-    premultiplied = Image.frombytes('RGBa', walking.size, np.rint(result).astype('uint8').tobytes())
-    return premultiplied.convert('RGBA')
-
-
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument('source', type=Path, nargs='?', default=ART)
@@ -74,13 +50,18 @@ def main():
     args.destination.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=args.destination, prefix='.railworks-medium-') as staging:
         for bare, name in [(False, 'yard-medium'), (True, 'bare-medium')]:
-            terrain = registered_terrain(args.source, bare)
+            terrain = walking_terrain(args.source, bare)
             path = Path(staging) / f'{name}.webp'
-            terrain.save(path, quality=88, method=5, alpha_quality=100)
+            terrain.save(path, quality=91, method=5, alpha_quality=100)
+            # A single downsampled source keeps every prop footprint, rail and
+            # pavement course in the same location throughout a zoom change.
+            overview = terrain.resize((COLS * CELL, ROWS * CELL), Image.Resampling.LANCZOS)
+            overview.save(Path(staging) / ('bare-yard.webp' if bare else 'yard.webp'),
+                          quality=94, method=5, alpha_quality=100)
         for path in sorted(Path(staging).glob('*.webp')):
             destination = args.destination / path.name
             path.replace(destination)
-            print(f'{destination}: {terrain.width}×{terrain.height}, {destination.stat().st_size:,} bytes')
+            print(f'{destination} ({destination.stat().st_size:,} bytes)')
 
 
 if __name__ == '__main__':

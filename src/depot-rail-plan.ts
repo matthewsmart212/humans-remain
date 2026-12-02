@@ -98,7 +98,8 @@ export const DEPOT_WAGONS=[
  wagon(salvage,306,576,370,'incoming-3','crawler-wagon'),wagon(salvage,380,590,370,'incoming-4','empty-wagon'),
  wagon(dispatch,1037,592,386,'dispatch-engine','shunter'),
 ];
-export const DEPOT_RAIL_STOPS=[{path:salvage,start:false},{path:dispatch,start:true}].map(({path,start})=>{
+// The north running line leaves the map. Its southern end stops in the meadow.
+export const DEPOT_RAIL_STOPS=[{path:salvage,start:false},{path:dispatch,start:true},{path:main,start:true}].map(({path,start})=>{
  const foot=path[start?0:path.length-1],previous=path[start?1:path.length-2];
  const length=Math.hypot(foot.x-previous.x,foot.y-previous.y);
  return {foot,dx:(foot.x-previous.x)/length,dy:(foot.y-previous.y)/length};

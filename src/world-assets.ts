@@ -1,10 +1,11 @@
+import {YARD_FIXTURE_ART,yardFixtureAtlasSize,yardFixtureAssets} from './railworks-yard-fixture-art';
 import {SURVEY_FOLIAGE_IMAGE,surveyPlants,surveyPlantByAsset,surveyAtlasSize} from './railworks-foliage';
 import {railworksSprite,railworksArtScale} from './railworks-terrain';
 import railworksPaintings from './railworks-paintings.json';
 import {yardUnit} from './depot-space';
 import railworksArt from './railworks-sprites.json';
 import {PATCH_ROUTE_ART,PATCH_ROUTE_SIZE,PATCH_ROUTE_COLLISIONS,PATCH_STATION_ID,PATCH_LOCKER_ID,PATCH_STATION_IMAGE,PATCH_LOCKER_IMAGE,PATCH_STATION_SIZE,PATCH_LOCKER_SIZE,PATCH_STATION_ANCHOR,PATCH_LOCKER_ANCHOR,PATCH_STATION_COLLISION,PATCH_LOCKER_COLLISION} from './patch-art';
-import {SMALLHOLDING_YARD_ASSETS,YARD_IMAGE,YARD_IMAGE_SIZE} from './smallholding-yard';
+import {SMALLHOLDING_YARD_ASSETS,YARD_IMAGE,YARD_IMAGE_SIZE,YARD_PROPS_IMAGE,YARD_PROPS_IMAGE_SIZE} from './smallholding-yard';
 import {FISHING_PIER_ID,FISHING_REEDS_ID,FISHING_PIER_IMAGE,FISHING_REEDS_IMAGE,FISHING_PIER_SIZE,FISHING_REEDS_SIZE,FISHING_PIER_ANCHOR,FISHING_REEDS_ANCHOR,FISHING_PIER_COLLISION} from './fishing-site-art';
 import {EVACUATION_VAN_ID,EVACUATION_BACKPACK_ID,EVACUATION_VAN_IMAGE,EVACUATION_BACKPACK_IMAGE,EVACUATION_VAN_SIZE,EVACUATION_BACKPACK_SIZE,EVACUATION_VAN_ANCHOR,EVACUATION_BACKPACK_ANCHOR,EVACUATION_VAN_COLLISION,EVACUATION_BACKPACK_COLLISION} from './evacuation-van-art';
 import {FENCE_SHEET,FENCE_SHEET_SIZE,SMALLHOLDING_FENCE_ASSETS} from './smallholding-fences';
@@ -75,11 +76,13 @@ sizes[COTTAGE_EXTERIOR]=sizes[COTTAGE_INTERIOR]=[...COTTAGE_SIZE];
 sizes[CAMP_POSTER]=sizes[CAMP_SCENERY]=[...ABANDONED_CAMP_SIZE];
 sizes[WOODEN_LOOT_POSTER]=[WOODEN_LOOT_SPRITE.width,WOODEN_LOOT_SPRITE.height];
 sizes[SURVEY_FOLIAGE_IMAGE]=surveyAtlasSize;
+sizes[YARD_FIXTURE_ART]=yardFixtureAtlasSize;
 const assets:WorldAsset[]=surveyPlants.map(p=>({
  id:p.assetId,name:p.tree?'Yard birch':'Yard woodland fronds',group:'Reclamation railworks',
  image:SURVEY_FOLIAGE_IMAGE,crop:p.crop,anchor:p.anchor,width:p.width,height:p.height,
  solid:p.tree,foliage:!p.tree,role:'prop',body:p.tree?[{x:0,y:-8,hw:18,hh:11}]:[],
 }));
+assets.push(...yardFixtureAssets);
 // Pixel sizes are measured after alpha-trimming. World widths use the
 // survivor's 112-unit standing height, independently of the yard footprint.
 const railworksProps:Record<string,[string,number,number]>={
@@ -236,6 +239,7 @@ imageDimensions[ironMineDoor.image]=ironMineDoor.crop.slice(2);
 for(const a of WORLD_ASSETS)if(a.ground)imageDimensions[a.ground.image]=a.ground.size;
 WORLD_ASSETS.push(smallholdingBed,smallholdingPath,...SMALLHOLDING_YARD_ASSETS);
 imageDimensions[YARD_IMAGE]=YARD_IMAGE_SIZE;
+imageDimensions[YARD_PROPS_IMAGE]=YARD_PROPS_IMAGE_SIZE;
 imageDimensions[smallholdingPath.image]=smallholdingPath.crop.slice(2);
 imageDimensions[smallholdingBed.image]=smallholdingBed.crop.slice(2);
 WORLD_ASSETS.push(...SMALLHOLDING_FENCE_ASSETS);

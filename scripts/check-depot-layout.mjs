@@ -7,7 +7,7 @@ import {build} from 'esbuild';
 
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'reclamation-depot-layout-'));
 try{
- const modules=['depot-layout','depot-space','railworks-survey','depot-rail-plan','depot-caches','depot-woodland','layout-views','world-layout','authored-world','imported-art','survival-engine','studio-play','patch-placement','loot-chest','chest-animation','wooden-loot-art','run-save','scene-travel','depot-shaft','scene-collision','world-scenes','play-interaction','outdoor-terrain','depot-access'];
+ const modules=['railworks-yard-fixtures','depot-layout','depot-space','railworks-survey','depot-rail-plan','depot-caches','depot-woodland','layout-views','world-layout','authored-world','imported-art','survival-engine','studio-play','patch-placement','loot-chest','chest-animation','wooden-loot-art','run-save','scene-travel','depot-shaft','scene-collision','world-scenes','play-interaction','outdoor-terrain','depot-access'];
  const outfile=path.join(temp,'model.cjs');
  await build({stdin:{contents:modules.map(name=>`export * from './src/${name}';`).join('\n'),resolveDir:process.cwd()},outfile,bundle:true,platform:'node',format:'cjs',logLevel:'error'});
  const m=createRequire(import.meta.url)(outfile);
@@ -46,6 +46,87 @@ try{
  const retained=layout.items.filter(p=>!m.depotCoversPlacement(p));
  assert(retained.every(p=>visibleIds.has(p.id)),'Every placement outside the new clearing survives');
  assert.equal(layout.railworksVersion,4);
+ assert.equal(layout.railworksFixturesVersion,1);
+ assert.equal(m.validateLayout(layout).layout?.railworksFixturesVersion,1,'All factory fixtures survive save validation');
+ const lamp=layout.items.find(p=>p.id.endsWith('service-lamp-574-165'));
+ assert(lamp,'Upper service court lamp exists');
+ const movedLamp={...lamp,...m.yardPoint(-450,600),scale:1.5,rotation:46,flipX:true};
+ const relocated={...layout,items:layout.items.map(p=>p.id===lamp.id?movedLamp:p)};
+ const expected=m.placementArtPoint(movedLamp,8.125/17,10.875/49);
+ const lampView={x:expected.x-3,y:expected.y-3,width:6,height:6};
+ const lamps=m.getYardFixtureLights(relocated,lampView);
+ assert.equal(lamps.length,1,'The offsite moved lamp carries its light');
+ assert(distance(lamps[0],expected)<.01&&lamps[0].radius===234,'Edited lamp lens and light radius follow the artwork');
+ const afterRemoval={...relocated,items:relocated.items.filter(p=>p.id!==lamp.id)};
+ assert(!m.getYardFixtureLights(m.placeYardFixtures(afterRemoval),lampView).length,'Removing a migrated lamp also removes its glow');
+
+ // Probe narrow footprints with the live survivor radius and a removal control.
+ // Coordinates in survey texels distinguish actual shoes, skids and bases
+ // from upper artwork and walkable paving immediately beside the fixtures.
+ const fixtureProbes={
+  'west-workshop-stores':[[52,41],[39,51]], 'jib-service-tank':[[17,36],[40,47]],
+  'stair-stores':[[23,47],[35,56]], 'engine-spares':[[24,20],[19,28]],
+  'service-bollard':[[5,16],[7,10]], 'service-lamp':[[8,44],[8,37]],
+ };
+ const fixtures=layout.items.filter(p=>p.id.startsWith('railworks-service-'));
+ assert.equal(fixtures.length,17);
+ for(const p of fixtures){
+  const kind=p.assetId.slice('railworks-service-'.length),a=m.placementGeometryAsset(p);
+  const [foot,beside]=fixtureProbes[kind].map(([u,v])=>m.placementArtPoint(p,u*8/a.crop[2],v*8/a.crop[3]));
+  const removed={...world,layout:{...layout,items:layout.items.filter(item=>item.id!==p.id)}};
+  assert(p.solid&&a.solid&&m.worldBlocked(world,foot.x,foot.y,19),p.id+' blocks its painted floor contact');
+  assert(!m.worldBlocked(removed,foot.x,foot.y,19),p.id+' alone supplies that contact');
+  assert(!m.worldBlocked(world,beside.x,beside.y,19),p.id+' leaves the neighbouring floor open');
+ }
+ const ownerCollision={paths:[],lineWidth:.012};
+ const ownerLamp={...movedLamp,solid:false,collision:ownerCollision};
+ const ownerItems=afterRemoval.items.filter(p=>p.id!==fixtures[0].id).concat(ownerLamp);
+ const ownerResult=m.placeYardFixtures({...layout,items:ownerItems});
+ assert.deepEqual(ownerResult.items,ownerItems,'Reload preserves owner solids, collision, transforms and deletions');
+ const firstFixtures=m.placeYardFixtures({...layout,railworksFixturesVersion:undefined,items:[ownerLamp]});
+ assert.deepEqual(firstFixtures.items.find(p=>p.id===ownerLamp.id),ownerLamp,'Adding the other fixtures preserves an existing owner override');
+ assert(!m.placementBodies(ownerLamp).length&&!m.placementBodies({...ownerLamp,solid:true}).length);
+ const movedShoe=m.placementArtPoint(movedLamp,8/17,44/49);
+ const movedWorld={...world,layout:relocated};
+ assert(m.worldBlocked(movedWorld,movedShoe.x,movedShoe.y,19),'The shoe follows rotation, scale and flip');
+ const originalShoe=m.placementArtPoint(lamp,8/17,44/49);
+ assert(!m.worldBlocked(movedWorld,originalShoe.x,originalShoe.y,19),'Moving the lamp frees its old floor');
+ for(const [u,v] of [[1074,142],[1275,143],[1262,170]]){
+  const p=m.yardPoint(u,v);
+  assert(!m.depotBlocked(p.x,p.y,19,true,false)&&m.worldBlocked(world,p.x,p.y,19),
+   'Each upper-store case blocks its physical foot inside the fence');
+ }
+ for(const [u,v] of [[1075,151],[1275,153],[1263,183],[1164,184],[1164,159]]){
+  const p=m.yardPoint(u,v);
+  assert(!m.worldBlocked(world,p.x,p.y,19),'The store aisle beside the cases and gate stays walkable');
+ }
+
+ // Both curved wings stand on the lower courtyard. A straight line from the
+ // stair to the perimeter would miss the masonry and block the paved east lot.
+ for(const [u,v] of [[64,363],[120.75,329],[156,309.5],[260,296],[334.5,307],[373,315],
+                       [1354,267],[1365.5,273.5],[1391.5,292.5],[1420,315.5],[1442.5,339.5]]){
+  const p=m.yardPoint(u,v);
+  assert(m.worldBlocked(world,p.x,p.y,19),'Restored wing blocks the survivor at '+u+','+v);
+ }
+ for(const [u,v] of [[152,299],[156,319],[201,287],[201,309],[390,316],
+                       [1172,278],[1260,265],[1391,246],[1394,279],[1391,307]]){
+  const p=m.yardPoint(u,v);
+  assert(!m.worldBlocked(world,p.x,p.y,19),'Open pavement beside the wing at '+u+','+v);
+ }
+
+ for(const [name,from,to] of [
+  ['Upper oil court',[641,187],[724,180]],['West stair stores',[480,337],[589,337]],
+  ['Store gateway',[1121,184],[1192,184]],['Engine spares',[1330,406],[1402,406]],
+  ['Grand stair treads',[446,323],[446,245]],['West wing foreground',[156,323],[350,326]],
+  ['East service court',[1172,260],[1172,294]],['East wing foreground',[1341,286],[1424,346]],
+  ['East wing rear approach',[1363,251],[1430,292]],
+ ]){
+  const a=m.yardPoint(...from),b=m.yardPoint(...to),path=m.pathTo(a,b,world,Infinity,19);
+  assert(path.length>0,name+' has a navigation route around rigid feet');
+  // The navigation route ends at a grid cell, so include the precise destination.
+  clearPath(name,[a,...path,b]);
+ }
+
  const boundary=m.DEPOT_OUTLINE;
  const area=Math.abs(boundary.reduce((sum,a,i)=>{const b=boundary[(i+1)%boundary.length];return sum+a.x*b.y-b.x*a.y},0))/2;
  assert(Math.abs(area/(6750052.5*m.depotLength(1)**2)-6)<.001,'The enclosed railworks has six times the original playable footprint');
@@ -98,7 +179,10 @@ try{
  const savedWithTree={...layout,items:[...layout.items,oldTree]};
  assert(!m.depotLandscape(savedWithTree).some(v=>v.id===oldTree.id),'Old generated trees cannot reappear on a switch');
  assert(!m.depotCoversPlacement({...oldTree,id:'owner-custom-tree'}),'Player placements keep their edit precedence');
- assert.equal(m.DEPOT_RAIL_STOPS.length,2,'The salvage and dispatch stub ends have buffers');
+ assert.deepEqual(m.DEPOT_RAIL_STOPS.map(stop=>stop.foot),
+  [m.DEPOT_RAIL[1].at(-1),m.DEPOT_RAIL[2][0],m.DEPOT_RAIL[0][0]],
+  'The salvage, dispatch and southern main-line ends have buffers');
+ for(const {foot} of m.DEPOT_RAIL_STOPS)assert(m.depotBlocked(foot.x,foot.y,8,true),'The buffer beam blocks the player');
  assert(view.filter(p=>/plant|woodland|forage/.test(p.id)).every(p=>!m.depotTrackClearance(p,m.depotLength(61))),'The sleeper bed stays clear of authored and generated planting');
  for(const w of m.DEPOT_WAGONS){
   assert(m.DEPOT_RAIL.some(path=>m.nearestRail(w.center,path).distance<.01));

@@ -1,3 +1,4 @@
+import {placeYardFixtures} from './railworks-yard-fixtures';
 import {placeSurveyFoliage} from './railworks-foliage';
 import {DEPOT_WAGONS} from './depot-rail-plan';
 import {previousYardPoint,yardPoint,yardUnit} from './depot-space';
@@ -11,7 +12,7 @@ const legacy:Record<string,string>={'railworks-control-room':'signal-house','rai
 export function placeRailworks(layout:WorldLayout):WorldLayout{
  if(!usesPaintedHomeTerrain(layout.terrainImage)||
     !layout.items.some(p=>p.id.startsWith('world-plant-v1-factory-ridge-')))return layout;
- if(layout.railworksVersion===4)return placeSurveyFoliage(layout);
+ if(layout.railworksVersion===4)return placeYardFixtures(placeSurveyFoliage(layout));
  const pieces:Placement[]=[];
  function place(kind:string,id:string,p:{x:number;y:number},scale=1,rotation=0){
   pieces.push({id:'railworks-'+id,assetId:'railworks-'+kind,...p,scale,rotation:(rotation+360)%360,solid:true,role:'prop',roof:'auto'});
@@ -58,10 +59,10 @@ export function placeRailworks(layout:WorldLayout):WorldLayout{
   const newIds=new Set(extensions.map(([,id])=>'railworks-'+id));
   const additions=layout.railworksVersion===3?[]:pieces.filter(p=>newIds.has(p.id)&&!items.some(i=>i.id===p.id)).map(p=>painted(p,p));
   if(items.length+additions.length>MAX_LAYOUT_ITEMS)return layout;
-  return placeSurveyFoliage({...layout,items:[...items,...additions],railworksVersion:4});
+  return placeYardFixtures(placeSurveyFoliage({...layout,items:[...items,...additions],railworksVersion:4}));
  }
  const ids=new Set(layout.items.map(p=>p.id));
  const additions=pieces.filter(p=>!ids.has(p.id)).map(p=>painted(p,p));
  if(layout.items.length+additions.length>MAX_LAYOUT_ITEMS)return layout;
- return placeSurveyFoliage({...layout,railworksVersion:4,items:[...layout.items,...additions]});
+ return placeYardFixtures(placeSurveyFoliage({...layout,railworksVersion:4,items:[...layout.items,...additions]}));
 }

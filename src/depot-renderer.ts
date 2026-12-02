@@ -1,3 +1,5 @@
+import {getYardFixtureLights} from './railworks-yard-fixtures';
+import type {YardCover} from './railworks-cover';
 import type {DepotArtworkRequest} from './depot-art-stream';
 import {addPaintedYard,drawPaintedYard,paintedYardBounds} from './railworks-painting';
 import {drawDepotHatches} from './depot-shaft';
@@ -292,7 +294,7 @@ export function drawDepotGround(ctx:CanvasRenderingContext2D,images:Images,w:Wor
   const b=paintedYardBounds,margin=40*yardUnit;
   if(view.x<b.x+margin||view.y<b.y+margin||view.x+view.width>b.x+b.width-margin||view.y+view.height>b.y+b.height-margin)
    drawDepotRails(ctx,images.depotTrack,view);
-  drawPaintedYard(ctx,images,view,w.player,reveal,hideFoliage);
+  drawPaintedYard(ctx,images,view,reveal,hideFoliage);
   drawDepotHatches(ctx,w,images);
  }else{
   drawDepotSurface(ctx,images,view);if(!hideFoliage)drawDepotLeafFloor(ctx,images,w,view);
@@ -317,11 +319,11 @@ export function drawDepotGround(ctx:CanvasRenderingContext2D,images:Images,w:Wor
  }
 }
 
-export function addDepotDrawables(ctx:CanvasRenderingContext2D,images:Images,w:World,view:FoliageViewport,draws:Draw[],hideFoliage=false){
+export function addDepotDrawables(ctx:CanvasRenderingContext2D,images:Images,w:World,view:FoliageViewport,draws:Draw[],hideFoliage=false,cover?:YardCover){
  if(w.scene||!depotEnabled(w.layout)||!depotOverlaps(view,DEPOT_VIEW_BOUNDS,450))return;
  const painted=w.layout?.railworksVersion===4,reveal=workshopReveal(w,images);
  if(painted){
-  addPaintedYard(ctx,images,w,view,reveal,draws,hideFoliage);
+  addPaintedYard(ctx,images,w,view,reveal,draws,hideFoliage,cover);
   if(images[lever.art]&&depotOverlaps(view,lever.bounds))draws.push({y:lever.foot.y,draw:()=>drawProp(ctx,images,lever)});
  }else{
   for(const p of props){
@@ -388,18 +390,20 @@ function workshopLamps(w:World,images?:Readonly<Record<string,unknown>>){
 
 // Positions of the illuminated glass in the painted lamps, including both
 // the top lanterns and the red warning lights on the gate towers.
-const paintedLamps=[[576,793],[731,793],[577,833],[731,833],[618,478],[753,479],[875,452],[420,528],
- [317,467],[115,431],[142,360],[395,264],[485,264],[583,259],[792,260],[955,270],[1003,414],[1041,503],
- [1154,489],[1328,471],[1316,614],[1414,605],[1150,707],[306,725],[124,608],[1084,89],[1017,98],
- [966,90],[747,132],[817,108],[573,136]].map(([u,v])=>({...yardPoint(u,v),radius:156,strength:.72}));
+const paintedLamps=[[576,793],[731,793],[577,833],[731,833],[618,478],[753,479],[875,452],
+ [395,264],[485,264],[583,259],[792,260],[955,270],[1003,414],
+ [1154,489],[1328,471],[1316,614],[1414,605],[1084,89],[1017,98],[966,90],[747,132],[817,108]]
+ .map(([u,v])=>({...yardPoint(u,v),radius:156,strength:.72}));
 export function depotNightLights(w:World,view:FoliageViewport,images?:Readonly<Record<string,unknown>>){
- if(w.scene||!depotEnabled(w.layout)||!depotOverlaps(view,DEPOT_VIEW_BOUNDS))return [];
+ if(w.scene)return [];
+ const lamps=getYardFixtureLights(w.layout,view);
+ if(!depotEnabled(w.layout)||!depotOverlaps(view,DEPOT_VIEW_BOUNDS))return lamps;
  if(w.layout?.railworksVersion===4){
   const lights=paintedLamps.filter(p=>depotOverlaps(view,{...p,width:0,height:0},p.radius));
-  return [...lights,...(workshopReveal(w,images)>0?workshopLamps(w,images):[])];
+  return [...lamps,...lights,...(workshopReveal(w,images)>0?workshopLamps(w,images):[])];
  }
  return [
-  {...lens,radius:190,strength:.75},
+  ...lamps,{...lens,radius:190,strength:.75},
   ...[WEST_GATE,EAST_GATE].map(p=>({x:p.x,y:p.y-depotLength(281),radius:178,strength:.91})),
   {x:DEPOT_POINTS.workshopDoor.x,y:DEPOT_POINTS.workshopDoor.y-depotLength(115),radius:290,strength:.87},
   ...workshopLamps(w,images),
