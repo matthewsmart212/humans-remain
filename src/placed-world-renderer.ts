@@ -150,7 +150,7 @@ export function placedDrawables(ctx:CanvasRenderingContext2D,imgs:Record<string,
   const landmark=landmarkId&&requestedSource===railworksSprite(landmarkId)
    ?landmarkFrame(landmarkId,imgs,assetImageKey(requestedSource),viewport):undefined;
   const requestedImage=landmark?.image??imgs[assetImageKey(requestedSource)];
-  const b=placementBounds(p),im=depotFoliageImage(imgs,p)||requestedImage||imgs[assetImageKey(a.image)]||(a.id===WOODEN_LOOT_ID?imgs.depotCachePoster:undefined);if(!im)continue;
+  const b=placementBounds(p),im=depotFoliageImage(imgs,p,viewport)||requestedImage||imgs[assetImageKey(a.image)]||(a.id===WOODEN_LOOT_ID?imgs.depotCachePoster:undefined);if(!im)continue;
   if(a.id===FISHING_PIER_ID){
    for(const part of fishingPierForegroundDrawables(ctx,im,p))add(part);
    continue;

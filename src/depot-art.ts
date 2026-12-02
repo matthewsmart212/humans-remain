@@ -1,25 +1,32 @@
-import {SURVEY_FOLIAGE_IMAGE} from './railworks-foliage';
+import {wallPageImages} from './railworks-wall-pages';
+import {walkLandmarkImages} from './railworks-landmarks';
+import {SURVEY_FOLIAGE_IMAGE,WALK_FOLIAGE_IMAGE} from './railworks-foliage';
 import {WOODEN_LOOT_POSTER,WOODEN_LOOT_SHEET} from './wooden-loot-art';
 import {PATCH_SCENERY_IMAGE} from './patch-art';
 
-import {railworksArtRoot,railworksSprite,yardTileImages} from './railworks-terrain';
+import {railworksWalkRoot,railworksSprite,yardTileImages} from './railworks-terrain';
 
 const directory='/survival/reclamation-depot-v1/';
 const repaint='/survival/reclamation-depot-v2/';
 const works='/survival/reclamation-depot-v5/';
 export const DEPOT_IMAGES={
  ...yardTileImages,
+ ...walkLandmarkImages,
+ ...wallPageImages,
  depotSurveyFoliage:SURVEY_FOLIAGE_IMAGE,
+ depotWalkFoliage:WALK_FOLIAGE_IMAGE,
  depotYardStone:'/survival/world-rocks-v1/mossy-flat-shelf.webp',
  depotYardShingle:'/survival/world-rocks-v1/forest-pebble-patch.webp',
  depotLandmarksOverview:railworksSprite('landmarks-overview'),
  depotStackSmoke:railworksSprite('stack-smoke'),
- depotYardPainting:railworksArtRoot+'yard.webp',
- depotBareYardPainting:railworksArtRoot+'bare-yard.webp',
- depotMasonryPainting:railworksSprite('masonry'),
+ depotYardPainting:railworksWalkRoot+'yard.webp',
+ depotYardMedium:railworksWalkRoot+'yard-medium.webp',
+ depotBareYardMedium:railworksWalkRoot+'bare-medium.webp',
+ depotBareYardPainting:railworksWalkRoot+'bare-yard.webp',
+ depotMasonryPainting:railworksWalkRoot+'masonry-medium.webp',
  depotMasonryOverview:'/survival/reclamation-depot-v7/masonry.webp',
  depotBareMasonry:railworksSprite('bare-masonry'),
- depotStoreGate:railworksSprite('store-gate'),
+ depotStoreGate:railworksWalkRoot+'store-gate.webp',
  depotHallPainting:railworksSprite('hall'),
  depotDoorwayPainting:railworksSprite('entry'),
  depotGatePainting:railworksSprite('gate'),

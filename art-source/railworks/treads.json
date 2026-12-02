@@ -1,0 +1,20 @@
+[
+  {
+    "file": "treads-west.webp",
+    "x": 378,
+    "y": 230,
+    "scale": 4
+  },
+  {
+    "file": "treads-north.webp",
+    "x": 721,
+    "y": 155,
+    "scale": 4
+  },
+  {
+    "file": "treads-service.webp",
+    "x": 974,
+    "y": 290,
+    "scale": 4
+  }
+]

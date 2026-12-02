@@ -1,8 +1,10 @@
+import {railworksWalkRoot} from './railworks-terrain';
 import records from './railworks-foliage.json';
 import {yardPoint,yardSource,yardUnit} from './depot-space';
 import {MAX_LAYOUT_ITEMS} from './layout-limits';
 import type {Placement,WorldLayout} from './world-layout';
 
+export const WALK_FOLIAGE_IMAGE=railworksWalkRoot+'woodland.webp';
 export const SURVEY_FOLIAGE_IMAGE='/survival/reclamation-depot-v11/survey-foliage.webp';
 // Keep the harvest IDs of the former approximations at the same trunks.
 const oldRoots:Record<string,[number,number]>={

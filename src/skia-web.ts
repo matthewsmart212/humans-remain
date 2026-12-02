@@ -1,4 +1,4 @@
-import {createDepotArtStream} from './depot-art-stream';
+import {createDepotArtStream,type DepotArtworkRequest} from './depot-art-stream';
 import {createTerrainArtStreams} from './terrain-art-streams';
 import {RIVER_DETAIL_IMAGES} from './river-art';
 // CanvasKit is bundled on our own origin; no CDN dependency during a run.
@@ -130,7 +130,7 @@ export async function createWebWorld(canvas:HTMLCanvasElement,showcase:WorldDraw
    }
    if(tracing)stamp=performance.now();
    const c=surface.getCanvas(),ctx=new SkiaContext(c,width,height,font,canvas.dataset.skiaBackend==='software');c.save();
-   (ctx as unknown as {requestDepotArtwork:(visible:boolean,bay?:'closed'|'open')=>void}).requestDepotArtwork=depotArt.request;
+   (ctx as unknown as {requestDepotArtwork:DepotArtworkRequest}).requestDepotArtwork=depotArt.request;
    (ctx as unknown as {requestCampArtwork:(v:TerrainView)=>void}).requestCampArtwork=v=>camp.update(v,width/v.width);
    if(options.streamRivers!==false)(ctx as unknown as {requestRiverArtwork:(v:TerrainView)=>void}).requestRiverArtwork=v=>rivers.update(v,width/v.width);
    (ctx as unknown as {riverTime:number}).riverTime=performance.now()/1000;

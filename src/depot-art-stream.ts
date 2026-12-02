@@ -1,3 +1,7 @@
+import {visibleWallPages} from './railworks-wall-pages';
+import {walkingDetailView} from './railworks-landmarks';
+import {visibleWalkLandmarks} from './railworks-walk-stream';
+import type {WorldLayout} from './world-layout';
 import {visibleYardTiles,detailView} from './railworks-terrain';
 import type {FoliageViewport} from './foliage-renderer';
 import {DEPOT_IMAGES} from './depot-art';
@@ -6,7 +10,7 @@ import {GameplayArtwork} from './gameplay-artwork';
 
 export type DepotBayArt='closed'|'open';
 const {depotInterior,depotHandBench,depotReceivers,depotCabinet,depotEmptyCabinet,depotSwitch,depotYardkeeper,depotPressShoe}=DEPOT_IMAGES;
-const paintedKeys=['depotYardPainting','depotMasonryPainting','depotHallPainting','depotDoorwayPainting','depotGatePainting','depotStoreGate'] as const;
+const paintedKeys=['depotYardPainting','depotLandmarksOverview','depotMasonryOverview','depotHallPainting','depotDoorwayPainting','depotGatePainting','depotStoreGate'] as const;
 const exteriorKeys=[
  'depotYardStone','depotYardShingle','depotPier','depotPierEast','depotGuardFaces','depotWall','depotGate','depotStairs','depotRetaining','depotCulvert','depotShaftHatch','depotTrack',
  'depotWorkshop','depotWorkshopWings','depotVerge','depotSurface','depotBoulevardPavers','depotBallast',
@@ -41,7 +45,7 @@ function region(exterior:Record<string,string>){
  const room={...exterior,...bay,depotWorkshopWings:DEPOT_IMAGES.depotWorkshopWings};
  return {exterior:splitArt(exterior),closed:splitArt({...room,depotCabinet,depotEmptyCabinet}),open:splitArt({...room,depotEmptyCabinet})};
 }
-const paintedExterior=[...paintedKeys,'depotSurveyFoliage','depotWatchmen','depotStackSmoke','depotGuardFaces','depotTrack','depotShaftHatch','depotSwitch','depotAutumnCanopy','depotAutumnUnderstory','depotCachePoster','depotCacheSheet'] as const;
+const paintedExterior=[...paintedKeys,'depotWatchmen','depotStackSmoke','depotGuardFaces','depotTrack','depotShaftHatch','depotSwitch','depotAutumnCanopy','depotAutumnUnderstory','depotCachePoster','depotCacheSheet'] as const;
 const paintedRegion=region(Object.fromEntries(paintedExterior.map(key=>[key,DEPOT_IMAGES[key]])));
 const barePaintedRegion=region({...Object.fromEntries(paintedExterior.map(key=>{
  const name=key==='depotYardPainting'?'depotBareYardPainting':key;
@@ -53,32 +57,41 @@ const legacyRegion=region(exterior),offsite=splitArt({});
 export function createDepotArtStream(warm:(images:Record<string,string>,priority:ArtworkPriority)=>Promise<void>,release:(keys:string[])=>void){
  const structure=new GameplayArtwork(sources=>warm(sources,'foreground'),release);
  const details=new GameplayArtwork(sources=>warm(sources,'background'),release);
- const ground=new GameplayArtwork(sources=>warm(sources,'foreground'),release,new Set(),1800);
- let tileSources:Record<string,string>={},tileSignature='';
+ const local=new GameplayArtwork(sources=>warm(sources,'foreground'),release,new Set(),1800);
+ let cameraSources:Record<string,string>={},cameraSignature='';
  let current=offsite,lastUpdate=-Infinity;
  return {
-  request(visible:boolean,workshop?:DepotBayArt,painted=false,view?:FoliageViewport,hideFoliage=false){
+  request(visible:boolean,workshop?:DepotBayArt,painted=false,view?:FoliageViewport,hideFoliage=false,layout?:WorldLayout){
    const now=performance.now();
    const art=painted?(hideFoliage?barePaintedRegion:paintedRegion):legacyRegion;
    const next=visible?art[workshop??'exterior']:offsite;
    const surveyView=visible&&painted&&view;
-   const tiles:readonly {key:string;url:string}[]=surveyView
-    ?detailView(surveyView)?visibleYardTiles(surveyView,120,hideFoliage):[{key:'depotLandmarksOverview',url:DEPOT_IMAGES.depotLandmarksOverview},{key:'depotMasonryOverview',url:DEPOT_IMAGES.depotMasonryOverview}]
-    :[];
-   const signature=tiles.map(t=>t.key).join('|');
-   if(next===current&&signature===tileSignature&&now-lastUpdate<1000)return;
-   if(signature!==tileSignature){
-    tileSignature=signature;
-    tileSources=Object.fromEntries(tiles.map(t=>[t.key,t.url]));
+   const walking=surveyView&&walkingDetailView(surveyView);
+   const tiles=walking?visibleYardTiles(surveyView,120,hideFoliage):[];
+   const mediumKey=hideFoliage?'depotBareYardMedium':'depotYardMedium';
+   const walls=walking?visibleWallPages(surveyView):[];
+   const middle=surveyView&&!walking&&detailView(surveyView)?[
+    {key:mediumKey,url:DEPOT_IMAGES[mediumKey]},
+    {key:'depotMasonryPainting',url:DEPOT_IMAGES.depotMasonryPainting},
+   ]:[];
+   const woodland=surveyView&&!walking&&!hideFoliage?[{key:'depotSurveyFoliage',url:DEPOT_IMAGES.depotSurveyFoliage}]:[];
+   const closeups=visibleWalkLandmarks(view,layout,!!surveyView,hideFoliage);
+   const visibleSources=[...tiles,...closeups,...walls,...middle,...woodland];
+   const signature=visibleSources.map(t=>t.key).join('|');
+   if(next===current&&signature===cameraSignature&&now-lastUpdate<1000)return;
+   if(signature!==cameraSignature){
+    cameraSignature=signature;
+    cameraSources=Object.fromEntries(visibleSources.map(t=>[t.key,t.url]));
    }
-   void ground.update(tileSources,now).catch(()=>{/* The overview covers a pending tile. */});
+   void local.update(cameraSources,now).catch(()=>{/* The overview covers a pending tile. */});
    current=next;lastUpdate=now;
    void structure.update(current.structure,now).catch(()=>{/* Retries on the next camera update. */});
    void details.update(current.details,now).catch(()=>{/* Optional dressing retries in play. */});
   },
   // The initial camera draw chooses the same regional set as during play.
   // Reuse pending loads and retry failed structural art on an explicit launch.
-  prepareVisible:()=>Promise.all([structure.update(current.structure,performance.now(),true),ground.update(tileSources,performance.now(),true)]).then(()=>{}),
-  dispose(){structure.dispose();details.dispose();ground.dispose()},
+  prepareVisible:()=>Promise.all([structure.update(current.structure,performance.now(),true),local.update(cameraSources,performance.now(),true)]).then(()=>{}),
+  dispose(){structure.dispose();details.dispose();local.dispose()},
  };
 }
+export type DepotArtworkRequest=ReturnType<typeof createDepotArtStream>['request'];

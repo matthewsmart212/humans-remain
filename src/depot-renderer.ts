@@ -1,3 +1,4 @@
+import type {DepotArtworkRequest} from './depot-art-stream';
 import {addPaintedYard,drawPaintedYard,paintedYardBounds} from './railworks-painting';
 import {drawDepotHatches} from './depot-shaft';
 import {drawRestorationHallFloor,drawRestorationHallLedger,drawRestorationHallSign,drawRestorationRoofCrest} from './depot-shop-art';
@@ -282,7 +283,7 @@ export function drawDepotGround(ctx:CanvasRenderingContext2D,images:Images,w:Wor
  const visible=!w.scene&&depotEnabled(w.layout)&&depotTerrainVisible(view,450);
  const nearBay=visible&&(depotWorkshopReveal(w.player)>0||Math.hypot(w.player.x-DEPOT_POINTS.workshopDoor.x,w.player.y-DEPOT_POINTS.workshopDoor.y)<1000);
  const bay=nearBay?(depotServiceGateOpen(w)?'open':'closed'):undefined;
- (ctx as CanvasRenderingContext2D&{requestDepotArtwork?:(visible:boolean,bay?:'open'|'closed',painted?:boolean,view?:FoliageViewport,hideFoliage?:boolean)=>void}).requestDepotArtwork?.(visible,bay,w.layout?.railworksVersion===4,view,hideFoliage);
+ (ctx as CanvasRenderingContext2D&{requestDepotArtwork?:DepotArtworkRequest}).requestDepotArtwork?.(visible,bay,w.layout?.railworksVersion===4,view,hideFoliage,w.scene?undefined:w.layout);
  if(!visible)return;
  const painted=w.layout?.railworksVersion===4,reveal=workshopReveal(w,images);
  if(painted){
@@ -291,7 +292,7 @@ export function drawDepotGround(ctx:CanvasRenderingContext2D,images:Images,w:Wor
   const b=paintedYardBounds,margin=40*yardUnit;
   if(view.x<b.x+margin||view.y<b.y+margin||view.x+view.width>b.x+b.width-margin||view.y+view.height>b.y+b.height-margin)
    drawDepotRails(ctx,images.depotTrack,view);
-  drawPaintedYard(ctx,images,view,reveal,hideFoliage);
+  drawPaintedYard(ctx,images,view,w.player,reveal,hideFoliage);
   drawDepotHatches(ctx,w,images);
  }else{
   drawDepotSurface(ctx,images,view);if(!hideFoliage)drawDepotLeafFloor(ctx,images,w,view);

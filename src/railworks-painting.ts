@@ -1,7 +1,7 @@
 import {detailView,visibleYardTiles,groundArtScale} from './railworks-terrain';
-import {landmarkFrame} from './railworks-landmarks';
+import {landmarkFrame,walkingDetailView} from './railworks-landmarks';
 import paintings from './railworks-paintings.json';
-import {addRailworksWalls,drawBareRailworksWalls} from './railworks-walls';
+import {addRailworksWalls,drawRailworksWallBases} from './railworks-walls';
 import {depotOverlaps} from './depot-ground';
 import {FREIGHT_GATE} from './railworks-survey';
 import {yardPoint,yardUnit} from './depot-space';
@@ -17,13 +17,13 @@ const shell=(id:string)=>{
  return bounds(x,y,w,h);
 };
 const hall=shell('hall'),gate=shell('gate');
-export function drawPaintedYard(ctx:CanvasRenderingContext2D,images:Images,view:FoliageViewport,reveal:number,hideFoliage=false){
+export function drawPaintedYard(ctx:CanvasRenderingContext2D,images:Images,view:FoliageViewport,player:World['player'],reveal:number,hideFoliage=false){
  const b=paintedYardBounds;
  if(!depotOverlaps(view,b))return;
  const overview=hideFoliage
   ?images.depotBareYardPainting??images.depotYardPainting
   :images.depotYardPainting??images.depotBareYardPainting;
- if(detailView(view)){
+ if(walkingDetailView(view)){
   for(const t of visibleYardTiles(view,0,hideFoliage)){
    const art=images[t.key];
    if(art){
@@ -33,8 +33,12 @@ export function drawPaintedYard(ctx:CanvasRenderingContext2D,images:Images,view:
     ctx.drawImage(overview,t.u,t.v,t.cell,t.cell,t.x,t.y,t.size,t.size);
    }
   }
- }else if(overview)ctx.drawImage(overview,b.x,b.y,b.width,b.height);
- if(hideFoliage)drawBareRailworksWalls(ctx,images,view);
+ }else{
+  const medium=detailView(view)?images[hideFoliage?'depotBareYardMedium':'depotYardMedium']:undefined;
+  const ground=medium||overview;
+  if(ground)ctx.drawImage(ground,b.x,b.y,b.width,b.height);
+ }
+ drawRailworksWallBases(ctx,images,view,player,hideFoliage);
  const door=reveal<1&&depotOverlaps(view,hall)&&landmarkFrame('entry',images,'depotDoorwayPainting',view);
  if(door){
   ctx.save();ctx.globalAlpha*=1-reveal;

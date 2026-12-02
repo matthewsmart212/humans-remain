@@ -2,6 +2,17 @@ import assert from 'node:assert/strict';
 import {writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 
+// Retain the semantic draw checks across the native survey, the base artwork,
+// and the independently streamed close view. Dedicated phone checks below also
+// verify the exact URL, source rectangle and density of the latter.
+export function walkingLandmarkBaseKey(key,game){
+ if(key==='depotYardMedium')return 'depotYardPainting';
+ if(key?.startsWith('depotWalkWall-'))return 'depotMasonryPainting';
+ if(!key?.startsWith('depotWalk-'))return;
+ const id=key.slice('depotWalk-'.length);
+ return {gate:'depotGatePainting',hall:'depotHallPainting',entry:'depotDoorwayPainting'}[id]??game.assetImageKey(game.railworksSprite(id));
+}
+
 // Raster sizes cover portrait and landscape gameplay framing. The game uses pixelRatio for
 // weather and screen-space effects. The CPU CanvasKit timings are comparable
 // on the same host, but don't estimate frame rates on Apple/Android GPUs.
@@ -45,7 +56,12 @@ export async function runDepotPhoneChecks({game,world,images,sources,sourceKeys,
    const original=ctx[name].bind(ctx);
    ctx[name]=(image,...args)=>{
     const key=sourceKeys.get(image);
-    if(key){frameKeys.add(key);if(key.startsWith('depot'))depotSprites++}
+    if(key){
+     frameKeys.add(key);
+     const base=walkingLandmarkBaseKey(key,game);
+     if(base)frameKeys.add(base);
+     if(key.startsWith('depot'))depotSprites++;
+    }
     return original(image,...args);
    };
   }
@@ -204,4 +220,90 @@ export async function runDepotPhoneChecks({game,world,images,sources,sourceKeys,
  writeFileSync(join(output,costOnly?'cost-checks.json':captureOnly?'capture-checks.json':'phone-checks.json'),JSON.stringify(report,null,2)+'\n');
  if(captureOnly)console.log(`PASS curated depot: ${saves.length} portrait/landscape captures with reachable landmarks and animated tunnel frames.`);
  else console.log(`PASS phone depot: ${walkSteps} gameplay steps, ${ms.length} timed frames, ${saves.length} screenshots. Median ${report.medianMs} ms, p95 ${report.p95Ms} ms (software renderer).`);
+}
+
+// Render actual survivor-follow frames, with the same logical viewport at both
+// device pixel ratios. Camera scale, ground and landmark draws come from Play.
+export async function runDepotWalkingDetail({game,world,images,sources,sourceKeys,output,skia,adapter,font}){
+ const view={zoom:1,playing:true,follow:true,fullZoom:true,grid:false,collision:false,selected:null,ghost:null,placingSpawn:false};
+ const stops=[
+  {id:'hall-east-jamb',u:795,v:587,zoom:.82,focus:['hall']},
+  {id:'hall-west-awning',u:595,v:571,zoom:.82,focus:['hall','hall-stores']},
+  {id:'salvage-wagons',u:371,v:627,focus:['incoming-4','parts-library']},
+ ];
+ game.setWorldTimeOfDay(world,'day',true);
+ game.setWorldWeather(world,game.CLEAR_WEATHER);
+ const results=[];
+ let previous;
+ for(const stop of stops){
+  const feet=game.yardPoint(stop.u,stop.v);
+  view.zoom=stop.zoom??1;
+  assert(!game.worldBlocked(world,feet.x,feet.y,19),stop.id+' has clear player footing');
+  if(previous)assert(game.pathTo(previous,feet,world,Infinity,21).length,stop.id+' can be reached from the previous stop');
+  previous=feet;
+  Object.assign(world.player,feet,{moving:false,direction:'up',equipped:null});
+  world.tick=240;
+  Object.assign(sources,game.gameplayImageSources(world),game.nearbyPlacedArtwork(world));
+  const cameras=[];
+  for(const dpr of [1,2]){
+   const width=590*dpr,height=1064*dpr;
+   const surface=skia.Surface.Make(width,height);assert(surface);
+   const ctx=new adapter.SkiaContext(surface.getCanvas(),width,height,font);
+   ctx.pixelRatio=dpr;
+   const camera=game.editorCamera(width,height,world,view,dpr);
+   cameras.push({...camera,scale:camera.scale/dpr});
+   const drawn=new Map(),drawImage=ctx.drawImage.bind(ctx);
+   const requested=new Map();
+   const stream=game.createDepotArtStream(async batch=>{
+    for(const [key,url] of Object.entries(batch))requested.set(key,url);
+   },()=>{});
+   ctx.requestDepotArtwork=(...args)=>stream.request(...args);
+   ctx.drawImage=(image,...args)=>{
+    const key=sourceKeys.get(image);
+    if(key){
+     const [x,y,w,h]=args.slice(-4);
+     const sourceWidth=args.length===8?args[2]:image.width();
+     const sourceHeight=args.length===8?args[3]:image.height();
+     if(key.startsWith('depotWalk-')||key.startsWith('depotGroundTile-')){
+      const [sx,sy]=args.length===8?args:[0,0];
+      assert(sx>=0&&sy>=0&&sx+sourceWidth<=image.width()&&sy+sourceHeight<=image.height(),key+' samples inside its decoded bitmap');
+     }
+     drawn.set(key,{key,source:sources[key],sourceWidth,sourceHeight,
+      visible:x+w>camera.x&&x<camera.x+width/camera.scale&&y+h>camera.y&&y<camera.y+height/camera.scale,
+      texelsPerPixel:+Math.min(sourceWidth/(w*camera.scale),sourceHeight/(h*camera.scale)).toFixed(3)});
+    }
+    return drawImage(image,...args);
+   };
+   try{
+    game.drawWorldEditor(ctx,{},images,world,view);
+    surface.flush();
+    await stream.prepareVisible();
+    const keys=[...drawn.keys()];
+    assert(keys.some(k=>k.startsWith('survivor')),'The survivor is drawn in the Play camera');
+    const ground=[...drawn.values()].filter(a=>a.key.startsWith('depotGroundTile-'));
+    assert(ground.length&&ground.every(a=>a.visible),'Walking uses the intersecting terrain tiles');
+    assert(ground.every(a=>a.source.includes('/reclamation-depot-v12/')&&requested.get(a.key)===a.source),
+     'The Play stream requests the same ground textures that Skia draws');
+    const closeRequests=[...requested.keys()].filter(key=>key.startsWith('depotWalk-'));
+    const offscreen=stop.id==='salvage-wagons'?'hall':'incoming-4';
+    assert(!closeRequests.includes('depotWalk-'+offscreen),'Walking at '+stop.id+' leaves distant landmarks out of memory');
+    const landmarks=stop.focus.map(id=>{
+     const draw=drawn.get('depotWalk-'+id);
+     assert(draw?.visible,stop.id+' must show the walking artwork for '+id);
+     assert(draw.source.endsWith('/reclamation-depot-v12/'+id+'.webp')&&requested.get(draw.key)===draw.source,
+      'The Play stream requests the actual drawn '+id+' walking texture');
+     assert(draw.texelsPerPixel*dpr>=1,'At least one source pixel per logical phone pixel on '+id);
+     return draw;
+    });
+    const name='portrait-'+stop.id+'-'+dpr+'x';
+    const frame=surface.makeImageSnapshot();
+    try{writeFileSync(join(output,name+'.png'),frame.encodeToBytes())}finally{frame.dispose()}
+    results.push({name,width,height,dpr,zoom:view.zoom,surveyFeet:[stop.u,stop.v],ground,landmarks,closeRequests});
+    console.log('Verified '+name+' at the normal survivor-follow camera');
+   }finally{stream.dispose();ctx.dispose();surface.dispose()}
+  }
+  for(const key of ['x','y','scale'])assert(Math.abs(cameras[0][key]-cameras[1][key])<.001,
+   stop.id+' has the same world framing on standard and high-density phones');
+ }
+ writeFileSync(join(output,'walking-detail.json'),JSON.stringify(results,null,2)+'\n');
 }

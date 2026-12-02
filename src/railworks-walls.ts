@@ -1,3 +1,5 @@
+import {wallPageFrames} from './railworks-wall-pages';
+import {walkingDetailView} from './railworks-landmarks';
 import strips from './railworks-masonry.json';
 import {depotOverlaps} from './depot-ground';
 import {yardPoint,yardUnit} from './depot-space';
@@ -7,7 +9,8 @@ import type {World} from './survival-engine';
 
 type Images=Record<string,HTMLImageElement>;
 type Draw={y:number;draw:()=>void};
-const walls=strips.map(([u,v,x,y,w,h,foot])=>({
+const walls=strips.map(([u,v,x,y,w,h,foot],i)=>({
+ frame:wallPageFrames[i],
  u,v,w,h,depth:yardPoint(0,foot).y,
  bounds:{...yardPoint(x,y),width:w*yardUnit,height:h*yardUnit},
 }));
@@ -18,12 +21,33 @@ function drawStrip(ctx:CanvasRenderingContext2D,art:HTMLImageElement,scale:numbe
  ctx.drawImage(art,u*scale,v*scale,w*scale,h*scale,b.x,b.y,b.width,b.height);
 }
 
-/** The ground contains the original stonework. Remove only the vine pixels
- * from that layer in the foliage editor, before actors are drawn over it. */
-export function drawBareRailworksWalls(ctx:CanvasRenderingContext2D,images:Images,view:FoliageViewport){
- const bare=images.depotBareMasonry;
- if(!bare)return;
- for(const wall of walls)if(depotOverlaps(view,wall.bounds))drawStrip(ctx,bare,2,wall);
+function drawPage(ctx:CanvasRenderingContext2D,page:HTMLImageElement,wall:Wall){
+ const b=wall.bounds;
+ ctx.drawImage(page,wall.frame.u,wall.frame.v,wall.w*4,wall.h*4,b.x,b.y,b.width,b.height);
+}
+
+function foregroundOpacity(wall:Wall,player:{x:number;y:number}){
+ const b=wall.bounds;
+ if(wall.depth<=player.y||b.y>=player.y||b.y+b.height<=player.y-85)return 1;
+ const dx=Math.max(0,b.x-player.x,player.x-b.x-b.width);
+ return dx<58?.28+.72*dx/58:1;
+}
+
+/** The actor shows through nearby stonework. Paint its current joints beneath
+ * that actor as well, so the original survey mortar cannot ghost through. */
+export function drawRailworksWallBases(ctx:CanvasRenderingContext2D,images:Images,view:FoliageViewport,player:{x:number;y:number},hideFoliage:boolean){
+ const bare=hideFoliage&&images.depotBareMasonry;
+ const detailed=detailView(view),walking=walkingDetailView(view);
+ if(!detailed&&!bare)return;
+ for(const wall of walls){
+  if(!depotOverlaps(view,wall.bounds))continue;
+  if(detailed&&foregroundOpacity(wall,player)<1){
+   const page=walking&&images[wall.frame.key];
+   if(page)drawPage(ctx,page,wall);
+   else if(!walking&&images.depotMasonryPainting)drawStrip(ctx,images.depotMasonryPainting,2,wall);
+  }
+  if(bare)drawStrip(ctx,bare,2,wall);
+ }
 }
 
 const store=yardPoint(1145,148);
@@ -62,15 +86,18 @@ const fenceCuts=storeFaces.flatMap(line=>line.slice(1).flatMap((end,i)=>{
  });
 }));
 function addStoreFence(ctx:CanvasRenderingContext2D,images:Images,view:FoliageViewport,draws:Draw[],hideFoliage:boolean){
- const overview=images[hideFoliage?'depotBareYardPainting':'depotYardPainting'];
+ const walking=walkingDetailView(view);
+ const medium=!walking&&detailView(view)?images[hideFoliage?'depotBareYardMedium':'depotYardMedium']:undefined;
+ const overview=medium||images[hideFoliage?'depotBareYardPainting':'depotYardPainting'];
+ const density=medium?2:1;
  for(const {x,y,w,h,bounds:b,points,depth} of fenceCuts){
   if(!depotOverlaps(view,b))continue;
-  const tiles=detailView(view)?visibleYardTiles(b,0,hideFoliage):[];
+  const tiles=walking?visibleYardTiles(b,0,hideFoliage):[];
   draws.push({y:depth,draw:()=>{
    ctx.save();ctx.beginPath();ctx.moveTo(points[0].x,points[0].y);
    for(let i=1;i<points.length;i++)ctx.lineTo(points[i].x,points[i].y);
    ctx.closePath();ctx.clip();
-   if(overview)ctx.drawImage(overview,x,y,w,h,b.x,b.y,b.width,b.height);
+   if(overview)ctx.drawImage(overview,x*density,y*density,w*density,h*density,b.x,b.y,b.width,b.height);
    for(const tile of tiles){
     const art=images[tile.key];if(!art)continue;
     const left=Math.max(x,tile.u),top=Math.max(y,tile.v);
@@ -87,21 +114,23 @@ function addStoreFence(ctx:CanvasRenderingContext2D,images:Images,view:FoliageVi
 export function addRailworksWalls(ctx:CanvasRenderingContext2D,images:Images,world:World,view:FoliageViewport,draws:Draw[],hideFoliage:boolean){
  addStoreFence(ctx,images,view,draws,hideFoliage);
  drawStoreGate(ctx,images,world,view,draws);
- const overview=!detailView(view)&&images.depotMasonryOverview;
- const art=overview||images.depotMasonryPainting;
- if(!art)return;
+ const walking=walkingDetailView(view);
+ const medium=!walking&&detailView(view)?images.depotMasonryPainting:undefined;
+ const fallback=medium||images.depotMasonryOverview;
  const bare=hideFoliage&&images.depotBareMasonry;
  for(const wall of walls){
   const b=wall.bounds;
   if(!depotOverlaps(view,b))continue;
+  const page=walking?images[wall.frame.key]:undefined;
+  if(!page&&!fallback)continue;
   // Depth is the foot of this exact painted strip on the survey. The soft
   // local overdraw lets a player remain readable behind the tall stonework.
-  const dx=Math.max(0,b.x-world.player.x,world.player.x-b.x-b.width);
-  const behind=wall.depth>world.player.y&&b.y<world.player.y&&b.y+b.height>world.player.y-85&&dx<58;
+  const opacity=foregroundOpacity(wall,world.player);
   draws.push({y:wall.depth,draw:()=>{
    const alpha=ctx.globalAlpha;
-   if(behind)ctx.globalAlpha*=.28+.72*dx/58;
-   drawStrip(ctx,art,overview?1:4,wall);
+   ctx.globalAlpha*=opacity;
+   if(page)drawPage(ctx,page,wall);
+   else if(fallback)drawStrip(ctx,fallback,medium?2:1,wall);
    if(bare)drawStrip(ctx,bare,2,wall);
    ctx.globalAlpha=alpha;
   }});

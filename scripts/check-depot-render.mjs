@@ -6,7 +6,7 @@ import {createRequire} from 'node:module';
 import {tmpdir} from 'node:os';
 import {dirname,join,resolve} from 'node:path';
 import {build} from 'esbuild';
-import {runDepotPhoneChecks} from './depot-phone-render.mjs';
+import {runDepotPhoneChecks,runDepotWalkingDetail,walkingLandmarkBaseKey} from './depot-phone-render.mjs';
 import {checkDepotReferenceViews,checkRemovedDepotLayers,depotReferenceFrames} from './check-depot-reference.mjs';
 
 const require=createRequire(import.meta.url);
@@ -15,16 +15,18 @@ const temporary=mkdtempSync(join(tmpdir(),'depot-render-'));
 // --cost repeats only three representative camera loads for a serial A/B measurement.
 // --capture-only refreshes phone artifacts; --landscape-only repeats the landscape workload.
 // --reference checks both registered overview resolutions, the main gate and the Hall.
+// --walking-detail captures the live portrait player camera at the Hall and salvage siding.
+const walkingOnly=process.argv.includes('--walking-detail');
 const referenceOnly=process.argv.includes('--reference');
-const args=process.argv.slice(2).filter(arg=>arg!=='--phone'&&arg!=='--cost'&&arg!=='--hatches'&&arg!=='--reference'&&arg!=='--capture-only'&&arg!=='--landscape-only');
+const args=process.argv.slice(2).filter(arg=>arg!=='--walking-detail'&&arg!=='--phone'&&arg!=='--cost'&&arg!=='--hatches'&&arg!=='--reference'&&arg!=='--capture-only'&&arg!=='--landscape-only');
 const costOnly=process.argv.includes('--cost');
 const captureOnly=process.argv.includes('--capture-only'),landscapeOnly=process.argv.includes('--landscape-only');
-const phone=costOnly||captureOnly||landscapeOnly||process.argv.includes('--phone');
+const phone=walkingOnly||costOnly||captureOnly||landscapeOnly||process.argv.includes('--phone');
 const output=resolve(args[0]||'.qa/depot-render');
 mkdirSync(output,{recursive:true});
 const modules=['authored-world','imported-art','studio-play','studio-combat','depot-encounter','camp-lighting','depot-art','depot-layout','depot-space',
  'survival-engine','patch-quest','patch-scanner','player-gear','world-assets','world-ground','world-road-pilot','outdoor-terrain','editor-image-sources',
- 'railworks-terrain','depot-shaft','depot-rail-plan','depot-access','play-interaction','scene-terrain','world-layout','gameplay-artwork','weather-model','placed-world-renderer','skia-adapter'];
+ 'railworks-terrain','depot-shaft','depot-rail-plan','depot-art-stream','depot-access','play-interaction','scene-terrain','world-layout','gameplay-artwork','weather-model','placed-world-renderer','skia-adapter'];
 const decoded=new Map();
 let adapter,font,typeface;
 try{
@@ -109,14 +111,14 @@ try{
   ...[false,true].map(hideFoliage=>({
    id:hideFoliage?'gate-foliage-hidden':'gate-foliage-visible',hideFoliage,editor:true,
    focus:site(500,875),feet:site(654,925),zoom:.38,width:1500,height:700,
-   keys:['depotMasonryPainting','depotGatePainting','depotYardPainting'],
+   keys:['depotMasonryPainting','depotGatePainting',hideFoliage?'depotBareYardMedium':'depotYardMedium'],
   })),
-  // Doubling the raster at fixed world bounds takes the detail path and exercises all 24 tiles together.
+  // At fixed bounds, the 2× survey uses the intermediate ground texture. The 24 walking cameras above exercise the detailed tiles.
   ...[1,2].map(density=>({
    id:density===1?'district-overview':'district-detail-overview',
    focus:site(768,512),feet:site(638,935),editor:true,zoom:900/(1024*game.yardUnit),width:1536*density,height:1024*density,
    keys:['depotHallPainting','depotGatePainting',density===1?'depotMasonryOverview':'depotMasonryPainting',piece('wreck-crane'),piece('dispatch-platform'),piece('engine-shed'),piece('points-cabin'),
-    ...(density===1?['depotYardPainting']:game.yardTiles.map(tile=>tile.key))],
+    density===1?'depotYardPainting':'depotYardMedium'],
   })),
   {id:'west-wall-portrait',focus:site(20,531),feet:site(8,531),width:710,height:1140,zoom:1,keys:['depotMasonryPainting']},
   {id:'salvage-walk',focus:site(277,602),feet:site(277,602),width:1536,height:709,zoom:.8,keys:[piece('incoming-2'),piece('incoming-3'),'depotYardPainting']},
@@ -150,8 +152,11 @@ try{
   {id:'cleared-workshop',bay:'open',focus:at(9965,-3100),feet:p.cabinetApproach,width:1240,checkOnly:true,
    keys:['depotInterior','depotEmptyCabinet','depotWorkshopWings','depotReceivers']},
  ].filter(shot=>referenceOnly?depotReferenceFrames.includes(shot.id):!process.argv.includes('--hatches')||['southwest-culvert','yard-hatch'].includes(shot.id));
+ if(walkingOnly||phone&&!costOnly&&!landscapeOnly){
+  await runDepotWalkingDetail({game,world,images,sources,sourceKeys,output,skia,adapter,font});
+ }
  if(phone){
-  await runDepotPhoneChecks({game,world,images,sources,sourceKeys,output,skia,adapter,font,costOnly,captureOnly,landscapeOnly});
+  if(!walkingOnly)await runDepotPhoneChecks({game,world,images,sources,sourceKeys,output,skia,adapter,font,costOnly,captureOnly,landscapeOnly});
  }else{
  const captures=[];
  let firstKeeper,registeredShell;
@@ -234,6 +239,8 @@ try{
    ctx[method]=(image,...args)=>{
     const key=sourceKeys.get(image);
     if(key)counts[key]=(counts[key]||0)+1;
+    const baseKey=walkingLandmarkBaseKey(key,game);
+    if(baseKey)counts[baseKey]=(counts[baseKey]||0)+1;
     if(key==='depotLandmarksOverview'&&method==='drawImage'){
      const [sx,sy,sw,sh]=args;
      const hit=atlasRects.find(([name,[x,y,w,h]])=>sy===y&&sh===h&&
@@ -244,7 +251,7 @@ try{
     }
     if(shot.roof&&method==='drawImage'){
      if(key==='depotWorkshopWings')shellFootprints.push(args);
-     if(key==='depotHallPainting')roofAlpha.push(ctx.globalAlpha);
+     if((baseKey??key)==='depotHallPainting')roofAlpha.push(ctx.globalAlpha);
     }
     return draw(image,...args);
    };
@@ -261,10 +268,14 @@ try{
    if(shot.offsite)assert(!castShadows.size&&!Object.keys(counts).some(k=>k.startsWith('depot')),'No depot draw was submitted off site');
    else{
     for(const key of shot.keys)assert(counts[key]||(key==='depotYardPainting'&&Object.keys(counts).some(k=>k.startsWith('depotGroundTile-'))),shot.id+' must draw '+key);
+    if(shot.id==='district-detail-overview'){
+     assert(!Object.keys(counts).some(key=>key.startsWith('depotGroundTile-')||key.startsWith('depotWalk')),
+      'A medium survey uses one terrain image and leaves walking art off the canvas');
+    }
     if(shot.hideFoliage!==undefined){
-     assert.equal(Object.keys(counts).some(key=>key.startsWith('depotGroundTile-bare-')),shot.hideFoliage,'The cleared verge is selected with Hide Foliage');
+     assert.equal(Boolean(counts.depotBareYardMedium),shot.hideFoliage,'The cleared verge is selected with Hide Foliage');
      assert.equal(!!counts.depotBareMasonry,shot.hideFoliage,'Bare masonry covers ivy when the editor hides foliage');
-     const leaves=Object.keys(counts).filter(key=>key==='depotSurveyFoliage'||key==='depotAutumnCanopy'||key==='depotAutumnUnderstory');
+     const leaves=Object.keys(counts).filter(key=>key==='depotWalkFoliage'||key==='depotSurveyFoliage'||key==='depotAutumnCanopy'||key==='depotAutumnUnderstory');
      if(shot.hideFoliage)assert.equal(leaves.length,0,'Hide Foliage removes live yard plants');
      else assert(leaves.length>0,'The same camera shows separate vegetation when enabled');
     }
