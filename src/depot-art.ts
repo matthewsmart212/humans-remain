@@ -1,29 +1,29 @@
+import {SURVEY_FOLIAGE_IMAGE} from './railworks-foliage';
 import {WOODEN_LOOT_POSTER,WOODEN_LOOT_SHEET} from './wooden-loot-art';
 import {PATCH_SCENERY_IMAGE} from './patch-art';
 
-import {railworksGroundRoot,yardTileImages} from './railworks-terrain';
+import {railworksArtRoot,railworksSprite,yardTileImages} from './railworks-terrain';
 
 const directory='/survival/reclamation-depot-v1/';
 const repaint='/survival/reclamation-depot-v2/';
 const works='/survival/reclamation-depot-v5/';
 export const DEPOT_IMAGES={
  ...yardTileImages,
+ depotSurveyFoliage:SURVEY_FOLIAGE_IMAGE,
  depotYardStone:'/survival/world-rocks-v1/mossy-flat-shelf.webp',
  depotYardShingle:'/survival/world-rocks-v1/forest-pebble-patch.webp',
- depotInspectionPit:railworksGroundRoot+'inspection-pit.webp',
- depotCulvertFace:'/survival/reclamation-depot-v9/culvert.webp',
- depotStackSmoke:'/survival/reclamation-depot-v9/stack-smoke.webp',
- depotSurveyPier:'/survival/reclamation-depot-v9/gate-pier.webp',
- depotStoresFence:'/survival/reclamation-depot-v9/wire-fence.webp',
- depotTerraceStairs:'/survival/reclamation-depot-v9/stairs.webp',
- depotWallIvy0:'/survival/reclamation-depot-v9/ivy-0.webp',
- depotWallIvy1:'/survival/reclamation-depot-v9/ivy-1.webp',
- depotWallIvy2:'/survival/reclamation-depot-v9/ivy-2.webp',
- depotYardPainting:railworksGroundRoot+'yard.webp',
- depotMasonryPainting:'/survival/reclamation-depot-v9/wall.webp',
- depotHallPainting:'/survival/reclamation-depot-v8/hall.webp',
- depotDoorwayPainting:'/survival/reclamation-depot-v9/entry.webp',
- depotGatePainting:'/survival/reclamation-depot-v8/gate.webp',
+ depotLandmarksOverview:railworksSprite('landmarks-overview'),
+ depotStackSmoke:railworksSprite('stack-smoke'),
+ depotYardPainting:railworksArtRoot+'yard.webp',
+ depotBareYardPainting:railworksArtRoot+'bare-yard.webp',
+ depotMasonryPainting:railworksSprite('masonry'),
+ depotMasonryOverview:'/survival/reclamation-depot-v7/masonry.webp',
+ depotBareMasonry:railworksSprite('bare-masonry'),
+ depotStoreGate:railworksSprite('store-gate'),
+ depotHallPainting:railworksSprite('hall'),
+ depotDoorwayPainting:railworksSprite('entry'),
+ depotGatePainting:railworksSprite('gate'),
+ depotWatchmen:'/survival/reclamation-depot-v7/gate-watch.webp',
  depotGuardFaces:works+'gate-guards.webp',
  depotWall:works+'wall.webp',depotGate:works+'gate.webp',depotStairs:works+'stairs.webp',
  depotRetaining:works+'retaining-wall.webp',depotCulvert:works+'culvert.webp',
@@ -42,7 +42,6 @@ export const DEPOT_IMAGES={
  depotEmptyCabinet:repaint+'w6-drawers-open.webp',
  depotSubstation:directory+'substation.webp',
  depotTrack:directory+'track.webp',
- depotOverviewTrack:railworksGroundRoot+'track-overview.webp',
  depotStore:'/survival/reclamation-depot-v4/parts-library.webp',
  depotSurface:repaint+'service-road-gravel.webp',
  depotVerge:repaint+'autumn-verge.webp',

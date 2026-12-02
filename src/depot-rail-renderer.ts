@@ -152,13 +152,11 @@ function drawHallCrossing(ctx:Context,track:HTMLImageElement,view:FoliageViewpor
  }
  ctx.restore();
 }
-export function drawDepotRails(ctx:Context,track:HTMLImageElement|undefined,view:FoliageViewport,overviewTrack?:HTMLImageElement){
- // Filter the sleepers to survey scale before sampling along the curved ribbons.
- const material=overviewTrack??track;
- if(material&&ctx.drawDepotMaterial){
-  for(const s of longSleepers)if(depotOverlaps(view,s.bounds))ctx.drawDepotMaterial(material,s.mesh);
-  for(const s of sections)if(depotOverlaps(view,s.bounds))ctx.drawDepotMaterial(material,s.mesh);
-  for(const s of blades)if(depotOverlaps(view,s.bounds))ctx.drawDepotMaterial(material,s.mesh);
+export function drawDepotRails(ctx:Context,track:HTMLImageElement|undefined,view:FoliageViewport){
+ if(track&&ctx.drawDepotMaterial){
+  for(const s of longSleepers)if(depotOverlaps(view,s.bounds))ctx.drawDepotMaterial(track,s.mesh);
+  for(const s of sections)if(depotOverlaps(view,s.bounds))ctx.drawDepotMaterial(track,s.mesh);
+  for(const s of blades)if(depotOverlaps(view,s.bounds))ctx.drawDepotMaterial(track,s.mesh);
  }else{
   // Keep alignment on simplified canvases, including a cold first paint.
   for(const {bounds,rows} of sections)if(depotOverlaps(view,bounds))for(let i=1;i<rows.length;i++){

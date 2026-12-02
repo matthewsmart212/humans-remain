@@ -1,6 +1,7 @@
-import {detailView,visibleYardTiles,groundArtScale,railworksArtScale} from './railworks-terrain';
+import {detailView,visibleYardTiles,groundArtScale} from './railworks-terrain';
+import {landmarkFrame} from './railworks-landmarks';
 import paintings from './railworks-paintings.json';
-import {addRailworksWalls,drawRailworksStairs} from './railworks-walls';
+import {addRailworksWalls,drawBareRailworksWalls} from './railworks-walls';
 import {depotOverlaps} from './depot-ground';
 import {FREIGHT_GATE} from './railworks-survey';
 import {yardPoint,yardUnit} from './depot-space';
@@ -16,42 +17,38 @@ const shell=(id:string)=>{
  return bounds(x,y,w,h);
 };
 const hall=shell('hall'),gate=shell('gate');
-const culvert=bounds(244,817,124,54);
-const inspectionPit=bounds(125,661,140,60);
-export function drawPaintedYard(ctx:CanvasRenderingContext2D,images:Images,view:FoliageViewport,reveal:number){
+export function drawPaintedYard(ctx:CanvasRenderingContext2D,images:Images,view:FoliageViewport,reveal:number,hideFoliage=false){
  const b=paintedYardBounds;
  if(!depotOverlaps(view,b))return;
+ const overview=hideFoliage
+  ?images.depotBareYardPainting??images.depotYardPainting
+  :images.depotYardPainting??images.depotBareYardPainting;
  if(detailView(view)){
-  for(const t of visibleYardTiles(view)){
+  for(const t of visibleYardTiles(view,0,hideFoliage)){
    const art=images[t.key];
    if(art){
     const side=t.cell*groundArtScale;
     ctx.drawImage(art,t.gutterX,t.gutterY,side,side,t.x,t.y,t.size,t.size);
-   }else if(images.depotYardPainting){
-    ctx.drawImage(images.depotYardPainting,t.u,t.v,t.cell,t.cell,t.x,t.y,t.size,t.size);
+   }else if(overview){
+    ctx.drawImage(overview,t.u,t.v,t.cell,t.cell,t.x,t.y,t.size,t.size);
    }
   }
- }else if(images.depotYardPainting)ctx.drawImage(images.depotYardPainting,b.x,b.y,b.width,b.height);
- if(images.depotInspectionPit&&depotOverlaps(view,inspectionPit)){
-  const pit=inspectionPit;
-  ctx.drawImage(images.depotInspectionPit,pit.x,pit.y,pit.width,pit.height);
- }
- drawRailworksStairs(ctx,images,view);
- if(images.depotDoorwayPainting&&reveal<1&&depotOverlaps(view,hall)){
+ }else if(overview)ctx.drawImage(overview,b.x,b.y,b.width,b.height);
+ if(hideFoliage)drawBareRailworksWalls(ctx,images,view);
+ const door=reveal<1&&depotOverlaps(view,hall)&&landmarkFrame('entry',images,'depotDoorwayPainting',view);
+ if(door){
   ctx.save();ctx.globalAlpha*=1-reveal;
-  ctx.drawImage(images.depotDoorwayPainting,hall.x,hall.y,hall.width,hall.height);
+  ctx.drawImage(door.image,...door.crop,hall.x,hall.y,hall.width,hall.height);
   ctx.restore();
  }
 }
 export function addPaintedYard(ctx:CanvasRenderingContext2D,images:Images,w:World,view:FoliageViewport,reveal:number,draws:Draw[],hideFoliage:boolean){
  addRailworksWalls(ctx,images,w,view,draws,hideFoliage);
- if(images.depotCulvertFace&&depotOverlaps(view,culvert)){
-  draws.push({y:culvert.y+culvert.height,draw:()=>ctx.drawImage(images.depotCulvertFace,culvert.x,culvert.y,culvert.width,culvert.height)});
- }
- if(images.depotHallPainting&&reveal<1&&depotOverlaps(view,hall)){
+ const roof=reveal<1&&depotOverlaps(view,hall)&&landmarkFrame('hall',images,'depotHallPainting',view);
+ if(roof){
   draws.push({y:yardPoint(690,542).y+.03,draw:()=>{
    ctx.save();ctx.globalAlpha*=1-reveal;
-   ctx.drawImage(images.depotHallPainting,hall.x,hall.y,hall.width,hall.height);ctx.restore();
+   ctx.drawImage(roof.image,...roof.crop,hall.x,hall.y,hall.width,hall.height);ctx.restore();
   }});
  }
  const motion=w.gateMotions?.['depot-main']?.amount??0;
@@ -70,11 +67,12 @@ export function addPaintedYard(ctx:CanvasRenderingContext2D,images:Images,w:Worl
   }
   ctx.restore();
  }});
- if(images.depotGatePainting&&motion<1&&depotOverlaps(view,gate))draws.push({y:yardPoint(655,899).y,draw:()=>{
-  const img=images.depotGatePainting,half=gate.width/yardUnit/2,shown=half*(1-motion),height=gate.height/yardUnit;
-  // Both leaves retract into the stone pockets. Only their exposed portions
-  // cover the floor or the feet of a survivor walking behind the gate.
-  ctx.drawImage(img,(half-shown)*railworksArtScale,0,shown*railworksArtScale,height*railworksArtScale,gate.x,gate.y,shown*yardUnit,gate.height);
-  ctx.drawImage(img,half*railworksArtScale,0,shown*railworksArtScale,height*railworksArtScale,gate.x+gate.width-shown*yardUnit,gate.y,shown*yardUnit,gate.height);
+ const leaves=motion<1&&depotOverlaps(view,gate)&&landmarkFrame('gate',images,'depotGatePainting',view);
+ if(leaves)draws.push({y:yardPoint(655,899).y,draw:()=>{
+  const [x,y,width,height]=leaves.crop,half=width/2;
+  const shown=half*(1-motion),span=gate.width/2*(1-motion);
+  // Each exposed leaf slides back into its surveyed pocket.
+  ctx.drawImage(leaves.image,x+half-shown,y,shown,height,gate.x,gate.y,span,gate.height);
+  ctx.drawImage(leaves.image,x+half,y,shown,height,gate.x+gate.width-span,gate.y,span,gate.height);
  }});
 }

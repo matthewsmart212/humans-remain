@@ -1,7 +1,8 @@
+import {SURVEY_FOLIAGE_IMAGE,surveyPlantByAsset} from './railworks-foliage';
 import {depotLeafBeds,depotFoliageArt,hasDepotWoodland} from './depot-woodland';
 import {activeTreeChop,treeCrownScale,treeFallProgress,treeGrowthScale} from './tree-chopping';
 import {drawFoliage} from './foliage-renderer';
-import {ASSET_BY_ID} from './world-assets';
+import {ASSET_BY_ID,assetImageKey} from './world-assets';
 import {DEPOT_CANOPY_FRAMES as canopy,DEPOT_UNDERSTORY_FRAMES as understory,type DepotFoliageFrame as Frame} from './depot-foliage-art';
 import {drawTreeContact} from './tree-contact';
 import type {World} from './survival-engine';
@@ -18,6 +19,7 @@ function stamp(ctx:CanvasRenderingContext2D,image:HTMLImageElement,frame:Frame,x
 
 /** Use the same atlas even while the original species texture is unloaded. */
 export function depotFoliageImage(images:Images,p:Placement){
+ if(surveyPlantByAsset.has(p.assetId))return images.depotSurveyFoliage??images[assetImageKey(SURVEY_FOLIAGE_IMAGE)];
  const skin=depotFoliageArt(p);
  return skin?images[skin.tree?'depotAutumnCanopy':'depotAutumnUnderstory']:undefined;
 }

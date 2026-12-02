@@ -1,3 +1,4 @@
+import {SURVEY_FOLIAGE_IMAGE,surveyAtlasSize,surveyPlants} from './railworks-foliage';
 import {placementContact} from './placement-contact';
 import treeArt from './tree-art.json';
 import {visiblePlacements} from './layout-views';
@@ -11,6 +12,13 @@ import {getFieldKitTarget} from './field-kit-target';
 type TreeArt=(typeof treeArt)[number]&{damageRect?:number[]};
 export const TREE_ART=new Map<string,TreeArt>(treeArt.map(t=>[t.id,t]));
 export type TreeChopState={hp:number;hitAt:number;direction:number;felledAt?:number};
+for(const plant of surveyPlants){
+ if(!plant.tree||!plant.notch||!plant.stump||!plant.damageRect)continue;
+ const frame={crop:plant.crop,anchor:plant.anchor};
+ TREE_ART.set(plant.assetId,{id:plant.assetId,name:'Yard birch',image:SURVEY_FOLIAGE_IMAGE,size:surveyAtlasSize,
+  hp:100,worldWidth:plant.width,cutHeight:plant.stump.anchor[1],damageRect:plant.damageRect,
+  frames:[frame,plant.notch,plant.stump]});
+}
 const saplingStart=10;
 const matureAt=60;
 const fallSeconds=.8;

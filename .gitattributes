@@ -324,4 +324,5 @@ public/survival/expedition-menu-v2/loading-panel.webp -filter -diff -merge
 /public/survival/reclamation-depot-v8/*.webp -filter -diff -merge -text
 /public/survival/reclamation-depot-v9/*.webp -filter -diff -merge -text
 /public/survival/reclamation-depot-v10/*.webp -filter -diff -merge -text
+/public/survival/reclamation-depot-v11/*.webp -filter -diff -merge -text
 /art-source/railworks/*.webp -filter -diff -merge -text

@@ -1,3 +1,4 @@
+import {SURVEY_FOLIAGE_IMAGE,surveyPlants,surveyPlantByAsset,surveyAtlasSize} from './railworks-foliage';
 import {railworksSprite,railworksArtScale} from './railworks-terrain';
 import railworksPaintings from './railworks-paintings.json';
 import {yardUnit} from './depot-space';
@@ -73,7 +74,12 @@ sizes[FISHING_REEDS_IMAGE]=[...FISHING_REEDS_SIZE];
 sizes[COTTAGE_EXTERIOR]=sizes[COTTAGE_INTERIOR]=[...COTTAGE_SIZE];
 sizes[CAMP_POSTER]=sizes[CAMP_SCENERY]=[...ABANDONED_CAMP_SIZE];
 sizes[WOODEN_LOOT_POSTER]=[WOODEN_LOOT_SPRITE.width,WOODEN_LOOT_SPRITE.height];
-const assets:WorldAsset[]=[];
+sizes[SURVEY_FOLIAGE_IMAGE]=surveyAtlasSize;
+const assets:WorldAsset[]=surveyPlants.map(p=>({
+ id:p.assetId,name:p.tree?'Yard birch':'Yard woodland fronds',group:'Reclamation railworks',
+ image:SURVEY_FOLIAGE_IMAGE,crop:p.crop,anchor:p.anchor,width:p.width,height:p.height,
+ solid:p.tree,foliage:!p.tree,role:'prop',body:p.tree?[{x:0,y:-8,hw:18,hh:11}]:[],
+}));
 // Pixel sizes are measured after alpha-trimming. World widths use the
 // survivor's 112-unit standing height, independently of the yard footprint.
 const railworksProps:Record<string,[string,number,number]>={
@@ -253,7 +259,7 @@ export function requiredImages(assetIds:string[],terrain?:{url:string},options:{
   if(id===ABANDONED_CAMP_ID||id===WOODEN_LOOT_ID)out[assetImageKey(WOODEN_LOOT_SHEET)]=WOODEN_LOOT_SHEET;
   if(hearth&&options.animationFrames!==false)Object.assign(out,HEARTH_ANIMATION_IMAGES);
   if(treeShadeFrames.has(a.image))out.treeCanopyShade=TREE_SHADE_IMAGE;
-  if(treeArt.some(t=>t.id===id))out[assetImageKey(TREE_LOG_IMAGE)]=TREE_LOG_IMAGE;
+  if(surveyPlantByAsset.get(id)?.tree||treeArt.some(t=>t.id===id))out[assetImageKey(TREE_LOG_IMAGE)]=TREE_LOG_IMAGE;
   // Warehouse stock states are independent textures, not placed: URL keys.
   // The warehouse renderer needs all four to change wood, stone and scrap on demand.
   if(id===WAREHOUSE_ASSET_ID)Object.assign(out,{warehouseEmpty:WAREHOUSE_ARTWORK.empty,warehouseLight:WAREHOUSE_ARTWORK.light,warehouseHalf:WAREHOUSE_ARTWORK.half,warehouseFull:WAREHOUSE_ARTWORK.full});

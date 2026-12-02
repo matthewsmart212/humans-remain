@@ -9,7 +9,7 @@ import {build} from 'esbuild';
 const temporary=fs.mkdtempSync(path.join(os.tmpdir(),'depot-foliage-'));
 try{
  const modules=['authored-world','imported-art','studio-play','survival-engine','world-assets','world-layout',
-  'layout-views','depot-woodland','depot-foliage-art','depot-autumn','foliage-motion','tree-chopping','field-kit-target','placement-contact',
+  'layout-views','depot-woodland','railworks-foliage','depot-foliage-art','depot-autumn','foliage-motion','tree-chopping','field-kit-target','placement-contact',
   'placed-world-renderer','resource-outlines','run-save','scene-travel'];
  const outfile=path.join(temporary,'model.cjs');
  await build({stdin:{contents:modules.map(name=>`export * from './src/${name}';`).join('\n'),resolveDir:process.cwd()},
@@ -24,11 +24,28 @@ try{
   return world;
  };
  const world=create(),placements=m.visiblePlacements(world.layout);
- const generated=placements.filter(p=>p.id.startsWith('reclamation-approach-plant-'));
+ const savedIds=new Set(world.layout.items.map(p=>p.id));
+ const treesInSurvey=world.layout.items.filter(p=>m.surveyPlantByAsset.get(p.assetId)?.tree);
+ const fernsInSurvey=world.layout.items.filter(p=>m.surveyPlantByAsset.get(p.assetId)?.tree===false);
+ assert(treesInSurvey.length&&fernsInSurvey.length,'The editor owns the registered canopies and ferns');
+ for(const tree of treesInSurvey)assert(m.TREE_ART.has(tree.assetId),'The painted trunk can be harvested');
+ for(const fern of fernsInSurvey)assert.deepEqual(m.placementBodies(fern),[],'The surveyed ferns allow walking');
+ const removed=treesInSurvey[0],fern=fernsInSurvey.find(p=>p.assetId==='railworks-survey-fronds-1148-979');
+ assert(fern,'The southern fern is present at its surveyed root');
+ const moved={...fern,x:fern.x-80,scale:.8};
+ const edited={...world.layout,items:world.layout.items.filter(p=>p.id!==removed.id).map(p=>p.id===moved.id?moved:p)};
+ const checked=m.validateLayout(edited);
+ assert(checked.layout,checked.errors.join(', '));
+ const reloaded=m.prepareAuthoredWorld(checked.layout);
+ const visible=m.visiblePlacements(reloaded);
+ assert(!visible.some(p=>p.id===removed.id),'A deleted surveyed tree stays deleted after reloading');
+ const found=visible.find(p=>p.id===moved.id);
+ assert(found&&found.x===moved.x&&found.scale===moved.scale,'Moving and scaling a surveyed fern survives reload');
+ const generated=placements.filter(p=>p.id.startsWith('reclamation-approach-plant-')&&!savedIds.has(p.id));
  const shrubs=generated.filter(p=>m.depotFoliageArt(p)?.tree===false);
  const trees=generated.filter(p=>m.depotFoliageArt(p)?.tree===true);
  assert(shrubs.length>10&&trees.length>10,'The shipped world composes both tree and understorey planting');
- assert(!world.layout.items.some(p=>generated.some(q=>q.id===p.id)),'The test uses generated scenery, not saved stand-ins');
+
  const shrub=shrubs.find(p=>!m.worldBlocked(world,p.x-30,p.y,19));assert(shrub,'A real depot shrub has walkable contact ground');
  for(const p of shrubs){assert.equal(p.solid,false);assert.deepEqual(m.placementBodies(p),[],'Understorey never becomes a movement blocker')}
 

@@ -70,6 +70,16 @@ try{
  depotStream.request(true,undefined,true,{...camera,...m.yardPoint(1150,268)});
  assert([...depotLoads.keys()].some(key=>key.startsWith('depotGroundTile-4-')),'Panning across the yard requests newly visible tiles immediately');
  for(const job of depotLoads.values())job.resolve();
+ await depotStream.prepareVisible();
+ const gateCamera={...camera,...m.yardPoint(610,920)};
+ depotStream.request(true,undefined,true,gateCamera,true);
+ assert.equal(depotLoads.get('depotBareYardPainting')?.priority,'foreground','Hide Foliage has a cleared overview while detail streams');
+ assert([...depotLoads.keys()].some(key=>/^depotGroundTile-bare-\d-3$/.test(key)),'The editor streams the cleared ground at the gate');
+ for(const job of depotLoads.values())job.resolve();
+ await depotStream.prepareVisible();
+ depotStream.request(true,undefined,true,gateCamera,false);
+ assert([...depotLoads.keys()].some(key=>/^depotGroundTile-\d-3$/.test(key)),'Returning to Play restores the painted tiles at the same camera position');
+ for(const job of depotLoads.values())job.resolve();
  await tick();depotStream.dispose();
  const releases=[],loads=[],finish=new Map();
  const stream=new m.GameplayArtwork(s=>{const key=Object.keys(s)[0];loads.push(key);return new Promise((resolve,reject)=>finish.set(key,{resolve,reject}))},keys=>releases.push(...keys),new Set(['core']),100);

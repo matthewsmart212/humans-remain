@@ -7,13 +7,16 @@ import {tmpdir} from 'node:os';
 import {dirname,join,resolve} from 'node:path';
 import {build} from 'esbuild';
 import {runDepotPhoneChecks} from './depot-phone-render.mjs';
+import {checkDepotReferenceViews,checkRemovedDepotLayers,depotReferenceFrames} from './check-depot-reference.mjs';
 
 const require=createRequire(import.meta.url);
 const temporary=mkdtempSync(join(tmpdir(),'depot-render-'));
 // --phone walks the approach in Play, then exercises phone viewports, weather and zoom.
 // --cost repeats only three representative camera loads for a serial A/B measurement.
 // --capture-only refreshes phone artifacts; --landscape-only repeats the landscape workload.
-const args=process.argv.slice(2).filter(arg=>arg!=='--phone'&&arg!=='--cost'&&arg!=='--hatches'&&arg!=='--capture-only'&&arg!=='--landscape-only');
+// --reference checks both registered overview resolutions, the main gate and the Hall.
+const referenceOnly=process.argv.includes('--reference');
+const args=process.argv.slice(2).filter(arg=>arg!=='--phone'&&arg!=='--cost'&&arg!=='--hatches'&&arg!=='--reference'&&arg!=='--capture-only'&&arg!=='--landscape-only');
 const costOnly=process.argv.includes('--cost');
 const captureOnly=process.argv.includes('--capture-only'),landscapeOnly=process.argv.includes('--landscape-only');
 const phone=costOnly||captureOnly||landscapeOnly||process.argv.includes('--phone');
@@ -80,6 +83,8 @@ try{
  });
  const {shopSurveyPoint:at,yardPoint:site,DEPOT_POINTS:p}=game;
  const piece=id=>game.assetImageKey(game.railworksSprite(id));
+ const atlasRects=Object.entries(JSON.parse(readFileSync('src/railworks-survey-atlas.json','utf8')));
+ const shellKeys={hall:'depotHallPainting',entry:'depotDoorwayPainting',gate:'depotGatePainting'};
  // This district owns its worksite art rather than borrowing camp landmarks.
  for(const key of ['depotStore','depotCrusher','depotServiceCart','depotShed','depotFleet','depotInstruments','depotGroundWorks','depotBoulevardSurface','depotBoulevardPavers','depotArmatureWagon','depotCoolantWagon','depotHandBench']){
   assert(game.DEPOT_IMAGES[key]?.includes('reclamation-depot'),key+' has dedicated depot artwork');
@@ -103,17 +108,22 @@ try{
   }),
   ...[false,true].map(hideFoliage=>({
    id:hideFoliage?'gate-foliage-hidden':'gate-foliage-visible',hideFoliage,editor:true,
-   focus:site(654,875),feet:site(654,925),zoom:.6,width:1310,height:700,
-   keys:['depotMasonryPainting','depotSurveyPier','depotGatePainting','depotYardPainting'],
+   focus:site(500,875),feet:site(654,925),zoom:.38,width:1500,height:700,
+   keys:['depotMasonryPainting','depotGatePainting','depotYardPainting'],
   })),
-  {id:'district-overview',focus:site(768,512),feet:site(638,935),editor:true,zoom:900/(1024*game.yardUnit),width:1536,height:1024,
-   keys:['depotHallPainting','depotGatePainting','depotMasonryPainting','depotYardPainting',piece('wreck-crane'),piece('dispatch-platform'),piece('engine-shed'),piece('points-cabin')]},
+  // Doubling the raster at fixed world bounds takes the detail path and exercises all 24 tiles together.
+  ...[1,2].map(density=>({
+   id:density===1?'district-overview':'district-detail-overview',
+   focus:site(768,512),feet:site(638,935),editor:true,zoom:900/(1024*game.yardUnit),width:1536*density,height:1024*density,
+   keys:['depotHallPainting','depotGatePainting',density===1?'depotMasonryOverview':'depotMasonryPainting',piece('wreck-crane'),piece('dispatch-platform'),piece('engine-shed'),piece('points-cabin'),
+    ...(density===1?['depotYardPainting']:game.yardTiles.map(tile=>tile.key))],
+  })),
   {id:'west-wall-portrait',focus:site(20,531),feet:site(8,531),width:710,height:1140,zoom:1,keys:['depotMasonryPainting']},
   {id:'salvage-walk',focus:site(277,602),feet:site(277,602),width:1536,height:709,zoom:.8,keys:[piece('incoming-2'),piece('incoming-3'),'depotYardPainting']},
   {id:'sorting-sheds',focus:site(259,673),feet:site(260,707),width:1536,height:709,zoom:.8,keys:[piece('parts-library')]},
   {id:'engine-shed-walk',focus:site(1224,354),feet:site(1204,413),width:1536,height:709,keys:[piece('engine-shed'),'depotGroundTile-4-1']},
   {id:'boiler-walk',focus:site(922,463),feet:site(970,493),width:1280,height:590,keys:[piece('hall-boilers')]},
-  {id:'culvert-phone',focus:site(350,860),feet:site(353,905),width:710,height:1140,keys:['depotCulvertFace','depotGroundTile-1-3']},
+  {id:'culvert-phone',focus:site(350,860),feet:site(353,905),width:710,height:1140,keys:['depotMasonryPainting','depotGroundTile-1-3']},
   {id:'southwest-culvert',focus:game.DEPOT_SHAFT_ENTRANCE,feet:{...game.DEPOT_SHAFT_ENTRANCE,y:game.DEPOT_SHAFT_ENTRANCE.y+game.depotLength(72)},zoom:1.2,keys:['depotShaftHatch']},
   {id:'yard-hatch',focus:game.DEPOT_SHAFT_HATCH,feet:{...game.DEPOT_SHAFT_HATCH,y:game.DEPOT_SHAFT_HATCH.y+game.depotLength(72)},zoom:1.2,keys:['depotShaftHatch']},
   {id:'main-gate',focus:site(660,886),feet:site(655,925),keys:['depotGatePainting','depotMasonryPainting']},
@@ -133,13 +143,13 @@ try{
   {id:'repair-bay',bay:'closed',focus:at(9965,-3100),feet:{x:p.yardkeeper.x-game.depotLength(92),y:p.yardkeeper.y+game.depotLength(54)},width:1240,
    keys:['depotInterior','depotCabinet','depotWorkshopWings','depotReceivers','depotYardkeeper','campAxe']},
   {id:'dispatch',focus:site(1200,515),feet:site(1220,583),zoom:.82,keys:[piece('dispatch-platform'),'depotYardPainting']},
-  {id:'upper-control',focus:site(842,158),feet:site(780,153),keys:[piece('control-room'),'depotMasonryPainting','depotMasonryPainting']},
+  {id:'upper-control',focus:site(842,158),feet:site(780,153),keys:[piece('control-room'),'depotMasonryPainting']},
   ...game.DEPOT_TURNOUTS.map(({toe},i)=>({id:'turnout-'+i,focus:toe,feet:{x:toe.x,y:toe.y+175},keys:['depotYardPainting']})),
   {id:'night-gate',focus:site(650,870),feet:site(645,925),night:true,zoom:.62,width:1680,height:900,keys:['depotGatePainting','depotMasonryPainting']},
   {id:'offsite-culling',focus:site(-490,610),feet:site(-490,610),offsite:true,checkOnly:true,keys:[]},
   {id:'cleared-workshop',bay:'open',focus:at(9965,-3100),feet:p.cabinetApproach,width:1240,checkOnly:true,
    keys:['depotInterior','depotEmptyCabinet','depotWorkshopWings','depotReceivers']},
- ].filter(shot=>!process.argv.includes('--hatches')||['southwest-culvert','yard-hatch'].includes(shot.id));
+ ].filter(shot=>referenceOnly?depotReferenceFrames.includes(shot.id):!process.argv.includes('--hatches')||['southwest-culvert','yard-hatch'].includes(shot.id));
  if(phone){
   await runDepotPhoneChecks({game,world,images,sources,sourceKeys,output,skia,adapter,font,costOnly,captureOnly,landscapeOnly});
  }else{
@@ -224,6 +234,14 @@ try{
    ctx[method]=(image,...args)=>{
     const key=sourceKeys.get(image);
     if(key)counts[key]=(counts[key]||0)+1;
+    if(key==='depotLandmarksOverview'&&method==='drawImage'){
+     const [sx,sy,sw,sh]=args;
+     const hit=atlasRects.find(([name,[x,y,w,h]])=>sy===y&&sh===h&&
+      (name==='gate'?sx>=x&&sx+sw<=x+w:sx===x&&sw===w));
+     assert(hit,'The survey draw samples a registered landmark');
+     const part=shellKeys[hit[0]]??piece(hit[0]);
+     counts[part]=(counts[part]||0)+1;
+    }
     if(shot.roof&&method==='drawImage'){
      if(key==='depotWorkshopWings')shellFootprints.push(args);
      if(key==='depotHallPainting')roofAlpha.push(ctx.globalAlpha);
@@ -244,8 +262,10 @@ try{
    else{
     for(const key of shot.keys)assert(counts[key]||(key==='depotYardPainting'&&Object.keys(counts).some(k=>k.startsWith('depotGroundTile-'))),shot.id+' must draw '+key);
     if(shot.hideFoliage!==undefined){
-     const leaves=Object.keys(counts).filter(key=>key.startsWith('depotWallIvy')||key==='depotAutumnCanopy'||key==='depotAutumnUnderstory');
-     if(shot.hideFoliage)assert.equal(leaves.length,0,'Hide Foliage removes the yard plants and wall ivy');
+     assert.equal(Object.keys(counts).some(key=>key.startsWith('depotGroundTile-bare-')),shot.hideFoliage,'The cleared verge is selected with Hide Foliage');
+     assert.equal(!!counts.depotBareMasonry,shot.hideFoliage,'Bare masonry covers ivy when the editor hides foliage');
+     const leaves=Object.keys(counts).filter(key=>key==='depotSurveyFoliage'||key==='depotAutumnCanopy'||key==='depotAutumnUnderstory');
+     if(shot.hideFoliage)assert.equal(leaves.length,0,'Hide Foliage removes live yard plants');
      else assert(leaves.length>0,'The same camera shows separate vegetation when enabled');
     }
     if(shot.roof){
@@ -301,11 +321,21 @@ try{
    }
    console.log('Verified '+shot.id);
    captures.push({view:shot.id,mode:shot.editor?'editor':'play',timeOfDay:shot.night?'night':'day',zoom:view.zoom,width,height,visibleSurvivorPixels,depotDraws:Object.fromEntries(Object.entries(counts).filter(([key])=>key.startsWith('depot')))});
+   if(shot.id==='district-overview'){
+    assert(counts.depotLandmarksOverview,'The survey camera uses registered landmark sprites from the overview atlas');
+    // Remove the actual editor placement and open the working gate at the same camera.
+    const changed={...world,layout:{...world.layout,items:world.layout.items.filter(p=>p.id!=='railworks-engine-shed')},
+     gateMotions:{...world.gateMotions,'depot-main':{amount:1,target:1}}};
+    game.drawWorldEditor(ctx,{},images,changed,view);
+    surface.flush();const frame=surface.makeImageSnapshot();
+    try{await checkRemovedDepotLayers(join(output,shot.id+'.png'),frame.encodeToBytes())}finally{frame.dispose()}
+   }
   }finally{ctx.dispose();surface.dispose()}
  }
  for(const shot of views.filter(view=>!view.checkOnly)){
   const name=shot.id+'.png';copyFileSync(join(temporary,name),join(output,name));
  }
+ if(!process.argv.includes('--hatches'))await checkDepotReferenceViews(output);
  // Render the same underground scene through the production camera and adapter.
  const shaft=game.DEPOT_SHAFT_SCENE;
  Object.assign(sources,shaft.images,{[shaft.terrain.key]:shaft.terrain.url});

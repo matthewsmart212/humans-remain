@@ -1,3 +1,5 @@
+import {landmarkFrame} from './railworks-landmarks';
+import {railworksSprite} from './railworks-terrain';
 import {drawDepotFoliage,depotFoliageImage} from './depot-autumn';
 import {addDepotDrawables,drawDepotGround} from './depot-renderer';
 import {patchChat} from './patch-chat';
@@ -143,7 +145,11 @@ export function placedDrawables(ctx:CanvasRenderingContext2D,imgs:Record<string,
   const frames=restoration?undefined:a.openFrames?.length?a.openFrames:a.frames;
   const animationReady=frames?.every(url=>!!imgs[assetImageKey(url)]);
   const frame=animationReady?(a.openFrames?.length?chestFrame(w,p.id,frames!.length):placedAnimationFrame(w,p,a)):0;
-  const requestedSource=restoration?.image||frames?.[frame]||a.image,requestedImage=imgs[assetImageKey(requestedSource)];
+  const requestedSource=restoration?.image||frames?.[frame]||a.image;
+  const landmarkId=a.id.startsWith('railworks-painted-')?a.id.slice('railworks-painted-'.length):undefined;
+  const landmark=landmarkId&&requestedSource===railworksSprite(landmarkId)
+   ?landmarkFrame(landmarkId,imgs,assetImageKey(requestedSource),viewport):undefined;
+  const requestedImage=landmark?.image??imgs[assetImageKey(requestedSource)];
   const b=placementBounds(p),im=depotFoliageImage(imgs,p)||requestedImage||imgs[assetImageKey(a.image)]||(a.id===WOODEN_LOOT_ID?imgs.depotCachePoster:undefined);if(!im)continue;
   if(a.id===FISHING_PIER_ID){
    for(const part of fishingPierForegroundDrawables(ctx,im,p))add(part);
@@ -216,21 +222,16 @@ export function placedDrawables(ctx:CanvasRenderingContext2D,imgs:Record<string,
   const scenery=imgs[assetImageKey(CAMP_SCENERY)];
   const drawBase=()=>{
    if(drawDepotFoliage(ctx,imgs,w,p,viewport,animatePlant))return;
-   if(a.id==='railworks-painted-hall-stack'){
-    ctx.drawImage(im,b.x,b.y,b.width,b.height);
+   if(landmark){
+    ctx.drawImage(landmark.image,...landmark.crop,b.x,b.y,b.width,b.height);
+    if(landmarkId!=='hall-stack')return;
     const smoke=imgs.depotStackSmoke;
     if(smoke){
-     const phase=w.weather?.reducedMotion?4:timeOf(w)*4,frame=Math.floor(phase),blend=phase-frame;
-     // The mouth is registered within the editable stack sprite, including its transparent margin.
-     const size=b.width*1.18,x=b.x+b.width*.356-size*.48,y=b.y+b.height*.365-size*.96;
-     ctx.save();const opacity=ctx.globalAlpha;
-     for(let i=0;i<2;i++){
-      const weight=i?blend:1-blend;if(!weight)continue;
-      const cell=(frame+i)%12;
-      ctx.globalAlpha=opacity*.70*weight;
-      ctx.drawImage(smoke,cell%4*192,Math.floor(cell/4)*192,192,192,x,y,size,size);
-     }
-     ctx.restore();
+     // The plume shares the stack's survey origin. Only its top 92 survey
+     // pixels animate, leaving the brick flue fixed to its editable footing.
+     const frame=w.weather?.reducedMotion?0:Math.floor(timeOf(w)*6)%12;
+     ctx.drawImage(smoke,(frame%4)*156,Math.floor(frame/4)*184,156,184,
+      b.x,b.y,b.width,b.height*92/173);
     }
     return;
    }
