@@ -27,7 +27,9 @@ The panels pair the previous release with the repaired scene at the same camera 
 
 [Upper stores and crane](upper-yard.webp) · [Grand stair and salvage counter](stair-and-siding.webp) · [Trench, culvert and main gate](pit-and-gate.webp)
 
-[Terrace ends beside the grand stair and service court](terrace-railings.webp) · [Portrait touch walk past the salvage shelves](phone-walk.webp)
+[Terrace ends beside the grand stair and service court](terrace-railings.webp)
+
+We also opened the deployed game in fresh browsers and walked through both locations. The landscape views show the control house and crane before and after release. In portrait, six points on the shelves and surrounding ground moved together by 393 pixels during a touch drag. [Live landscape comparison](control-house-live.webp) · [Live portrait touch walk](phone-walk.webp)
 
 [Stillwater Lake across the zoom transition](stillwater.webp) · [Southern track stop](track-stop.webp)
 

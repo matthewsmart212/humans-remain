@@ -4,13 +4,14 @@ import os from 'node:os';
 import path from 'node:path';
 import {createRequire} from 'node:module';
 import {build} from 'esbuild';
+import {expectedPublishedCampItems} from './fixtures/published-camp-items.mjs';
 
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'stillwater-fishing-'));
 const nativeCache=new Map(),previousNativeStorage=globalThis.__fishingNativeStorage;
 globalThis.__fishingNativeStorage={getItem:async key=>nativeCache.get(key)??null,setItem:async(key,value)=>{nativeCache.set(key,value)}};
 try{
  const modules=['fishing-site-art','fishing-site-placement','fishing-site-geometry','fishing-site-metadata','fishing-site-renderer',
-  'railworks-placement','layout-limits','world-layout','world-assets','world-bounds','authored-world',
+  'railworks-placement','smallholding-yard','layout-limits','world-layout','world-assets','world-bounds','authored-world',
   'imported-art','river-collision','studio-play','survival-engine','outdoor-terrain',
   'player-map','player-map-labels','player-map-camp-wall','run-save','scene-travel'];
  const outfile=path.join(temp,'game.cjs');
@@ -138,7 +139,7 @@ try{
  const payload=await response.json();
  assert.equal(payload.layout.name,published.name);assert.equal(payload.layout.updatedAt,published.updatedAt);
  assert.equal(payload.layout.fishingSiteVersion,1);
- assert.deepEqual(payload.layout.items.filter(p=>!ownIds.has(p.id)),published.items);
+ assert.deepEqual(payload.layout.items.filter(p=>!ownIds.has(p.id)),expectedPublishedCampItems(m,published));
  const removed={...payload.layout,items:payload.layout.items.filter(p=>!ownIds.has(p.id))};
  const removedPayload=await (await m.handlePublishedWorld(new Request('https://example.test/api/published-world'),database(removed))).json();
  assert(!removedPayload.layout.items.some(p=>ownIds.has(p.id)),'Published owner deletion survives');
@@ -204,7 +205,7 @@ try{
    const loaded=await m.loadPublishedGameWorld();
    assert.equal(loaded.source,'Cached published world');assert.equal(loaded.layout.name,offlineOwner.layout.name);
    const beforeRoute=offlineOwner.layout.items.length+approvedPatchSite.length;
-   assert.deepEqual(loaded.layout.items.slice(0,beforeRoute),[...offlineOwner.layout.items,...approvedPatchSite],
+   assert.deepEqual(loaded.layout.items.slice(0,beforeRoute),[...expectedPublishedCampItems(m,offlineOwner.layout),...approvedPatchSite],
     'Offline loading preserves every owner placement including its active pier');
    const newItems=loaded.layout.items.slice(beforeRoute);
    const expectedYard=m.placeRailworks(offlineOwner.layout).items.slice(offlineOwner.layout.items.length);

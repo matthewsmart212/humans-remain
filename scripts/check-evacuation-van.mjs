@@ -4,13 +4,14 @@ import os from 'node:os';
 import path from 'node:path';
 import {createRequire} from 'node:module';
 import {build} from 'esbuild';
+import {expectedPublishedCampItems} from './fixtures/published-camp-items.mjs';
 
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'evacuation-van-'));
 try{
  const modules=['evacuation-van-art','evacuation-van-placement','layout-limits','world-layout',
   'world-assets','world-bounds','authored-world','imported-art','foliage-composition',
   'river-collision','studio-play','survival-engine','outdoor-terrain','player-map',
-  'player-map-labels','run-save','scene-travel','loot-chest','camp-collision'];
+  'player-map-labels','run-save','scene-travel','loot-chest','camp-collision','smallholding-yard'];
  const outfile=path.join(temp,'game.cjs');
  await build({stdin:{contents:modules.map(name=>`export * from './src/${name}';`).join('\n')+
   "\nexport {handlePublishedWorld} from './server/world-layout';",resolveDir:process.cwd()},
@@ -146,7 +147,7 @@ try{
  const payload=await response.json();
  assert.equal(payload.layout.name,published.name);assert.equal(payload.layout.updatedAt,published.updatedAt);
  assert.equal(payload.layout.evacuationVanVersion,1);
- assert.deepEqual(payload.layout.items.filter(p=>!ownIds.has(p.id)),published.items);
+ assert.deepEqual(payload.layout.items.filter(p=>!ownIds.has(p.id)),expectedPublishedCampItems(m,published));
  const removed={...payload.layout,items:payload.layout.items.filter(p=>!ownIds.has(p.id))};
  const removedPayload=await (await m.handlePublishedWorld(new Request('https://example.test/api/published-world'),database(removed))).json();
  assert(!removedPayload.layout.items.some(p=>ownIds.has(p.id)),'Published owner deletion survives');
