@@ -1,4 +1,4 @@
-import {railworksArtRoot,railworksArtScale} from './railworks-terrain';
+import {railworksSprite,railworksArtScale} from './railworks-terrain';
 import railworksPaintings from './railworks-paintings.json';
 import {yardUnit} from './depot-space';
 import railworksArt from './railworks-sprites.json';
@@ -99,7 +99,7 @@ for(const {kind,size,image:existingImage} of railworksArt){
 // its track, doorway and stairs. A saved editor transform still acts on its pivot.
 for(const part of railworksPaintings){
  if(!part.body.length)continue;
- const [, ,w,h]=part.rect,image=railworksArtRoot+part.id+'.webp';
+ const [, ,w,h]=part.rect,image=railworksSprite(part.id);
  const sw=w*railworksArtScale,sh=h*railworksArtScale;
  sizes[image]=[sw,sh];
  assets.push({id:'railworks-painted-'+part.id,name:part.id.split('-').join(' '),group:'Reclamation railworks',role:'prop',

@@ -21,7 +21,7 @@ const output=resolve(args[0]||'.qa/depot-render');
 mkdirSync(output,{recursive:true});
 const modules=['authored-world','imported-art','studio-play','studio-combat','depot-encounter','camp-lighting','depot-art','depot-layout','depot-space',
  'survival-engine','patch-quest','patch-scanner','player-gear','world-assets','world-ground','world-road-pilot','outdoor-terrain','editor-image-sources',
- 'depot-shaft','depot-rail-plan','depot-access','play-interaction','scene-terrain','world-layout','gameplay-artwork','weather-model','placed-world-renderer','skia-adapter'];
+ 'railworks-terrain','depot-shaft','depot-rail-plan','depot-access','play-interaction','scene-terrain','world-layout','gameplay-artwork','weather-model','placed-world-renderer','skia-adapter'];
 const decoded=new Map();
 let adapter,font,typeface;
 try{
@@ -79,7 +79,7 @@ try{
   },
  });
  const {shopSurveyPoint:at,yardPoint:site,DEPOT_POINTS:p}=game;
- const piece=id=>game.assetImageKey('/survival/reclamation-depot-v8/'+id+'.webp');
+ const piece=id=>game.assetImageKey(game.railworksSprite(id));
  // This district owns its worksite art rather than borrowing camp landmarks.
  for(const key of ['depotStore','depotCrusher','depotServiceCart','depotShed','depotFleet','depotInstruments','depotGroundWorks','depotBoulevardSurface','depotBoulevardPavers','depotArmatureWagon','depotCoolantWagon','depotHandBench']){
   assert(game.DEPOT_IMAGES[key]?.includes('reclamation-depot'),key+' has dedicated depot artwork');
@@ -89,6 +89,23 @@ try{
  const doorOffset=(depth)=>({x:p.workshopDoor.x,y:p.workshopDoor.y-game.depotLength(depth)});
  const workshopCamera={focus:at(9900,-2970),zoom:.8,width:1240,height:640};
  const views=[
+  ...game.yardTiles.map(tile=>{
+   const focus={x:tile.x+tile.size*.5,y:tile.y+tile.size*.5};
+   // Sample the tile from the nearest free footing if its centre is inside a building.
+   const candidates=[focus];
+   for(let radius=8;radius<=96;radius+=8)for(let step=0;step<8;step++){
+    const angle=step*Math.PI/4;
+    candidates.push({x:focus.x+Math.cos(angle)*radius*game.yardUnit,y:focus.y+Math.sin(angle)*radius*game.yardUnit});
+   }
+   const feet=candidates.find(p=>!game.worldBlocked(world,p.x,p.y,19));
+   assert(feet,'Every survey tile has a free camera sample');
+   return {id:'survey-'+tile.u+'-'+tile.v,focus,feet,width:960,height:480,zoom:1,keys:[tile.key]};
+  }),
+  ...[false,true].map(hideFoliage=>({
+   id:hideFoliage?'gate-foliage-hidden':'gate-foliage-visible',hideFoliage,editor:true,
+   focus:site(654,875),feet:site(654,925),zoom:.6,width:1310,height:700,
+   keys:['depotMasonryPainting','depotSurveyPier','depotGatePainting','depotYardPainting'],
+  })),
   {id:'district-overview',focus:site(768,512),feet:site(638,935),editor:true,zoom:900/(1024*game.yardUnit),width:1536,height:1024,
    keys:['depotHallPainting','depotGatePainting','depotMasonryPainting','depotYardPainting',piece('wreck-crane'),piece('dispatch-platform'),piece('engine-shed'),piece('points-cabin')]},
   {id:'west-wall-portrait',focus:site(20,531),feet:site(8,531),width:710,height:1140,zoom:1,keys:['depotMasonryPainting']},
@@ -214,7 +231,7 @@ try{
     return draw(image,...args);
    };
   }
-  const view={...shot.focus,zoom:shot.zoom||1,playing:!shot.editor,fullZoom:true,follow:!!shot.follow,grid:false,collision:false,selected:null,ghost:null,placingSpawn:false};
+  const view={...shot.focus,zoom:shot.zoom||1,playing:!shot.editor,hideFoliage:!!shot.hideFoliage,fullZoom:true,follow:!!shot.follow,grid:false,collision:false,selected:null,ghost:null,placingSpawn:false};
   try{
    game.drawWorldEditor(ctx,{},images,world,view);
    surface.flush();
@@ -226,6 +243,11 @@ try{
    if(shot.offsite)assert(!castShadows.size&&!Object.keys(counts).some(k=>k.startsWith('depot')),'No depot draw was submitted off site');
    else{
     for(const key of shot.keys)assert(counts[key]||(key==='depotYardPainting'&&Object.keys(counts).some(k=>k.startsWith('depotGroundTile-'))),shot.id+' must draw '+key);
+    if(shot.hideFoliage!==undefined){
+     const leaves=Object.keys(counts).filter(key=>key.startsWith('depotWallIvy')||key==='depotAutumnCanopy'||key==='depotAutumnUnderstory');
+     if(shot.hideFoliage)assert.equal(leaves.length,0,'Hide Foliage removes the yard plants and wall ivy');
+     else assert(leaves.length>0,'The same camera shows separate vegetation when enabled');
+    }
     if(shot.roof){
      if(shot.roof==='open'||shot.roof==='lifting')assert(shellFootprints.length,'The cutaway shell is visible inside the Hall');
      if(shellFootprints.length){

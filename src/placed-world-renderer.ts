@@ -216,6 +216,24 @@ export function placedDrawables(ctx:CanvasRenderingContext2D,imgs:Record<string,
   const scenery=imgs[assetImageKey(CAMP_SCENERY)];
   const drawBase=()=>{
    if(drawDepotFoliage(ctx,imgs,w,p,viewport,animatePlant))return;
+   if(a.id==='railworks-painted-hall-stack'){
+    ctx.drawImage(im,b.x,b.y,b.width,b.height);
+    const smoke=imgs.depotStackSmoke;
+    if(smoke){
+     const phase=w.weather?.reducedMotion?4:timeOf(w)*4,frame=Math.floor(phase),blend=phase-frame;
+     // The mouth is registered within the editable stack sprite, including its transparent margin.
+     const size=b.width*1.18,x=b.x+b.width*.356-size*.48,y=b.y+b.height*.365-size*.96;
+     ctx.save();const opacity=ctx.globalAlpha;
+     for(let i=0;i<2;i++){
+      const weight=i?blend:1-blend;if(!weight)continue;
+      const cell=(frame+i)%12;
+      ctx.globalAlpha=opacity*.70*weight;
+      ctx.drawImage(smoke,cell%4*192,Math.floor(cell/4)*192,192,192,x,y,size,size);
+     }
+     ctx.restore();
+    }
+    return;
+   }
    if(a.id===ABANDONED_CAMP_ID){
     ctx.drawImage(sheet&&scenery?scenery:im,b.x,b.y,b.width,b.height);
     return;
@@ -323,7 +341,7 @@ export function drawWorldEditor(ctx:CanvasRenderingContext2D,atlas:Atlas,imgs:Re
  const viewport={x:c.x,y:c.y,width:ctx.canvas.width/c.scale,height:ctx.canvas.height/c.scale,scale:c.scale};
  clearTerrainViewport(ctx);if(w.scene){ctx.fillStyle=w.scene.background;ctx.fillRect(0,0,ctx.canvas.width,ctx.canvas.height)}ctx.save();ctx.scale(c.scale,c.scale);ctx.translate(-c.x,-c.y);if(w.combatTest&&!w.weather?.reducedMotion){const t=timeOf(w),amount=Math.min(1,Math.max(0,(w.shakeUntil-t)/.12));if(amount)ctx.translate(Math.sin(t*139)*2*amount/c.scale,Math.cos(t*113)*1.5*amount/c.scale)}if(w.scene)drawSceneTerrain(ctx,imgs,w.scene,viewport);else drawHomeTerrain(ctx,imgs,w.layout?.terrainImage,w.layout?.terrainBorder,viewport);
  drawDepotShaftLife(ctx,w,imgs,viewport);
- drawDepotGround(ctx,imgs,w,viewport);
+ drawDepotGround(ctx,imgs,w,viewport,view.hideFoliage);
  drawFishingSiteGround(ctx,imgs,w,viewport);
  drawPlacedGround(ctx,imgs,w.layout,view.hideFoliage,viewport);
  drawPatchGroundContacts(ctx,w,viewport);
@@ -333,7 +351,7 @@ export function drawWorldEditor(ctx:CanvasRenderingContext2D,atlas:Atlas,imgs:Re
  if(campContacts)drawCampGroundContacts(ctx,campContacts,w,imgs.treeCanopyShade,view.hideFoliage);
  const pickupScale=c.scale/Math.min(2,(ctx as CanvasRenderingContext2D&{pixelRatio?:number}).pixelRatio||globalThis.devicePixelRatio||1);
  if(view.playing)drawLootChestGround(ctx,imgs,w,{x:c.x,y:c.y,width:ctx.canvas.width/c.scale,height:ctx.canvas.height/c.scale});
- addDepotDrawables(ctx,imgs,w,viewport,placed);
+ addDepotDrawables(ctx,imgs,w,viewport,placed,view.hideFoliage);
  drawPatchScenery(ctx,imgs.patchScenery,w,viewport,placed);
  const scanFrame=view.playing?samplePatchScan(w):undefined;
  const scanner=scanFrame&&imgs.patchScenery?heldPatchScanner(w,scanFrame,imgs):undefined;

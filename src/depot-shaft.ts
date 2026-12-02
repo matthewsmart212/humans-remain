@@ -16,7 +16,7 @@ export const DEPOT_SHAFT_SECTIONS=[
  ...Array.from({length:6},(_,i)=>({sourceX:400,width:450,x:850+i*450,y:1125-i*225})),
  {sourceX:850,width:686,x:3550,y:0},
 ];
-const shaftTerrain={key:'scene:depot-shaft:v1',url:'/survival/reclamation-depot-v3/escape-shaft.webp'};
+const shaftTerrain={key:'scene:depot-shaft:v1',url:'/survival/reclamation-depot-v9/escape-shaft.webp'};
 const shaftTiles:SceneTerrainTile[]=[];
 // Keep unlit bedrock behind the long diagonal, including the gaps above and
 // below the registered strips. Small edge blends hide cuts through mortar.

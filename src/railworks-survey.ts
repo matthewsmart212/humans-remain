@@ -18,3 +18,8 @@ export const TERRACES=[
 ];
 export const STAIRS=[{x:446,y:301,width:90,depth:47},{x:774,y:208,width:82,depth:43},{x:1008,y:321,width:33,depth:47}];
 export const CULVERT=yardPoint(294,872),YARD_HATCH=yardPoint(196,588);
+
+export const STORE_FENCES=[
+ yardLine([[1143,166],[1042,163],[1005,154],[1007,119],[1084,96]]),
+ yardLine([[1207,101],[1281,111],[1321,127],[1320,160],[1248,176],[1188,176]]),
+];

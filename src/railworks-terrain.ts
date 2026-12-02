@@ -1,7 +1,10 @@
 import {yardPoint,yardUnit} from './depot-space';
 import type {FoliageViewport} from './foliage-renderer';
 
-export const railworksArtRoot='/survival/reclamation-depot-v8/';
+export const railworksArtRoot='/survival/reclamation-depot-v9/';
+const retainedLandmarks=new Set(['engine-shed','dispatch-platform','control-room','terrace-pumps','hall-boilers']);
+export const railworksSprite=(id:string)=>(retainedLandmarks.has(id)?'/survival/reclamation-depot-v8/':railworksArtRoot)+id+'.webp';
+export const groundArtScale=6;
 export const railworksArtScale=4;
 const cell=256;
 const tileSize=cell*yardUnit;

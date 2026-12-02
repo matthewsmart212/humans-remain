@@ -10,7 +10,7 @@ export async function runDepotPhoneChecks({game,world,images,sources,sourceKeys,
  const dimensions=costOnly||landscapeOnly?[[1280,590,2]]:[[590,1064,1],[1280,590,2]];
  const timings=[],saves=[],frameKeys=new Set();
  const at=game.yardPoint,approach=game.DEPOT_PATHS.main;
- const piece=kind=>game.assetImageKey('/survival/reclamation-depot-v8/'+kind+'.webp');
+ const piece=kind=>game.assetImageKey(game.railworksSprite(kind));
  const door=game.DEPOT_POINTS.workshopDoor;
  const inside={x:door.x,y:door.y-game.depotLength(130)},outside={x:door.x,y:door.y+game.depotLength(80)};
  const waypoints=[...approach,inside,outside,inside];

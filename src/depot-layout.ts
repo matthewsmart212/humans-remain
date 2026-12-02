@@ -1,4 +1,4 @@
-import {CULVERT,YARD_HATCH,YARD_OUTLINE,WEST_WALL,EAST_WALL,WEST_GATE,EAST_GATE,FREIGHT_GATE,TERRACES} from './railworks-survey';
+import {CULVERT,YARD_HATCH,YARD_OUTLINE,WEST_WALL,EAST_WALL,WEST_GATE,EAST_GATE,FREIGHT_GATE,TERRACES,STORE_FENCES} from './railworks-survey';
 import {hitCollider,type Collider} from './camp-collision';
 import {depotLength,depotPoint,shopSurveyPoint,yardLine,yardPoint} from './depot-space';
 import {DEPOT_RAIL_STOPS,depotTrackClearance,depotTurnoutClearance} from './depot-rail-plan';
@@ -94,8 +94,8 @@ const annexes=[
 ];
 const fixed:Collider[]=[
  // The top stores are fenced. The pedestrian opening sits at the striped gate.
- ...edges(yardLine([[1143,166],[1042,163],[1005,154],[1007,119],[1084,96]]),7,'upper-stores-west-'),
- ...edges(yardLine([[1207,101],[1281,111],[1321,127],[1320,160],[1248,176],[1188,176]]),7,'upper-stores-east-'),
+ ...edges(STORE_FENCES[0],7,'upper-stores-west-'),
+ ...edges(STORE_FENCES[1],7,'upper-stores-east-'),
  ...TERRACES.flatMap((line,i)=>edges(line,12,'terrace-'+i+'-')),
  ...annexes.flatMap((line,i)=>edges(line,10,'depot-annex-wall-'+i+'-')),
  ...DEPOT_FENCE.flatMap((line,i)=>edges(line,9,'depot-fence-'+i+'-')),

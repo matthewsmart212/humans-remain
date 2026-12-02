@@ -1,6 +1,6 @@
-import {detailView,visibleYardTiles,railworksArtScale} from './railworks-terrain';
+import {detailView,visibleYardTiles,groundArtScale,railworksArtScale} from './railworks-terrain';
 import paintings from './railworks-paintings.json';
-import strips from './railworks-masonry.json';
+import {addRailworksWalls,drawRailworksStairs} from './railworks-walls';
 import {depotOverlaps} from './depot-ground';
 import {FREIGHT_GATE} from './railworks-survey';
 import {yardPoint,yardUnit} from './depot-space';
@@ -16,11 +16,7 @@ const shell=(id:string)=>{
  return bounds(x,y,w,h);
 };
 const hall=shell('hall'),gate=shell('gate');
-const culvert=bounds(207,763,236,162);
-const canopy=strips.map(([u,v,x,y,w,h,z])=>({u,v,w,h,depth:yardPoint(0,z).y,b:bounds(x,y,w,h)}));
-export function paintedYardReady(w:World,images:Images){
- return w.layout?.railworksVersion===4&&!!(images.depotYardPainting&&images.depotMasonryPainting&&images.depotGatePainting&&images.depotHallPainting&&images.depotDoorwayPainting);
-}
+const culvert=bounds(244,817,124,54);
 export function drawPaintedYard(ctx:CanvasRenderingContext2D,images:Images,view:FoliageViewport,reveal:number){
  const b=paintedYardBounds;
  if(!depotOverlaps(view,b))return;
@@ -28,37 +24,26 @@ export function drawPaintedYard(ctx:CanvasRenderingContext2D,images:Images,view:
   for(const t of visibleYardTiles(view)){
    const art=images[t.key];
    if(art){
-    const side=t.cell*railworksArtScale;
+    const side=t.cell*groundArtScale;
     ctx.drawImage(art,t.gutterX,t.gutterY,side,side,t.x,t.y,t.size,t.size);
-   }else{
+   }else if(images.depotYardPainting){
     ctx.drawImage(images.depotYardPainting,t.u,t.v,t.cell,t.cell,t.x,t.y,t.size,t.size);
    }
   }
- }else ctx.drawImage(images.depotYardPainting,b.x,b.y,b.width,b.height);
- if(images.depotCulvertFace&&depotOverlaps(view,culvert)){
-  ctx.drawImage(images.depotCulvertFace,culvert.x,culvert.y,culvert.width,culvert.height);
- }
- if(reveal<1&&depotOverlaps(view,hall)){
+ }else if(images.depotYardPainting)ctx.drawImage(images.depotYardPainting,b.x,b.y,b.width,b.height);
+ drawRailworksStairs(ctx,images,view);
+ if(images.depotDoorwayPainting&&reveal<1&&depotOverlaps(view,hall)){
   ctx.save();ctx.globalAlpha*=1-reveal;
   ctx.drawImage(images.depotDoorwayPainting,hall.x,hall.y,hall.width,hall.height);
   ctx.restore();
  }
 }
-export function addPaintedYard(ctx:CanvasRenderingContext2D,images:Images,w:World,view:FoliageViewport,reveal:number,draws:Draw[]){
- for(const {u,v,w:sw,h,depth,b} of canopy){
-  if(!depotOverlaps(view,b))continue;
-  // The facade is already painted on the ground. Only its duplicate foreground
-  // pass hides actors. Soften that pass locally when it would swallow the player.
-  const dx=Math.max(b.x-w.player.x,w.player.x-b.x-b.width,0);
-  const occludes=depth>w.player.y&&b.y<w.player.y&&b.y+b.height>w.player.y-85&&dx<58;
-  draws.push({y:depth,draw:()=>{
-   const opacity=ctx.globalAlpha;
-   if(occludes)ctx.globalAlpha*=.28+.72*Math.min(1,dx/58);
-   ctx.drawImage(images.depotMasonryPainting,u*2,v*2,sw*2,h*2,b.x,b.y,b.width,b.height);
-   if(occludes)ctx.globalAlpha=opacity;
-  }});
+export function addPaintedYard(ctx:CanvasRenderingContext2D,images:Images,w:World,view:FoliageViewport,reveal:number,draws:Draw[],hideFoliage:boolean){
+ addRailworksWalls(ctx,images,w,view,draws,hideFoliage);
+ if(images.depotCulvertFace&&depotOverlaps(view,culvert)){
+  draws.push({y:culvert.y+culvert.height,draw:()=>ctx.drawImage(images.depotCulvertFace,culvert.x,culvert.y,culvert.width,culvert.height)});
  }
- if(reveal<1&&depotOverlaps(view,hall)){
+ if(images.depotHallPainting&&reveal<1&&depotOverlaps(view,hall)){
   draws.push({y:yardPoint(690,542).y+.03,draw:()=>{
    ctx.save();ctx.globalAlpha*=1-reveal;
    ctx.drawImage(images.depotHallPainting,hall.x,hall.y,hall.width,hall.height);ctx.restore();
@@ -80,7 +65,7 @@ export function addPaintedYard(ctx:CanvasRenderingContext2D,images:Images,w:Worl
   }
   ctx.restore();
  }});
- if(motion<1&&depotOverlaps(view,gate))draws.push({y:yardPoint(655,899).y,draw:()=>{
+ if(images.depotGatePainting&&motion<1&&depotOverlaps(view,gate))draws.push({y:yardPoint(655,899).y,draw:()=>{
   const img=images.depotGatePainting,half=gate.width/yardUnit/2,shown=half*(1-motion),height=gate.height/yardUnit;
   // Both leaves retract into the stone pockets. Only their exposed portions
   // cover the floor or the feet of a survivor walking behind the gate.
