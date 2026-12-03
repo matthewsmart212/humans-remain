@@ -1,8 +1,6 @@
-import {polygonCollider} from './scene-collision';
-import {CULVERT,YARD_HATCH,YARD_OUTLINE,WEST_WALL,EAST_WALL,WEST_GATE,EAST_GATE,FREIGHT_GATE,TERRACES,STORE_FENCES} from './railworks-survey';
-import {hitCollider,type Collider} from './camp-collision';
+import {YARD_SHELL_OUTLINE,yardShellBlocked,yardShellContains} from './yard-shell-collision';
+import {CULVERT,YARD_HATCH,WEST_WALL,EAST_WALL,WEST_GATE,EAST_GATE} from './railworks-survey';
 import {depotLength,depotPoint,shopSurveyPoint,yardLine,yardPoint} from './depot-space';
-import {DEPOT_RAIL_STOPS,depotTrackClearance,depotTurnoutClearance} from './depot-rail-plan';
 export {depotLength,depotPoint} from './depot-space';
 export {DEPOT_RAIL} from './depot-rail-plan';
 import {usesPaintedHomeTerrain} from './terrain-art';
@@ -11,12 +9,6 @@ import type {PlanPoint} from './world-master-plan';
 import type {Placement,WorldLayout} from './world-layout';
 
 type Point={x:number;y:number};
-type Rect=Point&{width:number;height:number};
-
-const rect=(x:number,y:number,width:number,height:number):Rect=>({
- ...depotPoint(x,y),width:depotLength(width),height:depotLength(height),
-});
-
 // One survey of the actual Drive Shop painting is used by walls, navigation,
 // roof reveal, shelter and artwork. The open door's sill is pixel (550,1139).
 const shopPixel=depotLength(1570/1600);
@@ -25,7 +17,6 @@ const shopPoint=(u:number,v:number):Point=>({x:frontDoor.x+(u-550)*shopPixel,y:f
 const shopLine=(pixels:PlanPoint[])=>pixels.map(([u,v])=>shopPoint(u,v));
 export const DEPOT_SHOP_ART_BOUNDS={...shopPoint(0,0),width:1600*shopPixel,height:1240*shopPixel};
 export const DEPOT_SHOP_FLOOR=shopLine([[306,1120],[1214,1189],[1540,725],[700,657]]);
-const [frontWest,frontEast,backEast,backWest]=DEPOT_SHOP_FLOOR;
 const frontOpening=shopLine([[425,1129],[681,1149]]);
 const serviceOpening=shopLine([[532,854],[619,752]]);
 const serviceDoor=shopPoint(575.5,803);
@@ -50,7 +41,7 @@ export const DEPOT_PATROLS={
  'yard-west':yardLine([[303,560],[358,570]]),
  'yard-east':yardLine([[1010,487],[1110,470]]),
 };
-export const DEPOT_OUTLINE=YARD_OUTLINE;
+export const DEPOT_OUTLINE=YARD_SHELL_OUTLINE;
 export const DEPOT_FENCE=[WEST_WALL,EAST_WALL];
 export const DEPOT_MAIN_BARRIER=[WEST_GATE,EAST_GATE];
 export const DEPOT_GATE_CONTROL=yardPoint(699,865);
@@ -74,76 +65,11 @@ export function depotWorkshopReveal(player:Point){
  const t=Math.min(1,depth/depotLength(61));
  return t*t*(3-2*t);
 }
-const outlinePairs:PlanPoint[]=DEPOT_OUTLINE.map(p=>[p.x,p.y]);
-const envelope=rect(2800,-6350,10200,7700);
-const approachBounds=envelope;
-function intersects(r:Rect,x:number,y:number,radius:number){
- return x+radius>=r.x&&x-radius<=r.x+r.width&&y+radius>=r.y&&y-radius<=r.y+r.height;
+export function depotBlocked(x:number,y:number,radius:number,_gateOpen?:boolean,_cases?:boolean){
+ return yardShellBlocked(x,y,radius);
 }
-const segment=(a:Point,b:Point,r:number,id:string):Collider=>({shape:'segment',id,x:a.x,y:a.y,ex:b.x,ey:b.y,r});
-const edges=(line:Point[],r:number,id:string):Collider[]=>line.slice(1).map((b,i)=>segment(line[i],b,depotLength(r),id+i));
-const plank=(p:Point,hw:number,hh:number,id:string):Collider=>({shape:'rect',id,...p,hw:depotLength(hw),hh:depotLength(hh)});
-// The service door opens onto the west path. The quest latch remains on the
-// outer perimeter. Inside, the full aisle beside the cabinet is traversable.
-const walls=[
- [frontOpening[0],frontWest,serviceOpening[0]],
- [serviceOpening[1],backWest,backEast,frontEast,frontOpening[1]],
-];
-const annexes=[
- shopLine([[306,1120],[34,1060],[55,981],[195,937],[353,1030]]),
- shopLine([[1255,1130],[1360,1102],[1514,1038],[1552,962],[1528,886]]),
-];
-const fixed:Collider[]=[
- // The top stores are fenced. The pedestrian opening sits at the striped gate.
- ...edges(STORE_FENCES[0],7,'upper-stores-west-'),
- ...edges(STORE_FENCES[1],7,'upper-stores-east-'),
- ...TERRACES.flatMap((line,i)=>edges(line,12,'terrace-'+i+'-')),
- ...annexes.flatMap((line,i)=>edges(line,10,'depot-annex-wall-'+i+'-')),
- ...DEPOT_FENCE.flatMap((line,i)=>edges(line,9,'depot-fence-'+i+'-')),
- ...walls.flatMap((line,i)=>edges(line,12,'depot-wall-'+i+'-')),
- plank(DEPOT_POINTS.cabinet,39,19,'depot-cabinet'),
- ...DEPOT_RECEIVER_BERTHS.map((p,i)=>plank(p,63,21,'depot-receiver-'+i)),
- ...DEPOT_RAIL_STOPS.map(({foot,dx,dy},i)=>{
-  const half=depotLength(48);
-  return segment({x:foot.x-dy*half,y:foot.y+dx*half},{x:foot.x+dy*half,y:foot.y-dx*half},depotLength(9),'depot-buffer-'+i);
- }),
-];
-// The cases inside the upper fence are fixed parts of the painted survey.
-const storeCases = [
- [[1057.6,139.4],[1070.8,135.8],[1088.8,136.5],[1089.8,140.1],
-  [1081,143.6],[1075.5,142.9],[1070.2,144.5],[1058.9,142.4]],
- [[1291.3,141.6],[1278.4,138],[1260.8,138.7],[1259.9,142.3],
-  [1268.5,145.8],[1273.8,145.1],[1279,146.7],[1290,144.6]],
- [[1253,170.8],[1261.4,168.1],[1272.7,169.5],[1273,173.3],[1264.2,176.4],[1253,174.9]],
-].map((outline,i)=>polygonCollider(outline.map(([u,v])=>{
- const {x,y}=yardPoint(u,v);
- return [x,y];
-}),'upper-stores-case-'+i));
-const barriers=[...edges(DEPOT_MAIN_BARRIER,10,'depot-main-gate'),...edges(FREIGHT_GATE,10,'freight-grille')];
-export function depotBlocked(x:number,y:number,radius:number,mainGateOpen:boolean,surveyedCases=false){
- if(!intersects(envelope,x,y,radius))return false;
- return (!mainGateOpen&&barriers.some(c=>hitCollider(c,x,y,radius)))||fixed.some(c=>hitCollider(c,x,y,radius))
-   ||(surveyedCases&&storeCases.some(c=>hitCollider(c,x,y,radius)));
-}
-
-/** Only environmental placements from the original world planting are cleared.
- * Never remove an editor placement, mutate the owner's layout or uproot the island. */
-const shaftClearings=[DEPOT_PATHS.shaft,DEPOT_PATHS.hatch].flatMap(path=>edges(path,115,'shaft-clearing'));
-const clearings:Collider[]=Object.entries(DEPOT_PATHS).flatMap(([name,path])=>edges(path,name==='main'?155:68,'clearing-'+name));
 export function depotCoversPlacement(p:Placement){
-
- const surveyedPlant=/^(world-plant-v\d+-|woodland-zone[s]?-|wild-(potato|carrot)-v\d+-|forage-v\d+-)/.test(p.id);
- // Older editor exports may already contain part of the former depot belt.
- if(!surveyedPlant&&!p.id.startsWith('reclamation-approach-plant-'))return false;
- if(depotTrackClearance(p,depotLength(p.solid?112:72))||depotTurnoutClearance(p,p.assetId.startsWith('art_tree_')))return true;
- // Keep both gate silhouettes and the sightline to the latch clear at walking zoom.
- if(p.solid){
-  const approach=yardPoint(655,931);
-  if(Math.abs(p.x-approach.x)<depotLength(640)&&Math.abs(p.y-approach.y)<depotLength(201))return true;
- }
- if(shaftClearings.some(c=>hitCollider(c,p.x,p.y,1)))return true;
-
- return intersects(approachBounds,p.x,p.y,0)&&(pointInPolygon([p.x,p.y],outlinePairs)||clearings.some(c=>hitCollider(c,p.x,p.y,1)));
+ return yardShellContains(p.x,p.y);
 }
 export function depotEnabled(layout?:WorldLayout){
  return !!layout&&usesPaintedHomeTerrain(layout.terrainImage);

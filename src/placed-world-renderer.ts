@@ -1,7 +1,6 @@
 import {yardPlayerCover} from './railworks-cover';
 import {landmarkFrame} from './railworks-landmarks';
 import {railworksSprite} from './railworks-terrain';
-import {drawDepotFoliage,depotFoliageImage} from './depot-autumn';
 import {addDepotDrawables,drawDepotGround} from './depot-renderer';
 import {patchChat} from './patch-chat';
 import {drawActorGroundShadow} from './actor-ground-shadow';
@@ -79,7 +78,6 @@ import {clearTerrainViewport,drawHomeTerrain} from './terrain-renderer';
 import {drawFoliage,foliageVisible,type FoliageViewport} from './foliage-renderer';
 import {drawMineSightlines,MINE_CHAMBER_MASK} from './iron-mine-sightlines';
 import {drawSceneTerrain} from './scene-terrain';
-import {drawDepotShaftLife} from './depot-shaft-renderer';
 import {circularWallDepth,circularWallGroup,orderCircularWallDraws,type CircularWallDraw} from './circular-wall-depth';
 
 /** A separate terrain pass keeps ground below every asset and the player, even on negative layers. */
@@ -151,7 +149,7 @@ export function placedDrawables(ctx:CanvasRenderingContext2D,imgs:Record<string,
   const landmark=landmarkId&&requestedSource===railworksSprite(landmarkId)
    ?landmarkFrame(landmarkId,imgs,assetImageKey(requestedSource),viewport):undefined;
   const requestedImage=landmark?.image??imgs[assetImageKey(requestedSource)];
-  const b=placementBounds(p),im=depotFoliageImage(imgs,p)||requestedImage||imgs[assetImageKey(a.image)]||(a.id===WOODEN_LOOT_ID?imgs.depotCachePoster:undefined);if(!im)continue;
+  const b=placementBounds(p),im=requestedImage||imgs[assetImageKey(a.image)]||(a.id===WOODEN_LOOT_ID?imgs.depotCachePoster:undefined);if(!im)continue;
   if(a.id===FISHING_PIER_ID){
    for(const part of fishingPierForegroundDrawables(ctx,im,p))add(part);
    continue;
@@ -222,7 +220,6 @@ export function placedDrawables(ctx:CanvasRenderingContext2D,imgs:Record<string,
   const sheet=imgs[assetImageKey(WOODEN_LOOT_SHEET)]||(a.id===WOODEN_LOOT_ID?imgs.depotCacheSheet:undefined);
   const scenery=imgs[assetImageKey(CAMP_SCENERY)];
   const drawBase=()=>{
-   if(drawDepotFoliage(ctx,imgs,w,p,viewport,animatePlant))return;
    if(landmark){
     ctx.drawImage(landmark.image,...landmark.crop,b.x,b.y,b.width,b.height);
     if(landmarkId!=='hall-stack')return;
@@ -344,8 +341,7 @@ export function drawWorldEditor(ctx:CanvasRenderingContext2D,atlas:Atlas,imgs:Re
  const c=editorCamera(ctx.canvas.width,ctx.canvas.height,w,view,density);
  const viewport={x:c.x,y:c.y,width:ctx.canvas.width/c.scale,height:ctx.canvas.height/c.scale,scale:c.scale};
  clearTerrainViewport(ctx);if(w.scene){ctx.fillStyle=w.scene.background;ctx.fillRect(0,0,ctx.canvas.width,ctx.canvas.height)}ctx.save();ctx.scale(c.scale,c.scale);ctx.translate(-c.x,-c.y);if(w.combatTest&&!w.weather?.reducedMotion){const t=timeOf(w),amount=Math.min(1,Math.max(0,(w.shakeUntil-t)/.12));if(amount)ctx.translate(Math.sin(t*139)*2*amount/c.scale,Math.cos(t*113)*1.5*amount/c.scale)}if(w.scene)drawSceneTerrain(ctx,imgs,w.scene,viewport);else drawHomeTerrain(ctx,imgs,w.layout?.terrainImage,w.layout?.terrainBorder,viewport);
- drawDepotShaftLife(ctx,w,imgs,viewport);
- drawDepotGround(ctx,imgs,w,viewport,view.hideFoliage);
+ drawDepotGround(ctx,imgs,w,viewport);
  drawFishingSiteGround(ctx,imgs,w,viewport);
  drawPlacedGround(ctx,imgs,w.layout,view.hideFoliage,viewport);
  drawPatchGroundContacts(ctx,w,viewport);
@@ -355,7 +351,6 @@ export function drawWorldEditor(ctx:CanvasRenderingContext2D,atlas:Atlas,imgs:Re
  if(campContacts)drawCampGroundContacts(ctx,campContacts,w,imgs.treeCanopyShade,view.hideFoliage);
  const pickupScale=c.scale/Math.min(2,(ctx as CanvasRenderingContext2D&{pixelRatio?:number}).pixelRatio||globalThis.devicePixelRatio||1);
  if(view.playing)drawLootChestGround(ctx,imgs,w,{x:c.x,y:c.y,width:ctx.canvas.width/c.scale,height:ctx.canvas.height/c.scale});
- addDepotDrawables(ctx,imgs,w,viewport,placed,view.hideFoliage,yardPlayerCover(outline));
  drawPatchScenery(ctx,imgs.patchScenery,w,viewport,placed);
  const scanFrame=view.playing?samplePatchScan(w):undefined;
  const scanner=scanFrame&&imgs.patchScenery?heldPatchScanner(w,scanFrame,imgs):undefined;
@@ -393,6 +388,7 @@ export function drawWorldEditor(ctx:CanvasRenderingContext2D,atlas:Atlas,imgs:Re
     !polygon.every(([,y])=>y<outline.bounds.y)&&!polygon.every(([,y])=>y>outline.bounds.y+outline.bounds.height))outline.covers.push(face);
   }
  }
+ addDepotDrawables(ctx,imgs,w,viewport,draws,yardPlayerCover(outline),peers);
  const edge=outline?.drawable();if(edge)draws.push(edge);
  // A panel already exists in its full base painting. Replay it only if a
  // different drawable has been painted since, including actors and furniture.

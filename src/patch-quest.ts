@@ -4,9 +4,7 @@ import {PATCH_ROBOT_FRAMES,PATCH_WALK_CYCLE_DISTANCE} from './patch-art';
 import {nearbyCombatThreat} from './combat-model';
 import {closePatchChat,openPatchChat,openPatchBedChat,patchChat,stepPatchChat} from './patch-chat';
 import {patchSupportSpeech} from './patch-awareness';
-import {DEPOT_POINTS,depotEnabled,inDepotWorkshop} from './depot-layout';
-import {activateDepotBay,yardkeeperDefeated} from './depot-encounter';
-import {depotCabinetUnlocked} from './depot-raid-state';
+import {patchDriveSite} from './patch-drive-site';
 import {patchRescueSite} from './patch-placement';
 import {patchObjective} from './patch-journal';
 import {patchCotPosition} from './patch-scenery';
@@ -34,7 +32,8 @@ export type PatchQuestState={
  /** A successful sweep on each successive stretch of the west-bank trail. */
  footprintsFound?:number;
  scannerLoaned?:boolean;
- /** A sweep inside the depot identifies the W-6 cabinet for this run. */
+ driveLocated?:boolean;
+ /** Earlier expeditions retain these discoveries in the journal. */
  depotCabinetScanned?:boolean; receiverBankInspected?:boolean; escortWarningGiven?:boolean;
  /** Absent in older saves; a borrowed scanner defaults to powered on. */
  scannerOn?:boolean;
@@ -46,8 +45,8 @@ export type PatchQuestState={
  followTrail:Vec[];homeTrail:Vec[];
 };
 export type PatchRepair={worked:number;duration:number;held:boolean;updatedAt:number;origin:Vec;hp:number;hurtUntil:number};
-type PatchTarget='robot'|'cot'|'bay'|'cabinet'|'receivers';
-export type PatchInteraction={key:`patch:${PatchTarget}`;action:'patch';target:PatchTarget;label:string;shortLabel:'INSPECT'|'TALK'|'TAKE'|'POWER'|'LOCKED';canRepair?:boolean;disabled:boolean;x:number;y:number};
+type PatchTarget='robot'|'cot'|'drive';
+export type PatchInteraction={key:`patch:${PatchTarget}`;action:'patch';target:PatchTarget;label:string;shortLabel:'INSPECT'|'TALK'|'TAKE'|'SCAN';canRepair?:boolean;disabled:boolean;x:number;y:number};
 export type PatchStatus={title:string;line:string;objective:string;canRepair:boolean;canRecruit:boolean;canCommand:boolean;servo:boolean};
 
 // Stay just outside action reach so a following companion does not replace
@@ -141,16 +140,12 @@ export function diagnosePatch(w:World){
 }
 /** The W-6 is a single quest item and does not use backpack capacity. */
 export function claimPatchServo(w:World){
- const q=w.patchQuest;
- if(!q?.depotCabinetScanned||q.servoClaimed||!depotCabinetUnlocked(w)||!available(w)||
-    w.stationPanel||patchChat(w)||!inDepotWorkshop(w.player)||!withinActionReach(w,DEPOT_POINTS.cabinetApproach,INTERACT_REACH))return false;
+ const q=w.patchQuest,site=patchDriveSite(w);
+ if(!q?.scannerLoaned||!(q.driveLocated||q.depotCabinetScanned)||q.servoClaimed||!site||!available(w)||
+    w.stationPanel||patchChat(w)||!withinActionReach(w,site,INTERACT_REACH))return false;
  q.servoClaimed=true;w.repairCheckpoint=true;
- w.notice='W-6 recovered · West service gate unlocked. Return to P-04.';w.noticeUntil=timeOf(w)+6;
+ w.notice='W-6 recovered · Return to P-04.';w.noticeUntil=timeOf(w)+6;
  return true;
-}
-function canReadReceivers(w:World){
- return !w.patchQuest?.receiverBankInspected&&depotEnabled(w.layout)&&inDepotWorkshop(w.player)&&
-  (!w.depotRaid?.bayActive||yardkeeperDefeated(w))&&withinActionReach(w,DEPOT_POINTS.receiverApproach,56);
 }
 export function examinePatchSite(w:World,target:Exclude<PatchTarget,'robot'>){
  if(!available(w)||w.stationPanel||patchChat(w))return false;
@@ -159,19 +154,7 @@ export function examinePatchSite(w:World,target:Exclude<PatchTarget,'robot'>){
   if(!cot||w.patchQuest?.recruited||!withinActionReach(w,cot,48)||!inspectPatch(w))return false;
   return openPatchBedChat(w);
  }
- if(target==='receivers'){
-  const q=w.patchQuest;
-  if(!q||!canReadReceivers(w))return false;
-  q.receiverBankInspected=true;w.repairCheckpoint=true;
-  const cutLead=q.discovered?' '+patchSpeakerName(q)+' cut his own lead.':'';
-  w.notice='Three cut receiver leads, all spliced back into one junction box.'+cutLead;w.noticeUntil=timeOf(w)+6;
-  return true;
- }
- if(target==='bay'){
-  return !!w.patchQuest?.depotCabinetScanned&&!w.patchQuest.servoClaimed&&inDepotWorkshop(w.player)&&
-   withinActionReach(w,DEPOT_POINTS.scanner,INTERACT_REACH)&&activateDepotBay(w);
- }
- return target==='cabinet'&&claimPatchServo(w);
+ return target==='drive'&&claimPatchServo(w);
 }
 export function patchSpeakerName(state:PatchQuestState|undefined){
  // Completed saves from before the introduction already know his name.
@@ -192,21 +175,13 @@ export function patchInteraction(w:World):PatchInteraction|null{
    choices.push({key:'patch:cot',action:'patch',target:'cot',...cot,label:'Look at the dry bedroll',shortLabel:'INSPECT',disabled:!available(w)});
   }
  }
- if(canReadReceivers(w)){
-  choices.push({key:'patch:receivers',action:'patch',target:'receivers',...DEPOT_POINTS.receiverApproach,
-   label:'Examine the spliced receiver leads',shortLabel:'INSPECT',disabled:!available(w)});
- }
- if(state.scannerLoaned&&!state.servoClaimed&&inDepotWorkshop(w.player)){
-  const cabinetReady=!!state.depotCabinetScanned&&depotCabinetUnlocked(w);
-  if(withinActionReach(w,DEPOT_POINTS.cabinetApproach,INTERACT_REACH)){
-   choices.push({key:'patch:cabinet',action:'patch',target:'cabinet',...DEPOT_POINTS.cabinetApproach,
-    label:cabinetReady?'Take the W-6 drive':state.depotCabinetScanned?'W-6 cabinet locked':'Sweep this cabinet with the field scanner',
-    shortLabel:cabinetReady?'TAKE':'LOCKED',disabled:!available(w)||!cabinetReady});
-  }
-  if(!w.depotRaid?.bayActive&&withinActionReach(w,DEPOT_POINTS.scanner,INTERACT_REACH)){
-   choices.push({key:'patch:bay',action:'patch',target:'bay',...DEPOT_POINTS.scanner,
-    label:state.depotCabinetScanned?'Power the repair bay':'Scan the parts cabinet first',shortLabel:'POWER',
-    disabled:!available(w)||!state.depotCabinetScanned});
+ if(state.scannerLoaned&&!state.servoClaimed){
+  const site=patchDriveSite(w);
+  if(site&&withinActionReach(w,site,INTERACT_REACH)){
+   const found=state.driveLocated||state.depotCabinetScanned;
+   choices.push({key:'patch:drive',action:'patch',target:'drive',x:site.x,y:site.y,
+    label:found?'Take the W-6 drive':'Sweep here with the field scanner',shortLabel:found?'TAKE':'SCAN',
+    disabled:!available(w)||!found});
   }
  }
  if(!state.scannerLoaned||state.servoClaimed)return choices.find(choice=>choice.target==='robot')??choices[0]??null;
@@ -456,9 +431,9 @@ export function validPatchQuest(value:unknown):value is PatchQuestState|undefine
  if(value.nameIntroduced!==undefined&&(typeof value.nameIntroduced!=='boolean'||!value.suppliesDelivered))return false;
  if(!savedPoint(value.position)||!['down','right','up','left','down-right','down-left','up-right','up-left'].includes(String(value.direction))||!['follow','stay','camp'].includes(String(value.command))||!finite(value.walkDistance,0,112))return false;
  if(!Array.isArray(value.followTrail)||value.followTrail.length>512||!value.followTrail.every(savedPoint)||!Array.isArray(value.homeTrail)||value.homeTrail.length>1024||!value.homeTrail.every(savedPoint))return false;
- if(['diagnosed','dispatchRead','haulerInspected','scannerLoaned','scannerOn','depotCabinetScanned','receiverBankInspected','escortWarningGiven'].some(key=>value[key]!==undefined&&typeof value[key]!=='boolean'))return false;
+ if(['diagnosed','dispatchRead','haulerInspected','scannerLoaned','scannerOn','driveLocated','depotCabinetScanned','receiverBankInspected','escortWarningGiven'].some(key=>value[key]!==undefined&&typeof value[key]!=='boolean'))return false;
  if(value.footprintsFound!==undefined&&(!finite(value.footprintsFound,0,3)||!Number.isInteger(value.footprintsFound)||!value.scannerLoaned))return false;
- if(value.depotCabinetScanned&&!value.scannerLoaned||value.escortWarningGiven&&!value.recruited)return false;
+ if((value.driveLocated||value.depotCabinetScanned)&&!value.scannerLoaned||value.escortWarningGiven&&!value.recruited)return false;
  if(value.scannerLoaned&&!value.diagnosed||value.diagnosed&&!value.discovered||value.dispatchRead&&!value.diagnosed||value.haulerInspected&&!value.dispatchRead)return false;
  if(value.servoInstalled&&(!value.servoClaimed||!value.discovered)||value.recruited&&!value.servoInstalled||value.returnedToCamp&&!value.recruited||value.suppliesDelivered&&!value.returnedToCamp)return false;
  if(!value.recruited&&value.command!=='stay'||value.command==='camp'&&!value.suppliesDelivered)return false;

@@ -1,0 +1,94 @@
+{
+  "width": 7680,
+  "height": 5120,
+  "tiles": [
+    {
+      "filename": "yard-r1c1.webp",
+      "x": 266,
+      "y": 193,
+      "width": 1654,
+      "height": 2367,
+      "sourceX": 0,
+      "sourceY": 0,
+      "encodedWidth": 1656,
+      "encodedHeight": 2369
+    },
+    {
+      "filename": "yard-r1c2.webp",
+      "x": 1920,
+      "y": 74,
+      "width": 1920,
+      "height": 2486,
+      "sourceX": 2,
+      "sourceY": 0,
+      "encodedWidth": 1924,
+      "encodedHeight": 2488
+    },
+    {
+      "filename": "yard-r1c3.webp",
+      "x": 3840,
+      "y": 73,
+      "width": 1920,
+      "height": 2487,
+      "sourceX": 2,
+      "sourceY": 0,
+      "encodedWidth": 1924,
+      "encodedHeight": 2489
+    },
+    {
+      "filename": "yard-r1c4.webp",
+      "x": 5760,
+      "y": 193,
+      "width": 1658,
+      "height": 2367,
+      "sourceX": 2,
+      "sourceY": 0,
+      "encodedWidth": 1660,
+      "encodedHeight": 2369
+    },
+    {
+      "filename": "yard-r2c1.webp",
+      "x": 81,
+      "y": 2560,
+      "width": 1839,
+      "height": 2364,
+      "sourceX": 0,
+      "sourceY": 2,
+      "encodedWidth": 1841,
+      "encodedHeight": 2366
+    },
+    {
+      "filename": "yard-r2c2.webp",
+      "x": 1920,
+      "y": 2560,
+      "width": 1920,
+      "height": 2488,
+      "sourceX": 2,
+      "sourceY": 2,
+      "encodedWidth": 1924,
+      "encodedHeight": 2490
+    },
+    {
+      "filename": "yard-r2c3.webp",
+      "x": 3840,
+      "y": 2560,
+      "width": 1920,
+      "height": 2488,
+      "sourceX": 2,
+      "sourceY": 2,
+      "encodedWidth": 1924,
+      "encodedHeight": 2490
+    },
+    {
+      "filename": "yard-r2c4.webp",
+      "x": 5760,
+      "y": 2560,
+      "width": 1839,
+      "height": 2309,
+      "sourceX": 2,
+      "sourceY": 2,
+      "encodedWidth": 1841,
+      "encodedHeight": 2311
+    }
+  ]
+}

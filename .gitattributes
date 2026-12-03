@@ -332,3 +332,4 @@ public/survival/expedition-menu-v2/loading-panel.webp -filter -diff -merge
 # Walkthrough captures are repository evidence and stay out of the game bundle.
 /docs/qa/world-art-walkthrough/*.webp -filter -diff -merge -text
 /docs/qa/world-art-walkthrough/*.zip -filter -diff -merge -text
+/public/survival/reclamation-walls-v1/*.webp -filter -diff -merge -text

@@ -1,4 +1,3 @@
-import {drawDepotFoliage,depotFoliageImage} from './depot-autumn';
 import {ASSET_BY_ID,assetImageKey,TREE_LOG_IMAGE} from './world-assets';
 import {visiblePlacements} from './layout-views';
 import {insideBuilding,placementBounds,placementContains,placementPoint,type Placement,type WorldLayout} from './world-layout';
@@ -98,7 +97,7 @@ export function drawResourceOutlines(ctx:OutlineContext,imgs:Record<string,HTMLI
   if(p){
    const asset=ASSET_BY_ID.get(p.assetId);if(!asset)continue;
    const frames=asset.openFrames?.length?asset.openFrames:asset.frames,ready=frames?.every(url=>!!imgs[assetImageKey(url)]),frame=ready?(asset.openFrames?.length?chestFrame(w,p.id,frames!.length):placedAnimationFrame(w,p,asset)):0;
-   const image=depotFoliageImage(imgs,p)??imgs[assetImageKey(frames?.[frame]||asset.image)]??imgs[assetImageKey(asset.image)];if(!image)continue;
+   const image=imgs[assetImageKey(frames?.[frame]||asset.image)]??imgs[assetImageKey(asset.image)];if(!image)continue;
    let b=placementBounds(p);const placement=p,off=p.role==='hearth'&&!placedFireLit(w,p)&&asset.unlit?imgs[assetImageKey(asset.unlit)]:undefined;
    if(off&&!p.frame){const anchor=asset.unlitAnchor??[627,1190],size=asset.unlitSize??[1254,1254];b={...b,x:p.x-anchor[0]/size[0]*b.width,y:p.y-anchor[1]/size[1]*b.height}}
    const forage=cue.kind==='forage'&&FORAGE_BY_ID.get(p.assetId);
@@ -115,7 +114,7 @@ export function drawResourceOutlines(ctx:OutlineContext,imgs:Record<string,HTMLI
    draw=()=>{
     ctx.save();transform(ctx,placement);
     if(registered&&drawForagePlant(ctx,imgs,w,placement,animate,'outline')){ctx.restore();return}
-    if(cue.kind==='tree'&&(drawDepotFoliage(ctx,imgs,w,placement,undefined,false,'outline')||drawTree(ctx,image,w,placement,'outline'))){ctx.restore();return}
+    if(cue.kind==='tree'&&drawTree(ctx,image,w,placement,'outline')){ctx.restore();return}
     if(off)ctx.drawImage(off,b.x,b.y,b.width,b.height);
     else ctx.drawImage(image,...asset.crop as [number,number,number,number],b.x,b.y,b.width,b.height);
     ctx.restore();

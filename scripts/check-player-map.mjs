@@ -7,7 +7,7 @@ import {build} from 'esbuild';
 const require=createRequire(import.meta.url),temp=fs.mkdtempSync(path.join(os.tmpdir(),'player-map-check-'));
 const near=(actual,expected,message)=>assert(Math.abs(actual-expected)<1e-7,`${message}: ${actual} != ${expected}`);
 try{
- await build({stdin:{contents:"export * from './src/player-map';export * from './src/player-map-labels';export * from './src/player-map-art';export * from './src/player-map-camp-wall';export * from './src/world-layout';export * from './src/factory-map';export * from './src/survival-engine';export * from './src/world-scenes';export * from './src/imported-art';export * from './src/authored-world';export * from './src/world-assets';export {DEPOT_POINTS,DEPOT_OUTLINE,DEPOT_RAIL} from './src/depot-layout';export {nativeMapLabel} from './native/map-presentation';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'model.cjs'),logLevel:'error'});
+ await build({stdin:{contents:"export * from './src/player-map';export * from './src/player-map-labels';export * from './src/player-map-art';export * from './src/player-map-camp-wall';export * from './src/world-layout';export * from './src/factory-map';export * from './src/survival-engine';export * from './src/world-scenes';export * from './src/imported-art';export * from './src/authored-world';export * from './src/world-assets';export {yardPoint} from './src/depot-space';export {YARD_SHELL_WALL_RUNS} from './src/yard-shell-collision';export {nativeMapLabel} from './native/map-presentation';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'model.cjs'),logLevel:'error'});
  const m=require(path.join(temp,'model.cjs')),saved=JSON.parse(fs.readFileSync('native/assets/world-snapshot.json','utf8'));
  m.installImportedArt(saved.records);const layout=m.prepareAuthoredWorld(saved.layout),world=m.createWorld(layout),scene=m.playerMapScene(world);
  const scale=2400*Math.SQRT2/3600;
@@ -56,13 +56,13 @@ try{
   near(im.x+border/4800*im.width,0,'Custom inner playable origin remains world zero');
   near(im.x+(4800-border)/4800*im.width,m.MAP_WIDTH,'Custom inner playable far edge');
   const customFeatures=m.playerMapFeatures(customWorld.layout);
-  assert(!customFeatures.paths.some(p=>p.id.startsWith('depot-')),'A custom map has no depot yard or siding');
+  assert(!customFeatures.paths.some(p=>p.id.startsWith('depot-')),'A custom map has no yard pavement or walls');
   assert(!customFeatures.landmarks.some(p=>p.kind==='depot'),'A custom map has no depot marker');
  }
  const before=JSON.stringify(layout),features=m.playerMapFeatures(layout);assert.equal(m.playerMapFeatures(layout),features,'Static geometry cached by actual layout identity');
  const terrainBatches=['woodland','foliage','treeShadows','trees','treeInk','rocks','rockInk','puddles'];
  const wallBatches=['circular-camp-stone-base','circular-camp-spiked-timber','circular-camp-timber-shade'];
- const expectedBatches=[...terrainBatches,...wallBatches,'depot-yard','depot-rail'];
+ const expectedBatches=[...terrainBatches,...wallBatches,'depot-paving','depot-walls'];
  assert.deepEqual(features.paths.map(p=>p.id).sort(),expectedBatches.sort(),'One drawing batch for each installed atlas layer');
  for(const path of features.paths){
   assert(path.parts.length>0);
@@ -70,23 +70,22 @@ try{
   assert.equal(path.bounds.length,path.parts.length*4,'Every subpath has its own clipping bounds');
  }
  const depot=features.landmarks.find(p=>p.id==='reclamation-depot');
- assert.deepEqual(depot,{id:'reclamation-depot',kind:'depot',label:'Maintenance depot',...m.DEPOT_POINTS.chargingYard});
- assert.equal(features.landmarks.filter(p=>p.kind==='depot').length,1,'One destination pin serves both approaches');
- const depotMapPoint=m.projectMapPoint(depot,full);
- near(depotMapPoint.x,32+(10060+7200)/20000*(2048-64),'Depot model and atlas agree on source x');
- near(depotMapPoint.y,32+(-2190+6200)/20000*(2048-64),'Depot model and atlas agree on source y');
- for(const [id,runs,closed] of [['depot-yard',[m.DEPOT_OUTLINE],true],['depot-rail',m.DEPOT_RAIL,false]]){
-  const path=features.paths.find(p=>p.id===id);
-  assert.equal(path.parts.length,runs.length);
-  for(const [index,points] of runs.entries()){
-   const coords=points.map(p=>[Number(p.x.toFixed(2)),Number(p.y.toFixed(2))]);
-   assert.equal(path.parts[index],'M'+coords.map(pair=>pair.join(' ')).join('L')+(closed?'Z':''),'Map follows each physical '+id+' vertex');
-   const xs=points.map(p=>p.x),ys=points.map(p=>p.y);
-   assert.deepEqual(path.bounds.slice(index*4,index*4+4),[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)],'Native map tiles can find the same '+id+' segment');
-  }
+ assert.deepEqual(depot,{id:'reclamation-depot',kind:'depot',label:'Reclamation Yard',...m.yardPoint(768,620)});
+ assert.equal(features.landmarks.filter(p=>p.kind==='depot').length,1,'One destination pin marks the yard');
+ assert(!features.paths.some(p=>p.id==='depot-rail'),'The cleared yard has no railway track overlay');
+ const wallPath=features.paths.find(p=>p.id==='depot-walls');
+ assert.equal(wallPath.parts.length,m.YARD_SHELL_WALL_RUNS.length);
+ for(const [index,points] of m.YARD_SHELL_WALL_RUNS.entries()){
+  const coords=points.map(p=>[Number(p.x.toFixed(2)),Number(p.y.toFixed(2))]);
+  assert.equal(wallPath.parts[index],'M'+coords.map(pair=>pair.join(' ')).join('L'),'Each wall remains open at its surveyed ends');
+  const xs=points.map(p=>p.x),ys=points.map(p=>p.y);
+  assert.deepEqual(wallPath.bounds.slice(index*4,index*4+4),[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)],'Native atlas tiles use the same wall bounds');
  }
- assert.match(fs.readFileSync('src/PlayerMap.tsx','utf8'),/\bdepot\s*:\s*Factory\b/,'Web provides the depot factory symbol');
- assert.match(fs.readFileSync('native/PlayerMap.tsx','utf8'),/\bdepot\s*:\s*'M[^']+Z[^']*'/,'Native provides a closed building glyph for the depot');
+ const paving=features.paths.find(p=>p.id==='depot-paving');
+ assert.equal(paving.parts.length,1,'Both paved terraces share one continuous ground tint');
+ assert(paving.bounds[3]<depot.y,'The open courtyard keeps the underlying world terrain');
+ assert.match(fs.readFileSync('src/PlayerMap.tsx','utf8'),/\bdepot\s*:\s*BrickWall\b/,'Web marks the yard with its masonry symbol');
+ assert.match(fs.readFileSync('native/PlayerMap.tsx','utf8'),/\bdepot\s*:\s*'M[^']+Z[^']*'/,'Native draws the masonry symbol for the yard');
  assert(features.landmarks.some(p=>p.kind==='camp'));assert(features.landmarks.some(p=>p.kind==='well'));assert(features.landmarks.some(p=>p.kind==='bunker'));
  const well=layout.items.find(p=>p.role==='well'),moved={...layout,items:layout.items.map(p=>p===well?{...p,x:p.x+147,y:p.y-92}:p)};
  const oldPin=features.landmarks.find(p=>p.id===well.id),newPin=m.playerMapFeatures(moved).landmarks.find(p=>p.id===well.id);near(newPin.x-oldPin.x,147,'Pin follows edited live well x');near(newPin.y-oldPin.y,-92,'Pin follows edited live well y');assert.equal(JSON.stringify(layout),before,'Map generation does not mutate the game');
@@ -185,5 +184,5 @@ try{
  assert(fs.existsSync('public'+base.url),'Illustrated atlas is packaged with the app');
  const metadata=JSON.parse(fs.readFileSync('public/maps/world-illustrated.json','utf8'));for(const key of ['x','y','width','height'])near(base[key],metadata.worldBounds[key],'Illustrated image matches shared registration '+key);
  assert.equal(metadata.geography.riverSections,26);assert.equal(metadata.geography.sideFeatures,4);assert.equal(metadata.geography.bridges,4);assert(metadata.bytes>10000&&metadata.bytes<4e6,'Map remains one lightweight overview asset');
- console.log(JSON.stringify({result:'pass',checks:['real negative world bounds','camp/source pixel registration','eight movement headings','portrait/landscape/zoom/pan projection round trips','32px boundary marker inset at fit/default/max zoom','edge art/player alignment','interior local map','custom terrain borders and depot exclusion','live moved landmark','immutable batched geometry','depot boundary, rails and charging-yard symbol registration','baked geographic registration','dedicated movable camp art','placed curved walls, independent fences and six legacy road openings','approved illustrated campfire','small portrait texture','fixed captions and native/web regional overview parity','single bounded illustration atlas'],placements:layout.items.length,geometryPaths:features.paths.length,landmarks:features.landmarks.map(p=>p.label)}));
+ console.log(JSON.stringify({result:'pass',checks:['real negative world bounds','camp/source pixel registration','eight movement headings','portrait/landscape/zoom/pan projection round trips','32px boundary marker inset at fit/default/max zoom','edge art/player alignment','interior local map','custom terrain borders and depot exclusion','live moved landmark','immutable batched geometry','yard terrace paving, wall openings and landmark registration','baked geographic registration','dedicated movable camp art','placed curved walls, independent fences and six legacy road openings','approved illustrated campfire','small portrait texture','fixed captions and native/web regional overview parity','single bounded illustration atlas'],placements:layout.items.length,geometryPaths:features.paths.length,landmarks:features.landmarks.map(p=>p.label)}));
 }finally{fs.rmSync(temp,{recursive:true,force:true})}

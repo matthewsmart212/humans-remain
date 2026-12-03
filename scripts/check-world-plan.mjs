@@ -5,7 +5,7 @@ import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
 import {createRequire} from 'node:module';import {build} from 'esbuild';
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'check-world-plan-'));
 try{
- await build({stdin:{contents:"export * from './src/world-master-plan';export * from './src/world-plan-geometry';export * from './src/outdoor-terrain';export * from './src/east-approach';export * from './src/terrain-art';export {WORLD_GROUND_OVERLAP} from './src/world-ground';export {DEPOT_POINTS,DEPOT_OUTLINE,DEPOT_RAIL} from './src/depot-layout';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'plan.cjs')});
+ await build({stdin:{contents:"export * from './src/world-master-plan';export * from './src/world-plan-geometry';export * from './src/outdoor-terrain';export * from './src/east-approach';export * from './src/terrain-art';export {WORLD_GROUND_OVERLAP} from './src/world-ground';export {YARD_SHELL_OUTLINE} from './src/yard-shell-collision';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'plan.cjs')});
  const p=createRequire(import.meta.url)(path.join(temp,'plan.cjs'));
  assert.deepEqual(p.validateWorldPlan(),[],'Invalid world geography');
  const reachable=p.connectedPlanNodes();for(const d of p.WORLD_PLAN_DISTRICTS)assert.ok(reachable.has(d.node),d.name+' cannot be reached from camp');
@@ -37,24 +37,14 @@ try{
  assert.ok(p.OUTDOOR_FOOTPRINT.contains(hx,hy));
  for(const d of p.WORLD_PLAN_DISTRICTS){const [x,y]=p.sourcePointToWorld(d.centre,p.EAST_TERRAIN_SCALE);assert(p.OUTDOOR_FOOTPRINT.contains(x,y),d.name+' needs installed ground independently of its building plans')}
  const factory=p.WORLD_PLAN_DISTRICTS.find(d=>d.id==='factory');
- assert.equal(factory.status,'planned','The open depot is only part of the wider factory district');
- assert.equal(p.districtStatusLabel(factory),'Depot and east siding open');
- for(const point of [...p.DEPOT_OUTLINE,...p.DEPOT_RAIL.flat(),p.DEPOT_POINTS.workshopDoor,p.DEPOT_POINTS.breach])assert(p.OUTDOOR_FOOTPRINT.contains(point.x,point.y),'Depot, routes and rail must be on installed ground');
- const railPoints=id=>p.WORLD_PLAN_RAIL.find(rail=>rail.id===id).points.map(point=>p.sourcePointToWorld(point,p.EAST_TERRAIN_SCALE));
- const plannedMain=railPoints('main-rail'),plannedSiding=railPoints('factory-siding');
- // Master-plan pins reserve the district-scale corridors. The built curves use
- // tangent turnouts between those pins, so an angled survey bend is never a joint.
- const closeTo=(p,q,r=1)=>Math.hypot(p.x-q[0],p.y-q[1])<r;
- const [main,,storage,factorySiding]=p.DEPOT_RAIL;
- assert(closeTo(main[0],plannedMain[2])&&closeTo(main.at(-1),plannedMain[5]),'Main line bridges its surveyed northern and southern limits');
- assert(plannedMain.slice(3,5).every(pin=>main.some(v=>closeTo(v,pin,170*p.EAST_TERRAIN_SCALE))),'Main stays in the reserved rail corridor');
- assert(closeTo(factorySiding.at(-1),plannedSiding.at(-1))&&factorySiding.some(v=>closeTo(v,plannedSiding[1])),'Factory track meets the surveyed motor-pool stop');
- assert(storage.some(v=>Math.hypot(v.x-factorySiding[0].x,v.y-factorySiding[0].y)<1),'Factory track has a connected switch to the yard lead');
- assert(!p.DEPOT_RAIL.some(track=>closeTo(track.at(-1),railPoints('scrap-siding').at(-1))),'The southern scrap siding remains planned');
+ assert.equal(factory.status,'planned','The wider factory district remains planned');
+ assert.equal(p.districtStatusLabel(factory),'Yard walls and terraces built');
+ for(const point of p.YARD_SHELL_OUTLINE)assert(p.OUTDOOR_FOOTPRINT.contains(point.x,point.y),'Yard walls sit on installed ground');
+ assert(p.WORLD_PLAN_RAIL.some(rail=>rail.id==='factory-siding'),'The east siding remains on the district blueprint');
  const published=JSON.parse(fs.readFileSync('public/planning/world-plan.json','utf8')),publishedFactory=published.districts.find(d=>d.id==='factory');
  assert.equal(publishedFactory.purpose,factory.purpose);
  assert.equal(publishedFactory.statusLabel,p.districtStatusLabel(factory));
- assert(fs.readFileSync('public/world-plan.html','utf8').includes(p.districtStatusLabel(factory)),'The generated district list names the open depot');
- const output={districtsConnected:p.WORLD_PLAN_DISTRICTS.length,reservedCrossings:bridges.length,roadFreeAreas:p.WORLD_PLAN_QUIET.length,adjoiningBatches:p.WORLD_PLAN_BATCHES.length,completedBatches:p.WORLD_PLAN_BATCHES.filter(b=>b.status==='built').map(b=>b.id),campAnchorUnchanged:true,runtimeSourceBounds:p.OUTDOOR_SOURCE_BOUNDS,groundTiles:tiles.size,depotAndEastSidingOpen:true,widerFactoryStatus:factory.status};
+ assert(fs.readFileSync('public/world-plan.html','utf8').includes(p.districtStatusLabel(factory)),'The generated district list describes the current yard');
+ const output={districtsConnected:p.WORLD_PLAN_DISTRICTS.length,reservedCrossings:bridges.length,roadFreeAreas:p.WORLD_PLAN_QUIET.length,adjoiningBatches:p.WORLD_PLAN_BATCHES.length,completedBatches:p.WORLD_PLAN_BATCHES.filter(b=>b.status==='built').map(b=>b.id),campAnchorUnchanged:true,runtimeSourceBounds:p.OUTDOOR_SOURCE_BOUNDS,groundTiles:tiles.size,yardWallsAndTerracesBuilt:true,widerFactoryStatus:factory.status};
  fs.mkdirSync('docs/qa/world-master-plan',{recursive:true});fs.writeFileSync('docs/qa/world-master-plan/checks.json',JSON.stringify(output,null,2)+'\n');console.log(JSON.stringify(output));
 }finally{fs.rmSync(temp,{recursive:true,force:true})}

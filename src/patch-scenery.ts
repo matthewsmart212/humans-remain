@@ -84,7 +84,7 @@ export function patchScenerySprites(world:World,view:Viewport):PatchScenerySprit
  }
  const hauler=patchRouteSite(layout,'hauler')?.placement;
  if(hauler&&nearView(hauler,view,420*hauler.scale)){
-  const add=atSite(hauler,'hauler'),released=!!world.patchQuest?.haulerInspected&&!!world.patchQuest.servoClaimed&&!world.patchQuest.depotCabinetScanned;
+  const add=atSite(hauler,'hauler'),released=!!world.patchQuest?.servoClaimed&&(!!world.patchQuest.driveLocated||!!world.patchQuest.haulerInspected&&!world.patchQuest.depotCabinetScanned);
   add('gantry',-151,-46,338,270);
   add('sled',-229,46,143,68);
   // The forward lamp and panel are baked into the vehicle painting. The eye

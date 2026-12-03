@@ -1,3 +1,4 @@
+import {patchDriveSite} from './patch-drive-site';
 import {PATCH_PORTRAIT} from './patch-art';
 import {patchMapLead} from './patch-map';
 import {placeWaypoint,WAYPOINT_ARRIVAL_RADIUS} from './waypoint';
@@ -27,10 +28,6 @@ const trackerCopy={
  letter:{action:'Find the flashing lamp',location:'Stillwater · west bank'},
  diagnose:{action:'Take the scanner',location:'Talk to P-04'},
  scanner:{action:'Take the scanner',location:'Talk to P-04'},
- depot:{action:'Scan the W-6 cabinet',location:'Northeast depot workshop'},
- bay:{action:'Power the repair bay',location:'Workshop switch'},
- yardkeeper:{action:'Disable the Yardkeeper',location:'Repair bay'},
- cabinet:{action:'Take the W-6',location:'Workshop cabinet'},
  repair:{action:'Bring back the W-6',location:'P-04’s shelter'},
  invite:{action:'Invite P-04 home',location:'Rescue shelter'},
  escort:{action:'Bring P-04 home',location:'Camp chest'},
@@ -41,6 +38,7 @@ export function fieldNoteTrackerCopy(w:World){
  if(stage==='home'&&w.patchQuest?.nameIntroduced===false)return {action:'Speak with P-04',location:'Camp chest'};
  if(stage==='home')return {action:'Quest complete',location:'Camp'};
  if(!stage)return;
+ if(stage==='search'||stage==='recover')return {action:stage==='search'?'Scan for the W-6':'Take the W-6',location:patchDriveSite(w)?.label??'Rescue equipment'};
  if(stage==='repair'&&w.patchQuest&&withinActionReach(w,w.patchQuest.position,80)){
   return patchRepairOffered(w)||w.patchRepair?{action:'Hold REPAIR',location:'Fit the W-6'}:{action:'Talk to P-04',location:'Give him the W-6'};
  }

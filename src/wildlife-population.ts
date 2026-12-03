@@ -22,7 +22,7 @@ export const WILDLIFE_HABITATS:Habitat[]=[
  habitat('camp-meadow','Camp meadow',100,800,Array(4).fill('chicken')),
  habitat('east-meadow','East meadow',3500,2800,Array(4).fill('chicken')),
  habitat('north-west-copse','Northwest copse',-2500,-1500,Array(4).fill('chicken')),
- habitat('east-copse','Eastern copse',7000,-1000,Array(4).fill('chicken')),
+ habitat('east-copse','Eastern copse',7000,320,Array(4).fill('chicken')),
  habitat('south-meadow','Southern meadow',3000,8000,Array(4).fill('chicken')),
  habitat('west-warren','West warren',-300,2200,Array(3).fill('rabbit')),
  habitat('north-warren','North warren',2800,-1200,Array(3).fill('rabbit')),
@@ -100,11 +100,10 @@ export function migrateCableWorksWolfDen(w:World){
  }
 }
 
-/** The expanded salvage siding covers two earlier grazing territories. Keep
- * the existing animals and respawn timers when loading those expeditions. */
+/** Keep residents and respawn timers when earlier territories become part of the yard. */
 export function migrateRailworksGrazing(w:World){
  if(w.scene||!w.ecology)return;
- const oldCentres:Record<string,Vec>={'north-herd':{x:4800,y:-3000},'boar-1':{x:2500,y:-3000}};
+ const oldCentres:Record<string,Vec>={'north-herd':{x:4800,y:-3000},'boar-1':{x:2500,y:-3000},'east-copse':{x:7000,y:-1000}};
  for(const [index,slot] of w.ecology.slots.entries()){
   const old=oldCentres[slot.group];if(!old)continue;
   const h=WILDLIFE_HABITATS.find(candidate=>candidate.id===slot.group);
@@ -115,7 +114,7 @@ export function migrateRailworksGrazing(w:World){
   if(Math.hypot(slot.home.x-previous.x,slot.home.y-previous.y)>1)continue;
   const next=habitatHome(h,member);
   const animal=w.animals.find(a=>a.id===slot.entityId);
-  const motion=animal?.deer??animal?.predator;
+  const motion=animal?.deer??animal?.predator??animal?.chicken;
   if(animal&&motion&&animal.hp>0){
    const home=clearHome(w,next,index,w.animals.filter(a=>a!==animal&&a.hp>0));
    if(!home)continue;

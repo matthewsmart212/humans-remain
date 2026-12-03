@@ -49,7 +49,7 @@ const pauseRepair={id:'leave',label:'Give me a moment.'};
 const wire={id:'tell-wire',label:'Will you tell me?'};
 const leaveWire={id:'leave-wire',label:'We can leave it there.'};
 const scanner={id:'borrow-scanner',label:'Take the scanner'};
-const headOut={id:'leave',label:'I’ll check the depot.'};
+const headOut={id:'leave',label:'I’ll find the drive.'};
 const firstPage:Cursor={turn:{view:'greeting'},page:0};
 const invite=(q:PatchQuestState):Choice=>({id:'recruit',label:accompanied.has(q)?'Walk back with us.':'Walk back with me.'});
 

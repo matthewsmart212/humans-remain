@@ -1,4 +1,3 @@
-import {yardLine} from './depot-space';
 import {EAST_TERRAIN_SCALE} from './east-approach';
 import {patchRescueSite,patchRouteSite} from './patch-placement';
 import {RIVER_BRIDGES} from './river-collision';
@@ -55,12 +54,11 @@ function layTracks(points:readonly Vec[],stage:PatchTrailStage){
  return tracks;
 }
 
-export const depotApproachTracks=layTracks(yardLine([[648,930],[565,935],[476,930],[388,908],[315,893],[294,872]]),'footprints');
-type Survey={shelter:Vec;post:Vec;hauler:Vec;footprints:PatchTrack[];haulage:PatchTrack[]};
+type Survey={shelter:Vec;post:Vec;hauler:Vec;footprints:PatchTrack[];haulage:PatchTrack[];complete:PatchTrack[]};
 const surveys=new WeakMap<WorldLayout,Survey>();
 const same=(a:Vec,b:Vec)=>a.x===b.x&&a.y===b.y;
 
-export function patchScannerTrail(layout:WorldLayout,stage:PatchTrailStage):readonly PatchTrack[]{
+export function patchScannerTrail(layout:WorldLayout,stage:PatchTrailStage,complete=false):readonly PatchTrack[]{
  const site=patchRescueSite(layout),ledger=patchRouteSite(layout,'dispatch'),machine=patchRouteSite(layout,'hauler');
  if(!site||!ledger||stage==='haulage'&&!machine)return [];
  const shelter=site.approach,post=ledger.approach,hauler=machine?.approach??post;
@@ -76,11 +74,11 @@ export function patchScannerTrail(layout:WorldLayout,stage:PatchTrailStage):read
   ];
   const footprints=[...atCot,...layTracks([shelter,junction,...bank.map(point),post],'footprints')];
   footprints.forEach((mark,i)=>{mark.section=i<footprints.length*.22?1:i<footprints.length*.88?2:3});
-  survey={shelter,post,hauler,footprints,
-   haulage:layTracks([post,...loggingRoad.map(point),hauler],'haulage')};
+  const haulage=machine?layTracks([post,...loggingRoad.map(point),hauler],'haulage'):[];
+  survey={shelter,post,hauler,footprints,haulage,complete:[...footprints,...haulage]};
   surveys.set(layout,survey);
  }
- return survey[stage];
+ return complete?survey.complete:survey[stage];
 }
 
 /** Point the compass at the next stretch of prints if the survivor loses the trail. */

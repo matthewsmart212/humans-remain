@@ -20,7 +20,7 @@ export function patchSupportSpeech(w:World){
 /** A lone scout crosses the first return walk. Delay the encounter until
  * Patch has left his cot, can see the machine and has room to warn the player. */
 function escortScout(w:World,q:PatchQuestState){
- if(q.suppliesDelivered||q.escortWarningGiven||!q.depotCabinetScanned||!w.combatTest)return;
+ if(q.suppliesDelivered||q.escortWarningGiven||!(q.driveLocated||q.depotCabinetScanned)||!w.combatTest)return;
  const shelter=patchRescueSite(w.layout);
  if(!shelter||Math.hypot(q.position.x-shelter.robot.x,q.position.y-shelter.robot.y)<440)return;
  const bearing=DIRECTION_ANGLES[w.player.direction];

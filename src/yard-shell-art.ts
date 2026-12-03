@@ -1,0 +1,18 @@
+import placement from './yard-shell-tiles.json';
+import {yardPoint,yardUnit} from './depot-space';
+import type {FoliageViewport} from './foliage-renderer';
+
+const directory='/survival/reclamation-walls-v1/';
+export const yardOverview={key:'reclamationWalls',url:directory+'yard-overview.webp'};
+export const yardBounds={...yardPoint(0,0),width:1536*yardUnit,height:1024*yardUnit};
+const pixel=yardUnit/5;
+export const yardTiles=placement.tiles.map(tile=>({
+ ...tile,key:tile.filename.slice(0,-5),url:directory+tile.filename,
+ bounds:{x:yardBounds.x+tile.x*pixel,y:yardBounds.y+tile.y*pixel,width:tile.width*pixel,height:tile.height*pixel},
+}));
+export const yardImageSources=Object.fromEntries([yardOverview,...yardTiles].map(image=>[image.key,image.url]));
+export type YardBox=Pick<FoliageViewport,'x'|'y'|'width'|'height'>;
+export function yardOverlaps(a:YardBox,b:YardBox,padding=0){
+ return a.x+a.width+padding>b.x&&a.y+a.height+padding>b.y&&a.x-padding<b.x+b.width&&a.y-padding<b.y+b.height;
+}
+export function yardDetailVisible(view:FoliageViewport){return (view.scale??1)*yardUnit>1.15}

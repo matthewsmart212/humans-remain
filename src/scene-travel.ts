@@ -1,4 +1,3 @@
-import {depotAccessReady} from './depot-access';
 import {closePatchChat} from './patch-chat';
 import {stopFishing} from './fishing';
 import {cancelPatchRepair} from './patch-quest';
@@ -22,7 +21,7 @@ type Trip={portal:ScenePortal;sceneId:string;spawn:SceneSpawn;returning:boolean}
 type Phase='idle'|'loading'|'out'|'in';
 export type TravelSnapshot={currentId:string;worlds:[string,World][];route:ReturnRoute[]};
 const SHARED_RUN_KEYS=['playTestTools','creativeMode','survivorRole','progression','cause','ironworks','gear','cycle','kit','combatTest','survivalEnabled','survival','weather','nightAmount','tick','phase','round','phaseLeft','survived','bag','loads','stock','tools','torchOn','hunger','thirst','cooked','cookedRabbit','cookedVenison','cookedFish','cookedCarp','cookedPike','fishing','needsDamageAt','drinkReady','kills','scrap','revives','attackReady'] as const;
-function shareRun(from:World,to:World){for(const key of SHARED_RUN_KEYS)(to as any)[key]=from[key]}
+export function shareRun(from:World,to:World){for(const key of SHARED_RUN_KEYS)(to as any)[key]=from[key]}
 
 /** A session keeps each map's local world, while player/run data travels with you.
  * No DOM, image decoding, HTTP or saved-draft mutations happen in tick(). */
@@ -96,8 +95,6 @@ export class SceneTravel{
   const from=this.current;stopFishing(from);stopFishing(next);cancelPatchRepair(from);cancelPatchRepair(next);cancelBuildingRepair(from,false);cancelBuildingRepair(next,false);releaseBruteGrab(from);releaseBruteGrab(next);
   // Local entities, doors, drops, cooking and collision stay on their own map.
   shareRun(from,next);
-  // Both faces belong to the same physical hatch, while other doors stay local.
-  for(const [id,motion] of Object.entries(from.gateMotions??{}))if(id.startsWith('depot-hatch-'))(next.gateMotions??={})[id]={...motion};
   next.player={...from.player,...spawn,moving:false,sprinting:false,walkBlend:0,runBlend:0};
   next.furnaceId=undefined;next.smithyId=undefined;next.stationPanel=undefined;next.axeSwing=undefined;next.spearThrust=undefined;next.swordThrust=undefined;next.attackUntil=0;next.attackQueuedUntil=undefined;next.dodge=undefined;next.dodgeReady=from.dodgeReady;next.combatStats=from.combatStats;
   // An inactive map must not resume a half-finished strike at the doorway.
@@ -135,7 +132,6 @@ export class SceneTravel{
    const inside=inSceneArea(portal.area,w.player.x,w.player.y);
    if(!inside){if(this.cooldown===0)this.suppressed.delete(portal.id);continue}
    if(this.cooldown>0||this.suppressed.has(portal.id))continue;
-   if(portal.accessMotionId&&!depotAccessReady(w,portal.accessMotionId))continue;
    if(portal.animationPlacementId){
     const p=w.layout?.items.find(p=>p.id===portal.animationPlacementId),asset=p&&ASSET_BY_ID.get(p.assetId);
     if(asset?.animationMode==='step-on'&&asset.frames?.length&&(w.stepOnMotions?.[p!.id]?.position||0)<asset.frames.length-1)continue;

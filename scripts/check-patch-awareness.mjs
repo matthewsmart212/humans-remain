@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {build} from 'esbuild';
 
 const {outputFiles}=await build({stdin:{
- contents:['depot-layout','depot-raid-state','patch-chat','patch-awareness','patch-audio-cues','patch-quest','patch-placement','world-layout','survival-engine','patch-art','world-assets']
+ contents:['patch-drive-site','patch-chat','patch-awareness','patch-audio-cues','patch-quest','patch-placement','world-layout','survival-engine','patch-art','world-assets']
   .map(m=>"export * from './src/"+m+"';").join('\n'),resolveDir:process.cwd(),
 },bundle:true,platform:'node',format:'esm',write:false});
 const game=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'));
@@ -55,16 +55,16 @@ for(let i=0;i<6;i++){
 w.player.x+=600;w.tick=648;
 assert.equal(cues.update(w,true),undefined,'A distant distress signal is silent');
 
-// A matching signal, an open cabinet and the actual return-trip warning each fire once.
+// A matching signal, a released drive and the actual return-trip warning each fire once.
 const field=game.createWorld(game.emptyLayout()),fieldCues=new game.PatchCueTracker();
 field.editorPreview=true;field.progression={};
 const state=game.ensurePatchQuest(field);
 Object.assign(state,{discovered:true,diagnosed:true,scannerLoaned:true});
-Object.assign(field.player,game.DEPOT_POINTS.cabinetApproach);
-assert.equal(fieldCues.update(field,true)?.cue,'depot-motor','Hear the running bay on approach');
-state.depotCabinetScanned=true;assert.equal(fieldCues.update(field,true)?.cue,'ledger');
+field.camp.hearth.x=1100;field.camp.hearth.y=1200;
+Object.assign(field.player,game.patchDriveSite(field));
+assert.equal(fieldCues.update(field,true),undefined);
 assert(!game.claimPatchServo(field));
-field.depotRaid={bayActive:true,defeated:['yardkeeper']};
+state.driveLocated=true;assert.equal(fieldCues.update(field,true)?.cue,'ledger');
 assert(game.claimPatchServo(field));
 assert.equal(fieldCues.update(field,true)?.cue,'brake');assert.equal(fieldCues.update(field,true),undefined);
 field.patchQuest=structuredClone(state);assert.equal(fieldCues.update(field,true),undefined);

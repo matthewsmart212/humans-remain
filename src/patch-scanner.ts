@@ -1,8 +1,7 @@
 import {patchChat} from './patch-chat';
-import {DEPOT_POINTS,inDepotWorkshop} from './depot-layout';
-import {depotCabinetUnlocked} from './depot-raid-state';
+import {patchDriveSite} from './patch-drive-site';
 import {canTalkToPatch,type PatchQuestState} from './patch-quest';
-import {depotApproachTracks,onPatchBridge,patchScannerTrail,type PatchTrack,type PatchTrailStage} from './patch-scanner-trail';
+import {patchScannerTrail,type PatchTrack,type PatchTrailStage} from './patch-scanner-trail';
 import {DIRECTION_ANGLES,STEP,timeOf,type Vec,type World} from './survival-engine';
 
 const RADIUS=410,HALF_ANGLE=52*Math.PI/180;
@@ -22,7 +21,7 @@ export function canBorrowPatchScanner(w:World){
 export function borrowPatchScanner(w:World){
  if(!patchChat(w)||!canBorrowPatchScanner(w))return false;
  w.patchQuest!.scannerLoaned=true;w.patchQuest!.scannerOn=true;w.player.equipped='scanner';w.repairCheckpoint=true;
- w.notice='Scanner equipped · Northeast maintenance depot marked on the map.';w.noticeUntil=timeOf(w)+5;
+ w.notice='Scanner equipped · '+(patchDriveSite(w)?.label??'W-6 drive')+' marked on the map.';w.noticeUntil=timeOf(w)+5;
  return true;
 }
 export function patchScannerAvailable(w:World){
@@ -53,16 +52,8 @@ export function togglePatchScanner(w:World){
 function reading(w:World,prints:readonly PatchTrack[]){
  const q=w.patchQuest!;
  if(q.servoClaimed)return 'W-6 drive secure.';
- if(inDepotWorkshop(w.player)){
-  if(depotCabinetUnlocked(w))return 'W-6 cabinet unlocked.';
-  if(w.depotRaid?.bayActive)return 'Cabinet interlock active. Yardkeeper online.';
-  if(q.depotCabinetScanned)return 'W-6 matched. Power the bay at the entrance.';
-  return 'Sweep the green cabinet on the east side of the bay.';
- }
- if(!prints.length){
-  if(onPatchBridge(w.player,100))return 'Dry boards. Depot marked northeast on the map.';
-  return 'W-6 search · Restoration Hall, northeast railworks.';
- }
+ if(q.driveLocated||q.depotCabinetScanned)return 'W-6 matched. Take the drive.';
+ if(!prints.length)return 'W-6 search · '+(patchDriveSite(w)?.label??'Rescue equipment');
  const has=(kind:PatchTrack['kind'])=>prints.some(mark=>mark.kind===kind);
  if(has('crawler'))return 'Broad crawler cleats pressed into the ground.';
  if(has('rope'))return 'Twin runners scored the mud.';
@@ -81,19 +72,21 @@ export function stepPatchScanner(w:World,force=false){
  if(!scan){scan={tick:w.tick,stage,prints:new Map(),hint:''};scans.set(q,scan)}
  scan.tick=w.tick;
  const angle=DIRECTION_ANGLES[w.player.direction],origin=w.player;
- const nearGate=Math.hypot(origin.x-DEPOT_POINTS.mainGate.x,origin.y-DEPOT_POINTS.mainGate.y)<2600;
- const trail=nearGate?depotApproachTracks:patchScannerTrail(w.layout!,stage);
+ const trail=patchScannerTrail(w.layout!,stage,!q.servoClaimed);
  const visible=trail.filter(mark=>{
   const dx=mark.x-origin.x,dy=mark.y-origin.y;
   return dx*dx+dy*dy<=RADIUS*RADIUS&&Math.cos(Math.atan2(dy,dx)-angle)>=Math.cos(HALF_ANGLE);
  });
  for(const mark of visible)scan.prints.set(mark,{mark,seen:now});
- const cabinet=DEPOT_POINTS.cabinet;
- const dx=cabinet.x-origin.x,dy=cabinet.y-origin.y;
- if(!q.depotCabinetScanned&&!q.servoClaimed&&inDepotWorkshop(origin)&&
-    dx*dx+dy*dy<=RADIUS*RADIUS&&Math.cos(Math.atan2(dy,dx)-angle)>=Math.cos(HALF_ANGLE)){
-  q.depotCabinetScanned=true;w.repairCheckpoint=true;
-  w.notice='W-6 signal matched · Use the repair bay switch by the door.';w.noticeUntil=now+5;
+ if(!q.driveLocated&&!q.depotCabinetScanned&&!q.servoClaimed){
+  const site=patchDriveSite(w);
+  if(site){
+   const dx=site.x-origin.x,dy=site.y-origin.y,distance=Math.hypot(dx,dy);
+   if(distance<24||(distance<=RADIUS&&Math.cos(Math.atan2(dy,dx)-angle)>=Math.cos(HALF_ANGLE))){
+    q.driveLocated=true;w.repairCheckpoint=true;
+    w.notice='W-6 signal matched · Take the drive.';w.noticeUntil=now+5;
+   }
+  }
  }
  scan.hint=reading(w,visible);
  return true;

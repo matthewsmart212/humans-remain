@@ -1,5 +1,3 @@
-import {depotWeatherShelter} from './depot-renderer';
-import {depotEnabled} from './depot-layout';
 import {layoutViews} from './layout-views';
 import {ASSET_BY_ID,assetImageKey,type WorldAsset} from './world-assets';
 import {insideBuilding,placementBounds,placementPoint,placementGeometryAsset,type Placement,type WorldLayout} from './world-layout';
@@ -19,7 +17,7 @@ export function weatherShelters(w:World,images:Record<string,HTMLImageElement>,t
   if(image)sources.push({placement:p,asset:a,image,roof});
  }
  if(w.layout===previousLayout&&sources.length===previous.length&&sources.every((s,i)=>s.placement===previous[i].placement&&s.asset===previous[i].asset&&s.image===previous[i].image&&s.roof===previous[i].roof))return polygons;
- previousLayout=w.layout;previous=sources;polygons=!w.scene&&depotEnabled(w.layout)?[depotWeatherShelter]:[];
+ previousLayout=w.layout;previous=sources;polygons=[];
  for(const {placement:p,asset:a,image,roof} of sources){
   const b=placementBounds(p),rect=roof?(a.roofRect||[0,0,a.crop[2],a.crop[3]]):[0,0,a.crop[2],a.crop[3]];
   const outline=trace(image,roof?undefined:a.crop);if(outline.length<3)continue;

@@ -7,6 +7,7 @@ import {inCampInnerRing} from './camp-foliage';
 import {usesPaintedHomeTerrain} from './terrain-art';
 import {WORLD_PLAN_ROUTES,routePoints,sourcePointToWorld} from './world-master-plan';
 import {EAST_TERRAIN_SCALE} from './east-approach';
+import {yardShellOverlapsRect} from './yard-shell-collision';
 import {MAX_LAYOUT_ITEMS} from './layout-limits';
 
 export const FOLIAGE_CLUSTER_PREFIX='scenery-cluster-v1-';
@@ -49,6 +50,7 @@ export function sceneryClearance(layout:WorldLayout){
  }
  return(p:Placement)=>{
   const b=foliageEnvelope(p),pad=22;
+  if(usesPaintedHomeTerrain(layout.terrainImage)&&yardShellOverlapsRect(b.x,b.y,b.x+b.width,b.y+b.height))return false;
   if(!campContains(layout,p.x,p.y,40)||inCampInnerRing(p.x,p.y)||!wallClear(p))return false;
   if(features.query({x:b.x-55,y:b.y-55,width:b.width+110,height:b.height+110}).some(q=>overlaps(b,q,50)))return false;
   for(const u of [0,.5,1])for(const v of [0,.5,1]){

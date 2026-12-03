@@ -1,3 +1,4 @@
+import {placeRailworks} from './railworks-placement';
 import {patchMeetingInput} from './patch-chat';
 import {stepPatchAwareness} from './patch-awareness';
 import {stepFishing} from './fishing';
@@ -22,8 +23,7 @@ import {isCookedFood,totalCooked,nextRawFood} from './food-items';
 import {stepGates} from './camp-gates';
 import {stepPuddles} from './puddle-motion';
 import {stepOnAnimations} from './step-on-animation';
-import {spawnCombatEnemyAt,stepCombatEnemies} from './studio-combat';
-import {prepareDepotResident} from './depot-encounter';
+import {stepCombatEnemies} from './studio-combat';
 import {emptyCombatStats} from './combat-model';
 import {stepFoliage} from './foliage-motion';
 import {createWorld,movePlayer,STEP,attack,stepAxe,stepSpear,stepSword,stepBow,stepPlayerSurvival,stepBonfireCooking,campAction,doAction,pickupTarget,fireLabel,type World} from './survival-engine';
@@ -33,7 +33,7 @@ import {layoutBlocked,validateLayout,type WorldLayout} from './world-layout';
 export function createCampPlaySession(draft:WorldLayout,from?:{x:number;y:number},mode:'sandbox'|'survival'='sandbox'):World {
  const checked=validateLayout(draft);
  if(!checked.layout||checked.errors.length)throw Error(checked.errors.join(' ')||'This world cannot be played yet.');
- const snapshot=placePatchMaintenanceStation(JSON.parse(JSON.stringify(draft)) as WorldLayout);
+ const snapshot=placeRailworks(placePatchMaintenanceStation(JSON.parse(JSON.stringify(draft)) as WorldLayout));
  const spawn=from||snapshot.spawn;
  if(layoutBlocked(snapshot,spawn.x,spawn.y,19))throw Error('The player start is blocked. Use Set spawn to choose clear ground, then press Play.');
  snapshot.spawn={...spawn};
@@ -55,7 +55,7 @@ export function createCampPlaySession(draft:WorldLayout,from?:{x:number;y:number
  seedCampPredators(world); }
  seedScrapSalvage(world);
  startSurvivalCycle(world);
- if(mode==='survival'){startExpedition(world);ensurePatchQuest(world);prepareDepotResident(world,spawnCombatEnemyAt)}
+ if(mode==='survival'){startExpedition(world);ensurePatchQuest(world)}
  return world;
 }
 

@@ -33,7 +33,7 @@ import type {TerrainView} from '../src/outdoor-terrain';
 import {WORLD_URL} from './config';
 import type {GamePerformanceRecorder} from '../src/performance-recording';
 import {NativeFrameWorkScheduler} from './frame-work-scheduler';
-import {GameplayArtwork,patchGameplayImages,depotGuardianImages} from '../src/gameplay-artwork';
+import {GameplayArtwork,patchGameplayImages,activeBruteImages} from '../src/gameplay-artwork';
 
 export const PLAY_VIEW:EditorView={x:0,y:0,zoom:1,follow:true,grid:false,collision:false,selected:null,ghost:null,placingSpawn:false,playing:true,hideFoliage:false};
 
@@ -122,7 +122,7 @@ export async function createNativeRenderer(view:EditorView={...PLAY_VIEW},diagno
  return {
   warmImages,releaseImages,setFrameManaged,get revision(){return revision},
   async prepareTerrain(world:World,width:number,height:number){
-   await patchArt.update({...patchGameplayImages(world),...depotGuardianImages(world)}).catch(()=>{/* Optional set dressing will retry during play. */});
+   await patchArt.update({...patchGameplayImages(world),...activeBruteImages(world)}).catch(()=>{/* Optional set dressing will retry during play. */});
    // Use the actual draw/culling/LOD hooks to select exactly the same artwork
    // as gameplay. Finish warming the admitted buffer before removing loading.
    const preview=this.draw(world,width,height);preview.dispose();
@@ -133,7 +133,7 @@ export async function createNativeRenderer(view:EditorView={...PLAY_VIEW},diagno
    const now=performance.now();
    if(now>=nextPatchArtUpdate){
     nextPatchArtUpdate=now+750;
-    void patchArt.update({...patchGameplayImages(world),...depotGuardianImages(world)},now).catch(()=>{/* The artwork stream retries failed loads. */});
+    void patchArt.update({...patchGameplayImages(world),...activeBruteImages(world)},now).catch(()=>{/* The artwork stream retries failed loads. */});
    }
    const recorder=Skia.PictureRecorder(),canvas=recorder.beginRecording(Skia.XYWHRect(0,0,width,height));
    const density=Math.min(2,PixelRatio.get());

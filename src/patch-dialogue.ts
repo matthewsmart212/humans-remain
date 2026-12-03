@@ -1,3 +1,4 @@
+import {patchDriveSite} from './patch-drive-site';
 import {patchRouteSite} from './patch-placement';
 import type {World} from './survival-engine';
 import {patchSpeakerName,patchStatus} from './patch-quest';
@@ -55,7 +56,7 @@ export function patchDialogueReply(world:World,id:PatchTopicId):string|undefined
   case 'reclamation':return 'I had a casualty on my sled when the order came to leave them at the gate. I cut my receiver wire and took them through.';
   case 'damage':
    if(state.servoClaimed)return 'That is the drive. Three pins under my knee. If you hold it straight, I can shut the cover.';
-   return state.scannerLoaned?patchSearchReminder(state):'I need a W-6. The maintenance depot kept a cabinet full of them for our knees. I can mark the old rail yard on your map.';
+   return 'I need a W-6. '+patchSearchReminder(world);
 
 
   case 'drive':return state.recruited
@@ -81,9 +82,10 @@ export function patchDialogueFollowup(world:World,id:PatchTopicId):Followup|unde
  if(id==='camp')return {question:'Do you miss running rescues?',reply:'I still count everyone on the way out. And again on the way home.'};
 }
 
-function patchSearchReminder(q:NonNullable<World['patchQuest']>){
- if(q.depotCabinetScanned)return 'You found the right cabinet. Its lock is tied to the Yardkeeper. Bring the drive back when it’s safe.';
- return 'Look for the copper pipe west of the front gate. The maintenance tunnel comes up in salvage. Restoration Hall is across the tracks. Sweep the cabinets for my W-6.';
+function patchSearchReminder(world:World){
+ return patchDriveSite(world)?.kind==='chest'
+  ?'Check the spare parts by the camp chest. My scanner will pick out the three-pin connector.'
+  :'The cable-hauler on the logging road uses the same three-pin drive. Scan its winch and bring the W-6 back here.';
 }
 
 export function patchOpeningLine(world:World):string{
@@ -92,9 +94,9 @@ export function patchOpeningLine(world:World):string{
  if(!state.discovered)return status.line;
  if(!state.servoInstalled){
   if(state.servoClaimed)return 'That’s the one. I’ll hold the cover. Push the drive in until it clicks.';
-  if(state.scannerLoaned)return patchSearchReminder(state);
+  if(state.scannerLoaned)return patchSearchReminder(world);
   const greeting=state.noteRead?'Found my note, then.':'Glad you spotted the lamp.';
-  return greeting+' My knee needs a W-6 drive. There’s a maintenance depot in the northeast rail yard. They kept spares in the workshop. The patrols still run. Take my scanner. I’ll mark the gate. Go when you’re ready.';
+  return greeting+' My knee needs a W-6 drive. Take my scanner. '+patchSearchReminder(world);
  }
  if(!state.recruited)return loadTestPassed;
  if(!state.suppliesDelivered)return 'Let’s get these supplies into the chest by the campfire. I can carry them now.';

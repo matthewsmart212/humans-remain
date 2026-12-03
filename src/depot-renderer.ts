@@ -1,415 +1,86 @@
-import {getYardFixtureLights} from './railworks-yard-fixtures';
-import type {YardCover} from './railworks-cover';
 import type {DepotArtworkRequest} from './depot-art-stream';
-import {addPaintedYard,drawPaintedYard,paintedYardBounds} from './railworks-painting';
-import {drawDepotHatches} from './depot-shaft';
-import {drawRestorationHallFloor,drawRestorationHallLedger,drawRestorationHallSign,drawRestorationRoofCrest} from './depot-shop-art';
-import {shopSurveyPoint,yardPoint,yardUnit} from './depot-space';
-import {WEST_GATE,EAST_GATE} from './railworks-survey';
-import {drawDepotRails} from './depot-rail-renderer';
-import {depotCabinetUnlocked} from './depot-raid-state';
-import {DEPOT_UNDERSTORY_FRAMES} from './depot-foliage-art';
-import {drawDepotLeafFloor} from './depot-autumn';
-import {type DepotImage} from './depot-art';
-import {addWorksWalls,drawWorksStairs} from './depot-perimeter';
-import {DEPOT_VIEW_BOUNDS,depotOverlaps,depotTerrainVisible,drawDepotSurface} from './depot-ground';
-import {DEPOT_SHOP_ART_BOUNDS,DEPOT_SHOP_FLOOR,DEPOT_RECEIVER_BERTHS,DEPOT_POINTS,DEPOT_GATE_CONTROL,depotEnabled,depotServiceGateOpen,depotLength,depotWorkshopReveal} from './depot-layout';
-import {PATCH_SCENERY_FRAMES} from './patch-art';
-import type {World} from './survival-engine';
+import {depotEnabled} from './depot-layout';
 import type {FoliageViewport} from './foliage-renderer';
+import type {YardCover} from './railworks-cover';
+import type {World} from './survival-engine';
+import type {CoopPeer} from './coop-protocol';
+import {layoutViews,visiblePlacements} from './layout-views';
+import {placementBounds,type WorldLayout} from './world-layout';
+import {yardBounds,yardDetailVisible,yardOverlaps,yardOverview,yardTiles,type YardBox} from './yard-shell-art';
+import {yardWallFaces} from './yard-shell-faces';
 
-type Point={x:number;y:number};
-type Box=Point&{width:number;height:number};
-type Crop=readonly [number,number,number,number];
 type Images=Record<string,HTMLImageElement>;
-type Draw={y:number;layer?:number;draw:()=>void};
-type Prop={art:DepotImage;foot:Point;bounds:Box;crop?:Crop;flip?:boolean;angle?:number};
+type Draw={y:number;draw:()=>void};
 
-function sprite(art:DepotImage,foot:Point,w:number,h:number,u=.5,v=.92,options:Pick<Prop,'flip'|'crop'|'angle'>={}):Prop{
- const width=depotLength(w),height=depotLength(h);
- return {art,foot,bounds:{x:foot.x-u*width,y:foot.y-v*height,width,height},...options};
-}
-const at=shopSurveyPoint;
-const lever=sprite('depotSwitch',DEPOT_GATE_CONTROL,74,140);
-// Survey points mark the pedestal on the ground. The glass hangs on the left
-// side of this fixture, so its light follows the painted lens at every zoom.
-const lampFeet=[
- [139,400],[116,463],[319,510],[465,471],[421,567],[127,641],[309,766],
- [1041,547],[1058,371],[1329,503],[1412,445],[1151,752],
- [582,299],[792,301],[955,302],[282,289],
- [573,168],[745,126],[838,160],[1020,136],[1294,154],
-];
-const lampCrop:Crop=[8,8,177,528];
-const yardLamps=lampFeet.map(([x,y])=>sprite('depotYardDetails',yardPoint(x,y),89,266,.66,.95,{crop:lampCrop}));
-const lampGlass=(p:Prop)=>instrumentPoint(p,.19,.17);
-const crateFeet=[[158,341,214],[184,348,173],[320,360,170],[192,518,120],[376,699,185],[411,707,176],
- [450,170,130],[545,176,170],[924,146,160],[1101,167,188],[1232,161,180],
- [521,330,213],[550,322,187],[1310,394,200],[1358,410,178],[1281,535,125],[1098,535,166],[832,488,110]];
-const props:Prop[]=[lever,...yardLamps,...crateFeet.map(([u,v,width])=>
- sprite('depotYardDetails',yardPoint(u,v),width,width*457/498,.5,.86,{crop:[236,8,498,457]}))];
-// Grass and ferns gather at masonry feet, broken paving margins and the quiet
-// islands between sidings. Keep the centre of each operational lane open.
-const verges=[
- [[260,884],[293,895],[321,904]],[[368,914],[398,924]],[[516,911],[553,922]],[[707,914],[750,916],[794,910]],
- [[1213,421],[1240,423],[1272,424]],[[963,387],[922,405]],[[509,347],[564,348],[602,340]],
- [[727,328],[790,327],[867,330]],[[1059,313],[1125,300]],[[346,302],[377,304]],
- [[836,789],[898,766]],[[526,776],[544,742]],[[563,562],[590,553]],[[908,534],[943,511]],
- [[87,727],[181,809],[334,852],[500,867]],[[748,878],[960,842],[1106,791],[1260,730]],
- [[51,603],[62,430],[109,333]],[[150,637],[221,623],[336,637]],
- [[362,730],[435,730],[514,708]],[[743,750],[853,741],[944,707]],
- [[347,397],[380,371],[400,350]],[[516,338],[639,327],[785,325],[974,321]],
- [[247,273],[328,254],[388,248]],[[952,455],[978,419],[1039,398]],
- [[1174,689],[1251,659],[1322,607]],[[1081,184],[1178,183],[1234,175]],
-];
-let plantSeed=794;
-function drift(){plantSeed=(Math.imul(1664525,plantSeed)+1013904223)>>>0;return plantSeed/4294967296}
-for(const line of verges)for(let i=1;i<line.length;i++){
- const [x,y]=line[i-1],[ex,ey]=line[i],count=Math.ceil(Math.hypot(ex-x,ey-y)/27);
- for(let j=0;j<count;j++){
-  const t=(j+drift()*.8)/count,foot=yardPoint(x+(ex-x)*t+(drift()-.5)*13,y+(ey-y)*t+(drift()-.5)*9);
-  const frame=DEPOT_UNDERSTORY_FRAMES[Math.floor(drift()*4)],width=85+drift()*125;
-  props.push(sprite('depotAutumnUnderstory',foot,width,width*frame[3]/frame[2],frame[4],frame[5],{crop:[frame[0],frame[1],frame[2],frame[3]],flip:drift()>.5}));
+function drawWalls(ctx:CanvasRenderingContext2D,images:Images,view:FoliageViewport,region:YardBox){
+ const overview=images[yardOverview.key];
+ if(!yardDetailVisible(view)&&overview){
+  ctx.drawImage(overview,yardBounds.x,yardBounds.y,yardBounds.width,yardBounds.height);
+  return;
  }
-}
-// Low exposed stones interrupt the turf on the approach to the hall. Leave
-// clear shoulders on both sides of the main walk and the maintenance hatch.
-for(const [u,v,w] of [[389,771,134],[462,797,92],[530,735,105],[782,779,138],[871,824,108],
- [1009,685,97],[303,765,100],[427,475,107],[362,391,80],[997,352,92],[907,452,86],
- [578,855,96],[829,864,76],[211,257,82],[1020,186,68]]){
- const frame=DEPOT_UNDERSTORY_FRAMES[0];
- props.push(sprite('depotAutumnUnderstory',yardPoint(u+5,v-2),w*2.3,w*.99,.5,.86,{crop:[frame[0],frame[1],frame[2],frame[3]]}),
-  sprite('depotYardStone',yardPoint(u,v),w*1.42,w*.54,.5,.89),
-  sprite('depotYardShingle',yardPoint(u-12,v+5),w*.78,w*.32,.5,.79,{flip:u%2===1}));
-}
-function siteDetail(_kind:'freight',x:number,y:number,width:number){
- return sprite('depotYardDetails',at(x,y),width,width*457/498,.5,.86,{crop:[236,8,498,457]});
-}
-type Tool=keyof typeof PATCH_SCENERY_FRAMES;
-function tool(kind:Tool,x:number,y:number,width:number){
- const crop=PATCH_SCENERY_FRAMES[kind];
- return sprite('depotTools',at(x,y),width,width*crop[3]/crop[2],.5,.88,{crop});
-}
-const contactSize:Partial<Record<DepotImage,readonly [number,number]>>={depotYardDetails:[.28,.045],depotSwitch:[.34,.07]};
-type SilhouetteContext=CanvasRenderingContext2D&{drawDepotShadow?:(image:HTMLImageElement,bounds:Box,crop:Crop|undefined,opacity:number)=>void};
-function castShadow(ctx:SilhouetteContext,image:HTMLImageElement,p:Prop,strength:number){
- if(!ctx.drawDepotShadow)return;
- const {x,y}=p.foot,b=p.bounds;
- ctx.save();
- if(p.angle){ctx.translate(x,y);ctx.rotate(p.angle);ctx.translate(-x,-y)}
- // Sunlight strikes the northwest side. Project the silhouette onto the ground
- // about its own footing, preserving open gantry trusses and tall lamp shapes.
- ctx.transform(1,0,-.31,-.20,.31*y,1.20*y);
- if(p.flip){ctx.translate(b.x*2+b.width,0);ctx.scale(-1,1)}
-
- ctx.drawDepotShadow(image,b,p.crop,strength*ctx.globalAlpha);ctx.restore();
-}
-function drawContacts(ctx:SilhouetteContext,images:Images,w:World,view:FoliageViewport){
- ctx.save();
- const daylight=1-(w.nightAmount??(w.phase==='night'?1:0))*.83;
- for(const p of props){
-  const size=contactSize[p.art];
-  if(!size||!depotOverlaps(view,p.bounds,95))continue;
-  const image=images[p.art];if(!image)continue;
-  castShadow(ctx,image,p,.25*daylight);
-  const width=p.bounds.width*size[0],height=p.bounds.height*size[1];
-  for(const [scale,color] of [[1,'#22282024'],[.69,'#22241d32']] as const){
-   ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(p.foot.x,p.foot.y,width*scale,height*scale,0,0,Math.PI*2);ctx.fill();
-  }
- }
- // Cutaway changes the player's view. The building continues shading the apron.
- if(depotOverlaps(view,exteriorBounds,130)){
-  for(const part of workshopShadows){
-   const image=images[part.art];
-   if(image)castShadow(ctx,image,part,.16*daylight);
-  }
- }
- ctx.restore();
-}
-function drawProp(ctx:CanvasRenderingContext2D,images:Images,p:Prop){
- const im=images[p.art];if(!im)return;
- const b=p.bounds;
- ctx.save();
- if(p.angle){ctx.translate(p.foot.x,p.foot.y);ctx.rotate(p.angle);ctx.translate(-p.foot.x,-p.foot.y)}
- if(p.flip){ctx.translate(b.x*2+b.width,0);ctx.scale(-1,1)}
- if(p.crop)ctx.drawImage(im,...p.crop,b.x,b.y,b.width,b.height);
- else ctx.drawImage(im,b.x,b.y,b.width,b.height);
- if(p.crop===lampCrop){
-  const glass=lampGlass(p),radius=p.bounds.width*.64;
-  const glow=ctx.createRadialGradient(glass.x,glass.y,0,glass.x,glass.y,radius);
-  glow.addColorStop(0,'rgba(255,239,168,.91)');
-  glow.addColorStop(.17,'rgba(255,194,91,.67)');
-  glow.addColorStop(.45,'rgba(255,158,60,.22)');
-  glow.addColorStop(1,'rgba(255,147,50,0)');
-  ctx.fillStyle=glow;
-  ctx.fillRect(glass.x-radius,glass.y-radius,2*radius,2*radius);
- }
- ctx.restore();
-}
-
-// Register live light to the glass in the paintings. The gate lamp changes when
-// the leaves have cleared the latch, at the same threshold as the collision.
-function instrumentPoint(p:Prop,u:number,v:number){
- const b=p.bounds;
- return {x:b.x+b.width*u,y:b.y+b.height*v};
-}
-const gatePilot=instrumentPoint(lever,.5,.24);
-const pedestal=sprite('depotSwitch',DEPOT_POINTS.scanner,47,107,.48,.96);
-// Each floor socket and its docked rescue robot share a painted 410px cell.
-const receiverProps=DEPOT_RECEIVER_BERTHS.map((foot,i)=>
- sprite('depotReceivers',foot,203,203,.51,.82,{crop:[i*410,0,410,410]}));
-const baySpares=siteDetail('freight',10412,-3125,93);
-const cabinetConduit={...tool('slack',10577,-3121,129),angle:-.08};
-const bayFloorDetails:Prop[]=[
- // Grease below the receiver skids, a service trench below the cabinet and
- // scuffed grip paint at the entrance keep the mechanics clear of the aisle.
- sprite('depotGroundDetails',at(9795,-2910),159,87,.5,.5,{crop:[0,512,512,512]}),
- sprite('depotGroundDetails',at(10518,-3070),141,61,.5,.5,{crop:[512,0,512,512]}),
- sprite('depotGroundScatter',at(10025,-3025),83,40,.5,.5,{crop:[240,240,240,240]}),
- sprite('depotGroundScatter',at(10315,-3004),73,37,.5,.5,{crop:[240,240,240,240],flip:true}),
-];
-const cableCover=sprite('depotWorkshopSigns',at(10583,-3124),65,28,.5,.77,{crop:[152,136,240,105]});
-const cabinet=sprite('depotCabinet',DEPOT_POINTS.cabinet,124,176,.52,.985);
-const cabinetPilot={
- x:cabinet.bounds.x+cabinet.bounds.width*.838,
- y:cabinet.bounds.y+cabinet.bounds.height*.246,
-};
-// The painted floor, fixed masonry and removable roof share a single survey.
-const exteriorBounds=DEPOT_SHOP_ART_BOUNDS;
-const roofCrop:Crop=[0,0,1424,1105];
-// Register three painted masonry feet to the floor survey, rather than stretching
-// the roof to a nominal canvas (which shifts the threshold and foundation).
-const roofPins=[[244,1016],[1085,1061],[1392,630]];
-const [pa,pb,pc]=roofPins,da=[306,1120],db=[1214,1189],dc=[1540,725];
-const ux=pb[0]-pa[0],uy=pb[1]-pa[1],vx=pc[0]-pa[0],vy=pc[1]-pa[1],det=ux*vy-uy*vx;
-const ax=((db[0]-da[0])*vy-(dc[0]-da[0])*uy)/det,bx=(-(db[0]-da[0])*vx+(dc[0]-da[0])*ux)/det;
-const ay=((db[1]-da[1])*vy-(dc[1]-da[1])*uy)/det,by=(-(db[1]-da[1])*vx+(dc[1]-da[1])*ux)/det;
-const roofMatrix=[ax,ay,bx,by,da[0]-ax*pa[0]-bx*pa[1],da[1]-ay*pa[0]-by*pa[1]] as const;
-const roofBounds=exteriorBounds;
-
-const workshopShadows:Prop[]=[
- {art:'depotWorkshop',bounds:roofBounds,crop:roofCrop,foot:DEPOT_POINTS.workshopDoor},
- {art:'depotWorkshopWings',bounds:exteriorBounds,foot:DEPOT_POINTS.workshopDoor},
-];
-const emptyCabinet:Prop={...cabinet,art:'depotEmptyCabinet'};
-const lens={x:EAST_GATE.x,y:EAST_GATE.y-depotLength(180)};
-function workshopReveal(w:World,images?:Readonly<Record<string,unknown>>){
- return (!images||images.depotInterior&&images.depotWorkshopWings)?depotWorkshopReveal(w.player):0;
-}
-const mountShadows=[
- ...receiverProps.map(prop=>({prop,x:0,y:0,rx:.38,ry:.10})),
- {prop:cabinet,x:.025,y:-.025,rx:.48,ry:.12},
- {prop:pedestal,x:.035,y:-.015,rx:.40,ry:.09},
- {prop:baySpares,x:.02,y:-.02,rx:.46,ry:.14},
-];
-// Soft reflected light and cool wall contact give the service floor depth.
-// These are painted onto the floor: the central aisle stays entirely walkable.
-function drawWorkshopFloorLight(ctx:CanvasRenderingContext2D,w:World){
- const [frontWest,frontEast,backEast,backWest]=DEPOT_SHOP_FLOOR;
- ctx.save();ctx.beginPath();
- ctx.moveTo(frontWest.x,frontWest.y);
- for(const p of [frontEast,backEast,backWest])ctx.lineTo(p.x,p.y);
- ctx.closePath();ctx.clip();
- const ambient=ctx.createLinearGradient(backWest.x,backWest.y,frontWest.x,frontWest.y);
- ambient.addColorStop(0,'#14232740');ambient.addColorStop(.20,'#1a24221c');ambient.addColorStop(.70,'#19211d00');
- ctx.fillStyle=ambient;ctx.fillRect(exteriorBounds.x,exteriorBounds.y,exteriorBounds.width,exteriorBounds.height);
- // Keep the light at the wall-side benches and receiver platforms, rather than
- // washing the sunlit walking lane with a full-screen glow.
- for(const [x,y,r] of [[9860,-3070,155],[10235,-3155,175],[10450,-3110,150]]){
-  const p=at(x,y),radius=depotLength(r);
-  ctx.save();ctx.translate(p.x,p.y);ctx.scale(1,.52);
-  const pool=ctx.createRadialGradient(0,0,0,0,0,radius);
-  pool.addColorStop(0,w.depotRaid?.bayActive?'#ffd79520':'#ffbf6a16');
-  pool.addColorStop(.48,'#ffcb7e0c');pool.addColorStop(1,'#ffcb7e00');
-  ctx.fillStyle=pool;ctx.fillRect(-radius,-radius,radius*2,radius*2);ctx.restore();
- }
- ctx.restore();
-}
-// Fixtures on the exposed floor need the same contact and low-angle window
-// shadows as the yard props. The platform and shadows lie below feet.
-function drawWorkshopFixturesFloor(ctx:SilhouetteContext,images:Images,w:World){
- ctx.save();
- ctx.globalAlpha*=.68;
- for(const detail of bayFloorDetails)drawProp(ctx,images,detail);
- ctx.restore();
- drawProp(ctx,images,cabinetConduit);
- drawProp(ctx,images,cableCover);
- for(const mount of mountShadows){
-  const prop=mount.prop===cabinet&&depotServiceGateOpen(w)?emptyCabinet:mount.prop;
-  const im=images[prop.art];
-  if(!im)continue;
-  const {width,height}=prop.bounds;
-  castShadow(ctx,im,prop,.16);
-  const rx=width*mount.rx,ry=height*mount.ry;
-  ctx.save();
-  ctx.translate(prop.foot.x+width*mount.x,prop.foot.y+height*mount.y);
-  ctx.scale(rx,ry);
-  const shade=ctx.createRadialGradient(0,0,0,0,0,1);
-  shade.addColorStop(0,'#261e12a8');shade.addColorStop(.55,'#30251968');shade.addColorStop(1,'#30251900');
-  ctx.fillStyle=shade;ctx.fillRect(-1,-1,2,2);ctx.restore();
- }
-}
-
-const paintedLens=yardPoint(730,832);
-const beamBounds={x:lens.x-depotLength(25),y:lens.y-depotLength(36),width:depotLength(1035),height:depotLength(863)};
-function searchBeam(ctx:CanvasRenderingContext2D,w:World,view:FoliageViewport,opacity:number){
- const source=w.layout?.railworksVersion===4?paintedLens:lens;
- if(!depotOverlaps(view,{...beamBounds,x:source.x-depotLength(25),y:source.y-depotLength(36)}))return;
- const angle=w.weather?.reducedMotion ? .64 : .56+.24*Math.sin(w.tick/60*.33);
- const dx=Math.cos(angle),dy=Math.sin(angle),r=depotLength(920);
- const tip={x:source.x+dx*r,y:source.y+dy*r};
- const light=ctx.globalAlpha*opacity;
- ctx.save();ctx.globalAlpha=light*.52;
- // Overlapping translucent cones feather the edges on both Canvas and native Skia.
- const wash=ctx.createLinearGradient(source.x,source.y,tip.x,tip.y);
- wash.addColorStop(0,'#ffcb7629');wash.addColorStop(.24,'#ffe3a31a');
- wash.addColorStop(.68,'#ffe5b414');wash.addColorStop(1,'#ffddb500');
- ctx.fillStyle=wash;
- for(let band=0;band<15;band++){
-  const half=.125-band*.0071;
-  ctx.beginPath();ctx.moveTo(source.x,source.y);
-  ctx.lineTo(source.x+Math.cos(angle-half)*r,source.y+Math.sin(angle-half)*r);
-  ctx.lineTo(source.x+Math.cos(angle+half)*r,source.y+Math.sin(angle+half)*r);ctx.closePath();ctx.fill();
- }
- ctx.globalAlpha=light;
- ctx.translate(tip.x,tip.y);ctx.rotate(angle*.31);ctx.scale(1,.48);
- const size=depotLength(117),pool=ctx.createRadialGradient(0,0,0,0,0,size);
- pool.addColorStop(0,'#ffe7a71a');pool.addColorStop(.62,'#ffe7a711');pool.addColorStop(1,'#ffe7a700');
- ctx.fillStyle=pool;ctx.fillRect(-size,-size,size*2,size*2);
- ctx.restore();
-}
-export function drawDepotNightBeam(ctx:CanvasRenderingContext2D,w:World,view:FoliageViewport,amount:number){
- if(amount>0&&!w.scene&&depotEnabled(w.layout))searchBeam(ctx,w,view,amount*.91);
-}
-
-export function drawDepotGround(ctx:CanvasRenderingContext2D,images:Images,w:World,view:FoliageViewport,hideFoliage=false){
- const visible=!w.scene&&depotEnabled(w.layout)&&depotTerrainVisible(view,450);
- const nearBay=visible&&(depotWorkshopReveal(w.player)>0||Math.hypot(w.player.x-DEPOT_POINTS.workshopDoor.x,w.player.y-DEPOT_POINTS.workshopDoor.y)<1000);
- const bay=nearBay?(depotServiceGateOpen(w)?'open':'closed'):undefined;
- (ctx as CanvasRenderingContext2D&{requestDepotArtwork?:DepotArtworkRequest}).requestDepotArtwork?.(visible,bay,w.layout?.railworksVersion===4,view,hideFoliage,w.scene?undefined:w.layout);
- if(!visible)return;
- const painted=w.layout?.railworksVersion===4,reveal=workshopReveal(w,images);
- if(painted){
-  // The survey includes the sidings, crossing timbers and freight platform.
-  // Continue the operating railway beneath its feathered boundary.
-  const b=paintedYardBounds,margin=40*yardUnit;
-  if(view.x<b.x+margin||view.y<b.y+margin||view.x+view.width>b.x+b.width-margin||view.y+view.height>b.y+b.height-margin)
-   drawDepotRails(ctx,images.depotTrack,view);
-  drawPaintedYard(ctx,images,view,reveal,hideFoliage);
-  drawDepotHatches(ctx,w,images);
- }else{
-  drawDepotSurface(ctx,images,view);if(!hideFoliage)drawDepotLeafFloor(ctx,images,w,view);
-  drawDepotRails(ctx,images.depotTrack,view);drawDepotHatches(ctx,w,images);
-  drawWorksStairs(ctx,images,view);drawContacts(ctx,images,w,view);
- }
- if(depotOverlaps(view,exteriorBounds)){
-  if(images.depotInterior&&(!painted||reveal>0)){
-   const b=exteriorBounds;
-   ctx.drawImage(images.depotInterior,b.x,b.y,b.width,b.height);
-   drawWorkshopFloorLight(ctx,w);
-   drawRestorationHallFloor(ctx,w);
-   drawRestorationHallLedger(ctx,w);
-   // This shallow calibration bench sits against the rear brick wall; player
-   // feet remain in front of its drawers throughout the walkable aisle.
-   if(images.depotHandBench){
-    const scale=b.width/1600;
-    ctx.drawImage(images.depotHandBench,b.x+752*scale,b.y+565*scale,190*scale,109*scale);
-   }
-   drawWorkshopFixturesFloor(ctx,images,w);
+ for(const tile of yardTiles){
+  const b=tile.bounds;
+  if(!yardOverlaps(region,b))continue;
+  const image=images[tile.key];
+  if(image){
+   ctx.drawImage(image,tile.sourceX,tile.sourceY,tile.width,tile.height,b.x,b.y,b.width,b.height);
+  }else if(overview){
+   ctx.drawImage(overview,tile.x/5,tile.y/5,tile.width/5,tile.height/5,b.x,b.y,b.width,b.height);
   }
  }
 }
 
-export function addDepotDrawables(ctx:CanvasRenderingContext2D,images:Images,w:World,view:FoliageViewport,draws:Draw[],hideFoliage=false,cover?:YardCover){
- if(w.scene||!depotEnabled(w.layout)||!depotOverlaps(view,DEPOT_VIEW_BOUNDS,450))return;
- const painted=w.layout?.railworksVersion===4,reveal=workshopReveal(w,images);
- if(painted){
-  addPaintedYard(ctx,images,w,view,reveal,draws,hideFoliage,cover);
-  if(images[lever.art]&&depotOverlaps(view,lever.bounds))draws.push({y:lever.foot.y,draw:()=>drawProp(ctx,images,lever)});
- }else{
-  for(const p of props){
-   if(hideFoliage&&p.art==='depotAutumnUnderstory')continue;
-   if(images[p.art]&&depotOverlaps(view,p.bounds,8))draws.push({y:p.foot.y,draw:()=>drawProp(ctx,images,p)});
-  }
-  addWorksWalls(ctx,images,w,view,draws);
- }
- if(!depotOverlaps(view,exteriorBounds))return;
- if(images.depotInterior&&(!painted||reveal>0)){
-  for(const p of [...receiverProps,pedestal,baySpares,(depotServiceGateOpen(w)&&images.depotEmptyCabinet)?emptyCabinet:cabinet])if(images[p.art])draws.push({y:p.foot.y,draw:()=>drawProp(ctx,images,p)});
-  if(w.patchQuest?.depotCabinetScanned&&!w.patchQuest.servoClaimed){
-   draws.push({y:cabinet.foot.y+.01,draw:()=>{
-    const b=cabinet.bounds,r=depotLength(23),{x,y}=cabinetPilot;
-    const outline=ctx as CanvasRenderingContext2D&{drawSpriteOutline?:(draw:()=>void,bounds:Box,alpha:number,width:number)=>void};
-    const margin=depotLength(5);
-    outline.drawSpriteOutline?.(()=>drawProp(ctx,images,cabinet),{x:b.x-margin,y:b.y-margin,width:b.width+margin*2,height:b.height+margin*2},.60,2);
-    ctx.save();const halo=ctx.createRadialGradient(x,y,0,x,y,r);
-    const unlocked=depotCabinetUnlocked(w);
-    halo.addColorStop(0,unlocked?'#e3ffbb':'#ffe397');
-    halo.addColorStop(.22,unlocked?'#a2d86dcb':'#ef8a30ad');
-    halo.addColorStop(1,unlocked?'#8fbb5c00':'#eb7f2900');
-    ctx.fillStyle=halo;ctx.fillRect(x-r,y-r,2*r,2*r);ctx.restore();
-   }});
-  }
- }
- const b=exteriorBounds,front=DEPOT_POINTS.workshopDoor.y;
- // Masonry and annexes are permanent structure. Only the main roof lifts;
- // fading the masonry hid the entire west annex whenever the player was outside.
- if(images.depotWorkshopWings&&(!painted||reveal>0))draws.push({y:front+.04,draw:()=>{
-  ctx.drawImage(images.depotWorkshopWings,b.x,b.y,b.width,b.height);
- }});
- if(!painted&&reveal<1&&images.depotWorkshop){
-  draws.push({y:front+.03,draw:()=>{
-   ctx.save();ctx.globalAlpha*=1-reveal;
-   ctx.save();ctx.translate(b.x,b.y);ctx.scale(b.width/1600,b.height/1240);ctx.transform(...roofMatrix);
-   ctx.drawImage(images.depotWorkshop,0,0);drawRestorationRoofCrest(ctx);ctx.restore();
-   drawRestorationHallSign(ctx,b);
-   ctx.restore();
-  }});
- }
+export function drawDepotGround(ctx:CanvasRenderingContext2D,images:Images,w:World,view:FoliageViewport){
+ const visible=!w.scene&&depotEnabled(w.layout)&&yardOverlaps(view,yardBounds,150);
+ (ctx as CanvasRenderingContext2D&{requestDepotArtwork?:DepotArtworkRequest}).requestDepotArtwork?.(visible,view);
+ if(visible)drawWalls(ctx,images,view,view);
 }
 
-// Light the lamps actually present in the current painting. This also keeps
-// the switch, workbench and scavenged cabinet legible in a night cutaway.
-const outsideShopLamps=[[.235,.782],[.616,.743],[.718,.834]].map(([u,v])=>({
- x:exteriorBounds.x+exteriorBounds.width*u,y:exteriorBounds.y+exteriorBounds.height*v,radius:174,strength:.74,
-}));
-const insideShopLamps=[[.535,.464],[.71,.489],[.935,.518]].map(([u,v])=>({
- x:exteriorBounds.x+exteriorBounds.width*u,y:exteriorBounds.y+exteriorBounds.height*v,radius:226,strength:.77,
-}));
-const cabinetLight={...cabinetPilot,radius:181,strength:.76};
-const poweredShopLamps=[...insideShopLamps,cabinetLight];
-function workshopLamps(w:World,images?:Readonly<Record<string,unknown>>){
- const reveal=workshopReveal(w,images);
- if(reveal===0)return outsideShopLamps;
- const inside=w.depotRaid?.bayActive?poweredShopLamps:insideShopLamps;
- if(reveal===1)return inside;
- return [
-  ...outsideShopLamps.map(l=>({...l,strength:l.strength*(1-reveal)})),
-  ...inside.map(l=>({...l,strength:l.strength*reveal})),
- ];
+const placedBounds=new WeakMap<ReturnType<typeof layoutViews>,YardBox[]>();
+function propsAtWalls(layout:WorldLayout){
+ const index=layoutViews(layout);
+ const cached=placedBounds.get(index);
+ if(cached)return cached;
+ const props=visiblePlacements(layout,yardBounds).map(p=>{
+  const b=placementBounds(p);
+  if(!p.rotation)return b;
+  const radius=Math.max(Math.hypot(b.x-p.x,b.y-p.y),Math.hypot(b.x+b.width-p.x,b.y+b.height-p.y),
+   Math.hypot(b.x-p.x,b.y+b.height-p.y),Math.hypot(b.x+b.width-p.x,b.y-p.y));
+  return {x:p.x-radius,y:p.y-radius,width:radius*2,height:radius*2};
+ });
+ const boxes=props.filter(b=>yardWallFaces.some(face=>yardOverlaps(b,face.bounds)));
+ placedBounds.set(index,boxes);
+ return boxes;
 }
 
-// Positions of the illuminated glass in the painted lamps, including both
-// the top lanterns and the red warning lights on the gate towers.
-const paintedLamps=[[576,793],[731,793],[577,833],[731,833],[618,478],[753,479],[875,452],
- [395,264],[485,264],[583,259],[792,260],[955,270],[1003,414],
- [1154,489],[1328,471],[1316,614],[1414,605],[1084,89],[1017,98],[966,90],[747,132],[817,108]]
- .map(([u,v])=>({...yardPoint(u,v),radius:156,strength:.72}));
-export function depotNightLights(w:World,view:FoliageViewport,images?:Readonly<Record<string,unknown>>){
- if(w.scene)return [];
- const lamps=getYardFixtureLights(w.layout,view);
- if(!depotEnabled(w.layout)||!depotOverlaps(view,DEPOT_VIEW_BOUNDS))return lamps;
- if(w.layout?.railworksVersion===4){
-  const lights=paintedLamps.filter(p=>depotOverlaps(view,{...p,width:0,height:0},p.radius));
-  return [...lamps,...lights,...(workshopReveal(w,images)>0?workshopLamps(w,images):[])];
+export function addDepotDrawables(ctx:CanvasRenderingContext2D,images:Images,w:World,view:FoliageViewport,draws:Draw[],cover?:YardCover,peers:readonly CoopPeer[]=[]){
+ if(w.scene||!depotEnabled(w.layout)||!yardOverlaps(view,yardBounds))return;
+ // Only narrow faces are painted over actors. The decks, landings and stair treads are walked on.
+ const depths=draws.map(drawable=>drawable.y);
+ // At overview scale an entire district can share a screen. Limit the depth
+ // passes to the actual occupants and any editor props that touch a wall.
+ let occupants:YardBox[]|undefined;
+ if(!yardDetailVisible(view)&&w.layout){
+  const moving:{x:number;y:number}[]=[w.player,...w.enemies,...w.animals,...w.loot,...w.effects,...(w.bowArrows??[]),
+   ...peers.filter(p=>p.sceneId==='camp')];
+  if(w.patchQuest)moving.push(w.patchQuest.position);
+  occupants=[...propsAtWalls(w.layout),...moving.map(p=>({x:p.x-160,y:p.y-300,width:320,height:340}))];
  }
- return [
-  ...lamps,{...lens,radius:190,strength:.75},
-  ...[WEST_GATE,EAST_GATE].map(p=>({x:p.x,y:p.y-depotLength(281),radius:178,strength:.91})),
-  {x:DEPOT_POINTS.workshopDoor.x,y:DEPOT_POINTS.workshopDoor.y-depotLength(115),radius:290,strength:.87},
-  ...workshopLamps(w,images),
-  {...gatePilot,radius:86,strength:.55},
-  ...yardLamps.map(p=>({...lampGlass(p),radius:156,strength:.67})),
- ];
+ for(const face of yardWallFaces){
+  if(!yardOverlaps(view,face.bounds))continue;
+  // Empty spans are already visible in the ground pass. Replay only where a
+  // depth-sorted sprite or its contact shadow could appear behind this face.
+  if(!depths.some(y=>y>=face.bounds.y-40&&y<=face.depth))continue;
+  if(occupants&&!occupants.some(b=>yardOverlaps(face.bounds,b)))continue;
+  const drawable={y:face.depth,draw:()=>{
+   ctx.save();
+   ctx.beginPath();
+   const [start,...rest]=face.points;
+   ctx.moveTo(start.x,start.y);
+   for(const point of rest)ctx.lineTo(point.x,point.y);
+   ctx.closePath();ctx.clip();
+   drawWalls(ctx,images,view,face.bounds);ctx.restore();
+  }};
+  draws.push(drawable);cover?.(drawable,face.bounds);
+ }
 }
-
-export const depotWeatherShelter:[number,number][]=DEPOT_SHOP_FLOOR.map(({x,y})=>[x,y]);

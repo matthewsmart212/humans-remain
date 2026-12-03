@@ -1,7 +1,8 @@
 import {applyPlayTestVitals,playerDamageBlocked} from './play-test-tools';
 import {recordDepotDefeat} from './depot-raid-state';
 import {stepFishing,stopFishing,fishingAimInput} from './fishing';
-import {depotBlocked,depotEnabled,depotMainGateOpen} from './depot-layout';
+import {depotBlocked,depotEnabled} from './depot-layout';
+import {yardShellCrossed} from './yard-shell-collision';
 import {nearbyClearGround} from './nearby-clear-ground';
 import {campStateBlocked} from './camp-state-collision';
 import {buildingRestored} from './camp-restoration';
@@ -85,7 +86,7 @@ export function beginNight(w:World){const BASE=worldBase(w);if(w.phase!=='day')r
 function dawn(w:World){releaseBruteGrab(w,'',false);const BASE=worldBase(w);w.survived=w.round;w.round++;w.phase='day';w.phaseLeft=DAY_SECONDS;w.enemies=[];if(w.hunger>=25&&w.thirst>=25)w.player.hp=Math.min(100,w.player.hp+25);if(w.player.downedUntil>0){w.player.hp=40;w.player.downedUntil=0;w.player.revive=0}seedLoot(w);seedAnimals(w);announce(w,'SHIFT SURVIVED',3);effect(w,'dawn',BASE);}
 export const SHUTTER_BODY={x:SHUTTER.x,y:SHUTTER.y,hw:59,hh:15},BARRICADE_BODY={x:BARRICADE.x,y:BARRICADE.y,hw:32,hh:53};
 export function blocked(x:number,y:number,r=19,includeBase=true){const b=originalCampBounds();if(x<b.left+r||x>b.right-r||y<b.top+r||y>b.bottom-r)return true;if(includeBase&&circleRect(x,y,r,BASE.x,BASE.y-10,48,35))return true;return staticBlocked(x,y,r)}
-export function worldBlocked(w:World,x:number,y:number,r=19,includeBase=true,ignoreId=-1){if(!w.scene&&depotEnabled(w.layout)&&depotBlocked(x,y,r,depotMainGateOpen(w),w.layout?.railworksVersion===4))return true;if(lootChestBlocked(w,x,y,r)||campStateBlocked(w,x,y,r))return true;if(!w.scene&&w.layout&&usesPaintedHomeTerrain(w.layout.terrainImage)&&!outdoorTerrainReadyAt(w.outdoorReady,x,y,r))return true;if(!w.scene&&w.layout&&usesPaintedHomeTerrain(w.layout.terrainImage)&&riverWaterBlocked(x,y,r,w.layout))return true;if(w.scene&&sceneBlocked(w.scene,x,y,r))return true;if(w.layout&&gatesBlocked(w,x,y,r))return true;if(w.layout&&w.editorPreview)return layoutBlocked(w.layout,x,y,r,[],undefined,w.scene,true,w.minedRockColliders);if(w.layout)return layoutBlocked(w.layout,x,y,r,includeBase?['crate','shutter']:['generator','crate','shutter'],undefined,w.scene,true,w.minedRockColliders)||(timeOf(w)<w.shutterUntil&&circleRect(x,y,r,worldMachine(w,'shutter').x,worldMachine(w,'shutter').y,59,15))||w.breakables.some(b=>{if(b.hp<=0||b.id===ignoreId)return false;const placement=w.layout!.items.find(p=>p.id===b.placementId);return placement?placementBodies(placement).some(c=>hitCollider(c,x,y,r)):circleRect(x,y,r,b.x,b.y-13,31,25)});const generatorScale=(142+(w.generator.level-1)*22)/142;return blocked(x,y,r,false)||STATION_IDS.some(id=>{const b=stationBody(w.camp,id);return circleRect(x,y,r,b.x,b.y,b.hw,b.hh)})||(includeBase&&circleRect(x,y,r,BASE.x,BASE.y-10,48*generatorScale,35*generatorScale))||w.breakables.some(b=>b.hp>0&&b.id!==ignoreId&&circleRect(x,y,r,b.x,b.y-13,31,25))||(timeOf(w)<w.shutterUntil&&circleRect(x,y,r,SHUTTER_BODY.x,SHUTTER_BODY.y,SHUTTER_BODY.hw,SHUTTER_BODY.hh))||(w.barrierHp>0&&circleRect(x,y,r,BARRICADE_BODY.x,BARRICADE_BODY.y,BARRICADE_BODY.hw,BARRICADE_BODY.hh))}
+export function worldBlocked(w:World,x:number,y:number,r=19,includeBase=true,ignoreId=-1){if(!w.scene&&depotEnabled(w.layout)&&depotBlocked(x,y,r))return true;if(lootChestBlocked(w,x,y,r)||campStateBlocked(w,x,y,r))return true;if(!w.scene&&w.layout&&usesPaintedHomeTerrain(w.layout.terrainImage)&&!outdoorTerrainReadyAt(w.outdoorReady,x,y,r))return true;if(!w.scene&&w.layout&&usesPaintedHomeTerrain(w.layout.terrainImage)&&riverWaterBlocked(x,y,r,w.layout))return true;if(w.scene&&sceneBlocked(w.scene,x,y,r))return true;if(w.layout&&gatesBlocked(w,x,y,r))return true;if(w.layout&&w.editorPreview)return layoutBlocked(w.layout,x,y,r,[],undefined,w.scene,true,w.minedRockColliders);if(w.layout)return layoutBlocked(w.layout,x,y,r,includeBase?['crate','shutter']:['generator','crate','shutter'],undefined,w.scene,true,w.minedRockColliders)||(timeOf(w)<w.shutterUntil&&circleRect(x,y,r,worldMachine(w,'shutter').x,worldMachine(w,'shutter').y,59,15))||w.breakables.some(b=>{if(b.hp<=0||b.id===ignoreId)return false;const placement=w.layout!.items.find(p=>p.id===b.placementId);return placement?placementBodies(placement).some(c=>hitCollider(c,x,y,r)):circleRect(x,y,r,b.x,b.y-13,31,25)});const generatorScale=(142+(w.generator.level-1)*22)/142;return blocked(x,y,r,false)||STATION_IDS.some(id=>{const b=stationBody(w.camp,id);return circleRect(x,y,r,b.x,b.y,b.hw,b.hh)})||(includeBase&&circleRect(x,y,r,BASE.x,BASE.y-10,48*generatorScale,35*generatorScale))||w.breakables.some(b=>b.hp>0&&b.id!==ignoreId&&circleRect(x,y,r,b.x,b.y-13,31,25))||(timeOf(w)<w.shutterUntil&&circleRect(x,y,r,SHUTTER_BODY.x,SHUTTER_BODY.y,SHUTTER_BODY.hw,SHUTTER_BODY.hh))||(w.barrierHp>0&&circleRect(x,y,r,BARRICADE_BODY.x,BARRICADE_BODY.y,BARRICADE_BODY.hw,BARRICADE_BODY.hh))}
 /** Fixed substeps cover knockback as well as walking, so thin fences cannot be skipped. */
 export function moveBody(w:World,p:Vec,dx:number,dy:number,r=19){
  // A zero displacement never resolves penetration: the old sweep only wrote
@@ -190,7 +191,7 @@ function navigationCells(layout:WorldLayout,scene:object|undefined,bounds:WorldB
  return cells;
 }
 function navigationBlocked(w:World,layout:WorldLayout,cells:NavigationCells,gates:readonly Collider[],painted:boolean,id:number,x:number,y:number,r:number){
- if(painted&&depotBlocked(x,y,r,depotMainGateOpen(w),w.layout?.railworksVersion===4))return true;
+ if(painted&&depotBlocked(x,y,r))return true;
  if(painted&&!outdoorTerrainReadyAt(w.outdoorReady,x,y,r))return true;
  let state=cells.state[id];
  if(!state){
@@ -234,13 +235,26 @@ function gridPathTo(start:Vec,target:Vec,w?:World,maxVisited=Infinity,bodyRadius
   const cx=bounds.left+(x+.5)*size,cy=bounds.top+(y+.5)*size,clear=cached?!navigationBlocked(w,layout!,cached,gates,painted,id,cx,cy,bodyRadius):!worldBlocked(w,cx,cy,bodyRadius);
   searchKnown[id]=generation;searchOpen[id]=clear?1:0;return clear;
  };
+ const yard=w&&!w.scene&&depotEnabled(layout);
  const a=cell(start);let b=cell(target);
  // A valid interaction point can lie in a grid cell whose centre overlaps a wall.
  // Route to the closest open centre instead of permitting a blocked goal cell.
  if(!open(b.x,b.y)){const choices:{x:number;y:number}[]=[];for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)if(open(b.x+dx,b.y+dy))choices.push({x:b.x+dx,y:b.y+dy});choices.sort((u,v)=>Math.hypot(bounds.left+(u.x+.5)*size-target.x,bounds.top+(u.y+.5)*size-target.y)-Math.hypot(bounds.left+(v.x+.5)*size-target.x,bounds.top+(v.y+.5)*size-target.y));if(!choices.length)return[];b=choices[0]}
  const from=key(a.x,a.y),goal=key(b.x,b.y),visited=searchVisited,parent=searchParent,queue=searchQueue;
  visited[from]=generation;parent[from]=-1;queue[0]=from;let head=0,tail=1;
- while(head<tail&&head<maxVisited){const n=queue[head++];if(n===goal)break;const x=n%cols,y=Math.floor(n/cols);for(let d=0;d<4;d++){const nx=x+STEP_X[d],ny=y+STEP_Y[d],id=key(nx,ny);if(visited[id]===generation||!open(nx,ny))continue;visited[id]=generation;parent[id]=n;queue[tail++]=id}}
+ while(head<tail&&head<maxVisited){
+  const n=queue[head++];
+  if(n===goal)break;
+  const x=n%cols,y=Math.floor(n/cols);
+  const ax=n===from?start.x:bounds.left+(x+.5)*size,ay=n===from?start.y:bounds.top+(y+.5)*size;
+  for(let d=0;d<4;d++){
+   const nx=x+STEP_X[d],ny=y+STEP_Y[d],id=key(nx,ny);
+   if(visited[id]===generation||!open(nx,ny))continue;
+   // Two clear cell centres can straddle the tip of a diagonal stair cheek or pier.
+   if(yard&&yardShellCrossed(ax,ay,bounds.left+(nx+.5)*size,bounds.top+(ny+.5)*size,bodyRadius))continue;
+   visited[id]=generation;parent[id]=n;queue[tail++]=id;
+  }
+ }
  if(visited[goal]!==generation)return[];const path:Vec[]=[];for(let n=goal;n!==from&&n!==-1;n=parent[n])path.push({x:bounds.left+(n%cols+.5)*size,y:bounds.top+(Math.floor(n/cols)+.5)*size});return path.reverse();
 }
 /** Explicit taps queue sooner than a held press. Late recovery taps

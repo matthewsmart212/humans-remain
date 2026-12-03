@@ -1,10 +1,8 @@
-import {depotLength,depotPoint,shopSurveyPoint,previousYardPoint,previousYardLocation,yardPoint} from './depot-space';
-import {inDepotWorkshop,DEPOT_PATROLS} from './depot-layout';
-import {CULVERT,YARD_HATCH} from './railworks-survey';
+import {patchDriveSite} from './patch-drive-site';
+import {depotEnabled,DEPOT_POINTS} from './depot-layout';
+import {yardShellContains,yardShellBlocked} from './yard-shell-collision';
 import {placeRailworks} from './railworks-placement';
 import {validDepotRaid,validDepotEnemies} from './depot-raid-state';
-import {prepareDepotResident} from './depot-encounter';
-import {spawnCombatEnemyAt} from './studio-combat';
 import {placeStillwaterFishingSite} from './fishing-site-placement';
 import {validFishingProgress} from './fishing-save';
 import {validPatchQuest,restorePatchQuest} from './patch-quest';
@@ -25,7 +23,7 @@ import {validJournalSave} from './headquarters-journal';
 import {worldBlocked,type World} from './survival-engine';
 import {FIRST_CAMP_RAID_NIGHT} from './survival-cycle';
 import {nearbyClearGround} from './nearby-clear-ground';
-import type {SceneTravel,TravelSnapshot} from './scene-travel';
+import {shareRun,type SceneTravel,type TravelSnapshot} from './scene-travel';
 import {SCENES,CAMP_SCENE_ID} from './world-scenes';
 import {resetHound} from './hound-ai';
 import {addApprovedCampGarden} from './camp-garden-placement';
@@ -47,6 +45,7 @@ export async function prepareSavedCampArtwork(snapshot:TravelSnapshot,load:(sour
  if(camp?.layout)await load(requiredImages(camp.layout.items.map(p=>p.assetId),camp.layout.terrainImage));
 }
 const MAX_SAVE_BYTES=12_000_000;
+const RETIRED_SHAFT='depot-escape-shaft';
 const OMIT=new Set(['playTestTools','patchRepair','fishingSession','scene','outdoorReady','foliageMotions','puddleMotion','stepOnMotions','effects','combatStats','stationPanel','lootChestId','rareCacheMenuAt','repairHammerUntil','buildingRepair','buildingHits','fieldKitTarget','fieldKitBuildingFocus','repairCheckpoint','furnaceId','smithyId','attackQueuedUntil','axeSwing','spearThrust','swordThrust','bowShot','bowLock','bruteGrab','dodge']);
 /** Shared with the native compact store so both formats retain identical state. */
 export function runSaveValue(key:string,value:unknown):unknown{return OMIT.has(key)?undefined:value instanceof Set?{$set:[...value]}:value}
@@ -106,7 +105,7 @@ export function decodeRun(text:string):TravelSnapshot{
  for(const pair of data.worlds){
   if(!Array.isArray(pair)||pair.length!==2)throw Error('The saved world is incomplete.');
   const [id,w]=pair as [string,World];
-  if(typeof id!=='string'||ids.has(id)||id!==CAMP_SCENE_ID&&!SCENES.has(id)||!w?.layout||!Array.isArray(w.layout.items)||!w.player||!Number.isFinite(w.player.x)||!Number.isFinite(w.player.y)||!Number.isFinite(w.player.hp)||!Number.isSafeInteger(w.tick)||w.tick<0||!Array.isArray(w.enemies)||!Array.isArray(w.animals)||!Array.isArray(w.loot)||!w.bag||!w.stock||!w.camp||!w.fire||!['day','night','over'].includes(w.phase))throw Error('The saved world is incomplete.');
+  if(typeof id!=='string'||ids.has(id)||id!==CAMP_SCENE_ID&&id!==RETIRED_SHAFT&&!SCENES.has(id)||!w?.layout||!Array.isArray(w.layout.items)||!w.player||!Number.isFinite(w.player.x)||!Number.isFinite(w.player.y)||!Number.isFinite(w.player.hp)||!Number.isSafeInteger(w.tick)||w.tick<0||!Array.isArray(w.enemies)||!Array.isArray(w.animals)||!Array.isArray(w.loot)||!w.bag||!w.stock||!w.camp||!w.fire||!['day','night','over'].includes(w.phase))throw Error('The saved world is incomplete.');
   if(w.layout.fishingSiteVersion!==undefined&&w.layout.fishingSiteVersion!==1)throw Error('The saved fishing site version is unsupported.');
   if(!validFishingProgress(w.fishing))throw Error('The saved fishing progress is incomplete.');
   if(w.layout.patchRouteVersion!==undefined&&w.layout.patchRouteVersion!==1)throw Error('The saved rescue route version is unsupported.');
@@ -129,14 +128,8 @@ export function decodeRun(text:string):TravelSnapshot{
   w.minedRockColliders=new Set(Array.isArray(set)?set.filter((v):v is string=>typeof v==='string'):[]);
   w.fire.queue??=[];w.fire.rack??=[];w.effects=[];w.patchRepair=undefined;w.fishingSession=undefined;w.buildingRepair=undefined;w.buildingHits=undefined;w.repairCheckpoint=undefined;w.stationPanel=undefined;w.attackUntil=0;w.attackQueuedUntil=undefined;w.axeSwing=undefined;w.spearThrust=undefined;w.swordThrust=undefined;w.bowShot=undefined;w.dodge=undefined;w.bruteGrab=undefined;
   w.player.moving=false;w.player.sprinting=false;w.player.hurtUntil=Math.max(w.player.hurtUntil,w.tick/60+1);
+  w.enemies=w.enemies.filter(e=>!e.depot);
   for(const e of w.enemies){resetHound(w,e);e.path=[];e.repathAt=w.tick/60+.3;e.attackAt=w.tick/60+1;if(e.motion){e.motion.phase='recover';e.motion.since=w.tick/60;e.motion.resolved=true}if(e.brute){e.brute.phase='stalk';e.brute.since=w.tick/60;e.brute.hook=undefined;e.brute.jump=undefined;e.brute.recovery=undefined;e.brute.meleeAt=w.tick/60+1}}
-  if(id==='depot-escape-shaft'&&w.depotShaftRevision!==2){
-   // Preserve progress along the old short corridor when continuing a run.
-   const extend=(p:SavedPoint)=>{const t=Math.max(0,Math.min(1,(p.x-155)/1255));p.y+=1350*(1-t);p.x+=2700*t};
-   extend(w.player);extend(w.layout.spawn);
-   for(const route of data.route)if(route?.sceneId===id&&point(route.spawn))extend(route.spawn);
-   w.depotShaftRevision=2;
-  }
   w.scene=id===CAMP_SCENE_ID?undefined:SCENES.get(id);
   if(id===CAMP_SCENE_ID){
    // Older expeditions added a separate furniture chest for the furnace bellows.
@@ -148,28 +141,28 @@ export function decodeRun(text:string):TravelSnapshot{
    // a later load once clear rather than trapping or teleporting the player.
    const landings=[w.player,next.spawn,...data.route.filter((r:any)=>r?.sceneId===CAMP_SCENE_ID&&point(r.spawn)).map((r:any)=>r.spawn)];
    if(!garden||!placementBodies(garden).some(c=>landings.some(landing=>hitCollider(c,landing.x,landing.y,19))))w.layout=next;
-   const previousRailworks=w.layout.railworksVersion;
-   w.layout=placeRailworks(refineCampVegetation(w.layout));
-   if((!previousRailworks||previousRailworks===1)&&previousRailworks!==w.layout.railworksVersion&&w.layout.railworksVersion){
-    const oldDoor=previousRailworks?previousYardPoint(690,542):depotPoint(9820,-2780),door=shopSurveyPoint(9820,-2780);
-    const exits=[[depotPoint(8510,-3510),CULVERT],[depotPoint(8820,-3230),YARD_HATCH]];
-    for(const p of landings){
-     const translated={x:p.x+door.x-oldDoor.x,y:p.y+door.y-oldDoor.y};
-     if(inDepotWorkshop(translated)){Object.assign(p,translated);continue}
-     if(previousRailworks===1){
-      const {u,v}=previousYardLocation(p);
-      if(u>=0&&u<=1510&&v>=0&&v<=985)Object.assign(p,yardPoint(u,v));
-      continue;
-     }
-     for(const [oldExit,exit] of exits){
-      if(Math.hypot(p.x-oldExit.x,p.y-oldExit.y)<depotLength(135)){
-       p.x+=exit.x-oldExit.x;p.y+=exit.y-oldExit.y;break;
-      }
-     }
-    }
-    for(const guard of w.enemies){
-     if(guard.depot&&guard.depot!=='yardkeeper')Object.assign(guard,DEPOT_PATROLS[guard.depot][0],{depotAlert:false,depotLeg:1});
-    }
+   const oldLayout=w.layout;
+   w.layout=placeRailworks(refineCampVegetation(oldLayout));
+   if(depotEnabled(w.layout)&&w.layout!==oldLayout){
+    const activeIds=new Set(w.layout.items.map(p=>p.id));
+    const removedIds=new Set(oldLayout.items.filter(p=>!activeIds.has(p.id)).map(p=>p.id));
+    w.breakables=w.breakables.filter(b=>!b.placementId||!removedIds.has(b.placementId));
+    w.loot=w.loot.filter(l=>(!l.placementId||!removedIds.has(l.placementId))&&
+     !(l.salvageVariant!==undefined&&yardShellContains(l.x,l.y,80)));
+   }
+   for(const key of Object.keys(w.gateMotions??{}))if(key==='depot-main'||key.startsWith('depot-hatch-'))delete w.gateMotions![key];
+   const companion=w.patchQuest;
+   // The notebook pins exact destinations. Preserve all other player-placed waypoints.
+   const pin=w.waypoint;
+   if(companion?.scannerLoaned&&!companion.servoClaimed&&pin?.sceneId===CAMP_SCENE_ID){
+    const oldLeads=[DEPOT_POINTS.cabinetApproach,DEPOT_POINTS.yardkeeper,DEPOT_POINTS.scanner,DEPOT_POINTS.workshopDoor,DEPOT_POINTS.mainGate];
+    const nextLead=oldLeads.some(p=>p.x===pin.x&&p.y===pin.y)&&patchDriveSite(w);
+    if(nextLead)w.waypoint={sceneId:CAMP_SCENE_ID,x:nextLead.x,y:nextLead.y};
+   }
+   if(companion?.servoInstalled&&depotEnabled(w.layout)){
+    landings.push(companion.position);
+    companion.followTrail=companion.followTrail.filter(p=>!yardShellBlocked(p.x,p.y,15));
+    companion.homeTrail=companion.homeTrail.filter(p=>!yardShellBlocked(p.x,p.y,15));
    }
    // Rebuild the ignored IDs from the current geometry. A depleted boulder
    // saved with the old rectangular body remains walkable after retracing.
@@ -188,7 +181,6 @@ export function decodeRun(text:string):TravelSnapshot{
    seedWoodlandChestWolves(w);
    seedSmallholdingRabbits(w);
    restorePatchQuest(w);
-   prepareDepotResident(w,spawnCombatEnemyAt);
   }
  }
  if(!ids.has(CAMP_SCENE_ID)||!ids.has(data.currentId)||data.route.some((r:any)=>!ids.has(r?.sceneId)||!r.spawn||!Number.isFinite(r.spawn.x)||!Number.isFinite(r.spawn.y)))throw Error('The expedition return route is missing.');
@@ -200,6 +192,22 @@ export function decodeRun(text:string):TravelSnapshot{
   const siege=world.progression?.siege;
   if(siege&&siege.night>0&&siege.night<FIRST_CAMP_RAID_NIGHT){siege.spawned=0;siege.nextAt=0}
   if(id===CAMP_SCENE_ID)world.enemies=world.enemies.filter(e=>!e.siegeNight||e.siegeNight>=FIRST_CAMP_RAID_NIGHT);
+ }
+ // The shaft only connected to the outdoor world. Restore the active player's
+ // condition and equipment at their saved outdoor landing before dropping it.
+ if(ids.has(RETIRED_SHAFT)){
+  if(data.currentId===RETIRED_SHAFT){
+   const home=(data.worlds as [string,World][]).find(([id])=>id===CAMP_SCENE_ID)![1];
+   const back=(data.route as TravelSnapshot['route']).find(r=>r.sceneId===CAMP_SCENE_ID)?.spawn??home.layout!.spawn;
+   const blocked=(x:number,y:number)=>worldBlocked(home,x,y,19);
+   const landing=nearbyClearGround(back,blocked)??nearbyClearGround(home.layout!.spawn,blocked);
+   if(!landing)throw Error('The saved expedition has no clear outdoor return point.');
+   shareRun(active,home);
+   home.player={...active.player,...landing,moving:false,sprinting:false,walkBlend:0,runBlend:0};
+   data.currentId=CAMP_SCENE_ID;data.route=[];
+  }
+  data.worlds=data.worlds.filter(([id]:[string])=>id!==RETIRED_SHAFT);
+  data.route=data.route.filter((r:TravelSnapshot['route'][number])=>r.sceneId!==RETIRED_SHAFT);
  }
  return{currentId:data.currentId,worlds:data.worlds,route:data.route};
 }
