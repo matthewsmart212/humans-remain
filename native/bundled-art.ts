@@ -58,6 +58,7 @@ export const BUNDLED_ART:Record<string,number>={
  "/survival/reclamation-robot-yard/gantry.webp":require("./../public/survival/reclamation-robot-yard/gantry.webp"),
  "/survival/reclamation-robot-yard/hoist-robot.webp":require("./../public/survival/reclamation-robot-yard/hoist-robot.webp"),
  "/survival/reclamation-robot-yard/inspection-pit.webp":require("./../public/survival/reclamation-robot-yard/inspection-pit.webp"),
+ "/survival/reclamation-robot-yard/lower-yard-surface.webp":require("./../public/survival/reclamation-robot-yard/lower-yard-surface.webp"),
  "/survival/reclamation-robot-yard/mechanical-bay.webp":require("./../public/survival/reclamation-robot-yard/mechanical-bay.webp"),
  "/survival/reclamation-robot-yard/oil-reservoir.webp":require("./../public/survival/reclamation-robot-yard/oil-reservoir.webp"),
  "/survival/reclamation-robot-yard/packing-cases.webp":require("./../public/survival/reclamation-robot-yard/packing-cases.webp"),

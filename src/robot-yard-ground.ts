@@ -10,8 +10,9 @@ type Images = Record<string,HTMLImageElement>;
 type SurfaceContext = CanvasRenderingContext2D & {
   drawDepotMaterial?:(image:HTMLImageElement, mesh:DepotGroundMesh)=>void;
 };
-const pavingKey = 'robotYardPaving', settsKey = 'robotYardSetts', trackKey = 'robotYardRails';
+const surfaceKey = 'robotYardSurface', pavingKey = 'robotYardPaving', settsKey = 'robotYardSetts', trackKey = 'robotYardRails';
 export const robotYardGroundSources:Record<string,string> = {
+  [surfaceKey]:'/survival/reclamation-robot-yard/lower-yard-surface.webp',
   [pavingKey]:'/survival/reclamation-robot-yard/yard-paving.webp',
   [settsKey]:'/survival/reclamation-robot-yard/service-setts.webp',
   [trackKey]:'/survival/reclamation-robot-yard/rail-and-ballast.webp',
@@ -27,6 +28,7 @@ const smooth = (v:number)=>{const t=unit(v);return t*t*(3-2*t)};
 export function robotYardGroundVisible(view:FoliageViewport): Record<string,string> {
   const images:Record<string,string> = {};
   if (yardOverlaps(view,apronBounds,160)) {
+    images[surfaceKey] = robotYardGroundSources[surfaceKey];
     images[pavingKey] = robotYardGroundSources[pavingKey];
     images[settsKey] = robotYardGroundSources[settsKey];
   }
@@ -104,7 +106,7 @@ function makePavingPatch(patch:Patch,setts=false):DepotGroundMesh {
   return mesh;
 }
 
-function drawPaving(ctx:SurfaceContext,images:Images,view:FoliageViewport) {
+function drawApron(ctx:SurfaceContext,images:Images,view:FoliageViewport) {
   ctx.save();ctx.beginPath();
   ctx.moveTo(worldOutline[0].x,worldOutline[0].y);
   for(let i=1;i<worldOutline.length;i++)ctx.lineTo(worldOutline[i].x,worldOutline[i].y);
@@ -138,6 +140,11 @@ function drawPaving(ctx:SurfaceContext,images:Images,view:FoliageViewport) {
       ctx.restore();
     }
   }
+  // The survey painting carries a feathered alpha mask around the perimeter,
+  // raised terraces and stair treads. The underlying materials show through
+  // worn edges and cover the apron while the painting is loading.
+  const surface=images[surfaceKey];
+  if(surface)ctx.drawImage(surface,apronBounds.x,apronBounds.y,apronBounds.width,apronBounds.height);
   ctx.restore();
 }
 
@@ -258,7 +265,7 @@ function drawFlatRail(ctx:SurfaceContext,image:HTMLImageElement,rows:Row[],left:
 }
 
 export function drawRobotYardGround(ctx:SurfaceContext, images:Images, view:FoliageViewport) {
-  if((images[pavingKey]||images[settsKey])&&yardOverlaps(view,apronBounds))drawPaving(ctx,images,view);
+  if(yardOverlaps(view,apronBounds)&&(images[surfaceKey]||images[pavingKey]||images[settsKey]))drawApron(ctx,images,view);
   if(!images[trackKey]||!yardOverlaps(view,trackBounds))return;
   for(const timber of switchTimbers)if(yardOverlaps(view,timber.bounds))drawSwitchTimber(ctx,images[trackKey],timber);
   for(const section of trackSections)if(yardOverlaps(view,section.bounds)){

@@ -89,11 +89,16 @@ try{
   const focus=game.yardPoint(768,512),zoom=900/(1024*game.yardUnit);
   capture('world-ground',1536,1024,focus,zoom,{groundOnly:true});
   const overview=capture('district-overview',1536,1024,focus,zoom);
-  for(const key of [game.yardOverview.key,game.robotYardOverview.key,'robotYardPaving','robotYardSetts','robotYardRails']){
+  for(const key of [game.yardOverview.key,game.robotYardOverview.key,'robotYardPaving','robotYardSetts','robotYardSurface','robotYardRails']){
    assert(overview.has(key),'The full district draws '+key);
   }
   assert(!game.robotYardFixtures.some(fixture=>overview.has(fixture.key)),'The distant district uses the compact fixture atlas');
+  assert.equal(sources.robotYardSurface,'/survival/reclamation-robot-yard/lower-yard-surface.webp');
   await stream.prepareVisible();
+  // Exercise the fallback with every other layer, fixture and camera fixed.
+  const withoutSurface=new Proxy(images,{get:(target,key)=>key==='robotYardSurface'?undefined:target[key]});
+  const fallback=capture('district-without-lower-surface',1536,1024,focus,zoom,{imageSet:withoutSurface});
+  assert(fallback.has('robotYardPaving')&&fallback.has('robotYardRails')&&!fallback.has('robotYardSurface'));
   for(const [id,u,v,feetU,feetV] of [
    ['front-gate',750,952,750,908],['terrace-stair',745,273,745,280],['east-opening',1358,857,1355,860],
   ]){
@@ -103,7 +108,7 @@ try{
    assert([...drawn].some(key=>key.startsWith('yard-r')),id+' draws a streamed high-resolution tile');
   }
   const tracks=capture('yard-track-switch',1100,520,game.yardPoint(650,850),1,{playing:true});
-  for(const key of ['robotYardPaving','robotYardSetts','robotYardRails'])assert(tracks.has(key),'The walking camera draws '+key);
+  for(const key of ['robotYardPaving','robotYardSetts','robotYardSurface','robotYardRails'])assert(tracks.has(key),'The walking camera draws '+key);
   for(const filename of ['engine-house.webp','gantry.webp','brute.webp']){
    const fixture=game.robotYardFixtures.find(f=>f.url.endsWith('/'+filename));
    assert(fixture,filename+' has a placement');
