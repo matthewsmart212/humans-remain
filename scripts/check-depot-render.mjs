@@ -58,13 +58,17 @@ try{
  }else{
   Object.assign(world.player,game.yardPoint(735,745));
   stream=game.createDepotArtStream(async batch=>Object.assign(sources,batch),keys=>{for(const key of keys)delete sources[key]});
+  // Roads share their game-world material; omit only these five images when
+  // comparing against the same district with its lower-yard accents hidden.
+  const accents=new Set(['roadWorksGravel','roadDarkEarth','yardForestPebbles','yardRiverShingle','yardDryScree']);
+  const withoutAccents=new Proxy(images,{get:(target,key)=>accents.has(key)?undefined:target[key]});
   function capture(id,width,height,focus,zoom,{groundOnly=false,playing=false,imageSet=images}={}){
    const view={...focus,zoom,playing,fullZoom:true,follow:false,grid:false,collision:false,selected:null,ghost:null,placingSpawn:false};
    const surface=skia.Surface.Make(width,height),ctx=new adapter.SkiaContext(surface.getCanvas(),width,height,font);
    const draws=new Set(),fixtureFrames=new Set(),start=performance.now();
    try{
     ctx.requestDepotArtwork=(visible,camera)=>{if(!groundOnly)stream.request(visible,camera)};
-    for(const method of ['drawImage','drawTexturedMesh','drawDepotMaterial']){
+    for(const method of ['drawImage','drawTexturedMesh','drawDepotMaterial','drawRockSurface']){
      const draw=ctx[method].bind(ctx);
      ctx[method]=(image,...args)=>{
       const key=sourceKeys.get(image);
@@ -87,18 +91,15 @@ try{
    return draws;
   }
   const focus=game.yardPoint(768,512),zoom=900/(1024*game.yardUnit);
-  capture('world-ground',1536,1024,focus,zoom,{groundOnly:true});
+  capture('world-ground',1536,1024,focus,zoom,{groundOnly:true,imageSet:withoutAccents});
   const overview=capture('district-overview',1536,1024,focus,zoom);
-  for(const key of [game.yardOverview.key,game.robotYardOverview.key,'robotYardPaving','robotYardSetts','robotYardSurface','robotYardRails']){
+  for(const key of [game.yardOverview.key,game.robotYardOverview.key,'robotYardRails',...accents]){
    assert(overview.has(key),'The full district draws '+key);
   }
   assert(!game.robotYardFixtures.some(fixture=>overview.has(fixture.key)),'The distant district uses the compact fixture atlas');
-  assert.equal(sources.robotYardSurface,'/survival/reclamation-robot-yard/lower-yard-surface.webp');
   await stream.prepareVisible();
-  // Exercise the fallback with every other layer, fixture and camera fixed.
-  const withoutSurface=new Proxy(images,{get:(target,key)=>key==='robotYardSurface'?undefined:target[key]});
-  const fallback=capture('district-without-lower-surface',1536,1024,focus,zoom,{imageSet:withoutSurface});
-  assert(fallback.has('robotYardPaving')&&fallback.has('robotYardRails')&&!fallback.has('robotYardSurface'));
+  const bare=capture('yard-without-accents',1536,1024,focus,zoom,{imageSet:withoutAccents});
+  assert(bare.has('robotYardRails')&&[...accents].every(key=>!bare.has(key)));
   for(const [id,u,v,feetU,feetV] of [
    ['front-gate',750,952,750,908],['terrace-stair',745,273,745,280],['east-opening',1358,857,1355,860],
   ]){
@@ -108,7 +109,12 @@ try{
    assert([...drawn].some(key=>key.startsWith('yard-r')),id+' draws a streamed high-resolution tile');
   }
   const tracks=capture('yard-track-switch',1100,520,game.yardPoint(650,850),1,{playing:true});
-  for(const key of ['robotYardPaving','robotYardSetts','robotYardSurface','robotYardRails'])assert(tracks.has(key),'The walking camera draws '+key);
+  assert(tracks.has('robotYardRails'),'The walking camera draws the track switch');
+  const pathFeet=game.yardPoint(720,750);
+  Object.assign(world.player,pathFeet);
+  assert(!game.worldBlocked(world,pathFeet.x,pathFeet.y,19),'The survivor can stand on the lower service path');
+  const pathDraws=capture('yard-service-path',1100,520,pathFeet,1,{playing:true});
+  assert(pathDraws.has('roadWorksGravel'),'The path uses the world gravel material at normal playing zoom');
   for(const filename of ['engine-house.webp','gantry.webp','brute.webp']){
    const fixture=game.robotYardFixtures.find(f=>f.url.endsWith('/'+filename));
    assert(fixture,filename+' has a placement');

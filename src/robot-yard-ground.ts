@@ -2,36 +2,29 @@ import {depotLength, yardPoint, yardUnit} from './depot-space';
 import type {DepotGroundMesh} from './depot-ground';
 import type {FoliageViewport} from './foliage-renderer';
 import {yardRailSurvey} from './robot-yard-track';
-import {yardBounds, yardOverlaps, type YardBox} from './yard-shell-art';
-import {yardFaceStations} from './yard-shell-collision';
+import {yardOverlaps, type YardBox} from './yard-shell-art';
+import {drawYardPaths,visibleYardPathSources,yardPathSources} from './robot-yard-paths';
+import {drawYardStones,visibleYardStoneSources,yardStoneSources} from './robot-yard-stones';
 
 type Point = {x:number; y:number};
 type Images = Record<string,HTMLImageElement>;
 type SurfaceContext = CanvasRenderingContext2D & {
   drawDepotMaterial?:(image:HTMLImageElement, mesh:DepotGroundMesh)=>void;
 };
-const surfaceKey = 'robotYardSurface', pavingKey = 'robotYardPaving', settsKey = 'robotYardSetts', trackKey = 'robotYardRails';
+const trackKey = 'robotYardRails';
 export const robotYardGroundSources:Record<string,string> = {
-  [surfaceKey]:'/survival/reclamation-robot-yard/lower-yard-surface.webp',
-  [pavingKey]:'/survival/reclamation-robot-yard/yard-paving.webp',
-  [settsKey]:'/survival/reclamation-robot-yard/service-setts.webp',
+  ...yardPathSources,
+  ...yardStoneSources,
   [trackKey]:'/survival/reclamation-robot-yard/rail-and-ballast.webp',
 };
 const box = (u:number,v:number,w:number,h:number):YardBox =>
   ({...yardPoint(u,v), width:w*yardUnit, height:h*yardUnit});
-const apronBounds = box(0,330,1536,680), trackBounds = box(402,665,986,226);
-const perimeter = yardFaceStations[0].map(([a,b,c,d])=>({x:(a+c)/2,y:(b+d)/2}));
-const worldOutline = perimeter.map(p=>yardPoint(p.x,p.y));
+const trackBounds = box(402,665,986,226);
 const unit = (v:number)=>Math.max(0,Math.min(1,v));
 const smooth = (v:number)=>{const t=unit(v);return t*t*(3-2*t)};
 
 export function robotYardGroundVisible(view:FoliageViewport): Record<string,string> {
-  const images:Record<string,string> = {};
-  if (yardOverlaps(view,apronBounds,160)) {
-    images[surfaceKey] = robotYardGroundSources[surfaceKey];
-    images[pavingKey] = robotYardGroundSources[pavingKey];
-    images[settsKey] = robotYardGroundSources[settsKey];
-  }
+  const images={...visibleYardPathSources(view,160),...visibleYardStoneSources(view,160)};
   if (yardOverlaps(view,trackBounds,160)) images[trackKey] = robotYardGroundSources[trackKey];
   return images;
 }
@@ -40,112 +33,6 @@ function distanceToLine(x:number,y:number,a:Point,b:Point) {
   const dx=b.x-a.x, dy=b.y-a.y;
   const t=unit(((x-a.x)*dx+(y-a.y)*dy)/(dx*dx+dy*dy || 1));
   return Math.hypot(x-a.x-t*dx,y-a.y-t*dy);
-}
-
-function apronOpacity(x:number,y:number) {
-  let edge=Infinity;
-  for(let i=0,j=perimeter.length-1;i<perimeter.length;j=i++){
-    edge=Math.min(edge,distanceToLine(x,y,perimeter[j],perimeter[i]));
-  }
-  // Dirt pockets show the actual ground beneath the paving. The wear follows
-  // broad areas of the yard, independently of the repeating cobble artwork.
-  const wear=.5+.24*Math.sin(.021*x+.008*y)+.16*Math.sin(.031*y-.011*x)+.10*Math.cos(.068*x+.03*y);
-  const rim=smooth((edge-2)/(24+22*wear));
-  const inlet=smooth((y-319)/93);
-  return inlet*rim*(.94-.38*smooth((wear-.39)/.58));
-}
-
-// Broad sett lanes curve around the engine works and open onto the loading
-// apron. Their irregular shoulders expose the older surface at the edges.
-const serviceRoad = [
-  [227,490],[339,519],[327,571],[235,637],[176,701],[214,766],[363,786],
-  [530,775],[680,784],[803,749],[932,728],[1123,698],[1280,674],[1354,626],
-].map(([x,y])=>({x,y}));
-const frontRoad = [[342,785],[472,854],[690,884],[930,882],[1125,835],[1302,815],[1371,855]].map(([x,y])=>({x,y}));
-function settOpacity(x:number,y:number){
-  let distance=Infinity;
-  for(const line of [serviceRoad,frontRoad]){
-    for(let i=1;i<line.length;i++)distance=Math.min(distance,distanceToLine(x,y,line[i-1],line[i]));
-  }
-  const noise=.50*Math.sin(.046*x+.018*y)+.28*Math.sin(.054*y-.031*x)+.22*Math.cos(.092*x-.057*y);
-  const apron=smooth((109-distance+26*noise)/89);
-  return apron*(.72+.21*noise)*smooth((y-425)/85);
-}
-
-// About seven setts span the source image. A 149-world-unit repeat makes
-// each block about 21 units across next to the 112-unit survivor.
-const pitchX=depotLength(334)/yardUnit, pitchY=depotLength(224)/yardUnit;
-const settPitchX=depotLength(158)/yardUnit, settPitchY=depotLength(96)/yardUnit;
-const meshStep=21, patchColumns=12, patchRows=8;
-type Patch={u:number;v:number;bounds:YardBox;mesh?:DepotGroundMesh;setts?:DepotGroundMesh};
-const patches:Patch[]=[];
-for(let y=330;y<1010;y+=meshStep*patchRows){
-  for(let x=0;x<1536;x+=meshStep*patchColumns) {
-    patches.push({u:x,v:y,bounds:box(x,y,meshStep*patchColumns,meshStep*patchRows)});
-  }
-}
-
-function makePavingPatch(patch:Patch,setts=false):DepotGroundMesh {
-  const mesh:DepotGroundMesh={positions:[],uv:[],alpha:[],indices:[]};
-  for(let j=0;j<=patchRows;j++) for(let i=0;i<=patchColumns;i++) {
-    const u=patch.u+i*meshStep, v=patch.v+j*meshStep;
-    mesh.positions.push(yardPoint(u,v));
-    if(setts){
-      // Offset the rows gently; a repaired seam should travel with the yard.
-      mesh.uv.push({x:(u+.14*v)/settPitchX+.041*Math.cos(.031*v),y:(v-.055*u)/settPitchY+.055*Math.sin(.022*u)});
-      mesh.alpha.push(apronOpacity(u,v)*settOpacity(u,v));
-    }else{
-      mesh.uv.push({x:u/pitchX+.038*Math.sin(v*.031+u*.017),y:v/pitchY+.039*Math.sin(u*.029-v*.021)});
-      mesh.alpha.push(apronOpacity(u,v));
-    }
-    if(j&&i){
-      const a=j*(patchColumns+1)+i, b=a-patchColumns-1;
-      mesh.indices.push(b-1,b,a-1,b,a,a-1);
-    }
-  }
-  return mesh;
-}
-
-function drawApron(ctx:SurfaceContext,images:Images,view:FoliageViewport) {
-  ctx.save();ctx.beginPath();
-  ctx.moveTo(worldOutline[0].x,worldOutline[0].y);
-  for(let i=1;i<worldOutline.length;i++)ctx.lineTo(worldOutline[i].x,worldOutline[i].y);
-  ctx.closePath();ctx.clip();
-  if(ctx.drawDepotMaterial){
-    for(const patch of patches) if(yardOverlaps(view,patch.bounds)) {
-      if(images[pavingKey])ctx.drawDepotMaterial(images[pavingKey],patch.mesh??(patch.mesh=makePavingPatch(patch)));
-      if(images[settsKey])ctx.drawDepotMaterial(images[settsKey],patch.setts??(patch.setts=makePavingPatch(patch,true)));
-    }
-  }else{
-    // The 2D preview repeats each texture in one pattern. Sampling opacity
-    // independently of its repeat keeps full-yard previews affordable.
-    for(const setts of [false,true]){
-      const image=images[setts?settsKey:pavingKey];
-      if(!image)continue;
-      const pattern=ctx.createPattern(image,'repeat');
-      if(!pattern)continue;
-      const px=setts?settPitchX:pitchX, py=setts?settPitchY:pitchY;
-      const cell=meshStep*3, w=cell*yardUnit;
-      const sx=px*yardUnit/image.width, sy=py*yardUnit/image.height;
-      const left=Math.max(0,Math.floor((view.x-yardBounds.x)/w));
-      const top=Math.max(Math.floor(330/cell),Math.floor((view.y-yardBounds.y)/w));
-      const right=Math.min(Math.ceil(1536/cell),Math.ceil((view.x+view.width-yardBounds.x)/w));
-      const bottom=Math.min(Math.ceil(1010/cell),Math.ceil((view.y+view.height-yardBounds.y)/w));
-      ctx.save();ctx.translate(yardBounds.x,yardBounds.y);ctx.scale(sx,sy);ctx.fillStyle=pattern;
-      for(let j=top;j<bottom;j++)for(let i=left;i<right;i++){
-        const u=(i+.5)*cell,v=(j+.5)*cell;
-        ctx.globalAlpha=apronOpacity(u,v)*(setts?settOpacity(u,v):1);
-        ctx.fillRect(i*w/sx,j*w/sy,w/sx,w/sy);
-      }
-      ctx.restore();
-    }
-  }
-  // The survey painting carries a feathered alpha mask around the perimeter,
-  // raised terraces and stair treads. The underlying materials show through
-  // worn edges and cover the apron while the painting is loading.
-  const surface=images[surfaceKey];
-  if(surface)ctx.drawImage(surface,apronBounds.x,apronBounds.y,apronBounds.width,apronBounds.height);
-  ctx.restore();
 }
 
 // The rail art has the depot's 224-pixel track bed plus 48 pixels of ballast
@@ -265,7 +152,8 @@ function drawFlatRail(ctx:SurfaceContext,image:HTMLImageElement,rows:Row[],left:
 }
 
 export function drawRobotYardGround(ctx:SurfaceContext, images:Images, view:FoliageViewport) {
-  if(yardOverlaps(view,apronBounds)&&(images[surfaceKey]||images[pavingKey]||images[settsKey]))drawApron(ctx,images,view);
+  drawYardPaths(ctx,images,view);
+  drawYardStones(ctx,images,view);
   if(!images[trackKey]||!yardOverlaps(view,trackBounds))return;
   for(const timber of switchTimbers)if(yardOverlaps(view,timber.bounds))drawSwitchTimber(ctx,images[trackKey],timber);
   for(const section of trackSections)if(yardOverlaps(view,section.bounds)){
