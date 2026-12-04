@@ -1,152 +1,152 @@
 {
- "robot-yard:engine-house": [
+ "robot-yard:signal-box": [
   3,
   3,
-  1034,
-  436
+  300,
+  237
  ],
  "robot-yard:gantry": [
+  309,
   3,
-  445,
-  497,
-  414
+  234,
+  231
  ],
  "robot-yard:restoration-hall": [
-  506,
-  445,
-  847,
-  350
+  549,
+  3,
+  467,
+  229
+ ],
+ "robot-yard:water-tower": [
+  1022,
+  3,
+  97,
+  210
+ ],
+ "robot-yard:engine-house": [
+  1125,
+  3,
+  324,
+  158
  ],
  "robot-yard:assembly-deck": [
   3,
-  865,
-  614,
-  326
- ],
- "robot-yard:signal-box": [
-  623,
-  865,
-  377,
-  287
- ],
- "robot-yard:water-tower": [
-  1006,
-  865,
-  135,
-  270
- ],
- "robot-yard:hoist-robot": [
-  1147,
-  865,
-  137,
-  195
- ],
- "robot-yard:electrical-bay": [
-  3,
-  1197,
-  589,
-  190
- ],
- "robot-yard:mechanical-bay": [
-  598,
-  1197,
-  576,
-  182
- ],
- "robot-yard:parts-canopy": [
-  3,
-  1393,
-  357,
-  141
- ],
- "robot-yard:sentry": [
-  366,
-  1393,
-  76,
-  119
+  246,
+  288,
+  145
  ],
  "robot-yard:yard-lamp": [
-  448,
-  1393,
-  15,
-  119
- ],
- "robot-yard:brute": [
-  469,
-  1393,
-  92,
-  117
- ],
- "robot-yard:flatbed": [
-  567,
-  1393,
-  299,
+  297,
+  246,
+  14,
   105
  ],
- "robot-yard:inspection-pit": [
-  872,
-  1393,
-  283,
-  103
- ],
  "robot-yard:shunter": [
-  1161,
-  1393,
-  139,
-  94
+  317,
+  246,
+  69,
+  72
+ ],
+ "robot-yard:parts-canopy": [
+  392,
+  246,
+  150,
+  70
+ ],
+ "robot-yard:electrical-bay": [
+  548,
+  246,
+  246,
+  68
+ ],
+ "robot-yard:mechanical-bay": [
+  800,
+  246,
+  217,
+  68
+ ],
+ "robot-yard:hoist-robot": [
+  1023,
+  246,
+  42,
+  59
  ],
  "robot-yard:engine-bogie": [
-  1306,
-  1393,
-  119,
-  92
+  1071,
+  246,
+  53,
+  48
+ ],
+ "robot-yard:brute": [
+  1130,
+  246,
+  39,
+  47
+ ],
+ "robot-yard:inspection-pit": [
+  1175,
+  246,
+  158,
+  46
+ ],
+ "robot-yard:cable-reel": [
+  1339,
+  246,
+  36,
+  40
  ],
  "robot-yard:store-drums": [
+  1381,
+  246,
+  42,
+  39
+ ],
+ "robot-yard:packing-cases": [
+  1429,
+  246,
+  53,
+  38
+ ],
+ "robot-yard:sentry": [
+  1488,
+  246,
+  22,
+  38
+ ],
+ "robot-yard:flatbed": [
   3,
-  1540,
+  397,
   112,
-  87
+  36
  ],
  "robot-yard:case-stack": [
   121,
-  1540,
-  96,
-  81
- ],
- "robot-yard:cable-reel": [
-  223,
-  1540,
-  83,
-  76
- ],
- "robot-yard:packing-cases": [
-  312,
-  1540,
-  128,
-  71
- ],
- "robot-yard:spares-pallet": [
-  446,
-  1540,
-  116,
-  71
- ],
- "robot-yard:repair-trolley": [
-  568,
-  1540,
-  89,
-  69
+  397,
+  47,
+  35
  ],
  "robot-yard:oil-reservoir": [
-  663,
-  1540,
-  94,
-  62
+  174,
+  397,
+  56,
+  33
+ ],
+ "robot-yard:repair-trolley": [
+  236,
+  397,
+  38,
+  28
+ ],
+ "robot-yard:spares-pallet": [
+  280,
+  397,
+  41,
+  26
  ],
  "robot-yard:drain-grate": [
-  763,
-  1540,
-  72,
-  23
+  327,
+  397,
+  30,
+  10
  ]
 }

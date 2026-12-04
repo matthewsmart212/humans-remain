@@ -7,7 +7,7 @@ import {build} from 'esbuild';
 
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'reclamation-yard-collision-'));
 try {
- const modules=['depot-space','yard-shell-collision','authored-world','world-layout','imported-art','survival-engine','studio-play','robot-yard-fixtures','run-save','scene-travel','world-scenes'];
+ const modules=['depot-space','yard-shell-collision','authored-world','world-layout','imported-art','survival-engine','studio-play','robot-yard-fixtures','run-save','scene-travel','world-scenes','survivor-art','robot-yard-track','camp-collision'];
  const outfile=path.join(temp,'model.cjs');
  await build({stdin:{contents:modules.map(name=>`export * from './src/${name}';`).join('\n'),resolveDir:process.cwd()},outfile,bundle:true,platform:'node',format:'cjs',logLevel:'error'});
  const m=createRequire(import.meta.url)(outfile);
@@ -21,10 +21,6 @@ try {
  function checkWall(uv,label){
   const {x,y}=point(uv);
   for(const w of [world,oldGateSave])assert(m.worldBlocked(w,x,y,19),label+' at '+uv);
- }
- function checkFloor(uv,label){
-  const {x,y}=point(uv);
-  assert(!m.worldBlocked(world,x,y,19),label+' at '+uv);
  }
  function walkLine(a,b,label,radius=19){
   const length=Math.hypot(a.x-b.x,a.y-b.y),n=Math.max(1,Math.ceil(length/8));
@@ -78,19 +74,61 @@ try {
  assert(!m.yardShellContains(canopy.x,canopy.y));
  assert(m.yardShellOverlapsRect(outside.x,outside.y,inner.x,inner.y));
  assert(!m.yardShellOverlapsRect(outside.x-1,outside.y-1,outside.x+1,outside.y+1));
- // Use an actual occupied point on an open terrace of the pre-rebuild yard.
- const occupiedPin=[350,715];
- for(const sample of [occupiedPin,[433,201],[1000,194],[480,357],[994,357],[1260,604],[1126,752],[841,689]]){
-  checkWall(sample,'Surveyed building, equipment or pit');
+ const fixture=id=>{
+  const found=m.robotYardFixtures.find(f=>f.id===id);
+  assert(found,'Authored yard fixture exists: '+id);
+  return found;
+ };
+ // Survey these contact points on the actual sprite, so the same probe stays
+ // on the painted masonry, machine or floor at any world-space size.
+ const artPoint=(id,u,v)=>{
+  const b=fixture(id).bounds;
+  return {x:b.x+u*b.width,y:b.y+v*b.height};
+ };
+ const idle=m.SURVIVOR_ART.down.idle;
+ const standingHeight=idle.anchor[1]*idle.scale;
+ const trolley=fixture('parts-trolley').bounds;
+ assert(trolley.height>standingHeight*.45&&trolley.height<standingHeight,'The hand trolley reaches between the survivor’s waist and head');
+ // The standing Iron Brute art spans 145–163 world units across facings,
+ // and the Scrap Walker spans 119–125. Allow for the yard sprites' poses.
+ for(const id of ['repair-bay-west','repair-bay-centre','repair-bay-east']){
+  const ratio=fixture(id).bounds.height/standingHeight;
+  assert(ratio>=1.25&&ratio<=1.5,id+' matches the standing Iron Brute beside the survivor');
  }
- checkFloor([878,674],'Walkway beneath the gantry');
- const craneWest=point([814,689]),craneEast=point([881,689]);
+ for(const id of ['pit-west-sentry','pit-east-sentry']){
+  const ratio=fixture(id).bounds.height/standingHeight;
+  assert(ratio>=1.02&&ratio<=1.16,id+' matches the standing Scrap Walker beside the survivor');
+ }
+ for(const id of ['water-tower','station-oil']){
+  const {depth,footprints:[foot]}=fixture(id);
+  assert(depth>=foot.y-foot.hh&&depth<=foot.y+foot.hh,id+' sorts the survivor at the base of the artwork');
+ }
+ const covered=artPoint('engine-house',.28,.74);
+ for(const [id,u,v] of [
+  ['engine-house',.28,.74],['dispatch-office',.42,.84],['restoration-hall',.52,.78],
+  ['mechanical-bay',.58,.76],['electrical-bay',.36,.73],['assembly-platform',.53,.79],
+  ['inspection-pit',.44,.46],['overhead-gantry',.095,.81],['parts-trolley',.48,.86],
+ ]){
+  const p=artPoint(id,u,v);
+  assert(m.worldBlocked(world,p.x,p.y,19),id+' blocks the player at its ground contact');
+ }
+ const approach={x:trolley.x+trolley.width*.48,y:trolley.y+trolley.height+20};
+ assert(!m.worldBlocked(world,approach.x,approach.y,19),'The survivor can stand directly in front of the hand trolley');
+ // The siding passes between the two shoes. Allow for the rails on each
+ // side of the centreline, even where the flatbed covers the painted track.
+ const craneFeet=fixture('overhead-gantry').footprints;
+ for(const railPoint of m.robotYardRails[1]){
+  assert(craneFeet.every(foot=>!m.hitCollider(foot,railPoint.x,railPoint.y,42)),
+   'Both gantry feet clear the siding');
+ }
+ const underBeam=artPoint('overhead-gantry',.25,.73);
+ assert(!m.worldBlocked(world,underBeam.x,underBeam.y,19),'Walkway beneath the gantry');
+ const craneWest=artPoint('overhead-gantry',-.055,.81),craneEast=artPoint('overhead-gantry',.25,.81);
  assert(m.robotYardCrossed(craneWest.x,craneWest.y,craneEast.x,craneEast.y,19),'Track a whole movement edge through a crane leg');
  const around=m.pathTo(craneWest,craneEast,world,Infinity,19);
  assert(around.length,'Navigation detours around the gantry foot');
  for(const [i,p] of around.entries())walkLine(i?around[i-1]:craneWest,p,'Gantry foot detour');
  walkLine(around.at(-1),craneEast,'Gantry foot approach');
- const covered=point(occupiedPin);
  assert(m.robotYardBlocked(covered.x,covered.y,19)&&!m.yardShellBlocked(covered.x,covered.y,19));
  const resources={pin(){},ready:()=>true,prepare:async()=>{}};
  const saved=JSON.parse(m.encodeRun(new m.SceneTravel(world,resources)));
@@ -132,5 +170,5 @@ try {
  assert.deepEqual(fresh.layout.spawn,{x:fresh.player.x,y:fresh.player.y});
  const second=m.decodeRun(m.encodeRun(new m.SceneTravel(restored,resources))).worlds[0][1];
  assert.deepEqual(second.player,restored.player,'Repeated resume preserves clear footing');
- console.log('Yard entrances, stairs, routes, fixture collision and save resumption passed.');
+ console.log('Yard entrances, stairs, routes, character scale, fixture collision and save resumption passed.');
 } finally {fs.rmSync(temp,{recursive:true,force:true});}

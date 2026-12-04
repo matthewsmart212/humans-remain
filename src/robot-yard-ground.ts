@@ -1,4 +1,4 @@
-import {yardPoint, yardUnit} from './depot-space';
+import {depotLength, yardPoint, yardUnit} from './depot-space';
 import type {DepotGroundMesh} from './depot-ground';
 import type {FoliageViewport} from './foliage-renderer';
 import {yardRailSurvey} from './robot-yard-track';
@@ -70,8 +70,10 @@ function settOpacity(x:number,y:number){
   return apron*(.72+.21*noise)*smooth((y-425)/85);
 }
 
-const pitchX=334, pitchY=224;
-const settPitchX=158, settPitchY=96;
+// About seven setts span the source image. A 149-world-unit repeat makes
+// each block about 21 units across next to the 112-unit survivor.
+const pitchX=depotLength(334)/yardUnit, pitchY=depotLength(224)/yardUnit;
+const settPitchX=depotLength(158)/yardUnit, settPitchY=depotLength(96)/yardUnit;
 const meshStep=21, patchColumns=12, patchRows=8;
 type Patch={u:number;v:number;bounds:YardBox;mesh?:DepotGroundMesh;setts?:DepotGroundMesh};
 const patches:Patch[]=[];
@@ -113,30 +115,38 @@ function drawPaving(ctx:SurfaceContext,images:Images,view:FoliageViewport) {
       if(images[settsKey])ctx.drawDepotMaterial(images[settsKey],patch.setts??(patch.setts=makePavingPatch(patch,true)));
     }
   }else{
-    // The plain 2D preview uses the same global tile grid. Browser gameplay
-    // and native gameplay both use the continuously weighted Skia mesh.
+    // The 2D preview repeats each texture in one pattern. Sampling opacity
+    // independently of its repeat keeps full-yard previews affordable.
     for(const setts of [false,true]){
       const image=images[setts?settsKey:pavingKey];
       if(!image)continue;
+      const pattern=ctx.createPattern(image,'repeat');
+      if(!pattern)continue;
       const px=setts?settPitchX:pitchX, py=setts?settPitchY:pitchY;
-      const w=px*yardUnit,h=py*yardUnit;
+      const cell=meshStep*3, w=cell*yardUnit;
+      const sx=px*yardUnit/image.width, sy=py*yardUnit/image.height;
       const left=Math.max(0,Math.floor((view.x-yardBounds.x)/w));
-      const top=Math.max(Math.floor(330/py),Math.floor((view.y-yardBounds.y)/h));
-      const right=Math.min(Math.ceil(1536/px),Math.ceil((view.x+view.width-yardBounds.x)/w));
-      const bottom=Math.min(Math.ceil(1010/py),Math.ceil((view.y+view.height-yardBounds.y)/h));
+      const top=Math.max(Math.floor(330/cell),Math.floor((view.y-yardBounds.y)/w));
+      const right=Math.min(Math.ceil(1536/cell),Math.ceil((view.x+view.width-yardBounds.x)/w));
+      const bottom=Math.min(Math.ceil(1010/cell),Math.ceil((view.y+view.height-yardBounds.y)/w));
+      ctx.save();ctx.translate(yardBounds.x,yardBounds.y);ctx.scale(sx,sy);ctx.fillStyle=pattern;
       for(let j=top;j<bottom;j++)for(let i=left;i<right;i++){
-        const u=(i+.5)*px,v=(j+.5)*py;
+        const u=(i+.5)*cell,v=(j+.5)*cell;
         ctx.globalAlpha=apronOpacity(u,v)*(setts?settOpacity(u,v):1);
-        ctx.drawImage(image,yardBounds.x+i*w,yardBounds.y+j*h,w,h);
+        ctx.fillRect(i*w/sx,j*w/sy,w/sx,w/sy);
       }
+      ctx.restore();
     }
   }
   ctx.restore();
 }
 
-// The reference is a raised three-quarter view. Gauge and timber pitch stay
-// constant on the ground plane, becoming foreshortened on the horizontal run.
-const perspective=.60, textureWidth=320, trackWidth=47*textureWidth/224, sleeperCycle=73;
+// The rail art has the depot's 224-pixel track bed plus 48 pixels of ballast
+// at each edge. Match its 122-unit bed and 182-unit four-sleeper repeat in
+// depot space before projecting the result onto the survey.
+const perspective=.60, textureWidth=320;
+const trackPixel=depotLength(122)/(224*yardUnit);
+const trackWidth=textureWidth*trackPixel, sleeperCycle=depotLength(182)/yardUnit;
 type Row={u:number;v:number;nx:number;ny:number;station:number;ties:number;endFade:number};
 function makeRows(line:typeof yardRailSurvey[number],isSiding:boolean):Row[] {
   let station=0;
@@ -153,7 +163,7 @@ function makeRows(line:typeof yardRailSurvey[number],isSiding:boolean):Row[] {
         if(Math.max(x1,x2)<u-46||Math.min(x1,x2)>u+46)continue;
         separation=Math.min(separation,distanceToLine(u,v/perspective,{x:x1,y:y1/perspective},{x:x2,y:y2/perspective}));
       }
-      ties=smooth((separation-25)/15);
+      ties=smooth((separation/trackWidth-.37)/.23);
     }
     // Beyond the entrance, the last few sleepers disappear under the old approach.
     const endFade=isSiding?1:smooth(Math.hypot(u-1362,v-870)/19);
@@ -183,11 +193,12 @@ function addSwitchTimbers(main:Row[],siding:Row[]){
       const c=siding[j-1],d=siding[j];
       const sv=c.v+(d.v-c.v)*(u-c.u)/(d.u-c.u);
       const offset=(sv-v)/a.ny;
-      if(offset<3||offset>49)continue;
+      if(offset<trackWidth*.045||offset>trackWidth*.73)continue;
       const alongX=-a.ny/perspective,alongY=a.nx*perspective;
       const corner=(across:number,along:number)=>yardPoint(u+a.nx*across+alongX*along,v+a.ny*across+alongY*along);
-      const end=offset+19;
-      const corners=[corner(11,-3.7),corner(end,-3.7),corner(11,3.7),corner(end,3.7)];
+      const start=trackWidth*.16, end=offset+trackWidth*.29;
+      const half=21/398*sleeperCycle;
+      const corners=[corner(start,-half),corner(end,-half),corner(start,half),corner(end,half)];
       switchTimbers.push({corners,sourceY:phase-21,bounds:box(u-12,sv-18,24,v-sv+30)});
     }
   }
