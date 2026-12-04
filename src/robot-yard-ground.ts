@@ -1,10 +1,9 @@
-import {depotLength, yardPoint, yardUnit} from './depot-space';
+import {yardPoint, yardUnit} from './depot-space';
 import type {DepotGroundMesh} from './depot-ground';
 import type {FoliageViewport} from './foliage-renderer';
 import {yardRailSurvey} from './robot-yard-track';
-import {yardOverlaps, type YardBox} from './yard-shell-art';
-import {drawYardPaths,visibleYardPathSources,yardPathSources} from './robot-yard-paths';
-import {drawYardStones,visibleYardStoneSources,yardStoneSources} from './robot-yard-stones';
+import {yardDetailVisible,yardOverlaps, type YardBox} from './yard-shell-art';
+import {drawYardFloor,visibleYardFloorOverviews,yardFloorSources} from './robot-yard-floors';
 
 type Point = {x:number; y:number};
 type Images = Record<string,HTMLImageElement>;
@@ -13,20 +12,34 @@ type SurfaceContext = CanvasRenderingContext2D & {
 };
 const trackKey = 'robotYardRails';
 export const robotYardGroundSources:Record<string,string> = {
-  ...yardPathSources,
-  ...yardStoneSources,
+  ...yardFloorSources,
+  robotYardRailsSurvey:'/survival/reclamation-robot-yard/rail-survey.webp',
+  yardCrossingSurvey:'/survival/reclamation-robot-yard/crossing-survey.webp',
+  spurBuffer:'/survival/reclamation-robot-yard/spur-buffer.webp',
+  yardCrossing:'/survival/reclamation-robot-yard/crossing-deck.webp',
   [trackKey]:'/survival/reclamation-robot-yard/rail-and-ballast.webp',
 };
 const box = (u:number,v:number,w:number,h:number):YardBox =>
   ({...yardPoint(u,v), width:w*yardUnit, height:h*yardUnit});
-const trackBounds = box(402,665,986,226);
+const trackBounds = box(314,545,1240,383);
+const bufferBounds=box(657,565,72,42);
+const crossingBounds=box(633,787.5,82,31);
 const unit = (v:number)=>Math.max(0,Math.min(1,v));
 const smooth = (v:number)=>{const t=unit(v);return t*t*(3-2*t)};
 
 export function robotYardGroundVisible(view:FoliageViewport): Record<string,string> {
-  const images={...visibleYardPathSources(view,160),...visibleYardStoneSources(view,160)};
-  if (yardOverlaps(view,trackBounds,160)) images[trackKey] = robotYardGroundSources[trackKey];
+  const images=visibleYardFloorOverviews(view,160);
+  if (yardOverlaps(view,bufferBounds,160)) images.spurBuffer = robotYardGroundSources.spurBuffer;
+  if (yardOverlaps(view,crossingBounds,160)) images.yardCrossingSurvey = robotYardGroundSources.yardCrossingSurvey;
+  if (yardOverlaps(view,trackBounds,160)) images.robotYardRailsSurvey = robotYardGroundSources.robotYardRailsSurvey;
   return images;
+}
+
+export function visibleYardTrackDetails(view:FoliageViewport):Record<string,string> {
+  const sources:Record<string,string>={};
+  if(yardOverlaps(view,trackBounds,160))sources[trackKey]=robotYardGroundSources[trackKey];
+  if(yardOverlaps(view,crossingBounds,160))sources.yardCrossing=robotYardGroundSources.yardCrossing;
+  return sources;
 }
 
 function distanceToLine(x:number,y:number,a:Point,b:Point) {
@@ -35,12 +48,10 @@ function distanceToLine(x:number,y:number,a:Point,b:Point) {
   return Math.hypot(x-a.x-t*dx,y-a.y-t*dy);
 }
 
-// The rail art has the depot's 224-pixel track bed plus 48 pixels of ballast
-// at each edge. Match its 122-unit bed and 182-unit four-sleeper repeat in
-// depot space before projecting the result onto the survey.
-const perspective=.60, textureWidth=320;
-const trackPixel=depotLength(122)/(224*yardUnit);
-const trackWidth=textureWidth*trackPixel, sleeperCycle=depotLength(182)/yardUnit;
+// The six-sleeper repeat is scanned front-to-back in the track plane. The
+// running heads are 398 atlas pixels apart, corresponding to 22 survey units.
+const perspective=.60, textureWidth=890, textureHeight=1504;
+const trackWidth=22*textureWidth/398, sleeperCycle=63;
 type Row={u:number;v:number;nx:number;ny:number;station:number;ties:number;endFade:number};
 function makeRows(line:typeof yardRailSurvey[number],isSiding:boolean):Row[] {
   let station=0;
@@ -49,7 +60,7 @@ function makeRows(line:typeof yardRailSurvey[number],isSiding:boolean):Row[] {
     const dx=b[0]-a[0],dy=(b[1]-a[1])/perspective,length=Math.hypot(dx,dy);
     station+=Math.hypot(u-a[0],(v-a[1])/perspective);
     let ties=1;
-    if(isSiding && u<806){
+    if(isSiding && u>974){
       let separation=Infinity;
       const main=yardRailSurvey[0];
       for(let j=1;j<main.length;j++) {
@@ -60,7 +71,7 @@ function makeRows(line:typeof yardRailSurvey[number],isSiding:boolean):Row[] {
       ties=smooth((separation/trackWidth-.37)/.23);
     }
     // Beyond the entrance, the last few sleepers disappear under the old approach.
-    const endFade=isSiding?1:smooth(Math.hypot(u-1362,v-870)/19);
+    const endFade=isSiding?smooth(Math.hypot(u-1179,v-785)/10):smooth(Math.hypot(u-1535,v-903)/26);
     return {u,v,nx:dy/length,ny:-dx*perspective/length,station,ties,endFade};
   });
 }
@@ -75,10 +86,10 @@ function addSwitchTimbers(main:Row[],siding:Row[]){
   // crossing. Their timber grain and pitch line up with the main-line atlas.
   for(let i=1;i<main.length;i++){
     const a=main[i-1],b=main[i];
-    if(a.u<610||a.u>800)continue;
+    if(a.u<975||a.u>1179)continue;
     const cycle=Math.floor(a.station/sleeperCycle);
-    for(const n of [cycle,cycle+1])for(const phase of [84,177,271,365]){
-      const station=(n+phase/398)*sleeperCycle;
+    for(const n of [cycle,cycle+1])for(const phase of [125,379,635,889,1143,1398]){
+      const station=(n+phase/textureHeight)*sleeperCycle;
       if(station<a.station||station>=b.station)continue;
       const t=(station-a.station)/(b.station-a.station);
       const u=a.u+(b.u-a.u)*t,v=a.v+(b.v-a.v)*t;
@@ -91,18 +102,18 @@ function addSwitchTimbers(main:Row[],siding:Row[]){
       const alongX=-a.ny/perspective,alongY=a.nx*perspective;
       const corner=(across:number,along:number)=>yardPoint(u+a.nx*across+alongX*along,v+a.ny*across+alongY*along);
       const start=trackWidth*.16, end=offset+trackWidth*.29;
-      const half=21/398*sleeperCycle;
+      const half=54/textureHeight*sleeperCycle;
       const corners=[corner(start,-half),corner(end,-half),corner(start,half),corner(end,half)];
-      switchTimbers.push({corners,sourceY:phase-21,bounds:box(u-12,sv-18,24,v-sv+30)});
+      switchTimbers.push({corners,sourceY:phase-54,bounds:box(u-12,sv-18,24,v-sv+30)});
     }
   }
 }
-function drawSwitchTimber(ctx:SurfaceContext,image:HTMLImageElement,timber:SwitchTimber){
+function drawSwitchTimber(ctx:SurfaceContext,image:HTMLImageElement,timber:SwitchTimber,width:number,height:number){
   const [p,q,r]=timber.corners;
   ctx.save();
   ctx.transform(q.x-p.x,q.y-p.y,r.x-p.x,r.y-p.y,p.x,p.y);
   ctx.fillStyle='rgba(34,28,24,.4)';ctx.fillRect(0,.12,1.015,1.04);
-  ctx.drawImage(image,129,timber.sourceY,67,42,0,0,1,1);
+  ctx.drawImage(image,325*width/textureWidth,timber.sourceY*height/textureHeight,192*width/textureWidth,108*height/textureHeight,0,0,1,1);
   ctx.restore();
 }
 
@@ -128,12 +139,12 @@ for(const all of rails){
       parts.push({mesh,left,right,blades});
     };
     add(0,1);
-    if(rows.some(r=>r.ties<1)){add(94/textureWidth,110/textureWidth,true);add(208/textureWidth,225/textureWidth,true)}
+    if(rows.some(r=>r.ties<1)){add(217/textureWidth,281/textureWidth,true);add(615/textureWidth,678/textureWidth,true)}
     trackSections.push({bounds,rows,parts});
   }
 }
 
-function drawFlatRail(ctx:SurfaceContext,image:HTMLImageElement,rows:Row[],left:number,right:number,blades:boolean){
+function drawFlatRail(ctx:SurfaceContext,image:HTMLImageElement,rows:Row[],left:number,right:number,blades:boolean,width:number,height:number){
   // Affine sections on a plain canvas sample the same artwork and coordinates
   // as the GPU ribbon, including cropped switch rails at the shared sleepers.
   for(let i=1;i<rows.length;i++){
@@ -145,21 +156,29 @@ function drawFlatRail(ctx:SurfaceContext,image:HTMLImageElement,rows:Row[],left:
     ctx.transform(q.x-p.x,q.y-p.y,r.x-p.x,r.y-p.y,p.x,p.y);
     const span=(b.station-a.station)/sleeperCycle;
     const phase=(a.station/sleeperCycle)%1, first=Math.min(span,1-phase);
-    ctx.drawImage(image,left*textureWidth,phase*398,(right-left)*textureWidth,first*398,0,0,1,first/span);
-    if(first<span)ctx.drawImage(image,left*textureWidth,0,(right-left)*textureWidth,(span-first)*398,0,first/span,1,(span-first)/span);
+    ctx.drawImage(image,left*width,phase*height,(right-left)*width,first*height,0,0,1,first/span);
+    if(first<span)ctx.drawImage(image,left*width,0,(right-left)*width,(span-first)*height,0,first/span,1,(span-first)/span);
     ctx.restore();
   }
 }
 
 export function drawRobotYardGround(ctx:SurfaceContext, images:Images, view:FoliageViewport) {
-  drawYardPaths(ctx,images,view);
-  drawYardStones(ctx,images,view);
-  if(!images[trackKey]||!yardOverlaps(view,trackBounds))return;
-  for(const timber of switchTimbers)if(yardOverlaps(view,timber.bounds))drawSwitchTimber(ctx,images[trackKey],timber);
+  drawYardFloor(ctx,images,view,'earth');
+  if(!yardOverlaps(view,trackBounds))return;
+  const detailed=yardDetailVisible(view);
+  const full=detailed?images[trackKey]:undefined;
+  const track=full??images.robotYardRailsSurvey;
+  if(!track)return;
+  const width=full?textureWidth:64, height=full?textureHeight:84;
+  for(const timber of switchTimbers)if(yardOverlaps(view,timber.bounds))drawSwitchTimber(ctx,track,timber,width,height);
   for(const section of trackSections)if(yardOverlaps(view,section.bounds)){
     for(const part of section.parts){
-      if(ctx.drawDepotMaterial)ctx.drawDepotMaterial(images[trackKey],part.mesh);
-      else drawFlatRail(ctx,images[trackKey],section.rows,part.left,part.right,part.blades);
+      if(ctx.drawDepotMaterial)ctx.drawDepotMaterial(track,part.mesh);
+      else drawFlatRail(ctx,track,section.rows,part.left,part.right,part.blades,width,height);
     }
   }
+  const buffer=images.spurBuffer;
+  if(buffer&&yardOverlaps(view,bufferBounds))ctx.drawImage(buffer,bufferBounds.x,bufferBounds.y,bufferBounds.width,bufferBounds.height);
+  const crossing=(detailed?images.yardCrossing:undefined)??images.yardCrossingSurvey;
+  if(crossing&&yardOverlaps(view,crossingBounds))ctx.drawImage(crossing,crossingBounds.x,crossingBounds.y,crossingBounds.width,crossingBounds.height);
 }

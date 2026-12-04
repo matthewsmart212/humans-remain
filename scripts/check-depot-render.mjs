@@ -58,10 +58,8 @@ try{
  }else{
   Object.assign(world.player,game.yardPoint(735,745));
   stream=game.createDepotArtStream(async batch=>Object.assign(sources,batch),keys=>{for(const key of keys)delete sources[key]});
-  // Roads share their game-world material; omit only these five images when
-  // comparing against the same district with its lower-yard accents hidden.
-  const accents=new Set(['roadWorksGravel','roadDarkEarth','yardForestPebbles','yardRiverShingle','yardDryScree']);
-  const withoutAccents=new Proxy(images,{get:(target,key)=>accents.has(key)?undefined:target[key]});
+  const isYardFloor=key=>typeof key==='string'&&key.startsWith('yard-floor-');
+  const withoutFloor=new Proxy(images,{get:(target,key)=>isYardFloor(key)?undefined:target[key]});
   function capture(id,width,height,focus,zoom,{groundOnly=false,playing=false,imageSet=images}={}){
    const view={...focus,zoom,playing,fullZoom:true,follow:false,grid:false,collision:false,selected:null,ghost:null,placingSpawn:false};
    const surface=skia.Surface.Make(width,height),ctx=new adapter.SkiaContext(surface.getCanvas(),width,height,font);
@@ -91,15 +89,15 @@ try{
    return draws;
   }
   const focus=game.yardPoint(768,512),zoom=900/(1024*game.yardUnit);
-  capture('world-ground',1536,1024,focus,zoom,{groundOnly:true,imageSet:withoutAccents});
+  capture('world-ground',1536,1024,focus,zoom,{groundOnly:true,imageSet:withoutFloor});
   const overview=capture('district-overview',1536,1024,focus,zoom);
-  for(const key of [game.yardOverview.key,game.robotYardOverview.key,'robotYardRails',...accents]){
+  for(const key of [game.yardOverview.key,game.robotYardOverview.key,'robotYardRailsSurvey','spurBuffer','yard-floor-paving','yard-floor-earth']){
    assert(overview.has(key),'The full district draws '+key);
   }
   assert(!game.robotYardFixtures.some(fixture=>overview.has(fixture.key)),'The distant district uses the compact fixture atlas');
   await stream.prepareVisible();
-  const bare=capture('yard-without-accents',1536,1024,focus,zoom,{imageSet:withoutAccents});
-  assert(bare.has('robotYardRails')&&[...accents].every(key=>!bare.has(key)));
+  const bare=capture('yard-without-floor',1536,1024,focus,zoom,{imageSet:withoutFloor});
+  assert(bare.has('robotYardRailsSurvey')&&![...bare].some(isYardFloor));
   for(const [id,u,v,feetU,feetV] of [
    ['front-gate',750,952,750,908],['terrace-stair',745,273,745,280],['east-opening',1358,857,1355,860],
   ]){
@@ -108,14 +106,19 @@ try{
    const drawn=capture(id,1100,520,game.yardPoint(u,v),1,{playing:true});
    assert([...drawn].some(key=>key.startsWith('yard-r')),id+' draws a streamed high-resolution tile');
   }
-  const tracks=capture('yard-track-switch',1100,520,game.yardPoint(650,850),1,{playing:true});
+  const tracks=capture('yard-track-switch',1100,520,game.yardPoint(1130,815),1,{playing:true});
   assert(tracks.has('robotYardRails'),'The walking camera draws the track switch');
-  const pathFeet=game.yardPoint(720,750);
-  Object.assign(world.player,pathFeet);
-  assert(!game.worldBlocked(world,pathFeet.x,pathFeet.y,19),'The survivor can stand on the lower service path');
-  const pathDraws=capture('yard-service-path',1100,520,pathFeet,1,{playing:true});
-  assert(pathDraws.has('roadWorksGravel'),'The path uses the world gravel material at normal playing zoom');
-  for(const filename of ['engine-house.webp','gantry.webp','brute.webp']){
+  const apronFeet=game.yardPoint(720,750);
+  Object.assign(world.player,apronFeet);
+  assert(!game.worldBlocked(world,apronFeet.x,apronFeet.y,19),'The survivor can stand on the lower yard floor');
+  const apronDraws=capture('yard-apron',1100,520,apronFeet,1,{playing:true});
+  assert([...apronDraws].some(key=>key.startsWith('yard-floor-earth-')),'The walking camera draws detailed lower-yard ground');
+  const noEarthDetail=new Proxy(images,{get:(target,key)=>String(key).startsWith('yard-floor-earth-')?undefined:target[key]});
+  const loading=capture('yard-apron-loading',1100,520,apronFeet,1,{playing:true,imageSet:noEarthDetail});
+  assert(loading.has('yard-floor-earth'),'The low-resolution yard surface covers a pending floor page');
+  const terrace=capture('yard-terrace-paving',1100,520,game.yardPoint(752,340),1,{playing:true});
+  assert([...terrace].some(key=>key.startsWith('yard-floor-paving-')),'The walking camera draws detailed terrace paving');
+  for(const filename of ['engine-house.webp','gantry.webp','mechanical-bay.webp','restoration-hall.webp']){
    const fixture=game.robotYardFixtures.find(f=>f.url.endsWith('/'+filename));
    assert(fixture,filename+' has a placement');
    const b=fixture.bounds;

@@ -8,15 +8,10 @@ type Box = {x:number; y:number; width:number; height:number};
 type Outline = Pixel[];
 export type RobotYardFixture = {
   id:string; key:string; url:string; bounds:Box; depth:number;
-  footprints:Footprint[]; contactShadow:boolean;
+  footprints:Footprint[];
 };
 
 const root = '/survival/reclamation-robot-yard/';
-const cargo:Outline = [[.04,.77],[.72,.64],[.97,.73],[.95,.91],[.31,.98],[.04,.88]];
-const shed:Outline = [[.02,.75],[.24,.60],[.88,.60],[.97,.72],[.96,.94],[.12,.97],[.02,.89]];
-const feet:Outline = [[.16,.90],[.65,.82],[.89,.90],[.80,.98],[.27,.99]];
-const lampBase:Outline = [[.13,.975],[.46,.962],[.84,.973],[.91,.989],[.54,1],[.13,.991]];
-
 function footprints(id:string, bounds:Box, polygons:Outline[]):Footprint[] {
   return polygons.map((outline,i) => {
     const points = outline.map(([x,y]):Pixel =>
@@ -27,94 +22,68 @@ function footprints(id:string, bounds:Box, polygons:Outline[]):Footprint[] {
   });
 }
 
-/** Place the bottom centre on the yard survey. Sprite sizes are world units:
- * the survivor stands about 112 units tall, independent of the survey scale.
- * Contacts and draw order use the same frame for both atlas and detail art. */
-function prop(id:string, art:string, u:number, v:number, width:number, height:number,
-  body:Outline[], depthFraction=.94, contactShadow=true):RobotYardFixture {
-  const foot = yardPoint(u,v);
-  const bounds = {x:foot.x-width/2, y:foot.y-height, width, height};
+// Coordinates and dimensions are pixels of the 1536 × 1024 masonry survey.
+// All contacts are traced on the same tight sprite used by the overview atlas.
+function fixture(id:string, art:string, left:number, top:number, width:number, height:number,
+  body:Outline[], depthFraction:number):RobotYardFixture {
+  const bounds = {...yardPoint(left,top), width:width*yardUnit, height:height*yardUnit};
   return {id, key:'robot-yard:'+art, url:root+art+'.webp', bounds,
-    depth:bounds.y+height*depthFraction, footprints:footprints(id,bounds,body), contactShadow};
+    depth:bounds.y+bounds.height*depthFraction, footprints:footprints(id,bounds,body)};
 }
-const lamp = (id:string,u:number,v:number,height:number) =>
-  prop(id,'yard-lamp',u,v,height*211/1675,height,[lampBase],.99);
-const grate = (id:string,u:number,v:number) =>
-  prop(id,'drain-grate',u,v,100,33,[],0,false);
 
-const assemblyDeck = prop('assembly-platform','assembly-deck',1249,633,960,483,[
-  [[.035,.75],[.72,.48],[.91,.52],[.986,.80],[.89,.86],[.14,.986],[.045,.93]],
-],.90);
-function dockRobot(id:string, x:number, y:number):RobotYardFixture {
-  // Register the soles on the painted deck and sort immediately above it.
-  const b = assemblyDeck.bounds;
-  const bounds = {x:b.x+x*b.width-65, y:b.y+y*b.height-156, width:130, height:156};
-  return {id, key:'robot-yard:brute', url:root+'brute.webp', bounds,
-    depth:assemblyDeck.depth+.1, footprints:[], contactShadow:false};
+const lampBase:Outline = [[.13,.975],[.46,.962],[.84,.973],[.91,.989],[.54,1],[.13,.991]];
+function lamp(id:string,x:number,bottom:number,height:number) {
+  const width=height*211/1675;
+  return fixture(id,'yard-lamp',x-width/2,bottom-height,width,height,[lampBase],.99);
 }
 
 export const robotYardFixtures:RobotYardFixture[] = [
-  // Upper terrace. The signal-box door and hall side door fit a standing survivor.
-  prop('dispatch-office','signal-box',450,224,1000,789,[
-    [[.10,.73],[.32,.59],[.67,.61],[.82,.72],[.77,.88],[.31,.96],[.10,.91]],
-    [[.78,.77],[.86,.74],[.98,.90],[.88,.98],[.78,.88]],
-  ]),
-  prop('dispatch-cases','case-stack',362,217,155,115,[cargo]),
-  prop('parts-store','parts-canopy',642,169,500,231,[shed]),
-  lamp('dispatch-lamp',606,237,350),
-  lamp('hall-approach-lamp',749,165,320),
-  prop('restoration-hall','restoration-hall',994,226,1560,765,[
-    [[.015,.70],[.55,.43],[.85,.54],[.97,.73],[.94,.87],[.70,.91],[.62,.99],[.28,.97],[.03,.88]],
-  ]),
-  prop('hall-shunter','shunter',1055,251,230,240,[cargo]),
-  prop('dispatch-stores','spares-pallet',768,207,134,84,[cargo]),
+  fixture('dispatch-office','signal-box',347,69,223,163,[
+    [[.025,.75],[.46,.66],[.71,.71],[.75,.88],[.29,.985],[.04,.927]],
+    [[.70,.75],[.78,.70],[.992,.899],[.989,.94],[.912,.955],[.72,.845]],
+  ],.931),
+  fixture('dispatch-bench','bench-and-poppies',308,197,72,40,[
+    [[.12,.777],[.674,.671],[.918,.737],[.90,.865],[.318,.975],[.112,.903]],
+  ],.878),
+  fixture('dispatch-board','dispatch-noticeboard',590,146,78,65,[
+    [[.083,.917],[.813,.899],[.866,.918],[.873,.973],[.083,.957]],
+  ],.937),
+  lamp('dispatch-lamp',712,171,85),
+  fixture('restoration-hall','restoration-hall',758,4,457,236,[
+    [[.012,.696],[.36,.541],[.717,.504],[.953,.659],[.979,.809],
+     [.917,.864],[.727,.904],[.667,.973],[.257,.987],[.086,.919],[.016,.858]],
+  ],.949),
 
-  // The tabletops in these open-front bays reach the survivor's waist.
-  prop('mechanical-bay','mechanical-bay',453,378,724,226,[shed]),
-  prop('electrical-bay','electrical-bay',1040,381,820,227,[shed]),
-  lamp('workshop-lamp',1224,369,350),
+  fixture('mechanical-bay','mechanical-bay',300,274,378,109,[
+    [[.011,.683],[.1,.611],[.933,.614],[.989,.759],[.989,.943],
+     [.828,.943],[.825,.981],[.052,.983],[.012,.923]],
+  ],.968),
+  fixture('electrical-bay','electrical-bay',946,278,240,104,[
+    [[.006,.696],[.192,.602],[.456,.639],[.47,.735],[.452,.944],
+     [.311,.98],[.058,.973],[.006,.926]],
+    [[.466,.709],[.694,.59],[.938,.659],[.995,.801],[.992,.931],
+     [.82,.97],[.51,.965],[.461,.90]],
+  ],.93),
+  lamp('workshop-lamp',1216,389,92),
 
-  prop('water-tower','water-tower',688,641,324,700,[
-    [[.10,.93],[.54,.87],[.92,.91],[.86,.99],[.40,.98],[.10,.97]],
-  ],.95),
-  // The rail centreline meets the left locomotive bay at survey (481,736).
-  prop('engine-house','engine-house',485,742,1080,527,[
-    [[.015,.70],[.63,.43],[.975,.54],[.975,.74],[.77,.985],[.71,.975],
-     [.70,.88],[.58,.87],[.57,.96],[.32,.94],[.28,.89],[.16,.94],[.025,.88]],
-  ]),
-  prop('station-cases','packing-cases',386,743,175,125,[cargo]),
-  prop('station-spares','spares-pallet',587,740,134,84,[cargo]),
-  prop('station-oil','oil-reservoir',605,706,185,108,[cargo]),
-  grate('station-drain',310,767),
-  grate('apron-drain',613,792),
-
-  // The rails run between the crane feet and beneath the flatbed.
-  prop('overhead-gantry','gantry',966.5,720,780,772,[
-    [[.008,.76],[.105,.73],[.202,.75],[.19,.83],[.093,.86],[.008,.84]],
-    [[.75,.92],[.87,.86],[.985,.89],[.975,.97],[.856,.995],[.76,.977]],
+  // The shunter and its open doors are part of the engine-house painting.
+  fixture('engine-house','engine-house',110,449,386,248,[
+    [[.012,.673],[.241,.518],[.682,.511],[.967,.712],[.987,.87],
+     [.901,.91],[.845,.981],[.795,.979],[.768,.92],[.622,.948],
+     [.548,.93],[.486,.99],[.339,.964],[.112,.927],[.022,.858]],
+  ],.934),
+  // Leave the full span between the two concrete gantry foundations walkable.
+  fixture('overhead-gantry','gantry',774,483,327,268,[
+    [[.003,.819],[.162,.712],[.25,.72],[.25,.83],[.11,.947],[.006,.929]],
+    [[.746,.794],[.884,.738],[.989,.79],[.998,.92],[.899,.992],
+     [.788,.975],[.786,.923],[.744,.914]],
+  ],.927),
+  fixture('crane-service-arm','pivot-machine',1123,657,77,85,[
+    [[.02,.797],[.73,.74],[.893,.778],[.819,.979],[.035,.946]],
+  ],.928),
+  fixture('crane-tool-chest','teal-tool-chest',1206,690,68,53,[
+    [[.037,.711],[.782,.604],[.977,.659],[.893,.957],[.779,.986],[.034,.902]],
   ],.92),
-  prop('transfer-flatbed','flatbed',965,709,373,120,[
-    [[.06,.66],[.76,.15],[.97,.19],[.95,.43],[.23,.96],[.06,.83]],
-  ],.80),
-  prop('suspended-robot','hoist-robot',964.5,667,138,195,[],1,false),
-
-  assemblyDeck,
-  dockRobot('repair-bay-west',.20,.81),
-  dockRobot('repair-bay-centre',.45,.76),
-  dockRobot('repair-bay-east',.69,.71),
-  prop('dock-parts','case-stack',1160,635,155,115,[cargo]),
-  prop('dock-drums','store-drums',1184,660,140,129,[cargo]),
-  prop('dock-spares','spares-pallet',1219,663,134,84,[cargo]),
-  prop('wheel-bogie','engine-bogie',1275,657,175,159,[cargo]),
-  prop('cable-drum','cable-reel',1312,649,118,133,[cargo]),
-
-  prop('inspection-pit','inspection-pit',1136,773,525,153,[
-    [[.015,.49],[.88,.03],[.985,.45],[.09,.965]],
-  ],0,false),
-  prop('pit-west-sentry','sentry',992,795,72,126,[feet]),
-  prop('pit-east-sentry','sentry',1189,741,72,126,[feet]),
-  prop('parts-trolley','repair-trolley',1036,793,126,91,[cargo]),
-  grate('inspection-drain',1140,792),
 ];
 
 export const robotYardImageSources = Object.fromEntries(robotYardFixtures.map(f=>[f.key,f.url]));

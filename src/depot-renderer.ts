@@ -1,5 +1,6 @@
 import {robotYardDetailVisible,robotYardOverview,type DepotArtworkRequest} from './depot-art-stream';
 import {robotYardFixtures} from './robot-yard-fixtures';
+import {drawYardFloor} from './robot-yard-floors';
 import {drawRobotYardGround} from './robot-yard-ground';
 import fixtureFrames from './robot-yard-overview.json';
 import {depotEnabled} from './depot-layout';
@@ -44,20 +45,33 @@ function drawWalls(ctx:CanvasRenderingContext2D,images:Images,view:FoliageViewpo
 function drawFixtureContacts(ctx:CanvasRenderingContext2D,images:Images,view:FoliageViewport){
  const overview=images[robotYardOverview.key];
  ctx.save();
- ctx.fillStyle='#19202027';
- ctx.strokeStyle='#19202010';
+ ctx.fillStyle='#20170f45';
+ ctx.strokeStyle='#21180f12';
  for(const f of robotYardFixtures){
-  if(!f.contactShadow||!yardOverlaps(view,f.bounds)||!(overview||images[f.key]))continue;
+  if(!yardOverlaps(view,f.bounds)||!(overview||images[f.key]))continue;
   for(const footprint of f.footprints){
    if(footprint.shape!=='polygon')continue;
-   const offset=Math.min(2*yardUnit,footprint.hw*.16,footprint.hh*.25);
-   ctx.lineWidth=offset*1.8;
+   const offset=Math.min(5*yardUnit,footprint.hw*.16,footprint.hh*.28);
    ctx.beginPath();
    footprint.points.forEach(([x,y],i)=>{
     if(i===0)ctx.moveTo(x+offset*.75,y+offset);
     else ctx.lineTo(x+offset*.75,y+offset);
    });
-   ctx.closePath();ctx.stroke();ctx.fill();
+   ctx.closePath();
+   ctx.lineWidth=offset*2.8;ctx.stroke();
+   ctx.lineWidth=offset*1.1;ctx.stroke();
+   ctx.fill();
+  }
+  if(f.id==='overhead-gantry'){
+   // The suspended load casts a shadow between the two crane legs.
+   const b=f.bounds;
+   ctx.save();
+   ctx.translate(b.x+b.width*.49,b.y+b.height*.911);
+   ctx.scale(b.width*.21,b.height*.055);
+   const shade=ctx.createRadialGradient(0,0,0,0,0,1);
+   shade.addColorStop(0,'#21181069');shade.addColorStop(1,'#21181000');
+   ctx.fillStyle=shade;ctx.fillRect(-1,-1,2,2);
+   ctx.restore();
   }
  }
  ctx.restore();
@@ -72,6 +86,8 @@ export function drawDepotGround(ctx:CanvasRenderingContext2D,images:Images,w:Wor
  ctx.filter=yardStoneFilter;
  drawWalls(ctx,images,view,view);
  ctx.restore();
+ // The shell includes both decks. Replace their masked walking surfaces above its ground pass.
+ drawYardFloor(ctx,images,view,'paving');
  drawFixtureContacts(ctx,images,view);
 }
 

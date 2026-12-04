@@ -7,7 +7,7 @@ import {build} from 'esbuild';
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'gameplay-art-'));
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 try{
- await build({stdin:{contents:`export * from './src/gameplay-artwork';export * from './src/depot-art-stream';export * from './src/depot-space';export * from './src/yard-shell-art';export * from './src/robot-yard-ground';export * from './src/world-road-materials';export * from './src/robot-yard-fixtures';export * from './src/editor-image-sources';export * from './src/play-spawns';export * from './src/studio-play';export * from './src/imported-art';export * from './src/authored-world';export * from './src/ironworks-data';export * from './src/world-assets';`,resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'model.cjs'),logLevel:'error'});
+ await build({stdin:{contents:`export * from './src/gameplay-artwork';export * from './src/depot-art-stream';export * from './src/depot-space';export * from './src/yard-shell-art';export * from './src/robot-yard-ground';export * from './src/robot-yard-floors';export * from './src/robot-yard-fixtures';export * from './src/editor-image-sources';export * from './src/play-spawns';export * from './src/studio-play';export * from './src/imported-art';export * from './src/authored-world';export * from './src/ironworks-data';export * from './src/world-assets';`,resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'model.cjs'),logLevel:'error'});
  const m=createRequire(import.meta.url)(path.join(temp,'model.cjs'));
  const snapshot=JSON.parse(fs.readFileSync('native/assets/world-snapshot.json'));m.installImportedArt(snapshot.records);
  const w=m.createCampPlaySession(m.prepareAuthoredWorld(snapshot.layout),undefined,'survival');w.animals=[];
@@ -44,10 +44,10 @@ try{
  for(const job of depotLoads.values())if(job.priority==='foreground')job.resolve();
  await depotStream.prepareVisible();
  const visibleDetails=[...m.yardTiles,...m.robotYardFixtures].filter(i=>m.yardOverlaps(houseCamera,i.bounds,150));
- const detailKeys=[...new Set(visibleDetails.map(i=>i.key))].sort();
+ const detailKeys=[...new Set([...visibleDetails.map(i=>i.key),...Object.keys(m.visibleYardFloorSources(houseCamera,160)),...Object.keys(m.visibleYardTrackDetails(houseCamera))])].sort();
  assert(detailKeys.includes(fixture.key),'The shed is in view');
  assert.deepEqual([...depotLoads].filter(([,job])=>job.priority==='background').map(([key])=>key).sort(),detailKeys,
-  'Walking streams only the wall tiles and individual fixtures in camera range');
+  'Walking streams only the walls, floor details and individual fixtures in camera range');
  depotStream.request(true,{...camera,...m.yardPoint(1310,790)});
  assert(depotLoads.has('yard-r2c4'),'The next courtyard tile streams after the camera moves');
  assert([...depotLoads.keys()].every(k=>k in m.depotImageSources),'The area never requests retired artwork');
@@ -55,12 +55,10 @@ try{
  await tick();depotStream.dispose();
  const nativeBundle=fs.readFileSync('native/bundled-art.ts','utf8');
  const bindings=new Map([...nativeBundle.matchAll(/^\s*"([^"]+)":require\("([^"]+)"\)/gm)].map(([,url,file])=>[url,file]));
- for(const key of ['roadWorksGravel','roadDarkEarth']){
-  assert.equal(m.depotImageSources[key],m.WORLD_ROAD_MATERIAL_SOURCES[key],'Yard paths share the existing world material: '+key);
- }
  const urls=new Set(Object.values(m.depotImageSources));
  const yardDirectory='/survival/reclamation-robot-yard/';
- for(const file of fs.readdirSync('public'+yardDirectory).filter(file=>file.endsWith('.webp'))){
+ const floors=fs.readdirSync('public'+yardDirectory).filter(file=>file.startsWith('yard-floor-')&&file.endsWith('.webp'));
+ for(const file of floors){
   assert(urls.has(yardDirectory+file),file+' is registered for in-game streaming');
  }
  for(const url of urls){

@@ -11,13 +11,13 @@ const rgb=(pixels,x,y)=>pixels.data.subarray(4*(y*pixels.info.width+x),4*(y*pixe
 const diff=(a,b)=>Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1])+Math.abs(a[2]-b[2]);
 
 export async function checkDepotReferenceViews(directory){
- const [art,live,ground,bare]=await Promise.all([join(assets,'yard-overview.webp'),join(directory,'district-overview.png'),join(directory,'world-ground.png'),join(directory,'yard-without-accents.png')].map(read));
+ const [art,live,ground,bare]=await Promise.all([join(assets,'yard-overview.webp'),join(directory,'district-overview.png'),join(directory,'world-ground.png'),join(directory,'yard-without-floor.png')].map(read));
  for(const image of [art,live,ground,bare])assert.deepEqual([image.info.width,image.info.height],[1536,1024],'Cameras align to the approved layout');
  for(const [name,x,y] of [['upper deck',751,180],['middle deck',815,359],['main stair',520,500],['front gate',747,963],['back wall',689,43],['side wall',1451,466]]){
   assert(art.data[4*(y*1536+x)+3]>240,name+' is painted at the registered position');
   assert(diff(rgb(live,x,y),rgb(ground,x,y))>20,name+' appears over the world ground');
  }
- for(const [name,x,y] of [['outside the left perimeter',12,690],['outside the east opening',1490,878]]){
+ for(const [name,x,y] of [['outside the left perimeter',12,690],['south of the rail approach',1504,947]]){
   assert.equal(art.data[4*(1536*y+x)+3],0,name+' should use transparent pixels');
   for(let yy=y-3;yy<=y+3;yy++)for(let xx=x-3;xx<=x+3;xx++){
    assert(diff(rgb(live,xx,yy),rgb(ground,xx,yy))<=4,name+' keeps the actual world terrain visible');
@@ -39,17 +39,19 @@ export async function checkDepotReferenceViews(directory){
   ['north of the engine house',590,520,85,56],['central apron',748,812,108,82],
   ['east side of the lower yard',1317,690,70,65],
  ]){
-  assert(compare(ground,x,y,width,height).matching>.65,label+' exposes the original world ground');
+  assert(compare(bare,x,y,width,height).matching<.4,label+' displays the new yard surface');
  }
  for(const [name,x,y,width,height] of [
-  ['upper terrace',560,145,170,80],['middle terrace',620,333,230,65],
-  ['outside the east wall',1450,855,80,90],['outside the west wall',0,735,28,100],
+  ['upper terrace',680,160,60,52],['middle terrace',740,350,90,45],
  ]){
-  assert(compare(bare,x,y,width,height).mean<1,name+' retains the existing ground');
+  assert(compare(bare,x,y,width,height).mean>6,name+' displays the stone paving');
  }
- assert(compare(bare,708,740,24,20).mean>4,'A worn gravel path appears on the lower court');
- assert(compare(bare,605,668,22,18).mean>4,'An earth spur branches toward the wide staircase');
- assert(compare(bare,660,623,22,18).mean>2,'Flat stone detail appears beside the water tower');
+ for(const [name,x,y,width,height] of [
+  ['outside the east wall',1480,925,42,50],['outside the west wall',0,735,28,100],
+  ['front gate',725,957,55,18],['back wall',683,42,16,5],
+ ]){
+  assert(compare(bare,x,y,width,height).mean<1,name+' keeps the registered world and wall artwork');
+ }
  // Compare each 5× tile in its own 384×512 survey cell, accounting for transparent trims and sampling gutters.
  const manifest=JSON.parse(readFileSync('src/yard-shell-tiles.json','utf8'));
  assert.equal(manifest.tiles.length,8);

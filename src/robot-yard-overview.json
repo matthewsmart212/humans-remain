@@ -1,152 +1,68 @@
 {
- "robot-yard:signal-box": [
-  3,
-  3,
-  300,
-  237
- ],
  "robot-yard:gantry": [
-  309,
   3,
-  234,
-  231
- ],
- "robot-yard:restoration-hall": [
-  549,
   3,
-  467,
-  229
- ],
- "robot-yard:water-tower": [
-  1022,
-  3,
-  97,
-  210
+  589,
+  483
  ],
  "robot-yard:engine-house": [
-  1125,
+  598,
   3,
-  324,
-  158
+  695,
+  447
  ],
- "robot-yard:assembly-deck": [
+ "robot-yard:restoration-hall": [
   3,
-  246,
-  288,
-  145
+  492,
+  823,
+  425
  ],
- "robot-yard:yard-lamp": [
-  297,
-  246,
-  14,
-  105
- ],
- "robot-yard:shunter": [
-  317,
-  246,
-  69,
-  72
- ],
- "robot-yard:parts-canopy": [
-  392,
-  246,
-  150,
-  70
- ],
- "robot-yard:electrical-bay": [
-  548,
-  246,
-  246,
-  68
+ "robot-yard:signal-box": [
+  832,
+  492,
+  402,
+  294
  ],
  "robot-yard:mechanical-bay": [
-  800,
-  246,
-  217,
-  68
- ],
- "robot-yard:hoist-robot": [
-  1023,
-  246,
-  42,
-  59
- ],
- "robot-yard:engine-bogie": [
-  1071,
-  246,
-  53,
-  48
- ],
- "robot-yard:brute": [
-  1130,
-  246,
-  39,
-  47
- ],
- "robot-yard:inspection-pit": [
-  1175,
-  246,
-  158,
-  46
- ],
- "robot-yard:cable-reel": [
-  1339,
-  246,
-  36,
-  40
- ],
- "robot-yard:store-drums": [
-  1381,
-  246,
-  42,
-  39
- ],
- "robot-yard:packing-cases": [
-  1429,
-  246,
-  53,
-  38
- ],
- "robot-yard:sentry": [
-  1488,
-  246,
-  22,
-  38
- ],
- "robot-yard:flatbed": [
   3,
-  397,
-  112,
-  36
+  923,
+  681,
+  197
  ],
- "robot-yard:case-stack": [
-  121,
-  397,
-  47,
-  35
+ "robot-yard:electrical-bay": [
+  690,
+  923,
+  433,
+  188
  ],
- "robot-yard:oil-reservoir": [
-  174,
-  397,
-  56,
-  33
+ "robot-yard:yard-lamp": [
+  1129,
+  923,
+  21,
+  166
  ],
- "robot-yard:repair-trolley": [
-  236,
-  397,
-  38,
-  28
+ "robot-yard:pivot-machine": [
+  1156,
+  923,
+  139,
+  153
  ],
- "robot-yard:spares-pallet": [
-  280,
-  397,
-  41,
-  26
+ "robot-yard:dispatch-noticeboard": [
+  1301,
+  923,
+  141,
+  117
  ],
- "robot-yard:drain-grate": [
-  327,
-  397,
-  30,
-  10
+ "robot-yard:teal-tool-chest": [
+  3,
+  1126,
+  123,
+  96
+ ],
+ "robot-yard:bench-and-poppies": [
+  132,
+  1126,
+  130,
+  72
  ]
 }

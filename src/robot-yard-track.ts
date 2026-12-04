@@ -20,21 +20,22 @@ function rail(start: Pin, curves: Curve[]) {
   return points;
 }
 
-// The shared tangent at the switch leads from the engine house either to the
-// east entrance or to the hoist. The straight end is aligned to the flatbed.
-const switchToe: Pin = [609, 852];
+// Both lines follow the survey beneath the machinery. The siding enters from
+// the red buffer and shares the eastbound tangent at the toe of the turnout.
+const switchToe: Pin = [1179, 785];
 export const yardRailSurvey = [
-  rail([481, 736], [
-    [[464, 756], [433, 778], [435, 800]],
-    [[436, 842], [501, 852], switchToe],
-    [[742, 852], [879, 865], [1002, 847]],
-    [[1119, 829], [1194, 799], [1266, 807]],
-    [[1311, 812], [1336, 831], [1362, 870]],
+  rail([378, 681], [
+    [[367, 704], [341, 735], [348, 759]],
+    [[354, 795], [410, 803], [507, 803]],
+    [[672, 803], [896, 804], [1043, 792]],
+    [[1098, 788], [1141, 785], switchToe],
+    [[1264, 785], [1305, 792], [1348, 822]],
+    [[1394, 854], [1444, 877], [1535, 903]],
   ]),
-  rail(switchToe, [
-    [[681, 852], [712, 846], [753, 817]],
-    [[803, 781], [853, 727], [906, 715]],
-    [[945, 706], [1006, 692], [1044, 684]],
+  rail([687, 593], [
+    [[763, 606], [843, 648], [918, 696]],
+    [[993, 744], [1043, 780], [1101, 783]],
+    [[1129, 785], [1151, 785], switchToe],
   ]),
 ];
 export const robotYardRails = yardRailSurvey.map(line => line.map(([u,v]) => yardPoint(u,v)));

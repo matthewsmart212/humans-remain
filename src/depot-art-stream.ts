@@ -3,7 +3,8 @@ import type {ArtworkPriority} from './artwork-loading';
 import type {FoliageViewport} from './foliage-renderer';
 import {GameplayArtwork} from './gameplay-artwork';
 import {robotYardFixtures,robotYardImageSources} from './robot-yard-fixtures';
-import {robotYardGroundSources,robotYardGroundVisible} from './robot-yard-ground';
+import {visibleYardFloorSources} from './robot-yard-floors';
+import {robotYardGroundSources,robotYardGroundVisible,visibleYardTrackDetails} from './robot-yard-ground';
 import {yardDetailVisible,yardImageSources,yardOverlaps,yardOverview,yardTiles} from './yard-shell-art';
 
 export const robotYardOverview={
@@ -43,6 +44,7 @@ export function createDepotArtStream(warm:(images:Record<string,string>,priority
    if(visible&&view){
     Object.assign(base,robotYardGroundVisible(view));
     if(detailed){
+     Object.assign(nearby,visibleYardFloorSources(view,160),visibleYardTrackDetails(view));
      for(const tile of yardTiles)if(yardOverlaps(view,tile.bounds,150))nearby[tile.key]=tile.url;
     }
     if(robotYardDetailVisible(view)){

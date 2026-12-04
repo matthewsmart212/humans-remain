@@ -7,7 +7,7 @@ import {build} from 'esbuild';
 
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'reclamation-yard-collision-'));
 try {
- const modules=['depot-space','yard-shell-collision','authored-world','world-layout','imported-art','survival-engine','studio-play','robot-yard-fixtures','run-save','scene-travel','world-scenes','survivor-art','robot-yard-track','camp-collision'];
+ const modules=['depot-space','yard-shell-collision','authored-world','world-layout','imported-art','survival-engine','studio-play','robot-yard-fixtures','run-save','scene-travel','world-scenes','robot-yard-track','camp-collision'];
  const outfile=path.join(temp,'model.cjs');
  await build({stdin:{contents:modules.map(name=>`export * from './src/${name}';`).join('\n'),resolveDir:process.cwd()},outfile,bundle:true,platform:'node',format:'cjs',logLevel:'error'});
  const m=createRequire(import.meta.url)(outfile);
@@ -85,45 +85,32 @@ try {
   const b=fixture(id).bounds;
   return {x:b.x+u*b.width,y:b.y+v*b.height};
  };
- const idle=m.SURVIVOR_ART.down.idle;
- const standingHeight=idle.anchor[1]*idle.scale;
- const trolley=fixture('parts-trolley').bounds;
- assert(trolley.height>standingHeight*.45&&trolley.height<standingHeight,'The hand trolley reaches between the survivor’s waist and head');
- // The standing Iron Brute art spans 145–163 world units across facings,
- // and the Scrap Walker spans 119–125. Allow for the yard sprites' poses.
- for(const id of ['repair-bay-west','repair-bay-centre','repair-bay-east']){
-  const ratio=fixture(id).bounds.height/standingHeight;
-  assert(ratio>=1.25&&ratio<=1.5,id+' matches the standing Iron Brute beside the survivor');
- }
- for(const id of ['pit-west-sentry','pit-east-sentry']){
-  const ratio=fixture(id).bounds.height/standingHeight;
-  assert(ratio>=1.02&&ratio<=1.16,id+' matches the standing Scrap Walker beside the survivor');
- }
- for(const id of ['water-tower','station-oil']){
-  const {depth,footprints:[foot]}=fixture(id);
-  assert(depth>=foot.y-foot.hh&&depth<=foot.y+foot.hh,id+' sorts the survivor at the base of the artwork');
+ for(const id of ['dispatch-office','restoration-hall','engine-house','electrical-bay','overhead-gantry']){
+  const {depth,footprints}=fixture(id);
+  assert(footprints.some(foot=>depth>=foot.y-foot.hh&&depth<=foot.y+foot.hh),
+   id+' sorts the survivor at its painted foundation');
  }
  const covered=artPoint('engine-house',.28,.74);
  for(const [id,u,v] of [
   ['engine-house',.28,.74],['dispatch-office',.42,.84],['restoration-hall',.52,.78],
-  ['mechanical-bay',.58,.76],['electrical-bay',.36,.73],['assembly-platform',.53,.79],
-  ['inspection-pit',.44,.46],['overhead-gantry',.095,.81],['parts-trolley',.48,.86],
+  ['mechanical-bay',.58,.76],['electrical-bay',.36,.83],['electrical-bay',.71,.84],
+  ['overhead-gantry',.085,.86],['overhead-gantry',.86,.91],['dispatch-board',.17,.932],
+  ['crane-service-arm',.46,.89],['crane-tool-chest',.64,.85],
  ]){
   const p=artPoint(id,u,v);
   assert(m.worldBlocked(world,p.x,p.y,19),id+' blocks the player at its ground contact');
  }
- const approach={x:trolley.x+trolley.width*.48,y:trolley.y+trolley.height+20};
- assert(!m.worldBlocked(world,approach.x,approach.y,19),'The survivor can stand directly in front of the hand trolley');
- // The siding passes between the two shoes. Allow for the rails on each
- // side of the centreline, even where the flatbed covers the painted track.
+ const approach=artPoint('mechanical-bay',.54,1.06);
+ assert(!m.worldBlocked(world,approach.x,approach.y,19),'Walk along the open repair-bay frontage');
+ // The siding must pass between the two shoes with clearance for both rails.
  const craneFeet=fixture('overhead-gantry').footprints;
  for(const railPoint of m.robotYardRails[1]){
   assert(craneFeet.every(foot=>!m.hitCollider(foot,railPoint.x,railPoint.y,42)),
    'Both gantry feet clear the siding');
  }
- const underBeam=artPoint('overhead-gantry',.25,.73);
+ const underBeam=artPoint('overhead-gantry',.43,.86);
  assert(!m.worldBlocked(world,underBeam.x,underBeam.y,19),'Walkway beneath the gantry');
- const craneWest=artPoint('overhead-gantry',-.055,.81),craneEast=artPoint('overhead-gantry',.25,.81);
+ const craneWest=artPoint('overhead-gantry',-.055,.86),craneEast=artPoint('overhead-gantry',.32,.86);
  assert(m.robotYardCrossed(craneWest.x,craneWest.y,craneEast.x,craneEast.y,19),'Track a whole movement edge through a crane leg');
  const around=m.pathTo(craneWest,craneEast,world,Infinity,19);
  assert(around.length,'Navigation detours around the gantry foot');
@@ -170,5 +157,5 @@ try {
  assert.deepEqual(fresh.layout.spawn,{x:fresh.player.x,y:fresh.player.y});
  const second=m.decodeRun(m.encodeRun(new m.SceneTravel(restored,resources))).worlds[0][1];
  assert.deepEqual(second.player,restored.player,'Repeated resume preserves clear footing');
- console.log('Yard entrances, stairs, routes, character scale, fixture collision and save resumption passed.');
+ console.log('Yard entrances, stairs, routes, painted foundations, fixture collision and save resumption passed.');
 } finally {fs.rmSync(temp,{recursive:true,force:true});}
