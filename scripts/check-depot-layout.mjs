@@ -7,7 +7,7 @@ import {build} from 'esbuild';
 
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'reclamation-yard-collision-'));
 try {
- const modules=['depot-space','yard-shell-collision','authored-world','world-layout','imported-art','survival-engine','studio-play'];
+ const modules=['depot-space','yard-shell-collision','authored-world','world-layout','imported-art','survival-engine','studio-play','robot-yard-fixtures','run-save','scene-travel','world-scenes'];
  const outfile=path.join(temp,'model.cjs');
  await build({stdin:{contents:modules.map(name=>`export * from './src/${name}';`).join('\n'),resolveDir:process.cwd()},outfile,bundle:true,platform:'node',format:'cjs',logLevel:'error'});
  const m=createRequire(import.meta.url)(outfile);
@@ -48,6 +48,18 @@ try {
   const path=[start,...nav,target];
   for(let i=1;i<path.length;i++)walkLine(path[i-1],path[i],name+' navigation');
  }
+ // A locally clear staircase is only useful when the floors on both sides
+ // also connect. Follow actual pathfinding from the entrance to the upper tier.
+ for(const [a,b,label] of [
+  [[1354,849],[504,625],'East entrance to the broad staircase'],
+  [[542,389],[740,345],'First landing to the upper staircase'],
+  [[1354,849],[1005,535],'East entrance to the service stair'],
+ ]){
+  const start=point(a),end=point(b),path=m.pathTo(start,end,world,Infinity,19);
+  assert(path.length,label+' is reachable');
+  for(const [i,p] of path.entries())walkLine(i?path[i-1]:start,p,label);
+  walkLine(path.at(-1),end,label);
+ }
  for(const [name,uv] of [
   ['Front gate faces',[[716,960],[743,976],[781,951],[795,982]]],
   ['Perimeter',[[33,657],[81,501],[399,65],[764,46],[1374,347],[1500,639],[1412,816],[1233,908],[426,958]]],
@@ -55,11 +67,70 @@ try {
   ['Upper retaining walls',[[352,263],[605,267],[992,272],[1204,263],[1269,220]]],
   ['Stair cheeks',[[459,523],[577,461],[690,301],[794,304],[1007,495],[1052,490]]],
  ])for(const sample of uv)checkWall(sample,name);
- // The old shop, store cases, railroad buffer and terrace no longer create invisible obstacles.
- for(const sample of [[1074,142],[223,527],[690,542],[901,180],[655,891],[1164,159],[465,305],[399,800]])checkFloor(sample,'Vacated ground');
+ // These samples were clear before the buildings were installed.
+ // Keep the old shell routes available wherever the new fixtures have no footing.
+ for(const sample of [[1074,142],[223,527],[690,542],[901,180],[655,891],[1164,159],[465,305],[399,800]]){
+  const p=point(sample);
+  assert.equal(m.worldBlocked(world,p.x,p.y,19),m.robotYardBlocked(p.x,p.y,19),'No retired collision at '+sample);
+ }
+
  const canopy=point([768,0]),inner=point([780,80]),outside=point([760,-40]);
  assert(!m.yardShellContains(canopy.x,canopy.y));
  assert(m.yardShellOverlapsRect(outside.x,outside.y,inner.x,inner.y));
  assert(!m.yardShellOverlapsRect(outside.x-1,outside.y-1,outside.x+1,outside.y+1));
- console.log('Yard shell collisions passed for the perimeter, three staircases, open east entrance, closed gate, retired fixtures and navigation.');
+ // Use an actual occupied point on an open terrace of the pre-rebuild yard.
+ const occupiedPin=[350,715];
+ for(const sample of [occupiedPin,[433,201],[1000,194],[480,357],[994,357],[1260,604],[1126,752],[841,689]]){
+  checkWall(sample,'Surveyed building, equipment or pit');
+ }
+ checkFloor([878,674],'Walkway beneath the gantry');
+ const craneWest=point([814,689]),craneEast=point([881,689]);
+ assert(m.robotYardCrossed(craneWest.x,craneWest.y,craneEast.x,craneEast.y,19),'Track a whole movement edge through a crane leg');
+ const around=m.pathTo(craneWest,craneEast,world,Infinity,19);
+ assert(around.length,'Navigation detours around the gantry foot');
+ for(const [i,p] of around.entries())walkLine(i?around[i-1]:craneWest,p,'Gantry foot detour');
+ walkLine(around.at(-1),craneEast,'Gantry foot approach');
+ const covered=point(occupiedPin);
+ assert(m.robotYardBlocked(covered.x,covered.y,19)&&!m.yardShellBlocked(covered.x,covered.y,19));
+ const resources={pin(){},ready:()=>true,prepare:async()=>{}};
+ const saved=JSON.parse(m.encodeRun(new m.SceneTravel(world,resources)));
+ const camp=saved.worlds.find(([id])=>id===m.CAMP_SCENE_ID)[1];
+ const safe=point([753,216]);
+ const actor=camp.animals.find(a=>a.deer);
+ Object.assign(actor,covered);
+ Object.assign(actor.deer.target,covered);
+ Object.assign(actor.deer.home,covered);
+ const habitat=camp.ecology.slots.find(s=>s.id===actor.wildlife.slot);
+ Object.assign(habitat.home,covered);
+ const atSafe=camp.animals.find(a=>a.chicken);
+ const unchanged={x:atSafe.x,y:atSafe.y};
+ Object.assign(camp.player,covered,{hp:69,stamina:51});
+ Object.assign(camp.layout.spawn,covered);
+ saved.route=[{sceneId:m.CAMP_SCENE_ID,spawn:{...covered,direction:'up'}}];
+ Object.assign(camp.patchQuest,{discovered:true,servoClaimed:true,servoInstalled:true,recruited:true,
+  position:{...covered},followTrail:[covered,safe],homeTrail:[safe,covered]});
+ const itemId=camp.serial++;
+ camp.loot.push({...covered,id:itemId,kind:'scrap',amount:6});
+ const id=camp.serial++;
+ camp.enemies.push({...covered,id,hp:31,maxHp:80,kind:'scrap-walker',path:[],repathAt:0,attackAt:0,flashUntil:0});
+ const resume=m.decodeRun(JSON.stringify(saved)),restored=resume.worlds.find(([id])=>id===m.CAMP_SCENE_ID)[1];
+ const enemy=restored.enemies.find(e=>e.id===id),animal=restored.animals.find(a=>a.id===actor.id);
+ const item=restored.loot.find(i=>i.id===itemId);
+ assert.equal(item.amount,6);
+ for(const [p,r] of [[restored.player,19],[restored.layout.spawn,19],[resume.route[0].spawn,19],
+   [restored.patchQuest.position,15],[enemy,18],[item,19],[animal,20],[animal.deer.target,20],[animal.deer.home,20],
+   [restored.ecology.slots.find(s=>s.id===habitat.id).home,30]]){
+  assert(!m.worldBlocked(restored,p.x,p.y,r),'Covered actor/landing moved onto clear ground');
+  assert(!m.yardShellCrossed(covered.x,covered.y,p.x,p.y,r),'Recovery stays on the same terrace');
+ }
+ assert.equal(restored.player.hp,69);assert.equal(restored.player.stamina,51);assert.equal(enemy.hp,31);
+ assert.deepEqual(restored.patchQuest.homeTrail,[safe]);assert.deepEqual(restored.patchQuest.followTrail,[safe]);
+ const other=restored.animals.find(a=>a.id===atSafe.id);
+ assert.deepEqual({x:other.x,y:other.y},unchanged);
+ const fresh=m.createCampPlaySession({...layout,spawn:covered});
+ assert(!m.worldBlocked(fresh,fresh.player.x,fresh.player.y,19),'Owner-authored spawn inside a new building can play');
+ assert.deepEqual(fresh.layout.spawn,{x:fresh.player.x,y:fresh.player.y});
+ const second=m.decodeRun(m.encodeRun(new m.SceneTravel(restored,resources))).worlds[0][1];
+ assert.deepEqual(second.player,restored.player,'Repeated resume preserves clear footing');
+ console.log('Yard entrances, stairs, routes, fixture collision and save resumption passed.');
 } finally {fs.rmSync(temp,{recursive:true,force:true});}

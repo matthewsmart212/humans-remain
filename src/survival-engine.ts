@@ -1,8 +1,7 @@
 import {applyPlayTestVitals,playerDamageBlocked} from './play-test-tools';
 import {recordDepotDefeat} from './depot-raid-state';
 import {stepFishing,stopFishing,fishingAimInput} from './fishing';
-import {depotBlocked,depotEnabled} from './depot-layout';
-import {yardShellCrossed} from './yard-shell-collision';
+import {depotBlocked,depotCrossed,depotEnabled} from './depot-layout';
 import {nearbyClearGround} from './nearby-clear-ground';
 import {campStateBlocked} from './camp-state-collision';
 import {buildingRestored} from './camp-restoration';
@@ -251,7 +250,7 @@ function gridPathTo(start:Vec,target:Vec,w?:World,maxVisited=Infinity,bodyRadius
    const nx=x+STEP_X[d],ny=y+STEP_Y[d],id=key(nx,ny);
    if(visited[id]===generation||!open(nx,ny))continue;
    // Two clear cell centres can straddle the tip of a diagonal stair cheek or pier.
-   if(yard&&yardShellCrossed(ax,ay,bounds.left+(nx+.5)*size,bounds.top+(ny+.5)*size,bodyRadius))continue;
+   if(yard&&depotCrossed(ax,ay,bounds.left+(nx+.5)*size,bounds.top+(ny+.5)*size,bodyRadius))continue;
    visited[id]=generation;parent[id]=n;queue[tail++]=id;
   }
  }

@@ -1,28 +1,57 @@
+import {yardUnit} from './depot-space';
 import type {ArtworkPriority} from './artwork-loading';
 import type {FoliageViewport} from './foliage-renderer';
 import {GameplayArtwork} from './gameplay-artwork';
-import {yardDetailVisible,yardOverlaps,yardOverview,yardTiles} from './yard-shell-art';
+import {robotYardFixtures,robotYardImageSources} from './robot-yard-fixtures';
+import {robotYardGroundSources,robotYardGroundVisible} from './robot-yard-ground';
+import {yardDetailVisible,yardImageSources,yardOverlaps,yardOverview,yardTiles} from './yard-shell-art';
+
+export const robotYardOverview={
+ key:'robotYardOverview',
+ url:'/survival/reclamation-robot-yard/fixtures-overview.webp',
+};
+
+// The atlas has 1.8 pixels per survey unit. Zooming out across a terrace
+// should not page in every full-resolution building and robot at once.
+export const robotYardDetailVisible=(view:FoliageViewport)=>(view.scale??1)*yardUnit>1.8;
+
+export const depotImageSources={
+ ...yardImageSources,
+ ...robotYardImageSources,
+ ...robotYardGroundSources,
+ [robotYardOverview.key]:robotYardOverview.url,
+};
 
 export function createDepotArtStream(warm:(images:Record<string,string>,priority:ArtworkPriority)=>Promise<void>,release:(keys:string[])=>void){
  const overview=new GameplayArtwork(sources=>warm(sources,'foreground'),release);
  const details=new GameplayArtwork(sources=>warm(sources,'background'),release,new Set(),1800);
- let base:Record<string,string>={},nearby:Record<string,string>={},lastMask=-1,lastRefresh=-Infinity;
+ let base:Record<string,string>={},nearby:Record<string,string>={};
+ let lastVisible=false,lastView:FoliageViewport|undefined,lastRefresh=-Infinity;
  return {
   request(visible:boolean,view?:FoliageViewport){
    const now=performance.now();
-   let mask=visible?1:0;
-   if(visible&&view&&yardDetailVisible(view)){
-    for(const [i,tile] of yardTiles.entries())if(yardOverlaps(view,tile.bounds,150))mask|=2<<i;
+   const detailed=!!view&&yardDetailVisible(view);
+   // The 150-unit lookahead covers these small camera changes between refreshes.
+   const sameView=view&&lastView
+    ?Math.abs(view.x-lastView.x)+Math.abs(view.width-lastView.width)<64
+     &&Math.abs(view.y-lastView.y)+Math.abs(view.height-lastView.height)<64
+     &&detailed===yardDetailVisible(lastView)&&robotYardDetailVisible(view)===robotYardDetailVisible(lastView)
+    :view===lastView;
+   if(visible===lastVisible&&(!visible||sameView)&&now-lastRefresh<750)return;
+   base=visible?{[yardOverview.key]:yardOverview.url,[robotYardOverview.key]:robotYardOverview.url}:{};
+   nearby={};
+   if(visible&&view){
+    Object.assign(base,robotYardGroundVisible(view));
+    if(detailed){
+     for(const tile of yardTiles)if(yardOverlaps(view,tile.bounds,150))nearby[tile.key]=tile.url;
+    }
+    if(robotYardDetailVisible(view)){
+     for(const fixture of robotYardFixtures)if(yardOverlaps(view,fixture.bounds,150))nearby[fixture.key]=fixture.url;
+    }
    }
-   if(mask===lastMask&&now-lastRefresh<750)return;
-   if(mask!==lastMask){
-    base=visible?{[yardOverview.key]:yardOverview.url}:{};
-    nearby=Object.fromEntries(yardTiles.filter((_,i)=>mask&(2<<i)).map(t=>[t.key,t.url]));
-    lastMask=mask;
-   }
-   lastRefresh=now;
+   lastVisible=visible;lastView=view?{...view}:undefined;lastRefresh=now;
    void overview.update(base,now).catch(()=>{/* Retry when the camera refreshes. */});
-   void details.update(nearby,now).catch(()=>{/* The overview covers missing tiles. */});
+   void details.update(nearby,now).catch(()=>{/* The overview covers missing details. */});
   },
   prepareVisible:()=>overview.update(base,performance.now(),true),
   dispose(){overview.dispose();details.dispose()},

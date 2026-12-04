@@ -7,7 +7,7 @@ import {build} from 'esbuild';
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'gameplay-art-'));
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 try{
- await build({stdin:{contents:`export * from './src/gameplay-artwork';export * from './src/depot-art-stream';export * from './src/depot-space';export * from './src/yard-shell-art';export * from './src/editor-image-sources';export * from './src/play-spawns';export * from './src/studio-play';export * from './src/imported-art';export * from './src/authored-world';export * from './src/ironworks-data';export * from './src/world-assets';`,resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'model.cjs'),logLevel:'error'});
+ await build({stdin:{contents:`export * from './src/gameplay-artwork';export * from './src/depot-art-stream';export * from './src/depot-space';export * from './src/yard-shell-art';export * from './src/robot-yard-ground';export * from './src/robot-yard-fixtures';export * from './src/editor-image-sources';export * from './src/play-spawns';export * from './src/studio-play';export * from './src/imported-art';export * from './src/authored-world';export * from './src/ironworks-data';export * from './src/world-assets';`,resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'model.cjs'),logLevel:'error'});
  const m=createRequire(import.meta.url)(path.join(temp,'model.cjs'));
  const snapshot=JSON.parse(fs.readFileSync('native/assets/world-snapshot.json'));m.installImportedArt(snapshot.records);
  const w=m.createCampPlaySession(m.prepareAuthoredWorld(snapshot.layout),undefined,'survival');w.animals=[];
@@ -31,19 +31,44 @@ try{
  },()=>{});
  depotStream.request(false);await depotStream.prepareVisible();assert.equal(depotLoads.size,0);
  const camera={...m.yardPoint(940,300),width:600,height:360,scale:1};
- depotStream.request(true,{...camera,scale:.1/m.yardUnit});
- assert.deepEqual([...depotLoads.keys()],[m.yardOverview.key]);
- const overview=depotLoads.get(m.yardOverview.key);assert.equal(overview.priority,'foreground');
- overview.resolve();await depotStream.prepareVisible();
- depotStream.request(true,camera);await depotStream.prepareVisible();
- const firstDetail=[...depotLoads.keys()].filter(key=>key.startsWith('yard-r'));
- assert.deepEqual(firstDetail,['yard-r1c3'],'Walking loads only the visible full-density art');
- assert.equal(depotLoads.get(firstDetail[0]).priority,'background');
+ const distant={...camera,scale:.1/m.yardUnit};
+ depotStream.request(true,distant);
+ const foreground=[m.yardOverview.key,m.robotYardOverview.key,...Object.keys(m.robotYardGroundVisible(distant))];
+ assert.deepEqual([...depotLoads.keys()].sort(),foreground.sort(),'Distant cameras only warm the wall, fixture overview and visible surface materials');
+ for(const job of depotLoads.values()){assert.equal(job.priority,'foreground');job.resolve()}
+ await depotStream.prepareVisible();
+ const fixture=m.robotYardFixtures.find(f=>f.url.endsWith('/engine-house.webp'));
+ const houseCamera={...camera,x:fixture.bounds.x+fixture.bounds.width/2,y:fixture.bounds.y+fixture.bounds.height/2};
+ depotStream.request(true,houseCamera);
+ // Keep background jobs pending. The camera must be able to draw its atlas fallback.
+ for(const job of depotLoads.values())if(job.priority==='foreground')job.resolve();
+ await depotStream.prepareVisible();
+ const visibleDetails=[...m.yardTiles,...m.robotYardFixtures].filter(i=>m.yardOverlaps(houseCamera,i.bounds,150));
+ const detailKeys=[...new Set(visibleDetails.map(i=>i.key))].sort();
+ assert(detailKeys.includes(fixture.key),'The shed is in view');
+ assert.deepEqual([...depotLoads].filter(([,job])=>job.priority==='background').map(([key])=>key).sort(),detailKeys,
+  'Walking streams only the wall tiles and individual fixtures in camera range');
  depotStream.request(true,{...camera,...m.yardPoint(1310,790)});
  assert(depotLoads.has('yard-r2c4'),'The next courtyard tile streams after the camera moves');
- assert([...depotLoads.keys()].every(k=>k in m.yardImageSources),'The area never requests retired artwork');
+ assert([...depotLoads.keys()].every(k=>k in m.depotImageSources),'The area never requests retired artwork');
  for(const job of depotLoads.values())job.resolve();
  await tick();depotStream.dispose();
+ const nativeBundle=fs.readFileSync('native/bundled-art.ts','utf8');
+ const bindings=new Map([...nativeBundle.matchAll(/^\s*"([^"]+)":require\("([^"]+)"\)/gm)].map(([,url,file])=>[url,file]));
+ const urls=new Set(Object.values(m.depotImageSources));
+ const yardDirectory='/survival/reclamation-robot-yard/';
+ for(const file of fs.readdirSync('public'+yardDirectory).filter(file=>file.endsWith('.webp'))){
+  assert(urls.has(yardDirectory+file),file+' is registered for in-game streaming');
+ }
+ for(const url of urls){
+  const binding=bindings.get(url);
+  assert(binding,'Offline iOS bundle includes '+url);
+  const nativePath=path.resolve('native',binding),webPath=path.resolve('public','.'+url);
+  assert.equal(nativePath,webPath,'Native and web use the same packed image for '+url);
+  const bytes=fs.readFileSync(nativePath);
+  assert.equal(bytes.toString('ascii',0,4),'RIFF',url+' is a binary asset');
+  assert.equal(bytes.toString('ascii',8,12),'WEBP',url+' is packed WebP art');
+ }
  const releases=[],loads=[],finish=new Map();
  const stream=new m.GameplayArtwork(s=>{const key=Object.keys(s)[0];loads.push(key);return new Promise((resolve,reject)=>finish.set(key,{resolve,reject}))},keys=>releases.push(...keys),new Set(['core']),100);
  const pending=stream.update({core:'/core',a:'/a'},0);const duplicate=stream.update({a:'/a'},10);assert.deepEqual(loads,['a']);finish.get('a').resolve();await Promise.all([pending,duplicate]);assert.equal(stream.stats().resident,1);
@@ -53,5 +78,5 @@ try{
  const failing=stream.update({d:'/d'},400);finish.get('d').reject(Error('offline'));await assert.rejects(failing,/offline/);await stream.update({d:'/d'},401);assert.equal(loads.filter(k=>k==='d').length,1,'Automatic retry backs off');
  const retry=stream.update({d:'/d'},402,true);finish.get('d').resolve();await retry;assert.equal(stream.stats().resident,1);
  const close=stream.update({e:'/e'},500);stream.dispose();stream.dispose();finish.get('e').resolve();await close;assert.equal(stream.stats().resident,0);assert(releases.includes('d'));assert(releases.includes('e'));
- console.log('PASS: current-wave prefetch, nearby animals, carried equipment, core-only movement startup, no run mutation, coalesced loads, grace-period eviction, failed-load retry, hidden-tab and late/disposed cleanup.');
+ console.log('PASS: yard overview, viewport detail loading and offline bindings, current-wave prefetch, nearby animals, carried equipment, core-only movement startup, no run mutation, coalesced loads, grace-period eviction, failed-load retry, hidden-tab and late/disposed cleanup.');
 }finally{fs.rmSync(temp,{recursive:true,force:true})}

@@ -2,6 +2,8 @@ import placement from './yard-shell-tiles.json';
 import {yardPoint,yardUnit} from './depot-space';
 import type {FoliageViewport} from './foliage-renderer';
 
+// Canvas and the shared Skia adapter use the same stone and paving grade.
+export const yardStoneFilter='saturate(0.63) brightness(0.90)';
 const directory='/survival/reclamation-walls-v1/';
 export const yardOverview={key:'reclamationWalls',url:directory+'yard-overview.webp'};
 export const yardBounds={...yardPoint(0,0),width:1536*yardUnit,height:1024*yardUnit};

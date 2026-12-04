@@ -1,3 +1,4 @@
+import {clearDepotLanding,depotBlocked,depotEnabled} from './depot-layout';
 import {placeRailworks} from './railworks-placement';
 import {patchMeetingInput} from './patch-chat';
 import {stepPatchAwareness} from './patch-awareness';
@@ -34,8 +35,11 @@ export function createCampPlaySession(draft:WorldLayout,from?:{x:number;y:number
  const checked=validateLayout(draft);
  if(!checked.layout||checked.errors.length)throw Error(checked.errors.join(' ')||'This world cannot be played yet.');
  const snapshot=placeRailworks(placePatchMaintenanceStation(JSON.parse(JSON.stringify(draft)) as WorldLayout));
- const spawn=from||snapshot.spawn;
- if(layoutBlocked(snapshot,spawn.x,spawn.y,19))throw Error('The player start is blocked. Use Set spawn to choose clear ground, then press Play.');
+ const requested=from||snapshot.spawn;
+ const spawn=depotEnabled(snapshot)&&depotBlocked(requested.x,requested.y,19)
+  ?clearDepotLanding(requested,19,(x,y)=>depotBlocked(x,y,19)||layoutBlocked(snapshot,x,y,19))
+  :requested;
+ if(!spawn||layoutBlocked(snapshot,spawn.x,spawn.y,19))throw Error('The player start is blocked. Use Set spawn to choose clear ground, then press Play.');
  snapshot.spawn={...spawn};
  const world=createWorld(snapshot);
  world.player.x=spawn.x;world.player.y=spawn.y;

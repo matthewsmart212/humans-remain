@@ -1,5 +1,7 @@
 import {depotEnabled} from './depot-layout';
-import {yardLine,yardPoint} from './depot-space';
+import {yardPoint} from './depot-space';
+import {robotYardRails} from './robot-yard-track';
+import {robotYardFixtures} from './robot-yard-fixtures';
 import {YARD_SHELL_WALL_RUNS} from './yard-shell-collision';
 import {FISHING_PIER_ID} from './fishing-site-art';
 import {EVACUATION_VAN_ID} from './evacuation-van-art';
@@ -177,18 +179,18 @@ export function playerMapFeatures(layout?:WorldLayout,scene?:World['scene']):Pla
  };
  const paths:PlayerMapPath[]=(Object.keys(batches) as (keyof typeof batches)[]).filter(id=>batches[id].parts.length).map(id=>({id,path:batches[id].parts.join(''),parts:batches[id].parts,bounds:batches[id].bounds,...styles[id]}));
  if(!scene&&depotEnabled(layout)){
-  // Only the two raised courts and their stair landings are paved.
-  const paving=batch(),masonry=batch();
-  addShape(paving,yardLine([
-   [231,337],[245,283],[276,226],[303,163],[343,107],[398,80],[467,65],[607,60],
-   [1002,60],[1080,67],[1146,83],[1201,107],[1245,145],[1275,191],[1291,240],
-   [1310,281],[1310,320],[1298,356],[1273,389],[1230,414],[1178,432],[1101,440],
-   [1083,440],[1082,459],[1034,516],[1002,506],[1003,492],[1016,475],
-   [1000,478],[969,483],[591,483],[583,556],[570,602],[418,600],[419,586],
-   [442,542],[458,476],[286,475],[264,454],[245,428],[231,394],[225,361],
-  ]));
+  const paving=batch(),rails=batch(),yardsideBuildings=batch(),masonry=batch();
+  addShape(paving,YARD_SHELL_WALL_RUNS[0]);
+  for(const line of robotYardRails)addShape(rails,line,false);
+  const buildingsOnMap=new Set(['engine-house','restoration-hall','dispatch-office','parts-store','assembly-platform','mechanical-bay','electrical-bay']);
+  for(const fixture of robotYardFixtures){
+   if(!buildingsOnMap.has(fixture.id))continue;
+   for(const body of fixture.footprints)addShape(yardsideBuildings,body.points.map(([x,y])=>({x,y})));
+  }
   for(const run of YARD_SHELL_WALL_RUNS)addShape(masonry,run,false);
-  paths.push({id:'depot-paving',...paving,path:paving.parts.join(''),fill:'#a49377'});
+  paths.push({id:'depot-paving',...paving,path:paving.parts.join(''),fill:'#9e9686'});
+  paths.push({id:'depot-rail',...rails,path:rails.parts.join(''),fill:'transparent',stroke:'#665a4d',strokeWidth:9});
+  paths.push({id:'depot-buildings',...yardsideBuildings,path:yardsideBuildings.parts.join(''),fill:'#826d55',stroke:'#5e503f',strokeWidth:6});
   paths.push({id:'depot-walls',...masonry,path:masonry.parts.join(''),fill:'transparent',stroke:'#64523e',strokeWidth:18});
   landmarks.push({id:'reclamation-depot',kind:'depot',label:'Reclamation Yard',...yardPoint(768,620)});
  }

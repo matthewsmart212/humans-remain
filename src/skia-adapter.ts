@@ -1,3 +1,4 @@
+import {yardStoneFilter} from './yard-shell-art';
 import type {DepotGroundMesh} from './depot-ground';
 import type {PatchScanFrame} from './patch-scanner';
 import {createWeatherRenderer,type WeatherView} from './weather-skia';
@@ -136,10 +137,16 @@ const solidPaint=(color:string,alpha:number,stroke:boolean,width:number,erase:bo
  return paint;
 };
 const spritePaints:SkPaint[]=[],spriteResources:Resource[]=[];
-const spritePaint=(bright:boolean)=>{
- const index=bright?1:0;let paint=spritePaints[index];if(paint)return paint;
+const spritePaint=(style:string)=>{
+ const index=style==='brightness(2)'?1:style===yardStoneFilter?2:0;
+ let paint=spritePaints[index];if(paint)return paint;
  paint=Skia.Paint();paint.setAntiAlias(true);
- if(bright){const filter=Skia.ColorFilter.MakeMatrix([2,0,0,0,0,0,2,0,0,0,0,0,2,0,0,0,0,0,1,0]);spriteResources.push(filter);paint.setColorFilter(filter)}
+ if(index){
+  // Rec. 709 luminance contributions for 63% saturation at 90% brightness.
+  const matrix=index===1?[2,0,0,0,0,0,2,0,0,0,0,0,2,0,0,0,0,0,1,0]:
+   [.6379,.2382,.0239,0,0,.0709,.8052,.0239,0,0,.0709,.2382,.5909,0,0,0,0,0,1,0];
+  const filter=Skia.ColorFilter.MakeMatrix(matrix);spriteResources.push(filter);paint.setColorFilter(filter);
+ }
  return spritePaints[index]=paint;
 };
 let clearPaint:SkPaint|undefined;
@@ -436,7 +443,7 @@ class SkiaContext{
  drawImage(source:SkImage|NativeLayer,...args:number[]){const layer=source instanceof NativeLayer,im=layer?source.image():source as SkImage;let sx=0,sy=0,sw:number,sh:number,dx=0,dy=0,dw:number,dh:number;
   // Sprite sheets always pass a source rectangle; only ask native for the size otherwise.
   if(args.length===2){sw=dw=im.width();sh=dh=im.height();[dx,dy]=args}else if(args.length===4){sw=im.width();sh=im.height();[dx,dy,dw,dh]=args}else [sx,sy,sw,sh,dx,dy,dw,dh]=args;
-  const p=spritePaint(this.filter==='brightness(2)');p.setAlphaf(this.globalAlpha);
+  const p=spritePaint(this.filter);p.setAlphaf(this.globalAlpha);
   const src={x:sx,y:sy,width:sw,height:sh},dst={x:dx,y:dy,width:dw,height:dh};
   if(sw>1000&&sh>1000&&dw>sw*1.4)this.c.drawImageRectCubic(im,src,dst,1/3,1/3,p);else this.c.drawImageRectOptions(im,src,dst,FilterMode.Linear,MipmapMode.None,p);if(layer)im.dispose()}
 }

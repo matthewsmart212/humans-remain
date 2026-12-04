@@ -1,6 +1,8 @@
 import {patchDriveSite} from './patch-drive-site';
-import {depotEnabled,DEPOT_POINTS} from './depot-layout';
-import {yardShellContains,yardShellBlocked} from './yard-shell-collision';
+import {clearDepotLanding,depotBlocked,depotEnabled,DEPOT_POINTS} from './depot-layout';
+import {robotYardBlocked} from './robot-yard-fixtures';
+import {combatEnemyBody} from './enemy-types';
+import {yardShellContains} from './yard-shell-collision';
 import {placeRailworks} from './railworks-placement';
 import {validDepotRaid,validDepotEnemies} from './depot-raid-state';
 import {placeStillwaterFishingSite} from './fishing-site-placement';
@@ -160,9 +162,8 @@ export function decodeRun(text:string):TravelSnapshot{
     if(nextLead)w.waypoint={sceneId:CAMP_SCENE_ID,x:nextLead.x,y:nextLead.y};
    }
    if(companion?.servoInstalled&&depotEnabled(w.layout)){
-    landings.push(companion.position);
-    companion.followTrail=companion.followTrail.filter(p=>!yardShellBlocked(p.x,p.y,15));
-    companion.homeTrail=companion.homeTrail.filter(p=>!yardShellBlocked(p.x,p.y,15));
+    companion.followTrail=companion.followTrail.filter(p=>!depotBlocked(p.x,p.y,15));
+    companion.homeTrail=companion.homeTrail.filter(p=>!depotBlocked(p.x,p.y,15));
    }
    // Rebuild the ignored IDs from the current geometry. A depleted boulder
    // saved with the old rectangular body remains walkable after retracing.
@@ -171,15 +172,38 @@ export function decodeRun(text:string):TravelSnapshot{
    }
    // The same saved layout can acquire new shared art outlines. Check actual
    // gameplay collision after restoring mined rocks, gates and building state.
-   for(const target of landings){
-    const clear=nearbyClearGround(target,(x,y)=>worldBlocked(w,x,y,19));
+   const yard=depotEnabled(w.layout);
+   function restoreLanding(target:SavedPoint,radius:number){
+    const blocked=(x:number,y:number)=>worldBlocked(w,x,y,radius);
+    const clear=yard?clearDepotLanding(target,radius,blocked):nearbyClearGround(target,blocked);
     if(clear&&clear!==target)Object.assign(target,clear);
+   }
+   for(const target of landings)restoreLanding(target,19);
+   if(yard){
+    if(companion?.servoInstalled)restoreLanding(companion.position,15);
+    for(const item of w.loot){
+     if(robotYardBlocked(item.x,item.y,19))restoreLanding(item,19);
+    }
+    for(const e of w.enemies){
+     const body=combatEnemyBody(e.kind);
+     if(robotYardBlocked(e.x,e.y,body))restoreLanding(e,body);
+    }
+    for(const a of w.animals){
+     const body=a.predator?22:a.deer?20:12;
+     const motion=a.predator??a.deer??a.rabbit??a.chicken;
+     for(const p of motion?[a,motion.home,motion.target]:[a]){
+      if(robotYardBlocked(p.x,p.y,body))restoreLanding(p,body);
+     }
+    }
    }
    migrateCableWorksWolfDen(w);
    migrateRailworksGrazing(w);
    retireDepotWolfDen(w);
    seedWoodlandChestWolves(w);
    seedSmallholdingRabbits(w);
+   if(yard)for(const slot of w.ecology?.slots??[]){
+    if(robotYardBlocked(slot.home.x,slot.home.y,30))restoreLanding(slot.home,30);
+   }
    restorePatchQuest(w);
   }
  }

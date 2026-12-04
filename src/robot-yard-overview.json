@@ -1,0 +1,152 @@
+{
+ "robot-yard:engine-house": [
+  3,
+  3,
+  1034,
+  436
+ ],
+ "robot-yard:gantry": [
+  3,
+  445,
+  497,
+  414
+ ],
+ "robot-yard:restoration-hall": [
+  506,
+  445,
+  847,
+  350
+ ],
+ "robot-yard:assembly-deck": [
+  3,
+  865,
+  614,
+  326
+ ],
+ "robot-yard:signal-box": [
+  623,
+  865,
+  377,
+  287
+ ],
+ "robot-yard:water-tower": [
+  1006,
+  865,
+  135,
+  270
+ ],
+ "robot-yard:hoist-robot": [
+  1147,
+  865,
+  137,
+  195
+ ],
+ "robot-yard:electrical-bay": [
+  3,
+  1197,
+  589,
+  190
+ ],
+ "robot-yard:mechanical-bay": [
+  598,
+  1197,
+  576,
+  182
+ ],
+ "robot-yard:parts-canopy": [
+  3,
+  1393,
+  357,
+  141
+ ],
+ "robot-yard:sentry": [
+  366,
+  1393,
+  76,
+  119
+ ],
+ "robot-yard:yard-lamp": [
+  448,
+  1393,
+  15,
+  119
+ ],
+ "robot-yard:brute": [
+  469,
+  1393,
+  92,
+  117
+ ],
+ "robot-yard:flatbed": [
+  567,
+  1393,
+  299,
+  105
+ ],
+ "robot-yard:inspection-pit": [
+  872,
+  1393,
+  283,
+  103
+ ],
+ "robot-yard:shunter": [
+  1161,
+  1393,
+  139,
+  94
+ ],
+ "robot-yard:engine-bogie": [
+  1306,
+  1393,
+  119,
+  92
+ ],
+ "robot-yard:store-drums": [
+  3,
+  1540,
+  112,
+  87
+ ],
+ "robot-yard:case-stack": [
+  121,
+  1540,
+  96,
+  81
+ ],
+ "robot-yard:cable-reel": [
+  223,
+  1540,
+  83,
+  76
+ ],
+ "robot-yard:packing-cases": [
+  312,
+  1540,
+  128,
+  71
+ ],
+ "robot-yard:spares-pallet": [
+  446,
+  1540,
+  116,
+  71
+ ],
+ "robot-yard:repair-trolley": [
+  568,
+  1540,
+  89,
+  69
+ ],
+ "robot-yard:oil-reservoir": [
+  663,
+  1540,
+  94,
+  62
+ ],
+ "robot-yard:drain-grate": [
+  763,
+  1540,
+  72,
+  23
+ ]
+}

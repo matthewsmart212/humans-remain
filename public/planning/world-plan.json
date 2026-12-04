@@ -1698,10 +1698,10 @@
         ]
       ],
       "node": "factory",
-      "ground": "Exposed earth in the lower courtyard and warm stone paving on the two raised terraces.",
-      "purpose": "Reclamation Yard occupies the factory site. Enter through the gap in the southeast perimeter and use the stone stairs to reach the terraces. The factory buildings and east rail siding are planned.",
+      "ground": "Worn cobbles surround the tracks in the lower yard. Stone stairs lead to two paved terraces.",
+      "purpose": "Enter Reclamation Yard through the southeast opening. The tracks connect the engine house and robot gantry below the workshops and Restoration Hall.",
       "status": "planned",
-      "statusLabel": "Yard walls and terraces built",
+      "statusLabel": "Reclamation rail yard built",
       "colour": "#8b9c9b",
       "groundStatus": "built"
     },

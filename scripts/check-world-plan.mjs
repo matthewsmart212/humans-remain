@@ -38,7 +38,7 @@ try{
  for(const d of p.WORLD_PLAN_DISTRICTS){const [x,y]=p.sourcePointToWorld(d.centre,p.EAST_TERRAIN_SCALE);assert(p.OUTDOOR_FOOTPRINT.contains(x,y),d.name+' needs installed ground independently of its building plans')}
  const factory=p.WORLD_PLAN_DISTRICTS.find(d=>d.id==='factory');
  assert.equal(factory.status,'planned','The wider factory district remains planned');
- assert.equal(p.districtStatusLabel(factory),'Yard walls and terraces built');
+ assert.equal(p.districtStatusLabel(factory),'Reclamation rail yard built');
  for(const point of p.YARD_SHELL_OUTLINE)assert(p.OUTDOOR_FOOTPRINT.contains(point.x,point.y),'Yard walls sit on installed ground');
  assert(p.WORLD_PLAN_RAIL.some(rail=>rail.id==='factory-siding'),'The east siding remains on the district blueprint');
  const published=JSON.parse(fs.readFileSync('public/planning/world-plan.json','utf8')),publishedFactory=published.districts.find(d=>d.id==='factory');

@@ -1,4 +1,4 @@
-// Verify the registered live yard capture, the unpainted world ground, and the packed detail artwork.
+// Verify the registered live yard, the boundary with the surrounding terrain, and the packed wall artwork.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {join,resolve} from 'node:path';
@@ -17,15 +17,21 @@ export async function checkDepotReferenceViews(directory){
   assert(art.data[4*(y*1536+x)+3]>240,name+' is painted at the registered position');
   assert(diff(rgb(live,x,y),rgb(ground,x,y))>20,name+' appears over the world ground');
  }
- for(const [name,x,y] of [['lower courtyard',880,700],['east entry gap',1356,863],['outside the left perimeter',112,690]]){
+ let pavingDifference=0,samples=0;
+ for(let y=780;y<810;y+=3)for(let x=560;x<620;x+=3){
+  pavingDifference+=diff(rgb(live,x,y),rgb(ground,x,y));
+  samples++;
+ }
+ assert(pavingDifference/samples>20,'Yard paving appears across the lower court');
+ for(const [name,x,y] of [['outside the left perimeter',12,690],['outside the east opening',1490,878]]){
   assert.equal(art.data[4*(1536*y+x)+3],0,name+' should use transparent pixels');
   for(let yy=y-3;yy<=y+3;yy++)for(let xx=x-3;xx<=x+3;xx++){
    assert(diff(rgb(live,xx,yy),rgb(ground,xx,yy))<=4,name+' keeps the actual world terrain visible');
   }
  }
  const colours=new Set();
- for(let y=600;y<800;y+=3)for(let x=680;x<980;x+=3)colours.add(rgb(ground,x,y).join(','));
- assert(colours.size>250,'The lower courtyard shows textured source terrain');
+ for(let y=600;y<800;y+=3)for(let x=680;x<980;x+=3)colours.add(rgb(live,x,y).join(','));
+ assert(colours.size>250,'The lower courtyard retains texture at overview scale');
  // Compare each 5× tile in its own 384×512 survey cell, accounting for transparent trims and sampling gutters.
  const manifest=JSON.parse(readFileSync('src/yard-shell-tiles.json','utf8'));
  assert.equal(manifest.tiles.length,8);

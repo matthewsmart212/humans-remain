@@ -1,6 +1,8 @@
-import {YARD_SHELL_OUTLINE,yardShellBlocked,yardShellContains} from './yard-shell-collision';
+import {YARD_SHELL_OUTLINE,yardShellBlocked,yardShellContains,yardShellCrossed} from './yard-shell-collision';
+import {robotYardBlocked,robotYardCrossed} from './robot-yard-fixtures';
+import {nearbyClearGround} from './nearby-clear-ground';
 import {CULVERT,YARD_HATCH,WEST_WALL,EAST_WALL,WEST_GATE,EAST_GATE} from './railworks-survey';
-import {depotLength,depotPoint,shopSurveyPoint,yardLine,yardPoint} from './depot-space';
+import {depotLength,depotPoint,shopSurveyPoint,yardLine,yardPoint,yardUnit} from './depot-space';
 export {depotLength,depotPoint} from './depot-space';
 export {DEPOT_RAIL} from './depot-rail-plan';
 import {usesPaintedHomeTerrain} from './terrain-art';
@@ -66,7 +68,17 @@ export function depotWorkshopReveal(player:Point){
  return t*t*(3-2*t);
 }
 export function depotBlocked(x:number,y:number,radius:number,_gateOpen?:boolean,_cases?:boolean){
- return yardShellBlocked(x,y,radius);
+ return yardShellBlocked(x,y,radius)||robotYardBlocked(x,y,radius);
+}
+export function depotCrossed(ax:number,ay:number,bx:number,by:number,radius:number){
+ return yardShellCrossed(ax,ay,bx,by,radius)||robotYardCrossed(ax,ay,bx,by,radius);
+}
+/** A fixture can cover a saved position on either terrace. Resolve on that
+ * side of the masonry, even if the opposite landing is closer in screen space. */
+export function clearDepotLanding(p:Point,radius:number,blocked:(x:number,y:number)=>boolean){
+ const covered=robotYardBlocked(p.x,p.y,radius);
+ const keepTerrace=covered&&!yardShellBlocked(p.x,p.y,radius);
+ return nearbyClearGround(p,(x,y)=>blocked(x,y)||(keepTerrace&&yardShellCrossed(p.x,p.y,x,y,radius)),covered?256*yardUnit:480);
 }
 export function depotCoversPlacement(p:Placement){
  return yardShellContains(p.x,p.y);

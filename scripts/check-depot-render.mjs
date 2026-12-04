@@ -18,7 +18,7 @@ const decoded=new Map();
 let adapter,font,typeface,stream;
 try{
  const file=join(temp,'game.cjs');
- const modules=['terrain-art-streams','world-master-plan','authored-world','imported-art','studio-play','camp-lighting','depot-space','survival-engine','world-assets','world-ground','world-road-pilot','outdoor-terrain','editor-image-sources','depot-art-stream','world-layout','gameplay-artwork','weather-model','placed-world-renderer','skia-adapter','yard-shell-art'];
+ const modules=['terrain-art-streams','world-master-plan','authored-world','imported-art','studio-play','camp-lighting','depot-space','survival-engine','world-assets','world-ground','world-road-pilot','outdoor-terrain','editor-image-sources','depot-art-stream','world-layout','gameplay-artwork','weather-model','placed-world-renderer','skia-adapter','yard-shell-art','robot-yard-fixtures'];
  await build({stdin:{contents:modules.map(id=>"export * from './src/"+id+"';").join('\n')+
   "\nexport {JsiSkApi} from '@shopify/react-native-skia/lib/module/skia/web/JsiSkia';",resolveDir:process.cwd()},bundle:true,outfile:file,platform:'node',format:'cjs',logLevel:'error'});
  const game=require(file);
@@ -53,30 +53,46 @@ try{
   sourceKeys.set(image,key);return image;
  }});
  if(exteriorRow){
-  Object.assign(sources,game.yardImageSources);
+  Object.assign(sources,game.depotImageSources);
   await captureExteriorRow({game,world,images,sources,sourceKeys,output,skia,adapter,font,row:Number(exteriorRow.split('=')[1])});
  }else{
   Object.assign(world.player,game.yardPoint(735,745));
   stream=game.createDepotArtStream(async batch=>Object.assign(sources,batch),keys=>{for(const key of keys)delete sources[key]});
-  function capture(id,width,height,focus,zoom,{groundOnly=false,playing=false}={}){
+  function capture(id,width,height,focus,zoom,{groundOnly=false,playing=false,imageSet=images}={}){
    const view={...focus,zoom,playing,fullZoom:true,follow:false,grid:false,collision:false,selected:null,ghost:null,placingSpawn:false};
    const surface=skia.Surface.Make(width,height),ctx=new adapter.SkiaContext(surface.getCanvas(),width,height,font);
-   const draws=new Set(),start=performance.now();
+   const draws=new Set(),fixtureFrames=new Set(),start=performance.now();
    try{
     ctx.requestDepotArtwork=(visible,camera)=>{if(!groundOnly)stream.request(visible,camera)};
-    const draw=ctx.drawImage.bind(ctx);
-    ctx.drawImage=(image,...args)=>{const key=sourceKeys.get(image);if(key)draws.add(key);return draw(image,...args)};
-    game.drawWorldEditor(ctx,{},images,world,view);surface.flush();
+    for(const method of ['drawImage','drawTexturedMesh','drawDepotMaterial']){
+     const draw=ctx[method].bind(ctx);
+     ctx[method]=(image,...args)=>{
+      const key=sourceKeys.get(image);
+      if(key)draws.add(key);
+      if(key===game.robotYardOverview.key&&method==='drawImage')fixtureFrames.add(args.slice(0,4).join(','));
+      return draw(image,...args);
+     };
+    }
+    game.drawWorldEditor(ctx,{},imageSet,world,view);surface.flush();
     const shot=surface.makeImageSnapshot();
     try{writeFileSync(join(output,id+'.png'),shot.encodeToBytes())}finally{shot.dispose()}
    }finally{ctx.dispose();surface.dispose()}
+   if(id==='district-overview'){
+    const frames=JSON.parse(readFileSync('src/robot-yard-overview.json','utf8'));
+    for(const fixture of game.robotYardFixtures){
+     assert(frames[fixture.key]&&fixtureFrames.has(frames[fixture.key].join(',')),fixture.id+' is visible in the survey');
+    }
+   }
    console.log(id+' captured in '+Math.round(performance.now()-start)+' ms');
    return draws;
   }
   const focus=game.yardPoint(768,512),zoom=900/(1024*game.yardUnit);
   capture('world-ground',1536,1024,focus,zoom,{groundOnly:true});
   const overview=capture('district-overview',1536,1024,focus,zoom);
-  assert(overview.has(game.yardOverview.key),'Overview texture is drawn in the live camera');
+  for(const key of [game.yardOverview.key,game.robotYardOverview.key,'robotYardPaving','robotYardSetts','robotYardRails']){
+   assert(overview.has(key),'The full district draws '+key);
+  }
+  assert(!game.robotYardFixtures.some(fixture=>overview.has(fixture.key)),'The distant district uses the compact fixture atlas');
   await stream.prepareVisible();
   for(const [id,u,v,feetU,feetV] of [
    ['front-gate',750,952,750,908],['terrace-stair',745,273,745,280],['east-opening',1358,857,1355,860],
@@ -85,6 +101,24 @@ try{
    assert(!game.worldBlocked(world,world.player.x,world.player.y,19),id+' player footing is walkable');
    const drawn=capture(id,1100,520,game.yardPoint(u,v),1,{playing:true});
    assert([...drawn].some(key=>key.startsWith('yard-r')),id+' draws a streamed high-resolution tile');
+  }
+  const tracks=capture('yard-track-switch',1100,520,game.yardPoint(650,850),1,{playing:true});
+  for(const key of ['robotYardPaving','robotYardSetts','robotYardRails'])assert(tracks.has(key),'The walking camera draws '+key);
+  for(const filename of ['engine-house.webp','gantry.webp','brute.webp']){
+   const fixture=game.robotYardFixtures.find(f=>f.url.endsWith('/'+filename));
+   assert(fixture,filename+' has a placement');
+   const b=fixture.bounds;
+   const focus={x:b.x+b.width*.5,y:b.y+b.height*.58};
+   const point={x:focus.x,y:b.y+b.height+22};
+   if(!game.worldBlocked(world,point.x,point.y,19))Object.assign(world.player,point);
+   if(filename==='engine-house.webp'){
+    // A ready low-resolution atlas keeps an individual shed visible during its detail request.
+    const withoutDetail=new Proxy(images,{get(target,key){return key===fixture.key?undefined:target[key]}});
+    const fallback=capture('yard-shed-loading',1100,520,focus,1,{playing:true,imageSet:withoutDetail});
+    assert(fallback.has(game.robotYardOverview.key)&&!fallback.has(fixture.key),'The walking camera draws the fixture atlas while the shed texture is unavailable');
+   }
+   const drawn=capture('yard-'+filename.slice(0,-5),1100,520,focus,1,{playing:true});
+   assert(drawn.has(fixture.key),filename+' draws from its individual texture at walking scale');
   }
   if(argv.includes('--phone')&&!argv.includes('--landscape-only')){
    capture('east-opening-portrait',710,1140,game.yardPoint(1358,857),1,{playing:true});
