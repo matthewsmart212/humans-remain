@@ -25,6 +25,21 @@ try{
  assert(distance(sample(g.yardDownhillBeltLength).pin,g.yardDownhillBottomPin)<epsilon);
  near(g.yardDownhillBeltWorldSpeed,g.yardDownhillBeltSpeed*g.yardUnit);
 
+ const stations=g.yardDownhillStations;
+ assert(stations.length>=12,'Trace the painted frame along its length rather than interpolating four corners');
+ assert(stations[0].distance<g.yardDownhillBoardDistance,'Tread wraps ahead of the handoff point');
+ for(let i=0;i<stations.length;i++){
+  const s=stations[i],rails=g.sampleYardDownhillRails(s.distance);
+  near(distance(s.far,rails.far),0);
+  near(distance(s.near,rails.near),0);
+  if(i>0){
+   assert(s.distance>stations[i-1].distance);
+   const between=g.sampleYardDownhillRails((s.distance+stations[i-1].distance)/2);
+   near(distance(between.center,center(between.far,between.near)),0);
+  }
+ }
+ near(g.yardDownhillShiftTravel,belt(g.yardDownhillBeltStopAge).travelled);
+
  const actualCast=g.yardIngotCastingAt({time:30.999});
  assert(actualCast.pockets.every(x=>x.solid===1));
  for(const [kind,index,start,end,table] of [['plates',0,35,42.5,43.85],['actuator',1,36.6,44.1,45.7]]){
@@ -55,6 +70,8 @@ try{
    if(p.owner==='belt'){
     assert(belt(age).active);
     assert(distance(p.pin,sample(p.beltDistance).pin)<epsilon,'Shared physical belt centerline');
+    const rail=g.sampleYardDownhillRails(g.yardDownhillBoardDistance+p.beltDistance);
+    assert(distance(p.pin,center(rail.far,rail.near))<epsilon,'Cargo is centered between the painted rail lips');
     if(previous?.owner==='belt'){
      near(p.beltDistance-previous.beltDistance,g.yardDownhillBeltSpeed/60);
      near(p.beltDistance-previous.beltDistance,belt(age).travelled-belt(age-1/60).travelled);

@@ -6,7 +6,7 @@ import {yardMineLiftAt,mineSkipContact,mineSkipPaint,mineLiftDepth} from './robo
 import {refPin,refV,referenceFoundry as furnace,referenceMine as shaft,referenceSorter,lowerPlateTool,lowerActuatorTool,lowerPartStorage,lowerPressApron,lowerPickupLight,lowerPressLights} from './robot-yard-reference';
 import {yardPoint,yardUnit as U} from './depot-space';
 import {drawActorGroundShadow} from './actor-ground-shadow';
-import {yardWorksAt,type YardWorksPose} from './robot-yard-works-cycle';
+import {yardWorksAt,yardWorksCadenceSeconds,yardWorksPhaseOffsetSeconds,type YardWorksPose} from './robot-yard-works-cycle';
 import {yardOverlaps,type YardBox} from './yard-shell-art';
 import {residentDrawables,residentImageSources} from './yard-resident-art';
 import {drawYardWorksHauler,yardWorksHaulAt,type YardWorksHaul} from './robot-yard-works-haul';
@@ -252,7 +252,8 @@ export function yardWorksDrawables(ctx:CanvasRenderingContext2D,images:Images,vi
  const m=yardMineLiftAt(shift,reduced);
  draws.push(...yardOreConveyorDrawables(ctx,images,view,shift,clock,reduced),
   ...yardIngotCastingDrawables(ctx,images,view,shift,clock,reduced),
-  ...yardDownhillDrawables(ctx,images,view,shift.time,reduced));
+  ...yardDownhillDrawables(ctx,images,view,shift.time,reduced,
+   Math.floor((t+yardWorksPhaseOffsetSeconds)/yardWorksCadenceSeconds)));
  bounded(draws,view,mine,mineLiftDepth,()=>{
   // The original sheave rim and bearing are retained; animate only their
   // inset behind the hub, not a generic wheel over the painted housing.

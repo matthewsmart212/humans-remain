@@ -1,6 +1,6 @@
 import {yardPoint,yardUnit} from './depot-space';
 import {yardIngotCastPins,yardIngotCastRelease} from './robot-yard-ingot-casting';
-import {refPin,referenceFoundry} from './robot-yard-reference';
+import {refBounds,refPin,referenceFoundry} from './robot-yard-reference';
 
 export type YardDownhillProduct='plates'|'actuator';
 type Pin=readonly [number,number];
@@ -10,13 +10,46 @@ export type YardDownhillIngotPose={
  beltDistance:number|null;depth:number;
 };
 
-export const yardDownhillDeck={
- headFar:refPin(935.41,206.96),headNear:refPin(964.98,214.52),
- tailFar:refPin(678.86,489.55),tailNear:refPin(711.87,502.61),
-} as const;
+// Trace the guide lips directly in works-ingot-down-frame.webp pixel space.
+export const yardDownhillFrameBounds=refBounds(654.78,187.02,974.61,570.68);
+const framePin=(x:number,y:number):Pin=>[
+ yardDownhillFrameBounds.x+yardDownhillFrameBounds.width*x/465,
+ yardDownhillFrameBounds.y+yardDownhillFrameBounds.height*y/558,
+];
 const mid=(a:Pin,b:Pin):Pin=>[(a[0]+b[0])/2,(a[1]+b[1])/2];
-export const yardDownhillTopPin=mid(yardDownhillDeck.headFar,yardDownhillDeck.headNear);
-export const yardDownhillBottomPin=mid(yardDownhillDeck.tailFar,yardDownhillDeck.tailNear);
+const rows=[
+ [421,21,454,32],  // start of the upper drum wrap
+ [398,31,457,47],  // level transfer point
+ [380,54,438,76],
+ [355,88,412,108],
+ [325,124,382,148],
+ [293,166,352,188],
+ [260,203,320,229],
+ [217,249,284,276],
+ [175,293,241,320],
+ [125,344,196,362],
+ [76,390,147,406],
+ [38,424,108,438],
+ [23,445,89,452],  // last flat slat above the receiving guide
+ [23,453,82,463],
+ [25,462,76,472], // belt folds behind the lower end cap
+] as const;
+const boarding=1,offloading=rows.length-1;
+let cumulative=0;
+export const yardDownhillStations=rows.map(([fx,fy,nx,ny],i)=>{
+ const far=framePin(fx,fy),near=framePin(nx,ny),center=mid(far,near);
+ if(i){
+  const [px,py,qx,qy]=rows[i-1];
+  const previous=mid(framePin(px,py),framePin(qx,qy));
+  cumulative+=Math.hypot(center[0]-previous[0],center[1]-previous[1]);
+ }
+ return {far,near,center,distance:cumulative};
+});
+const head=yardDownhillStations[boarding],tail=yardDownhillStations[offloading];
+export const yardDownhillDeck={headFar:head.far,headNear:head.near,tailFar:tail.far,tailNear:tail.near} as const;
+export const yardDownhillTopPin=head.center;
+export const yardDownhillBottomPin=tail.center;
+export const yardDownhillBoardDistance=head.distance;
 export const yardDownhillTablePin=refPin(669.92,518.44);
 export const yardDownhillReceivePins={
  plates:refPin(662,520),
@@ -29,21 +62,28 @@ const timings={
 } as const;
 
 const low=yardDownhillBottomPin,high=yardDownhillTopPin;
-export const yardDownhillBeltLength=Math.hypot(low[0]-high[0],low[1]-high[1]);
+export const yardDownhillBeltLength=tail.distance-head.distance;
 export const yardDownhillBeltSpeed=yardDownhillBeltLength/(timings.plates.beltExit-timings.plates.board);
-export const yardDownhillSlatSpacing=3.65; // survey pixels, not time
+export const yardDownhillSlatSpacing=13; // survey pixels, not time
 export const yardDownhillBeltStartAge=34.65;
 export const yardDownhillBeltStopAge=44.4;
+export const yardDownhillShiftTravel=(yardDownhillBeltStopAge-yardDownhillBeltStartAge)*yardDownhillBeltSpeed;
 
 const clamp=(x:number)=>Math.min(1,Math.max(0,x));
 const interpolation=(age:number,a:number,b:number)=>clamp((age-a)/(b-a));
 const at=(a:Pin,b:Pin,t:number):Pin=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
 const finite=(n:number)=>Number.isFinite(n)?n:0;
-const tangent:Pin=[(low[0]-high[0])/yardDownhillBeltLength,(low[1]-high[1])/yardDownhillBeltLength];
-
+export function sampleYardDownhillRails(distance:number){
+ const ends=yardDownhillStations;
+ const d=Math.max(0,Math.min(ends[ends.length-1].distance,finite(distance)));
+ const i=ends.findIndex((row,index)=>index>0&&d<=row.distance);
+ const a=ends[i-1],b=ends[i],t=(d-a.distance)/(b.distance-a.distance);
+ return {far:at(a.far,b.far,t),near:at(a.near,b.near,t),center:at(a.center,b.center,t),
+  tangent:[(b.center[0]-a.center[0])/(b.distance-a.distance),(b.center[1]-a.center[1])/(b.distance-a.distance)] as Pin};
+}
 export function sampleYardDownhillBelt(distance:number){
- const along=clamp(finite(distance)/yardDownhillBeltLength)*yardDownhillBeltLength;
- const pin:Pin=at(high,low,along/yardDownhillBeltLength);
+ const along=Math.max(0,Math.min(yardDownhillBeltLength,finite(distance)));
+ const {center:pin,tangent}=sampleYardDownhillRails(yardDownhillBoardDistance+along);
  return {pin,world:yardPoint(...pin),tangent,distance:along};
 }
 
