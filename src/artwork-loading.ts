@@ -96,6 +96,15 @@ export async function fetchArtworkBytes(url:string,signal?:AbortSignal,timeoutMs
 /** One small queue for startup, background terrain and newly placed assets; shared URLs decode once. */
 export function createArtworkLoader<T>(decode:(url:string,signal:AbortSignal)=>Promise<T>,release:(image:T)=>void,concurrency=3){
  const images:Record<string,T>={},cache=new Map<string,T>(),pending=new Map<string,Promise<T>>(),controller=new AbortController();
+ const urlByKey=new Map<string,string>(),owners=new Map<string,number>();
+ const retain=(url:string)=>owners.set(url,(owners.get(url)??0)+1);
+ const drop=(url:string)=>{
+  const count=owners.get(url);
+  if(count===undefined)return;
+  if(count>1){owners.set(url,count-1);return}
+  owners.delete(url);
+  if(cache.has(url)){const image=cache.get(url)!;cache.delete(url);release(image)}
+ };
  type Job={url:string;priority:ArtworkPriority;run:()=>Promise<void>;reject:(reason:unknown)=>void};
  const queue:Job[]=[];let active=0,disposed=false;
  const pump=()=>{while(!disposed&&active<concurrency&&queue.length){const urgent=queue.findIndex(job=>job.priority==='foreground'),job=queue.splice(urgent<0?0:urgent,1)[0];active++;void job.run().finally(()=>{active--;pump()})}};
@@ -111,15 +120,34 @@ export function createArtworkLoader<T>(decode:(url:string,signal:AbortSignal)=>P
   promote(sources:Record<string,string>){const urls=new Set(Object.values(sources));for(const job of queue)if(urls.has(job.url))job.priority='foreground';pump()},
   async load(sources:Record<string,string>,onProgress?:(p:ArtworkProgress)=>void,priority:ArtworkPriority='foreground'){
    if(disposed)throw aborted(controller.signal);
-   const groups=new Map<string,string[]>();for(const [key,url]of Object.entries(sources))if(!images[key])groups.set(url,[...(groups.get(url)||[]),key]);
+   const groups=new Map<string,string[]>();
+   for(const [key,url]of Object.entries(sources))if(!urlByKey.has(key)){
+    const group=groups.get(url);if(group)group.push(key);else groups.set(url,[key]);
+   }
    let loaded=0;const total=groups.size;onProgress?.({loaded,total});
-   await Promise.all([...groups].map(async([url,keys])=>{const image=await get(url,priority);if(disposed)throw aborted(controller.signal);for(const key of keys)images[key]=image;onProgress?.({loaded:++loaded,total})}));
+   await Promise.all([...groups].map(async([url,keys])=>{
+    // Keep a cached result alive until this load has bound all its aliases.
+    retain(url);
+    try{
+     const image=await get(url,priority);
+     if(disposed)throw aborted(controller.signal);
+     for(const key of keys){
+      const previous=urlByKey.get(key);
+      if(previous===url)continue;
+      if(previous!==undefined)drop(previous);
+      urlByKey.set(key,url);retain(url);images[key]=image;
+     }
+     onProgress?.({loaded:++loaded,total});
+    }finally{drop(url)}
+   }));
   },
   release(keys:string[]){
-   for(const key of keys)delete images[key];
-   const used=new Set(Object.values(images));
-   for(const [url,image]of cache)if(!used.has(image)){cache.delete(url);release(image)}
+   for(const key of keys){
+    const url=urlByKey.get(key);
+    if(url===undefined)continue;
+    urlByKey.delete(key);delete images[key];drop(url);
+   }
   },
-  dispose(){if(disposed)return;disposed=true;controller.abort();for(const job of queue.splice(0))job.reject(aborted(controller.signal));for(const image of cache.values())release(image);cache.clear();for(const key of Object.keys(images))delete images[key]},
+  dispose(){if(disposed)return;disposed=true;controller.abort();for(const job of queue.splice(0))job.reject(aborted(controller.signal));for(const image of cache.values())release(image);cache.clear();urlByKey.clear();owners.clear();for(const key of Object.keys(images))delete images[key]},
  };
 }

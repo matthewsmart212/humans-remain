@@ -1,4 +1,4 @@
-import React,{memo,useCallback,useEffect,useMemo,useRef,useState} from 'react';
+import React,{memo,useCallback,useEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react';
 import {AccessibilityInfo,Animated,BackHandler,Easing,PixelRatio,Platform,Pressable,StyleSheet,Text,View,type GestureResponderEvent} from 'react-native';
 import AnimatedUI,{useAnimatedReaction,useAnimatedStyle,useDerivedValue,useSharedValue,type SharedValue} from 'react-native-reanimated';
 import {GestureDetector,GestureStateManager,useManualGesture,type ManualGesture} from 'react-native-gesture-handler';
@@ -17,7 +17,7 @@ import {MIN_PLAY_ZOOM} from '../src/play-zoom';
 import {stationPalette} from '../src/station-palette';
 import {BUNDLED_ART} from './bundled-art';
 import {WORLD_URL} from './config';
-import {createMapTiles} from './map-tiles';
+import {createMapTiles,type MapTiles} from './map-tiles';
 import type {ZoomStore} from './play-zoom';
 import {PLAYER_MAP_MARKER,mapArtDisplayFactor} from '../src/player-map-art';
 import {playerMapLabels} from '../src/player-map-labels';
@@ -77,6 +77,14 @@ function measureMapBuild<T>(diagnostics:GamePerformanceRecorder|undefined,stage:
  try{return build()}finally{if(start!==undefined)diagnostics!.trace(start,stage,performance.now()-start)}
 }
 
+// A finished tile only changes this Skia layer. Landmark labels and controls
+// can remain mounted without reconciling on every prefetch completion.
+const MapTileLayer=memo(function MapTileLayer({tiles}:{tiles:MapTiles}){
+ useSyncExternalStore(tiles.subscribe,tiles.getRevision);
+ const picture=tiles.presentationPicture();
+ return picture?<Picture picture={picture}/>:null;
+});
+
 // One decoded atlas and one retained display list for every camp illustration.
 function MapIllustrations({features,bounds,view,image}:{features:PlayerMapFeatures;bounds:WorldBounds;view:SharedValue<PlayerMapView>;image:SkImage|null|undefined}){
  const picture=useMemo(()=>{
@@ -130,7 +138,6 @@ function NativePlayerMap({world,width,height,safe,onClose,active=true,fullZoom=f
  const features=useMemo(()=>measureMapBuild(diagnostics,'native-map-features',()=>playerMapFeatures(sample.layout,sample.scene)),[sample.layout,sample.scene]);
  const tiles=useMemo(()=>createMapTiles(Skia,features.paths,scene.bounds,diagnostics),[features,scene.bounds,diagnostics]);
  useEffect(()=>()=>tiles.dispose(),[tiles]);
- const [,setTileRevision]=useState(0);
  const initialZoom=sample.scene?1:2.5;
  const [localCamera,setCamera]=useState<Camera>(()=>({zoom:initialZoom,focus:continuous?.focus??{x:sample.x,y:sample.y}}));
  const camera=continuous?{zoom:continuous.zoom,focus:localCamera.focus}:localCamera;
@@ -142,10 +149,16 @@ function NativePlayerMap({world,width,height,safe,onClose,active=true,fullZoom=f
  const uiCamera=useSharedValue(cameraConfig),uiScene=useSharedValue(scene.id);
  useEffect(()=>{uiCamera.value=cameraConfig;uiScene.value=scene.id},[scene.id,scene.bounds,size.width,size.height,continuous?.entry,continuous?.focus.x,continuous?.focus.y,!!continuous,camera.zoom]);
  const visibleAmount=useDerivedValue(()=>Math.min(MIN_PLAY_ZOOM,amount.value));
- const presentationView=useDerivedValue(()=>nativeMapCameraView(uiCamera.value,visibleAmount.value,uiFocus.value));
+ // Keep the latest focus for the first visible pinch frame. Moving around
+ // with a transparent map need not reproject every label or repaint its canvas.
+ const initialView=playerMapView(scene.bounds,size.width,size.height,camera.zoom,camera.focus,Math.max(12,continuous?.entry??12));
+ const presentationView=useSharedValue(initialView);
+ useAnimatedReaction(()=>{
+  if(uiCamera.value.continuous&&(visibleAmount.value>=MIN_PLAY_ZOOM||fullZoom&&!active))return null;
+  return nativeMapCameraView(uiCamera.value,visibleAmount.value,uiFocus.value);
+ },next=>{if(next)presentationView.value=next},[fullZoom,active]);
  const cameraTransform=useDerivedValue(()=>{const v=presentationView.value;return[{translateX:-v.x*v.scale},{translateY:-v.y*v.scale},{scale:v.scale}]});
  const mapOpacity=useAnimatedStyle(()=>({opacity:uiCamera.value.continuous?(fullZoom&&!active?0:nativeAtlasOpacity(visibleAmount.value)):1}));
- const initialView=playerMapView(scene.bounds,size.width,size.height,camera.zoom,camera.focus,Math.max(12,continuous?.entry??12));
  const current=useRef({scene,size,view:initialView,tiles,active});
  current.current.scene=scene;current.current.size=size;current.current.tiles=tiles;current.current.active=active;
  const coveragePending=useSharedValue(false),coverageSent=useSharedValue(''),ratio=PixelRatio.get();
@@ -153,14 +166,14 @@ function NativePlayerMap({world,width,height,safe,onClose,active=true,fullZoom=f
  useAnimatedReaction(()=>({key:uiScene.value+'|'+nativeMapCoverageKey(presentationView.value,uiCamera.value.bounds,ratio),pending:coveragePending.value}),next=>{
   if(next.pending||next.key===coverageSent.value)return;coverageSent.value=next.key;coveragePending.value=true;scheduleOnRN(acceptCoverage,presentationView.value,uiScene.value);
  },[acceptCoverage,ratio]);
- useEffect(()=>{if(!preparation)return;return preparation.register({name:'map-tiles',peek:()=>tiles.nextWork(current.current.active?'foreground':'prefetch'),run:()=>{if(tiles.runWork(current.current.active?OPEN_TILES:CLOSED_TILES))setTileRevision(n=>n+1)}})},[tiles,preparation]);
+ useEffect(()=>{if(!preparation)return;return preparation.register({name:'map-tiles',peek:()=>tiles.nextWork(current.current.active?'foreground':'prefetch'),run:()=>{tiles.runWork(current.current.active?OPEN_TILES:CLOSED_TILES)}})},[tiles,preparation]);
  // Coverage is selected on RN; shared-budget preparation is drained by App.
  useEffect(()=>{
   if(!pump)return;
   let open=false,entryAt=-Infinity;
   pump.current=frameStart=>{
    const {scene,size,view,tiles,active}=current.current,ratio=PixelRatio.get();
-   if(active){tiles.want(view,ratio,OPEN_TILES);if(!preparation&&tiles.step(frameStart+10,false,OPEN_TILES))setTileRevision(n=>n+1)}
+   if(active){tiles.want(view,ratio,OPEN_TILES);if(!preparation)tiles.step(frameStart+10,false,OPEN_TILES)}
    else{
     if(open)tiles.trim(CLOSED_TILES);
     if(frameStart-entryAt>=250){
@@ -176,15 +189,12 @@ function NativePlayerMap({world,width,height,safe,onClose,active=true,fullZoom=f
       },c.focus,c.entry,id,cameraEpoch.current);
      }
     }
-    if(!preparation&&tiles.step(frameStart+8,false,CLOSED_TILES))setTileRevision(n=>n+1);
+    if(!preparation)tiles.step(frameStart+8,false,CLOSED_TILES);
    }
    open=active;
   };
   return()=>{pump.current=undefined};
  },[pump,continuousCamera,preparation,world]);
- // Whole-map single-coverage tiles let native pan reveal cached/fallback detail
- // even while RN is busy; old viewport-sized pictures could expose empty strips.
- const tilePicture=tiles.presentationPicture();
  const body=useRef<React.ElementRef<typeof View>>(null),origin=useRef({x:0,y:0}),gesture=useRef<ReturnType<typeof touchState>>(null),following=useRef(true);
  const [textures,setTextures]=useState<Record<string,SkImage|null>>({}),[retry,setRetry]=useState(0);
  const reportTexture=useCallback((key:string,image:SkImage|null)=>setTextures(old=>old[key]===image?old:{...old,[key]:image}),[]);
@@ -256,7 +266,7 @@ function NativePlayerMap({world,width,height,safe,onClose,active=true,fullZoom=f
        const [sx,sy,sw,sh]=image.crop,scaleX=image.width/sw,scaleY=image.height/sh;
        return <Group key={image.id} opacity={image.opacity??1} clip={{x:image.x,y:image.y,width:image.width,height:image.height}}><SkiaImage image={decoded} x={image.x-sx*scaleX} y={image.y-sy*scaleY} width={decoded.width()*scaleX} height={decoded.height()*scaleY} fit="fill"/></Group>;
       })}
-      {tilePicture&&<Picture picture={tilePicture}/>}
+      <MapTileLayer tiles={tiles}/>
       {features.illustrations.length>0&&<MapIllustrations key={'camp-art|'+retry} features={features} bounds={scene.bounds} view={presentationView} image={textures['camp-art']}/>}
      </Group>
      {sample.night>0&&<>

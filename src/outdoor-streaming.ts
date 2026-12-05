@@ -14,9 +14,14 @@ export class OutdoorTerrainStream{
  update(view:TerrainView,player:{x:number;y:number},enabled=true){
   if(this.disposed)return;
   const playerView={...player,width:0,height:0};
-  this.wanted=new Set(OUTDOOR_TILES.filter(t=>enabled&&(terrainIntersects(t,view,1400)||terrainIntersects(t,playerView,1400))).map(t=>t.key));
-  this.kept=new Set(OUTDOOR_TILES.filter(t=>enabled&&(terrainIntersects(t,view,2200)||terrainIntersects(t,playerView,2200))).map(t=>t.key));
-  this.visible=new Set(OUTDOOR_TILES.filter(t=>enabled&&(terrainIntersects(t,view)||terrainIntersects(t,playerView,100))).map(t=>t.key));
+  this.wanted.clear();this.kept.clear();this.visible.clear();
+  if(enabled)for(const tile of OUTDOOR_TILES){
+   if(!terrainIntersects(tile,view,2200)&&!terrainIntersects(tile,playerView,2200))continue;
+   this.kept.add(tile.key);
+   if(!terrainIntersects(tile,view,1400)&&!terrainIntersects(tile,playerView,1400))continue;
+   this.wanted.add(tile.key);
+   if(terrainIntersects(tile,view)||terrainIntersects(tile,playerView,100))this.visible.add(tile.key);
+  }
   for(const key of this.ready)if(!this.kept.has(key)){this.ready.delete(key);this.release([key])}
   for(const key of this.failed)if(!this.kept.has(key))this.failed.delete(key);
   for(const key of this.wanted)this.prepare(key);

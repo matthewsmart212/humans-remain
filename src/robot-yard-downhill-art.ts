@@ -24,81 +24,102 @@ const table=paintBox(612.83,478.55,741.45,584.44);
 const all=paintBox(611,178,1044,586);
 export const visibleYardDownhillSources=(view:YardBox)=>yardOverlaps(view,all,130)?yardDownhillArtSources:{};
 type Vertex={x:number;y:number};
-type BeltMesh={positions:Vertex[];uv:Vertex[];indices:number[]};
+type BeltMesh={positions:Vertex[];uv:Vertex[];indices:number[];readonly immutable?:boolean};
 type MeshSurface=CanvasRenderingContext2D&{drawTexturedMesh?(image:HTMLImageElement,mesh:BeltMesh):void};
 const stations=yardDownhillStations;
 const limit=stations[stations.length-1].distance;
-const outline=[...stations.map(s=>s.far),...stations.slice().reverse().map(s=>s.near)];
-function trace(ctx:CanvasRenderingContext2D,points:readonly Pin[]){
- ctx.beginPath();
- points.forEach((p,i)=>{const {x,y}=yardPoint(...p);if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y)});
+const project=(pins:readonly Pin[])=>pins.map(pin=>yardPoint(...pin));
+const outline=project([...stations.map(s=>s.far),...stations.slice().reverse().map(s=>s.near)]);
+function trace(ctx:CanvasRenderingContext2D,points:readonly Vertex[]){
+ ctx.beginPath();ctx.moveTo(points[0].x,points[0].y);
+ for(let i=1;i<points.length;i++)ctx.lineTo(points[i].x,points[i].y);
  ctx.closePath();
 }
-function deck(ctx:MeshSurface,image:HTMLImageElement|undefined,advance:number){
- // This backing is bounded by the painted far and near guides, including
- // the two drum wraps. Terrain must not show between the tread and truss.
- trace(ctx,outline);ctx.fillStyle='#2c231c';ctx.fill();
- if(!image||!ctx.drawTexturedMesh)return;
+// A stopped belt retains its exact slat phase for most of a shift. Keep just
+// the last mesh, so moving slats and changes between batches stay continuous.
+let previousPhase=NaN;
+let previousMesh:BeltMesh;
+function slatMesh(advance:number,parked:boolean){
  const pitch=yardDownhillSlatSpacing,phase=((advance%pitch)+pitch)%pitch;
- const mesh:BeltMesh={positions:[],uv:[],indices:[]};
+ if(phase===previousPhase&&(!parked||previousMesh.immutable))return previousMesh;
+ const mesh:BeltMesh={positions:[],uv:[],indices:[],immutable:parked};
+ const addRow=(distance:number,start:number,join:boolean)=>{
+  const {far,near}=sampleYardDownhillRails(distance);
+  const j=mesh.positions.length;
+  mesh.positions.push(yardPoint(...far),yardPoint(...near));
+  const u=113*(distance-start)/pitch;
+  mesh.uv.push({x:u,y:19},{x:u,y:72.5});
+  if(join)mesh.indices.push(j-2,j-1,j,j-1,j+1,j);
+ };
+ let station=1;
  for(let start=phase-pitch;start<limit;start+=pitch){
   const a=Math.max(start,0),b=Math.min(start+pitch,limit);
   if(a>=b)continue;
-  // Keep all rail joints, even where a moving texture tile straddles one.
-  // Both rail edges and the ingots follow this same surveyed profile.
-  const cuts=[a,...stations.filter(s=>s.distance>a&&s.distance<b).map(s=>s.distance),b];
-  const base=mesh.positions.length;
-  cuts.forEach((distance,i)=>{
-   const {far,near}=sampleYardDownhillRails(distance);
-   mesh.positions.push(yardPoint(...far),yardPoint(...near));
-   const u=113*(distance-start)/pitch;
-   // Keep the shared chain texture, but crop the rail already painted into
-   // its source. This frame supplies the real guide on each side.
-   mesh.uv.push({x:u,y:19},{x:u,y:72.5});
-   const j=base+i*2;
-   if(i)mesh.indices.push(j-2,j-1,j,j-1,j+1,j);
-  });
+  // Each repeat owns both endpoint UVs. Split it at every intervening
+  // rail joint, advancing through the sorted joints as the belt is drawn.
+  addRow(a,start,false);
+  while(station<stations.length&&stations[station].distance<b){
+   const d=stations[station++].distance;
+   if(d>a)addRow(d,start,true);
+  }
+  addRow(b,start,true);
  }
- ctx.drawTexturedMesh(image,mesh);
+ previousPhase=phase;
+ previousMesh=mesh;
+ return mesh;
+}
+function deck(ctx:MeshSurface,image:HTMLImageElement|undefined,advance:number,parked:boolean){
+ // This backing is bounded by the painted far and near guides, including
+ // the two drum wraps. Terrain must not show between the tread and truss.
+ trace(ctx,outline);ctx.fillStyle='#2c231c';ctx.fill();
+ if(image&&ctx.drawTexturedMesh)ctx.drawTexturedMesh(image,slatMesh(advance,parked));
 }
 // Takeoff and landing are steel parts of the plant, not gaps hidden by an
 // ingot sprite. The top feed is under the casting cart's left mouth. The
 // short bottom guide bridges the old drop to the face of the receiving table.
-function rollerGuide(ctx:CanvasRenderingContext2D,img:HTMLImageElement|undefined,a:Pin,b:Pin,half:number){
+const guideBounds=paintBox(928,196,1025,227),shoeBounds=paintBox(641,481,737,537);
+const guide=(()=>{
+ const a=refPin(1000,210),b=yardDownhillTopPin,half=2.55;
  const left:Pin=[a[0]-1.65,a[1]-half],right:Pin=[b[0]-1.65,b[1]-half];
  const near:Pin=[a[0]+1.65,a[1]+half],end:Pin=[b[0]+1.65,b[1]+half];
- const points=[left,right,end,near];
- trace(ctx,points);ctx.fillStyle='#32241a';ctx.fill();
  const front=([x,y]:Pin):Pin=>[x,y+1.75];
- trace(ctx,[near,end,front(end),front(near)]);ctx.fillStyle='#573d2a';ctx.fill();
+ return {top:project([left,right,end,near]),front:project([near,end,front(end),front(near)])};
+})();
+function rollerGuide(ctx:CanvasRenderingContext2D,img:HTMLImageElement|undefined){
+ trace(ctx,guide.top);ctx.fillStyle='#32241a';ctx.fill();
+ trace(ctx,guide.front);ctx.fillStyle='#573d2a';ctx.fill();
  if(img){
-  const [p,r,,v]=points.map(q=>yardPoint(...q));
-  ctx.save();trace(ctx,points);ctx.clip();
+  const [p,r,,v]=guide.top;
+  ctx.save();trace(ctx,guide.top);ctx.clip();
   ctx.transform(r.x-p.x,r.y-p.y,v.x-p.x,v.y-p.y,p.x,p.y);
   ctx.drawImage(img,0,0,113,73,0,0,1,1);ctx.restore();
  }
  ctx.lineWidth=.66*U;
  ctx.strokeStyle='#9a7952';ctx.beginPath();
- const start=yardPoint(...near),finish=yardPoint(...end);
+ const [start,finish]=guide.front;
  ctx.moveTo(start.x,start.y);ctx.lineTo(finish.x,finish.y);ctx.stroke();
 }
-function receiverShoe(ctx:CanvasRenderingContext2D,img:HTMLImageElement|undefined){
+const shoe=(()=>{
  const offsets=(p:Pin,k:number):Pin=>[p[0]+k*.75,p[1]+k*.65];
  const pins=[yardDownhillBottomPin,yardDownhillForkPin,yardDownhillTablePin];
  const widths=[3.8,3.15,2.65];
  const far=pins.map((p,i)=>offsets(p,-widths[i])),near=pins.map((p,i)=>offsets(p,widths[i]));
  const apron=near.map(([x,y]):Pin=>[x+.15,y+1.3]);
- trace(ctx,[...near,...apron.slice().reverse()]);ctx.fillStyle='#4c3625';ctx.fill();
- trace(ctx,[...far,...near.slice().reverse()]);ctx.fillStyle='#51463a';ctx.fill();
- if(img) for(let i=1;i<pins.length;i++){
-  const q=[far[i-1],far[i],near[i],near[i-1]];
-  const [a,b,,d]=q.map(p=>yardPoint(...p));
+ const sections=far.slice(1).map((pin,i)=>project([far[i],pin,near[i+1],near[i]]));
+ return {edge:project(near),front:project([...near,...apron.slice().reverse()]),top:project([...far,...near.slice().reverse()]),sections};
+})();
+function receiverShoe(ctx:CanvasRenderingContext2D,img:HTMLImageElement|undefined){
+ trace(ctx,shoe.front);ctx.fillStyle='#4c3625';ctx.fill();
+ trace(ctx,shoe.top);ctx.fillStyle='#51463a';ctx.fill();
+ if(img)for(const q of shoe.sections){
+  const [a,b,,d]=q;
   ctx.save();trace(ctx,q);ctx.clip();
   ctx.transform(b.x-a.x,b.y-a.y,d.x-a.x,d.y-a.y,a.x,a.y);
   ctx.globalAlpha*=.58;ctx.drawImage(img,21,44,67,20,0,0,1,1);ctx.restore();
  }
  ctx.lineWidth=.55*U;ctx.strokeStyle='#82705a';ctx.beginPath();
- near.forEach((p,i)=>{const {x,y}=yardPoint(...p);if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y)});
+ ctx.moveTo(shoe.edge[0].x,shoe.edge[0].y);
+ for(let i=1;i<shoe.edge.length;i++)ctx.lineTo(shoe.edge[i].x,shoe.edge[i].y);
  ctx.stroke();
 }
 export function yardDownhillDrawables(ctx:CanvasRenderingContext2D,images:Images,view:YardBox,age:number,reduced:boolean,rounds:number):Draw[]{
@@ -108,11 +129,11 @@ export function yardDownhillDrawables(ctx:CanvasRenderingContext2D,images:Images
  const add=(bounds:YardBox,depth:number,draw:()=>void)=>{
   if(yardOverlaps(view,bounds))draws.push({bounds,y:yardPoint(0,depth).y,draw});
  };
- add(frame,y-.08,()=>deck(ctx,images[slatsKey],reduced?0:line.belt.travelled+rounds*yardDownhillShiftTravel));
+ add(frame,y-.08,()=>deck(ctx,images[slatsKey],reduced?0:line.belt.travelled+rounds*yardDownhillShiftTravel,!line.belt.active));
  if(images[frameKey])add(frame,y,()=>ctx.drawImage(images[frameKey],frame.x,frame.y,frame.width,frame.height));
  if(images[tableKey])add(table,y+.1,()=>ctx.drawImage(images[tableKey],table.x,table.y,table.width,table.height));
- add(paintBox(928,196,1025,227),refV(239),()=>rollerGuide(ctx,images[slatsKey],refPin(1000,210),yardDownhillTopPin,2.55));
- add(paintBox(641,481,737,537),y+.105,()=>receiverShoe(ctx,images[slatsKey]));
+ add(guideBounds,refV(239),()=>rollerGuide(ctx,images[slatsKey]));
+ add(shoeBounds,y+.105,()=>receiverShoe(ctx,images[slatsKey]));
  if(reduced)return draws;
  for(const p of Object.values(line.ingots)){
   const image=images[ingotKey];

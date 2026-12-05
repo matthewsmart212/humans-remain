@@ -1,10 +1,20 @@
 import {HOME_TERRAIN,HOME_TERRAIN_TILES,terrainWorldRect,usesPaintedHomeTerrain} from './terrain-art';
 import {MAP_WIDTH,MAP_HEIGHT} from './factory-map';
 import {assetImageKey} from './world-assets';
-import {OUTDOOR_TILES,terrainIntersects,terrainPaintRegion,type TerrainView} from './outdoor-terrain';
+import {visitOutdoorTiles,terrainIntersects,terrainPaintRegion,type TerrainView} from './outdoor-terrain';
 import {EAST_TERRAIN_SCALE} from './east-approach';
 import {drawRiverTerrain} from './river-art';
 import {CAMP_CHUNKS,campTerrainDivisor} from './terrain-stream-art';
+
+const campRect=(x:number,y:number,w:number,h:number)=>terrainWorldRect(x,y,w,h,MAP_WIDTH,MAP_HEIGHT);
+const campBounds=campRect(0,0,HOME_TERRAIN.fullSize,HOME_TERRAIN.fullSize);
+const opaque=campRect(340,340,4120,4120);
+const maskBounds=campRect(120,120,4560,4560),fade=220*EAST_TERRAIN_SCALE;
+const campChunks=CAMP_CHUNKS.map(t=>({
+ core:campRect(t.x,t.y,t.width,t.height),
+ sample:campRect(t.sample.x,t.sample.y,t.sample.width,t.sample.height),
+ levels:t.levels,
+}));
 
 export function clearTerrainViewport(ctx:CanvasRenderingContext2D){
  // This opaque fill already replaces the previous frame.
@@ -18,25 +28,23 @@ export function drawHomeTerrain(ctx:CanvasRenderingContext2D,imgs:Record<string,
  // The interior of the camp painting is completely opaque. Do not shade the
  // outdoor world underneath it, then immediately paint over those pixels.
  // Keep the original feathered perimeter; it still needs the outdoor ground.
- const opaque=terrainWorldRect(340,340,4120,4120,MAP_WIDTH,MAP_HEIGHT);
  const covered=painted&&!!imgs.homeGround&&!!view&&view.x>=opaque.x&&view.y>=opaque.y&&view.x+view.width<=opaque.x+opaque.width&&view.y+view.height<=opaque.y+opaque.height;
  const underlay=ctx as CanvasRenderingContext2D&{clipOutsideRect?:(x:number,y:number,width:number,height:number)=>void};
  ctx.save();
  if(painted&&imgs.homeGround)underlay.clipOutsideRect?.(opaque.x,opaque.y,opaque.width,opaque.height);
- if(painted&&!covered)for(const t of OUTDOOR_TILES){
-  const image=imgs[t.key];if(!image||view&&!terrainIntersects(t,view))continue;
+ if(painted&&!covered)visitOutdoorTiles(view,t=>{
+  const image=imgs[t.key];if(!image)return;
   // Keep the ground registered while its secondary materials load.
   const region={...terrainPaintRegion(t,key=>!!imgs[key]),groundMaterials:{brown:imgs.worldGroundBrown||image,clear:imgs.worldGroundClear||image,scale:EAST_TERRAIN_SCALE}};
   const tileContext=ctx as CanvasRenderingContext2D&{drawTerrainTile?:(image:HTMLImageElement,tile:typeof region)=>void};
   if(tileContext.drawTerrainTile)tileContext.drawTerrainTile(image,region);
   else ctx.drawImage(image,t.x,t.y,t.width,t.height);
- }
+ });
  ctx.restore();
  const draw=(im:HTMLImageElement,x:number,y:number,width:number,height:number)=>{
   const r=terrainWorldRect(x,y,width,height,MAP_WIDTH,MAP_HEIGHT);
   if(view&&!terrainIntersects(r,view))return;
   if(painted){
-   const maskBounds=terrainWorldRect(120,120,4560,4560,MAP_WIDTH,MAP_HEIGHT),fade=220*EAST_TERRAIN_SCALE;
    const t={...r,maskBounds,paintTop:0,paintWidth:r.width,paintHeight:r.height,fadeTop:fade,fadeBottom:fade,fadeLeft:fade,fadeRight:fade};
    const tileContext=ctx as CanvasRenderingContext2D&{drawTerrainTile?:(image:HTMLImageElement,tile:typeof t)=>void};
    if(tileContext.drawTerrainTile){tileContext.drawTerrainTile(im,t);return}
@@ -48,14 +56,13 @@ export function drawHomeTerrain(ctx:CanvasRenderingContext2D,imgs:Record<string,
   stream.requestCampArtwork(view);
   const divisor=campTerrainDivisor(ctx.canvas.width/view.width);
   if(divisor===4&&imgs.homeGround)draw(imgs.homeGround,0,0,HOME_TERRAIN.fullSize,HOME_TERRAIN.fullSize);
-  else{
-   const maskBounds=terrainWorldRect(120,120,4560,4560,MAP_WIDTH,MAP_HEIGHT),fade=220*EAST_TERRAIN_SCALE;
-   for(const t of CAMP_CHUNKS){
-    const core=terrainWorldRect(t.x,t.y,t.width,t.height,MAP_WIDTH,MAP_HEIGHT);if(!terrainIntersects(core,view))continue;
+  else if(terrainIntersects(campBounds,view)){
+   for(const t of campChunks){
+    const core=t.core;if(!terrainIntersects(core,view))continue;
     const preferred=t.levels.find(l=>l.divisor===divisor);
     const detail=(preferred?imgs[preferred.key]:undefined)||t.levels.map(l=>imgs[l.key]).find(Boolean);
     const image=detail||imgs.homeGround;if(!image)continue;
-    const sample=detail?t.sample:{x:0,y:0,width:HOME_TERRAIN.fullSize,height:HOME_TERRAIN.fullSize},r=terrainWorldRect(sample.x,sample.y,sample.width,sample.height,MAP_WIDTH,MAP_HEIGHT);
+    const r=detail?t.sample:campBounds;
     stream.drawTerrainTile?.(image,{...r,maskBounds,paintLeft:core.x-r.x,paintTop:core.y-r.y,paintWidth:core.width,paintHeight:core.height,fadeTop:fade,fadeBottom:fade,fadeLeft:fade,fadeRight:fade});
    }
   }

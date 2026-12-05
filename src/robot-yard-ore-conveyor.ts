@@ -64,18 +64,36 @@ function trace(ctx:CanvasRenderingContext2D,q:readonly Pin[]){
 function span(a:number,b:number):Quad{
  return [oreConveyorPoint(a,-6.5),oreConveyorPoint(b,-6.5),oreConveyorPoint(b,6.5),oreConveyorPoint(a,6.5)];
 }
-function deck(ctx:CanvasRenderingContext2D,im:HTMLImageElement|undefined,motion:number){
- const L=oreConveyorLength,q=span(0,L);
- trace(ctx,q);ctx.fillStyle='#25201b';ctx.fill();
- if(!im)return;
+type DeckPoint=ReturnType<typeof yardPoint>;
+type Slat={corners:DeckPoint[];sourceX:number;sourceWidth:number};
+const beltOutline=span(0,oreConveyorLength).map(pin=>yardPoint(...pin));
+function deckPath(ctx:CanvasRenderingContext2D,[a,b,c,d]:readonly DeckPoint[]){
+ ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineTo(c.x,c.y);ctx.lineTo(d.x,d.y);ctx.closePath();
+}
+// The ore lift only advances while a charge is passing. The resting phase
+// carries across batches, so key these world coordinates by the exact phase.
+let previousShift=NaN;
+let previousSlats:Slat[];
+function deckSlats(motion:number){
  const pitch=13,shift=((motion%pitch)+pitch)%pitch;
- for(let k=shift-pitch;k<L;k+=pitch){
-  const l=Math.max(0,k),r=Math.min(L,k+pitch);
+ if(shift===previousShift)return previousSlats;
+ const slats:Slat[]=[];
+ for(let k=shift-pitch;k<oreConveyorLength;k+=pitch){
+  const l=Math.max(0,k),r=Math.min(oreConveyorLength,k+pitch);
   if(l>=r)continue;
-  const q=span(l,r);
-  const [a,b,,d]=q.map(p=>yardPoint(...p));
-  ctx.save();trace(ctx,q);ctx.clip();ctx.transform(b.x-a.x,b.y-a.y,d.x-a.x,d.y-a.y,a.x,a.y);
-  ctx.drawImage(im,113*(l-k)/pitch,0,113*(r-l)/pitch,73,0,0,1,1);ctx.restore();
+  slats.push({corners:span(l,r).map(pin=>yardPoint(...pin)),sourceX:113*(l-k)/pitch,sourceWidth:113*(r-l)/pitch});
+ }
+ previousShift=shift;
+ previousSlats=slats;
+ return slats;
+}
+function deck(ctx:CanvasRenderingContext2D,im:HTMLImageElement|undefined,motion:number){
+ deckPath(ctx,beltOutline);ctx.fillStyle='#25201b';ctx.fill();
+ if(!im)return;
+ for(const {corners,sourceX,sourceWidth} of deckSlats(motion)){
+  const [a,b,,d]=corners;
+  ctx.save();deckPath(ctx,corners);ctx.clip();ctx.transform(b.x-a.x,b.y-a.y,d.x-a.x,d.y-a.y,a.x,a.y);
+  ctx.drawImage(im,sourceX,0,sourceWidth,73,0,0,1,1);ctx.restore();
  }
 }
 const panMetrics=[[68.78,46.75,32,42],[64.65,46.06,30,41],[68.09,46.76,31,42]] as const;

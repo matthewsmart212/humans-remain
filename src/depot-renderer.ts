@@ -78,23 +78,32 @@ function drawFixtureContacts(ctx:CanvasRenderingContext2D,images:Images,view:Fol
  ctx.restore();
 }
 
+/** The native renderer can replay these world-space commands as one SkPicture.
+ * Keep all clock-, player- and scene-dependent work outside this pass. */
+export type DrawStaticDepotGround=(ctx:CanvasRenderingContext2D,images:Images,view:FoliageViewport)=>void;
+export type DepotGroundPicture=(view:FoliageViewport,images:Images,draw:DrawStaticDepotGround)=>void;
+const drawStaticDepotGround:DrawStaticDepotGround=(ctx,images,view)=>{
+ drawRobotYardGround(ctx,images,view);
+ if(!yardOverlaps(view,yardBounds,150))return;
+ ctx.save();
+ ctx.filter=yardStoneFilter;
+ drawWalls(ctx,images,view,view);
+ ctx.restore();
+ drawYardFloor(ctx,images,view,'paving');
+ drawFixtureContacts(ctx,images,view);
+ drawYardWorksGround(ctx,images,view);
+};
+
 export function drawDepotGround(ctx:CanvasRenderingContext2D,images:Images,w:World,view:FoliageViewport){
  const shellVisible=yardOverlaps(view,yardBounds,150);
  const visible=!w.scene&&depotEnabled(w.layout)&&(shellVisible||yardTrackVisible(view,150));
  const residents=w.scene?[...yardResidentsForWorld(w),...yardWorksRoomResidentsAt(w.scene.id,w.tick*STEP,!!w.weather?.reducedMotion)]
   :visible&&shellVisible?yardResidentsForWorld(w):[];
- (ctx as CanvasRenderingContext2D&{requestDepotArtwork?:DepotArtworkRequest}).requestDepotArtwork?.(visible,view,residents);
+ const depot=ctx as CanvasRenderingContext2D&{requestDepotArtwork?:DepotArtworkRequest;drawDepotGroundPicture?:DepotGroundPicture};
+ depot.requestDepotArtwork?.(visible,view,residents);
  if(!visible)return;
- drawRobotYardGround(ctx,images,view);
- if(!shellVisible){drawYardGantryContacts(ctx,view,w.tick*STEP,!!w.weather?.reducedMotion);return}
- ctx.save();
- ctx.filter=yardStoneFilter;
- drawWalls(ctx,images,view,view);
- ctx.restore();
- // The shell includes both decks. Replace their masked walking surfaces above its ground pass.
- drawYardFloor(ctx,images,view,'paving');
- drawFixtureContacts(ctx,images,view);
- drawYardWorksGround(ctx,images,view);
+ if(depot.drawDepotGroundPicture)depot.drawDepotGroundPicture(view,images,drawStaticDepotGround);
+ else drawStaticDepotGround(ctx,images,view);
  drawYardGantryContacts(ctx,view,w.tick*STEP,!!w.weather?.reducedMotion);
 }
 
@@ -199,11 +208,14 @@ export function addDepotDrawables(ctx:CanvasRenderingContext2D,images:Images,w:W
   }
   const drawable={y:face.depth,draw:()=>{
    ctx.save();
-   ctx.beginPath();
-   const [start,...rest]=face.points;
-   ctx.moveTo(start.x,start.y);
-   for(const point of rest)ctx.lineTo(point.x,point.y);
-   ctx.closePath();ctx.clip();ctx.filter=yardStoneFilter;
+   const native=ctx as CanvasRenderingContext2D&{clipStaticPolygon?:(points:readonly {x:number;y:number}[])=>void};
+   if(native.clipStaticPolygon)native.clipStaticPolygon(face.points);
+   else{
+    ctx.beginPath();ctx.moveTo(face.points[0].x,face.points[0].y);
+    for(let i=1;i<face.points.length;i++)ctx.lineTo(face.points[i].x,face.points[i].y);
+    ctx.closePath();ctx.clip();
+   }
+   ctx.filter=yardStoneFilter;
    drawWalls(ctx,images,view,face.bounds);ctx.restore();
   }};
   draws.push(drawable);cover?.(drawable,face.bounds);

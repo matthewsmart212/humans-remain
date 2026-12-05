@@ -5,6 +5,7 @@ import {artworkFailureDetails,type ArtworkPriority} from './artwork-loading';
 import type {GamePerformanceRecorder} from './performance-recording';
 export const ROAD_DETAIL_LIMIT=10; // retained for older diagnostic callers
 type Patch={key:string;x:number;y:number;width:number;height:number;bytes?:number;minPixelsPerWorldUnit?:number;maxPixelsPerWorldUnit?:number};
+type PlacedPatch=Patch&{b:TerrainView};
 export type ArtworkStreamPolicy={prefetchMargin:number;retainMargin:number;lookaheadMs:number;maxLead:number;residencyMs:number};
 export type ArtworkStreamConfig={patches:readonly Patch[];sources:Record<string,string>;maxBytes?:number;limit?:number;name?:string;policy?:ArtworkStreamPolicy};
 const PREFETCH_MARGIN=650,RETAIN_MARGIN=1600,LOOKAHEAD_MS=1600;
@@ -31,7 +32,9 @@ export class RoadArtStream{
  private lastView?:TerrainView;
  private budget:number;
  private sizes=new Map<string,number>();
- private patches:(Patch&{b:TerrainView})[];
+ private patches:PlacedPatch[];
+ private searchRegion?:TerrainView;
+ private nearby:PlacedPatch[]=[];
  constructor(private load:(sources:Record<string,string>,priority:ArtworkPriority)=>Promise<void>,private release:(keys:string[])=>void,private config:ArtworkStreamConfig={patches:streamPatches('road'),sources:TERRAIN_CHUNK_IMAGES,maxBytes:48*1024*1024,name:'roads'},private promote?:(keys:string[])=>void,private diagnostics?:GamePerformanceRecorder){
   this.policy=config.policy??{prefetchMargin:PREFETCH_MARGIN,retainMargin:RETAIN_MARGIN,lookaheadMs:LOOKAHEAD_MS,maxLead:750,residencyMs:PREFETCH_RESIDENCY_MS};
   const s=EAST_TERRAIN_SCALE;this.budget=config.maxBytes??config.limit??48*1024*1024;
@@ -47,11 +50,29 @@ export class RoadArtStream{
   }
   this.lead=Math.hypot(dx,dy);
   const ahead={...view,x:view.x+dx,y:view.y+dy},cx=ahead.x+view.width/2,cy=ahead.y+view.height/2;
-  const eligible=this.patches.filter(p=>pixelsPerWorldUnit>=(p.minPixelsPerWorldUnit??(this.ready.has(p.key)?.4:.45))&&pixelsPerWorldUnit<(p.maxPixelsPerWorldUnit??Infinity));
-  this.kept=new Set(this.patches.filter(p=>pixelsPerWorldUnit>=.12&&terrainIntersects(p.b,view,this.policy.retainMargin)).map(p=>p.key));
-  const candidates=eligible.filter(p=>terrainIntersects(p.b,view,this.policy.prefetchMargin)||terrainIntersects(p.b,ahead,this.policy.prefetchMargin))
-   .map(p=>({...p,priority:terrainIntersects(p.b,view)?0:terrainIntersects(p.b,ahead)?1:2,distance:Math.hypot(p.b.x+p.b.width/2-cx,p.b.y+p.b.height/2-cy)-(this.ready.has(p.key)||this.pending.has(p.key)?180:0)}))
-   .sort((a,b)=>a.priority-b.priority||a.distance-b.distance);
+  // Cache only the geographic shortlist. Residency, density, lead, and
+  // priorities still use the exact camera and current state on every update.
+  const {prefetchMargin,retainMargin}=this.policy,margin=Math.max(prefetchMargin,retainMargin);
+  const left=Math.min(view.x,ahead.x)-margin,top=Math.min(view.y,ahead.y)-margin;
+  const right=Math.max(view.x,ahead.x)+view.width+margin,bottom=Math.max(view.y,ahead.y)+view.height+margin;
+  const region=this.searchRegion;
+  if(!region||left<region.x||top<region.y||right>region.x+region.width||bottom>region.y+region.height){
+   const slack=1024;
+   const expanded={x:left-slack,y:top-slack,width:right-left+slack*2,height:bottom-top+slack*2};
+   this.searchRegion=expanded;
+   this.nearby=this.patches.filter(p=>terrainIntersects(p.b,expanded));
+  }
+  this.kept.clear();
+  const candidates:{key:string;priority:number;distance:number}[]=[];
+  for(const p of this.nearby){
+   if(pixelsPerWorldUnit>=.12&&terrainIntersects(p.b,view,retainMargin))this.kept.add(p.key);
+   const minDensity=p.minPixelsPerWorldUnit??(this.ready.has(p.key)?.4:.45);
+   if(!(pixelsPerWorldUnit>=minDensity&&pixelsPerWorldUnit<(p.maxPixelsPerWorldUnit??Infinity)))continue;
+   if(!terrainIntersects(p.b,view,prefetchMargin)&&!terrainIntersects(p.b,ahead,prefetchMargin))continue;
+   candidates.push({key:p.key,priority:terrainIntersects(p.b,view)?0:terrainIntersects(p.b,ahead)?1:2,
+    distance:Math.hypot(p.b.x+p.b.width/2-cx,p.b.y+p.b.height/2-cy)-(this.ready.has(p.key)||this.pending.has(p.key)?180:0)});
+  }
+  candidates.sort((a,b)=>a.priority-b.priority||a.distance-b.distance);
   this.visible=new Set(candidates.filter(p=>p.priority===0).map(p=>p.key));
   // One event per newly missing visible key, rather than per frame. Re-entering
   // an unready tile starts a new interval; completion reports time on screen.

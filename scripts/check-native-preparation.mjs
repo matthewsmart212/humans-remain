@@ -81,7 +81,7 @@ try{
   b.onResolve({filter:/^(@shopify\/react-native-skia|react-native|expo-asset)$/},a=>({path:a.path,namespace:'native-fixture'}));
   b.onLoad({filter:/.*/,namespace:'native-fixture'},a=>({contents:modules[a.path],loader:'js'}));
   b.onLoad({filter:/\.(webp|png|jpg|ttf)$/},a=>({contents:`module.exports=${JSON.stringify(a.path)};`,loader:'js'}));
-  b.onLoad({filter:/[\/]skia-adapter\.ts$/},()=>({contents:'export const createSkiaAdapter=()=>({releaseImage(){},disposeLighting(){},shaderFieldBytes:()=>0});',loader:'js'}));
+  b.onLoad({filter:/[\/]skia-adapter\.ts$/},()=>({contents:'export const createDialogueFont=()=>undefined;export const createSkiaAdapter=()=>({releaseImage(){},disposeLighting(){},shaderFieldBytes:()=>0});',loader:'js'}));
   b.onLoad({filter:/[\/]terrain-art-streams\.ts$/},()=>({contents:'const stream=()=>({update(){},stats:()=>({})});export const createTerrainArtStreams=(_load,_release,_promote,_diagnostics,profile)=>{globalThis.__terrainProfile=profile;return {camp:stream(),rivers:stream(),settled:()=>globalThis.__terrainGate,dispose(){}}};',loader:'js'}));
  }}]});
  const {createNativeRenderer}=require(path.join(temp,'renderer.cjs'));
@@ -94,7 +94,7 @@ try{
  const draw=renderer.draw;let releaseTerrain,previewDisposed=false,prepared=false;
  globalThis.__terrainGate=new Promise(resolve=>releaseTerrain=resolve);
  renderer.draw=()=>({dispose(){previewDisposed=true}});
- const terrain=renderer.prepareTerrain({},844,390).then(()=>prepared=true);await flush();
+ const terrain=renderer.prepareTerrain({enemies:[],effects:[]},844,390).then(()=>prepared=true);await flush();
  assert(previewDisposed,'Temporary startup picture releases its references');assert(!prepared,'Renderer waits for admitted detail loads');
  releaseTerrain();await terrain;assert(prepared);renderer.draw=draw;
  renderer.setFrameManaged(true);

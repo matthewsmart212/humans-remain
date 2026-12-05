@@ -31,11 +31,16 @@ export const stationMenuAnimating=(w:World,now=menuClock())=>!w.weather?.reduced
 /** Wall time also animates an open backpack while simulation time is paused. */
 export function stationMenuPan(w:World,width:number,height:number,camera:{x:number;y:number;scale:number},enabled:boolean,now=menuClock()){
  if(!enabled)return{x:0,y:0};
- const kind=stationMenuKind(w),safe=presentations.get(w.fire)?.safe??zero,layout=stationMenuLayout(width,height,safe);
+ const kind=stationMenuKind(w),safe=presentations.get(w.fire)?.safe??zero;
  const key=kind?`${kind}:${width}:${height}:${camera.scale}:${Object.values(safe).join(',')}`:'closed';
  let state=pans.get(w.fire);
  const sample=(s:Pan)=>{const t=Math.max(0,Math.min(1,(now-s.at)/.24)),e=t*t*(3-2*t);return{x:s.from.x+(s.to.x-s.from.x)*e,y:s.from.y+(s.to.y-s.from.y)*e}};
  if(!state){state={key:'closed',at:now,from:{x:0,y:0},to:{x:0,y:0}};pans.set(w.fire,state)}
- if(key!==state.key){const from=sample(state);state={key,at:now,from,to:kind?{x:w.player.x-layout.player.x/camera.scale-camera.x,y:w.player.y-layout.player.y/camera.scale-camera.y}:{x:0,y:0}};pans.set(w.fire,state)}
+ if(key!==state.key){
+  const player=kind?stationMenuLayout(width,height,safe).player:undefined;
+  const to=player?{x:w.player.x-player.x/camera.scale-camera.x,y:w.player.y-player.y/camera.scale-camera.y}:{x:0,y:0};
+  state={key,at:now,from:sample(state),to};
+  pans.set(w.fire,state);
+ }
  return w.weather?.reducedMotion?state.to:sample(state);
 }

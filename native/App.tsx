@@ -16,7 +16,7 @@ import {stationMenuAnimating,stationMenuRevision} from '../src/station-menu-layo
 import {normalizeAtlasZoom,settleAtlasZoom} from '../src/continuous-zoom-state';
 import {FULL_PLAY_ZOOM,MIN_PLAY_ZOOM,FULL_ZOOM_SETTING_KEY} from '../src/play-zoom';
 import {PLAY_TEST_OPTIONS,readPlayTestTools,setPlayTestTool,applyPlayTestVitals,type PlayTestTools,type PlayTestTool} from '../src/play-test-tools';
-import {continuousMapCamera} from '../src/continuous-zoom';
+import {continuousMapCamera,continuousMapMinimum} from '../src/continuous-zoom';
 import React,{Profiler,useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {View,Text,Pressable,ScrollView,StyleSheet,AppState,StatusBar,Alert,useWindowDimensions,AccessibilityInfo,Platform,PixelRatio,type StyleProp,type ViewStyle} from 'react-native';
 import {SafeAreaProvider,useSafeAreaInsets} from 'react-native-safe-area-context';
@@ -107,9 +107,13 @@ function Game({role,onHome,entryVisible,onBootProgress,onBootError,coop}:{role:S
  const mapReady=useRef(false),onMapReady=useCallback((ready:boolean)=>{mapReady.current=ready},[]),mapPump=useRef<((frameStart:number)=>void)|undefined>(undefined);
  const atlasCamera=useCallback((amount:number)=>world.current?continuousMapCamera(world.current,playView.current,dimensions.current.width,dimensions.current.height,amount):null,[]);
  const mapCamera=()=>atlasCamera(continuousZoom.current);
+ const minimumZoom=()=>{
+  if(fullZoomEnabled.current&&!mapRequested.current)return FULL_PLAY_ZOOM;
+  const {width,height}=dimensions.current;
+  return world.current?continuousMapMinimum(world.current,width,height):MIN_PLAY_ZOOM;
+ };
  const applyZoom=(amount:number,present=true)=>{
-   const minimum=fullZoomEnabled.current&&!mapRequested.current?FULL_PLAY_ZOOM:(mapCamera()?.minimum??MIN_PLAY_ZOOM);
-   const next=normalizeAtlasZoom(amount,minimum);
+   const next=normalizeAtlasZoom(amount,minimumZoom());
    if(mapRequested.current&&next>=MIN_PLAY_ZOOM)mapRequested.current=false;
    const open=next<MIN_PLAY_ZOOM&&(!fullZoomEnabled.current||mapRequested.current);
    continuousZoom.current=next;playView.current.zoom=Math.max(fullZoomEnabled.current?FULL_PLAY_ZOOM:MIN_PLAY_ZOOM,next);
@@ -133,7 +137,7 @@ function Game({role,onHome,entryVisible,onBootProgress,onBootError,coop}:{role:S
  const [pauseSection,setPauseSection]=useState<'settings'|'tools'|null>(null);
  const profileRender:React.ProfilerOnRenderCallback=(id,phase,actualDuration,_baseDuration,startTime)=>{if(gamePerformance.recording&&actualDuration>=4)gamePerformance.trace(startTime,'native-react-commit',actualDuration,{id,phase,atlasZoom:continuousZoom.current,mapVisible:mapVisible.current})};
  const startRecording=()=>{if(world.current?.phase==='over'||saveBlocked.current)return;gamePerformance.start(performance.now(),{platform:Platform.OS,osVersion:Platform.Version,developmentBuild:__DEV__,sourceAtMetroStart:{commit:process.env.EXPO_PUBLIC_GAME_SOURCE_COMMIT??'unavailable',trackedChanges:process.env.EXPO_PUBLIC_GAME_SOURCE_DIRTY??'unknown',capturedAt:process.env.EXPO_PUBLIC_GAME_SOURCE_CAPTURED_AT??'unavailable',scope:'Metro startup snapshot; restart Metro after pulling or editing code before a comparison run.'},jsEngine:typeof (globalThis as {HermesInternal?:unknown}).HermesInternal==='object'?'Hermes':'unknown',reactNativeVersion:Platform.constants.reactNativeVersion,renderer:'native-skia-picture',pixelRatio:PixelRatio.get(),renderPixelRatio:Math.min(2,PixelRatio.get()),canvasPixelRatio:gameCanvasLayout(dimensions.current.width,dimensions.current.height,PixelRatio.get()).density,viewport:dimensions.current,worldUpdatedAt:runtime.current?.saved.layout.updatedAt,worldRevision:runtime.current?.saved.revision,overlayEnabled:gamePerformance.overlay,nativeDiagnosticsRevision:'ios-native-smoothness-v2',nativeSaveFormat:'split-layouts-v2',sharedPreparationBudget:true,reactProfilerAvailable:__DEV__,uiCadenceAvailable:true});clear();change('playing')};
- const pinch=useNativePlayZoom({enabled:()=>enabled.current&&!runtime.current?.travel?.busy,getZoom:()=>continuousZoom.current,minimumZoom:()=>fullZoomEnabled.current&&!mapRequested.current?FULL_PLAY_ZOOM:(mapCamera()?.minimum??MIN_PLAY_ZOOM),onGestureEnd:settleZoom,setZoom:zoom=>applyZoom(zoom,false),onPinchStart:()=>{gamePerformance.trace(performance.now(),'native-pinch-start',0,{atlasZoom:continuousZoom.current});input.current=zero()}},atlasZoom);
+ const pinch=useNativePlayZoom({enabled:()=>enabled.current&&!runtime.current?.travel?.busy,getZoom:()=>continuousZoom.current,minimumZoom,onGestureEnd:settleZoom,setZoom:zoom=>applyZoom(zoom,false),onPinchStart:()=>{gamePerformance.trace(performance.now(),'native-pinch-start',0,{atlasZoom:continuousZoom.current});input.current=zero()}},atlasZoom);
  const [mode,setMode]=useState<Mode>('loading'),[boot,setBoot]=useState(0),[status,setStatus]=useState('Opening game…'),[error,setError]=useState(''),[,refresh]=useState(0),[sprinting,setSprinting]=useState(false);
  useEffect(()=>{if(mode!=='paused')setPauseSection(null)},[mode]);
  const empty=useMemo(()=>{const r=Skia.PictureRecorder();r.beginRecording();const p=r.finishRecordingAsPicture();r.dispose();return p},[]),picture=useSharedValue<SkPicture>(empty);

@@ -191,12 +191,11 @@ function navigationCells(layout:WorldLayout,scene:object|undefined,bounds:WorldB
  return cells;
 }
 function navigationBlocked(w:World,layout:WorldLayout,cells:NavigationCells,gates:readonly Collider[],painted:boolean,id:number,x:number,y:number,r:number){
- if(painted&&depotBlocked(x,y,r))return true;
  if(painted&&!outdoorTerrainReadyAt(w.outdoorReady,x,y,r))return true;
  let state=cells.state[id];
  if(!state){
   state=NAV_KNOWN;
-  if(painted&&riverWaterBlocked(x,y,r,layout)||w.scene&&sceneBlocked(w.scene,x,y,r))state|=NAV_BLOCKED;
+  if(painted&&(depotBlocked(x,y,r)||riverWaterBlocked(x,y,r,layout))||w.scene&&sceneBlocked(w.scene,x,y,r))state|=NAV_BLOCKED;
   else{const hits=layoutColliderHits(layout,x,y,r,w.scene);if(hits===true)state|=NAV_BLOCKED;else if(hits.length){state|=NAV_HITS;cells.hits.set(id,hits.map(c=>c.id))}}
   cells.state[id]=state;
  }

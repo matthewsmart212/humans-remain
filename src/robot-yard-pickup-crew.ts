@@ -2,6 +2,7 @@ import {yardPoint,yardUnit as U} from './depot-space';
 import {lowerActuatorTool,lowerPlateTool} from './robot-yard-reference';
 import {yardDownhillReceivePins,yardDownhillReleaseAge,type YardDownhillProduct} from './robot-yard-downhill-line';
 import {yardWorksCadenceSeconds} from './robot-yard-works-cycle';
+import {yardRouteMetrics} from './robot-yard-works-haul';
 import {walkerFistOffset} from './walker-sprites';
 import type {Direction} from './survival-engine';
 import type {YardResident} from './yard-residents';
@@ -35,12 +36,10 @@ export const yardPickupCrewRoutes={
  },
 } as const;
 
-const span=(a:Pin,b:Pin)=>Math.hypot(b[0]-a[0],b[1]-a[1]);
-const length=(route:readonly Pin[])=>route.slice(1).reduce((sum,p,i)=>sum+span(route[i],p),0)*U;
+const length=(route:readonly Pin[])=>yardRouteMetrics(route).total*U;
 const face:Direction[]=['right','down-right','down','down-left','left','up-left','up','up-right'];
 function lookup(route:readonly Pin[],p:number){
- const lengths=route.slice(1).map((b,i)=>span(route[i],b));
- const total=lengths.reduce((sum,n)=>sum+n,0);
+ const {legs:lengths,total}=yardRouteMetrics(route);
  const distance=total*p;
  let i=0,remain=distance;
  while(i<lengths.length-1&&remain>lengths[i])remain-=lengths[i++];

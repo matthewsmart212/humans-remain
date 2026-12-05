@@ -1,5 +1,5 @@
 import {yardPoint,yardUnit as U} from './depot-space';
-import {yardWorksHaulAt,type YardWorksHaul} from './robot-yard-works-haul';
+import {yardRouteMetrics,yardWorksHaulAt,type YardWorksHaul} from './robot-yard-works-haul';
 import type {Direction} from './survival-engine';
 import type {YardResident} from './yard-residents';
 
@@ -7,11 +7,11 @@ type Pin=readonly [number,number];
 const clamp=(p:number)=>Math.max(0,Math.min(1,p));
 const ease=(p:number)=>{const a=clamp(p);return a*a*(3-2*a)};
 const heading:Direction[]=['right','down-right','down','down-left','left','up-left','up','up-right'];
-const span=(a:Pin,b:Pin)=>Math.hypot(b[0]-a[0],b[1]-a[1]);
+const routeLength=(path:readonly Pin[])=>yardRouteMetrics(path).total*U;
 const direction=(a:Pin,b:Pin)=>heading[(Math.round(Math.atan2(b[1]-a[1],b[0]-a[0])/(Math.PI/4))+8)%8];
 function routePose(path:readonly Pin[],amount:number){
- const lengths=path.slice(1).map((p,i)=>span(path[i],p));
- const d=lengths.reduce((a,b)=>a+b,0)*clamp(amount);
+ const {legs:lengths,total}=yardRouteMetrics(path);
+ const d=total*clamp(amount);
  let leg=0,rem=d;
  while(leg<lengths.length-1&&rem>lengths[leg])rem-=lengths[leg++];
  const a=path[leg],b=path[leg+1],u=rem/(lengths[leg]||1);
@@ -37,7 +37,7 @@ const tours:Record<Exclude<DispatchRole,'cart'>,FootTour>={
 };
 export function yardDispatchHaul(role:DispatchRole,t:number,anchorAt:(n:number)=>Pin){
  const s=yardDispatchTracks[role],tour=role==='cart'?undefined:tours[role];
- const toJob=tour?routePose(tour.approach,1).distance:0;
+ const toJob=tour?routeLength(tour.approach):0;
  return yardWorksHaulAt({id:role==='archive'?'housing-archive':
   role==='sort'?'plates-dispatch-sort-pickup':role==='cart'?'plates-dispatch-ground':'plates-dispatch-stock-carry',
   start:s.start,end:s.end,route:s.path,mode:role==='cart'?'cart':'carry',
@@ -58,7 +58,7 @@ function emptyWorker(role:Exclude<DispatchRole,'cart'>,local:number,reduced:bool
  const beside=t>=s.end&&t<=r.finish,waiting=t>=s.start&&t<s.end;
  const p=pose?.pin??(beside?s.path.at(-1)!:waiting?s.path[0]:r.approach[0]);
  return {...yardPoint(...p),id:s.id,kind:'scrap-walker',direction:pose?.face??r.face,
-  moving:!!pose,walkDistance:(t>r.finish?routePose(r.approach,1).distance+routePose(s.path,1).distance:0)+(pose?.distance??0),
+  moving:!!pose,walkDistance:(t>r.finish?routeLength(r.approach)+routeLength(s.path):0)+(pose?.distance??0),
   activity:pose?'walk':'inspect',activityTime:0,remaining:0,next:0,duty:'lookout'};
 }
 
@@ -76,7 +76,7 @@ export function yardEmptyDispatchCart(local:number,reduced:boolean):YardWorksHau
  const at=s.start+(.10+progress*.79)*(s.end-s.start);
  const pose=yardDispatchHaul('cart',at,()=>[0,0])!;
  // Run the step frames backwards with the return distance while the handle remains in view.
- const returnFeet=routePose(s.path,progress).distance;
+ const returnFeet=yardRouteMetrics(s.path).total*progress*U;
  return {...pose,walker:{...pose.walker,moving:returning,walkDistance:returning?returnFeet:0,
   activity:returning?'walk':'work'}};
 }

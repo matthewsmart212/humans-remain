@@ -85,8 +85,10 @@ import {circularWallDepth,circularWallGroup,orderCircularWallDraws,type Circular
 export function drawPlacedGround(ctx:CanvasRenderingContext2D,imgs:Record<string,HTMLImageElement>,layout?:WorldLayout,hideFoliage=false,viewport?:FoliageViewport){
  if(!layout)return;
  for(const p of visibleGroundPlacements(layout,viewport)){const asset=ASSET_BY_ID.get(p.assetId);if(hideFoliage&&isFoliageAsset(asset))continue;const ground=asset?.ground,im=ground&&imgs[assetImageKey(ground.image)];if(!ground||!im)continue;
-  const b=placementBounds(p),[x,y,width,height]=ground.rect;ctx.save();rotatePlacement(ctx,p);
-  ctx.drawImage(im,b.x+x*b.width,b.y+y*b.height,width*b.width,height*b.height);ctx.restore();
+  const b=placementBounds(p),[x,y,width,height]=ground.rect,transformed=p.rotation||p.flipX||p.flipY;
+  if(transformed){ctx.save();rotatePlacement(ctx,p)}
+  ctx.drawImage(im,b.x+x*b.width,b.y+y*b.height,width*b.width,height*b.height);
+  if(transformed)ctx.restore();
  }
 }
 type CampGroundContact={placement:Placement;asset:WorldAsset;source:string;canopy?:number;rock?:RockMaterial};
@@ -312,21 +314,26 @@ export function placedDrawables(ctx:CanvasRenderingContext2D,imgs:Record<string,
  orderCircularWallDraws(circular);
  return out;
 }
-function rotatePlacement(ctx:CanvasRenderingContext2D,p:Placement){ctx.translate(p.x,p.y);ctx.rotate((p.rotation||0)*Math.PI/180);ctx.translate(-p.x,-p.y);if(p.flipX||p.flipY){const b=placementBounds(p),cx=b.x+b.width/2,cy=b.y+b.height/2;ctx.translate(cx,cy);ctx.scale(p.flipX?-1:1,p.flipY?-1:1);ctx.translate(-cx,-cy)}}
+function rotatePlacement(ctx:CanvasRenderingContext2D,p:Placement){if(p.rotation){ctx.translate(p.x,p.y);ctx.rotate(p.rotation*Math.PI/180);ctx.translate(-p.x,-p.y)}if(p.flipX||p.flipY){const b=placementBounds(p),cx=b.x+b.width/2,cy=b.y+b.height/2;ctx.translate(cx,cy);ctx.scale(p.flipX?-1:1,p.flipY?-1:1);ctx.translate(-cx,-cy)}}
 export type EditorView={x:number;y:number;zoom:number;follow:boolean;grid:boolean;collision:boolean;selected:string|null;ghost:Placement|null;placingSpawn:boolean;playing?:boolean;fullZoom?:boolean;hideFoliage?:boolean};
+export function editorCameraFraming(width:number,height:number,w:World,zoom:number,followPlay:boolean){
+ const baseScale=Math.max(width/1800,height/900)*zoom;
+ if(width<height&&followPlay&&!w.scene&&w.layout){
+  const yard=portraitYardCamera(w.layout,w.player,width,baseScale,zoom);
+  if(yard)return yard;
+ }
+ return {scale:baseScale,focusX:w.player.x};
+}
 export function editorCamera(width:number,height:number,w:World,view:EditorView,pixelRatio=Math.min(2,globalThis.devicePixelRatio||1),now=menuClock(),meetingEnabled=true){
  const lw=width/pixelRatio,lh=height/pixelRatio;
  const zoom=view.playing?clampPlayZoom(view.zoom,view.fullZoom?FULL_PLAY_ZOOM:MIN_PLAY_ZOOM):view.zoom;
- const baseScale=Math.max(width/1800,height/900)*zoom;
- const yard=width<height&&view.playing&&view.follow&&!w.scene&&w.layout
-  ?portraitYardCamera(w.layout,w.player,width,baseScale,zoom):undefined;
- const scale=yard?.scale??baseScale;
+ const followPlay=!!(view.playing&&view.follow);
+ const {scale,focusX}=editorCameraFraming(width,height,w,zoom,followPlay);
  const vw=width/scale,vh=height/scale;
- let x=view.follow?(yard?.focusX??w.player.x)-vw/2:view.x-vw/2,y=view.follow?w.player.y-vh*.53:view.y-vh/2;
+ let x=view.follow?focusX-vw/2:view.x-vw/2,y=view.follow?w.player.y-vh*.53:view.y-vh/2;
  // Clamp the ordinary camera first. Menu framing may reveal the map's faded
  // edge behind the panel so the player is still visible at world boundaries.
  if(view.follow){const b=worldBounds(w);x=vw>b.width?b.left+(b.width-vw)/2:Math.max(b.left,Math.min(b.right-vw,x));y=vh>b.height?b.top+(b.height-vh)/2:Math.max(b.top,Math.min(b.bottom-vh,y))}
- const followPlay=!!(view.playing&&view.follow);
  const pan=stationMenuPan(w,lw,lh,{x,y,scale:scale/pixelRatio},followPlay,now);
  const base={x:x+pan.x,y:y+pan.y,scale:scale/pixelRatio};
  const shot=followPlay&&meetingEnabled?patchMeetingCamera(w,base,lw,lh,now):{...base,meeting:0};
@@ -380,9 +387,22 @@ export function drawWorldEditor(ctx:CanvasRenderingContext2D,atlas:Atlas,imgs:Re
  if(w.scene){
   const scene=w.scene;
   for(const polygon of scene.foreground){
+   // Foreground terrain is replayed inside this polygon. Limit the replay
+   // to its intersecting tiles, including the camera shake and antialias fringe.
+   if(!polygon.length)continue;
+   let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
+   for(const [x,y] of polygon){
+    left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);
+   }
+   const margin=4/c.scale;
+   left=Math.max(left-margin,viewport.x-margin);top=Math.max(top-margin,viewport.y-margin);
+   right=Math.min(right+margin,viewport.x+viewport.width+margin);
+   bottom=Math.min(bottom+margin,viewport.y+viewport.height+margin);
+   if(right<left||bottom<top)continue;
+   const region={x:left,y:top,width:right-left,height:bottom-top};
    const face={roof:true,layer:Infinity,y:0,draw:()=>{
     ctx.save();ctx.beginPath();polygon.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
-    ctx.closePath();ctx.clip();drawSceneTerrain(ctx,imgs,scene);ctx.restore();
+    ctx.closePath();ctx.clip();drawSceneTerrain(ctx,imgs,scene,region);ctx.restore();
    }};
    draws.push(face);
    if(outline&&!polygon.every(([x])=>x<outline.bounds.x)&&!polygon.every(([x])=>x>outline.bounds.x+outline.bounds.width)&&
@@ -422,7 +442,7 @@ export function drawWorldEditor(ctx:CanvasRenderingContext2D,atlas:Atlas,imgs:Re
  }
  if(view.grid&&!view.playing&&!w.scene){ctx.strokeStyle=nightStrength(w)>.5?'#a4c6c344':'#153d4430';ctx.lineWidth=1/c.scale;ctx.beginPath();const bounds=worldBounds(w);for(let x=Math.ceil(bounds.left/80)*80;x<bounds.right;x+=80){ctx.moveTo(x,bounds.top);ctx.lineTo(x,bounds.bottom)}for(let y=Math.ceil(bounds.top/80)*80;y<bounds.bottom;y+=80){ctx.moveTo(bounds.left,y);ctx.lineTo(bounds.right,y)}ctx.stroke()}
  if(view.collision&&!view.playing)for(const p of w.layout?.items||[])for(const b of placementBodies(p)){ctx.fillStyle='#ff6c4130';ctx.strokeStyle='#ff805d';ctx.lineWidth=2/c.scale;if(b.shape==='rect'){ctx.fillRect(b.x-b.hw,b.y-b.hh,b.hw*2,b.hh*2);ctx.strokeRect(b.x-b.hw,b.y-b.hh,b.hw*2,b.hh*2)}else if(b.shape==='polygon'){ctx.beginPath();b.points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill();ctx.stroke()}else if(b.shape==='segment'){ctx.lineWidth=b.r*2;ctx.globalAlpha=.5;ctx.beginPath();ctx.moveTo(b.x,b.y);ctx.lineTo(b.ex,b.ey);ctx.stroke();ctx.globalAlpha=1}}
- const selection=w.layout?.items.find(p=>p.id===view.selected);if(selection&&!view.playing&&!w.scene&&!(view.hideFoliage&&isFoliageAsset(ASSET_BY_ID.get(selection.assetId)))){const b=placementBounds(selection);ctx.save();rotatePlacement(ctx,selection);ctx.strokeStyle=selection.locked?'#a2ecdf':'#ffe3a3';ctx.lineWidth=2.5/c.scale;ctx.setLineDash([8/c.scale,5/c.scale]);ctx.strokeRect(b.x,b.y,b.width,b.height);ctx.restore();ctx.setLineDash([]);ctx.fillStyle='#ffcf62';ctx.beginPath();ctx.arc(selection.x,selection.y,7/c.scale,0,Math.PI*2);ctx.fill();if(['generator','hearth','well','storage'].includes(selection.role)){ctx.strokeStyle='#8ae0d0';ctx.beginPath();ctx.arc(selection.x,selection.y+(selection.role==='generator'?85:65),19,0,Math.PI*2);ctx.stroke()}}
+ const selection=!view.playing&&!w.scene&&view.selected&&w.layout?.items.find(p=>p.id===view.selected);if(selection&&!(view.hideFoliage&&isFoliageAsset(ASSET_BY_ID.get(selection.assetId)))){const b=placementBounds(selection);ctx.save();rotatePlacement(ctx,selection);ctx.strokeStyle=selection.locked?'#a2ecdf':'#ffe3a3';ctx.lineWidth=2.5/c.scale;ctx.setLineDash([8/c.scale,5/c.scale]);ctx.strokeRect(b.x,b.y,b.width,b.height);ctx.restore();ctx.setLineDash([]);ctx.fillStyle='#ffcf62';ctx.beginPath();ctx.arc(selection.x,selection.y,7/c.scale,0,Math.PI*2);ctx.fill();if(['generator','hearth','well','storage'].includes(selection.role)){ctx.strokeStyle='#8ae0d0';ctx.beginPath();ctx.arc(selection.x,selection.y+(selection.role==='generator'?85:65),19,0,Math.PI*2);ctx.stroke()}}
  if(view.ghost&&!view.playing&&!w.scene){
   const p=view.ghost,a=ASSET_BY_ID.get(p.assetId),im=a&&imgs[assetImageKey(a.image)];
   if(a&&im&&!(view.hideFoliage&&isFoliageAsset(a))){

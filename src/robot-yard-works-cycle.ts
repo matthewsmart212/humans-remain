@@ -79,8 +79,11 @@ function atLocal(time:number):YardWorksPose {
  return {time:t,mine,ore,furnace,products,stations};
 }
 const settled=atLocal(yardWorksPhaseOffsetSeconds);
-export function yardWorksAt(seconds:number,reducedMotion=false):YardWorksPose {
- if(reducedMotion)return settled; // a readable mid-shift still, not a reset to empty scenery
+export function yardWorksTime(seconds:number,reducedMotion=false){
+ if(reducedMotion)return settled.time;
  const sec=Number.isFinite(seconds)?seconds:0,n=yardWorksCadenceSeconds;
- return atLocal((((sec+yardWorksPhaseOffsetSeconds)%n)+n)%n);
+ return (((sec+yardWorksPhaseOffsetSeconds)%n)+n)%n;
+}
+export function yardWorksAt(seconds:number,reducedMotion=false):YardWorksPose {
+ return reducedMotion?settled:atLocal(yardWorksTime(seconds));
 }

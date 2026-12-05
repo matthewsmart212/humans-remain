@@ -229,16 +229,37 @@ function outside(l:number,t:number,r:number,b:number) {
 function overlaps(s:Footprint,l:number,t:number,r:number,b:number) {
   return s.x+s.hw>=l && s.x-s.hw<=r && s.y+s.hh>=t && s.y-s.hh<=b;
 }
+// The fixture footprints never move. Look up just the survey squares crossed
+// by the actor or navigation edge before testing the original polygons.
+const cellSize=64*yardUnit;
+const columns=Math.floor((bottomRight.x-topLeft.x)/cellSize)+1;
+const rows=Math.floor((bottomRight.y-topLeft.y)/cellSize)+1;
+const column=(x:number)=>Math.max(0,Math.min(columns-1,Math.floor((x-topLeft.x)/cellSize)));
+const row=(y:number)=>Math.max(0,Math.min(rows-1,Math.floor((y-topLeft.y)/cellSize)));
+const cells:Footprint[][]=Array.from({length:columns*rows},()=>[]);
+for(const s of bodies){
+  for(let y=row(s.y-s.hh);y<=row(s.y+s.hh);y++){
+    for(let x=column(s.x-s.hw);x<=column(s.x+s.hw);x++)cells[y*columns+x].push(s);
+  }
+}
+function anyFootprint(l:number,t:number,r:number,b:number,hits:(s:Footprint)=>boolean){
+  const lastX=column(r),lastY=row(b),firstX=column(l);
+  for(let y=row(t);y<=lastY;y++){
+    for(let x=firstX;x<=lastX;x++){
+      for(const s of cells[y*columns+x])if(overlaps(s,l,t,r,b)&&hits(s))return true;
+    }
+  }
+  return false;
+}
 export function robotYardBlocked(x:number,y:number,r:number) {
   if(outside(x-r,y-r,x+r,y+r))return false;
-  return bodies.some(s=>overlaps(s,x-r,y-r,x+r,y+r)&&hitCollider(s,x,y,r));
+  return anyFootprint(x-r,y-r,x+r,y+r,s=>hitCollider(s,x,y,r));
 }
 export function robotYardCrossed(ax:number,ay:number,bx:number,by:number,r:number) {
   const l=Math.min(ax,bx)-r, t=Math.min(ay,by)-r, right=Math.max(ax,bx)+r, b=Math.max(ay,by)+r;
   if(outside(l,t,right,b))return false;
   const start:Pixel=[ax,ay], end:Pixel=[bx,by], dx=bx-ax, dy=by-ay, length2=dx*dx+dy*dy;
-  for(const s of bodies) {
-    if(!overlaps(s,l,t,right,b))continue;
+  return anyFootprint(l,t,right,b,s=>{
     if(hitCollider(s,ax,ay,r)||hitCollider(s,bx,by,r))return true;
     for(let i=0,j=s.points.length-1;i<s.points.length;j=i++){
       const p=s.points[i];
@@ -246,6 +267,6 @@ export function robotYardCrossed(ax:number,ay:number,bx:number,by:number,r:numbe
       const u=Math.max(0,Math.min(1,((p[0]-ax)*dx+(p[1]-ay)*dy)/(length2||1)));
       if((ax+u*dx-p[0])**2+(ay+u*dy-p[1])**2<=r*r)return true;
     }
-  }
-  return false;
+    return false;
+  });
 }

@@ -6,6 +6,22 @@ try{
  const m=createRequire(import.meta.url)(path.join(temp,'model.cjs')),saved=JSON.parse(fs.readFileSync('docs/qa/camp-moss-no-gates-v1/layout-after.json')),art=JSON.parse(fs.readFileSync('docs/qa/camp-moss-no-gates-v1/source-artwork.json'));m.installImportedArt(art.records);
  const s=m.EAST_TERRAIN_SCALE,p=(x,y)=>({x:(x-600)*s,y:(y-600)*s}),ready=new Set(m.OUTDOOR_TILES.map(t=>t.key));let steps=0;
  assert.deepEqual(m.OUTDOOR_SOURCE_BOUNDS,m.WORLD_PLAN_BOUNDS);assert.equal(m.OUTDOOR_TILES.length,256);
+ // A viewport touching an edge must paint the same tiles, in the same order.
+ // Along the northern row the base painting cannot mask a missing tile.
+ const sparse=new Set(m.OUTDOOR_TILES.filter((_,i)=>i%3===0).map(t=>t.key));
+ for(const tile of m.OUTDOOR_TILES.filter(t=>t.y===m.OUTDOOR_TILES[0].y)){
+  for(const offset of [-.001,0,.001]){
+   const x=tile.x+tile.width+offset,y=tile.y+tile.height/2;
+   const view={x,y,width:150,height:120},drawn=[];
+   m.visitOutdoorTiles(view,t=>drawn.push(t.key));
+   assert.deepEqual(drawn,m.OUTDOOR_TILES.filter(t=>m.terrainIntersects(t,view)).map(t=>t.key));
+   for(const r of [0,19]){
+    const expected=[x-r,x+r].every(px=>[y-r,y+r].every(py=>m.OUTDOOR_TILES.some(t=>
+     sparse.has(t.key)&&px>=t.x&&px<=t.x+t.width&&py>=t.y&&py<=t.y+t.height)));
+    assert.equal(m.outdoorTerrainReadyAt(sparse,x,y,r),expected);
+   }
+  }
+ }
  const travelFor=world=>new m.SceneTravel(world,{ready:()=>true,prepare:async()=>{},pin:()=>{}});
  const walk=(world,travel,target)=>{
   for(let i=0;i<15000;i++){

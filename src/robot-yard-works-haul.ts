@@ -13,9 +13,21 @@ const clamp=(x:number)=>Math.min(1,Math.max(0,x));
 const smooth=(x:number)=>{const t=clamp(x);return t*t*(3-2*t)};
 const blend=(a:Pin,b:Pin,t:number):Pin=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
 const distance=(a:Pin,b:Pin)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+// Dispatch and pickup crews share immutable routes in survey coordinates.
+const measuredRoutes=new WeakMap<readonly Pin[],{legs:number[];total:number}>();
+export function yardRouteMetrics(path:readonly Pin[]){
+ let measured=measuredRoutes.get(path);
+ if(!measured){
+  const legs=path.slice(1).map((p,i)=>distance(path[i],p));
+  measured={legs,total:legs.reduce((a,b)=>a+b,0)};
+  measuredRoutes.set(path,measured);
+ }
+ return measured;
+}
 function walkOn(path:readonly Pin[],amount:number){
- const legs=path.slice(1).map((p,i)=>distance(path[i],p));
- let total=legs.reduce((a,b)=>a+b,0),d=total*amount,part=d;
+ const {legs,total}=yardRouteMetrics(path);
+ const d=total*amount;
+ let part=d;
  let i=0;while(i<legs.length-1&&part>legs[i])part-=legs[i++];
  const a=path[i],b=path[i+1],len=legs[i]||1;
  return {at:blend(a,b,part/len),heading:[(b[0]-a[0])/len,(b[1]-a[1])/len] as Pin,steps:d*U};

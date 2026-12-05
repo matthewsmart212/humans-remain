@@ -33,8 +33,29 @@ try{
   weather.draw(canvas,state,view,.5,shelters);weather.draw(canvas,{...state,time:3},view,.5,shelters);
   const strike={x:420,y:350,height:260,seed:512};lightning.draw(canvas,strike,.1);lightning.draw(canvas,strike,.15);lightning.draw(canvas,{...strike,seed:640},.1);
   surface.flush();const image=surface.makeImageSnapshot();assert(image.encodeToBytes().length>5000,'Paths, rain, fog and lightning render pixels');
+  // The recorder retains each clip after the adapter evicts its cached path.
+  // Exercise repeated geometry under changing transforms on both SDKs.
+  const polygons=Array.from({length:270},(_,i)=>[
+   {x:i%26,y:2},{x:i%26+14,y:12},{x:i%26+5,y:21}
+  ]);
+  const clippedPixels=cached=>{
+   const raster=api.Surface.Make(40,26),recorder=api.PictureRecorder();
+   raster.getCanvas().clear(api.Color('transparent'));
+   const c=new adapter.SkiaContext(recorder.beginRecording({x:0,y:0,width:40,height:26}),40,26,font);
+   for(const points of polygons)for(let pass=0;pass<2;pass++){
+    c.save();c.translate(pass,pass);
+    if(cached)c.clipStaticPolygon(points);
+    else{c.beginPath();c.moveTo(points[0].x,points[0].y);for(const p of points.slice(1))c.lineTo(p.x,p.y);c.closePath();c.clip()}
+    c.fillStyle=pass?'#bc492534':'#198ad228';c.fillRect(0,0,40,26);c.restore();
+   }
+   const recording=recorder.finishRecordingAsPicture();c.dispose();recorder.dispose();
+   raster.getCanvas().drawPicture(recording);raster.flush();
+   const shot=raster.makeImageSnapshot(),pixels=shot.readPixels();
+   shot.dispose();recording.dispose();raster.dispose();return pixels;
+  };
+  assert.deepEqual(clippedPixels(true),clippedPixels(false),'Cached polygon clips preserve recorded pixels after eviction');
   image.dispose();weather.dispose();lightning.dispose();adapter.disposeLighting();surface.dispose();font.dispose();
   results.push({target,version:JSON.parse(fs.readFileSync(path.join(skia,'package.json'))).version,removedNativeMethodsRejected:target==='native'});
  }
- console.log(JSON.stringify({passed:true,results,checks:['gameplay paths','path snapshot reuse/disposal','clipping','rain shelters','fog','lightning'],physicalIPhoneTested:false},null,2));
+ console.log(JSON.stringify({passed:true,results,checks:['gameplay paths','path snapshot reuse/disposal','clipping','cached clip replay after eviction','rain shelters','fog','lightning'],physicalIPhoneTested:false},null,2));
 }finally{fs.rmSync(temp,{recursive:true,force:true})}

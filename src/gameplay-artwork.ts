@@ -114,22 +114,30 @@ export class GameplayArtwork{
  constructor(private load:(sources:Record<string,string>)=>Promise<void>,private release:(keys:string[])=>void,private pinned:ReadonlySet<string>=new Set(),private graceMs=8000){}
  update(sources:Record<string,string>,now=performance.now(),retry=false){
   if(this.closed)return Promise.resolve();
-  this.wanted=Object.fromEntries(Object.entries(sources).filter(([key])=>!this.pinned.has(key)));
-  for(const key of Object.keys(this.wanted))this.touched.set(key,now);
-  const retired=[...this.resident].filter(key=>!(key in this.wanted)&&now-(this.touched.get(key)??0)>=this.graceMs);
-  if(retired.length){for(const key of retired){this.resident.delete(key);this.touched.delete(key)}this.release(retired)}
-  const jobs=Object.entries(this.wanted).map(([key,url])=>{
-   if(this.resident.has(key))return Promise.resolve();
-   const pending=this.pending.get(key);if(pending)return pending;
-   if(!retry&&(this.failedUntil.get(key)??0)>now)return Promise.resolve();
+  this.wanted={};
+  for(const key of Object.keys(sources))if(!this.pinned.has(key))this.wanted[key]=sources[key];
+  const retired:string[]=[];
+  for(const key of this.resident){
+   if(key in this.wanted||now-(this.touched.get(key)??0)<this.graceMs)continue;
+   this.resident.delete(key);this.touched.delete(key);retired.push(key);
+  }
+  if(retired.length)this.release(retired);
+  const jobs:Promise<void>[]=[];
+  for(const key of Object.keys(this.wanted)){
+   this.touched.set(key,now);
+   if(this.resident.has(key))continue;
+   const pending=this.pending.get(key);
+   if(pending){jobs.push(pending);continue}
+   if(!retry&&(this.failedUntil.get(key)??0)>now)continue;
+   const url=this.wanted[key];
    const task=this.load({[key]:url}).then(()=>{
     this.failedUntil.delete(key);
     if(this.closed||!(key in this.wanted)){this.release([key]);this.touched.delete(key)}else this.resident.add(key);
    }).catch(error=>{this.failedUntil.set(key,performance.now()+5000);throw error}).finally(()=>this.pending.delete(key));
-   this.pending.set(key,task);return task;
-  });
+   this.pending.set(key,task);jobs.push(task);
+  }
   for(const key of this.failedUntil.keys())if(!(key in this.wanted))this.failedUntil.delete(key);
-  return Promise.all(jobs).then(()=>{});
+  return jobs.length?Promise.all(jobs).then(()=>{}):Promise.resolve();
  }
  clear(){this.wanted={};this.release([...this.resident]);this.resident.clear();this.touched.clear();this.failedUntil.clear()}
  stats(){return{resident:this.resident.size,pending:this.pending.size,wanted:Object.keys(this.wanted).length}}

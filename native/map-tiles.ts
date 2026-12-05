@@ -80,6 +80,13 @@ export function createMapTiles(Skia:Api,paths:readonly PlayerMapPath[],area:Worl
  ink.setAntiAlias(true);tilePaint.setAntiAlias(false);
  let builder:SkPathBuilder|undefined;
  let wanted:number[]=[],wantedSet=new Set<number>(),wantedView='',job:Job|undefined,revision=0,clock=0,disposed=false;
+ // trim only evicts tiles outside the wanted set. Between coverage changes a
+ // completed prefix stays complete, including while the scheduler polls idle.
+ let firstMissing=0;
+ const missingKey=():number|undefined=>{
+  while(firstMissing<wanted.length&&tiles.has(wanted[firstMissing]))firstMissing++;
+  return wanted[firstMissing];
+ };
  let requestBuilds=0,cancelledJobs=0,allocationFailures=0;
  let pictureKey='',current:SkPicture|null=null,retired:SkPicture|null=null;
  let presentationRevision=-1,presentation:SkPicture|null=null,retiredPresentation:SkPicture|null=null;
@@ -103,7 +110,7 @@ export function createMapTiles(Skia:Api,paths:readonly PlayerMapPath[],area:Worl
   add(level,visible);
   if(level>1)add(level-1,coarse);
   add(level,prefetch);
-  wanted=list.slice(0,limit);wantedSet=new Set(wanted);
+  wanted=list.slice(0,limit);wantedSet=new Set(wanted);firstMissing=0;
   // During a fast pan/zoom a tile can leave even the prefetch ring before it
   // finishes. Keep completed tiles for reuse, but spend no more CPU on stale work.
   if(job&&!wantedSet.has(job.tile.key)){
@@ -150,6 +157,8 @@ export function createMapTiles(Skia:Api,paths:readonly PlayerMapPath[],area:Worl
   if(diagnostics?.recording)diagnostics.trace(work.started,'native-map-tile',performance.now()-work.started,{level:work.tile.level,i:work.tile.i,j:work.tile.j,batches:work.drawn});
   return true;
  };
+ const listeners=new Set<()=>void>();
+ const notify=()=>{for(const listener of listeners)listener()};
  const trim=(limit:number)=>{
   if(tiles.size<=limit)return;
   const spare=[...tiles.values()].filter(t=>t.level>0&&!wantedSet.has(t.key)&&t!==job?.tile).sort((a,b)=>a.used-b.used);
@@ -157,7 +166,7 @@ export function createMapTiles(Skia:Api,paths:readonly PlayerMapPath[],area:Worl
  };
  const nextWork=(priority:NativeWorkPriority='prefetch'):NativeFrameWorkHint|null=>{
   if(disposed)return null;
-  if(!job)return wanted.some(k=>!tiles.has(k))?{kind:'allocate',priority,initialMs:.5}:null;
+  if(!job)return missingKey()!==undefined?{kind:'allocate',priority,initialMs:.5}:null;
   if(job.batch>=batches.length)return{kind:'snapshot',priority,initialMs:1};
   const batch=batches[job.batch],phase=!job.list?'select':job.next<job.list.length?'append':'raster';
   return{kind:phase+':'+batch.item.id,priority,initialMs:phase==='raster'?1:.5};
@@ -167,7 +176,7 @@ export function createMapTiles(Skia:Api,paths:readonly PlayerMapPath[],area:Worl
  const runWork=(limit=64)=>{
   if(disposed)return false;
   if(!job){
-   const key=wanted.find(k=>!tiles.has(k));if(key===undefined)return false;
+   const key=missingKey();if(key===undefined)return false;
    const level=Math.floor(key/LEVEL_KEY),j=Math.floor(key%LEVEL_KEY/ROW_KEY),i=key%ROW_KEY,tile:Tile={key,level,i,j,image:null,used:clock};
    job=begin(tile);
    if(!job){allocationFailures++;return false}
@@ -175,7 +184,7 @@ export function createMapTiles(Skia:Api,paths:readonly PlayerMapPath[],area:Worl
   }
   const started=diagnostics?.recording?performance.now():undefined,kind=started!==undefined?nextWork()!.kind:undefined;
   const finished=advance(job);
-  if(finished){job=undefined;revision++;trim(limit)}
+  if(finished){job=undefined;revision++;trim(limit);notify()}
   if(started!==undefined){const ms=performance.now()-started;if(ms>=1)diagnostics!.trace(started,'native-map-tile-work',ms,{units:1,finished,tiles:tiles.size,level:job?.tile.level??-1,kind:kind??'unknown'})}
   return finished;
  };
@@ -242,8 +251,12 @@ export function createMapTiles(Skia:Api,paths:readonly PlayerMapPath[],area:Worl
    return finished;
   },
   /** True while any requested tile is missing. */
-  pending:()=>!!job||wanted.some(k=>!tiles.has(k)),
-  trim,
+  pending:()=>!disposed&&(!!job||missingKey()!==undefined),
+  trim(limit:number){
+   const previous=revision;trim(limit);if(revision!==previous)notify();
+  },
+  subscribe(listener:()=>void){listeners.add(listener);return()=>{listeners.delete(listener)}},
+  getRevision:()=>revision,
   plan,presentationPlan,
   /** Retained until cache content changes, rather than every UI camera move. */
   presentationPicture():SkPicture|null{
@@ -277,7 +290,7 @@ export function createMapTiles(Skia:Api,paths:readonly PlayerMapPath[],area:Worl
   selection:(level:number,i:number,j:number)=>{const box=region(level,i,j);return batches.map(batch=>select(batch,box))},
   stats:()=>({tiles:tiles.size,ready:[...tiles.values()].filter(t=>t.image).length,revision,requestBuilds,cancelledJobs,allocationFailures}),
   dispose(){
-   disposed=true;job?.surface.dispose();job=undefined;
+   disposed=true;listeners.clear();job?.surface.dispose();job=undefined;
    current?.dispose();retired?.dispose();current=retired=null;
    presentation?.dispose();retiredPresentation?.dispose();presentation=retiredPresentation=null;
    for(const tile of tiles.values())tile.image?.dispose();

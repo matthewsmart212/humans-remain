@@ -1,4 +1,6 @@
-import {createDepotArtStream,type DepotArtworkRequest} from '../src/depot-art-stream';
+import {createDepotArtStream,depotImageSources,type DepotArtworkRequest} from '../src/depot-art-stream';
+import {createDepotGroundPicture} from './depot-ground-picture';
+import type {DepotGroundPicture} from '../src/depot-renderer';
 import {CAMP_RESTORATION_ART} from './camp-restoration-art';
 import {WORKSHOP_NATIVE_ART} from './workshop-animation-art';
 import {FURNACE_NATIVE_ART} from './furnace-animation-art';
@@ -34,6 +36,7 @@ import {WORLD_URL} from './config';
 import type {GamePerformanceRecorder} from '../src/performance-recording';
 import {NativeFrameWorkScheduler} from './frame-work-scheduler';
 import {GameplayArtwork,patchGameplayImages,activeBruteImages} from '../src/gameplay-artwork';
+import {WALKER_IMAGE_SOURCES} from '../src/walker-sprites';
 
 export const PLAY_VIEW:EditorView={x:0,y:0,zoom:1,follow:true,grid:false,collision:false,selected:null,ghost:null,placingSpawn:false,playing:true,hideFoliage:false};
 
@@ -51,7 +54,7 @@ export async function createNativeRenderer(view:EditorView={...PLAY_VIEW},diagno
   .then(data=>createDialogueFont(Skia,data)).catch(()=>undefined);
  const adapter=open('Skia adapter',()=>createSkiaAdapter(Skia,diagnostics,dialogueFont));
  const keyByUrl=new Map<string,string>();
- let disposed=false,revision=0;
+ let disposed=false,revision=0,depotRevision=0;
  const prepared:Record<string,SkImage>={};
  // Decode into Skia's process-wide bitmap cache on this thread. A GPU surface
  // here would upload a texture into the JS thread's own GPU context, which the
@@ -110,18 +113,37 @@ export async function createNativeRenderer(view:EditorView={...PLAY_VIEW},diagno
    pendingWarm.set(image,task);void task.finally(()=>pendingWarm.delete(image)).catch(()=>{});return task;
   }));
   if(disposed)throw Error('Renderer closed');
-  for(const key of Object.keys(sources))if(loader.images[key])prepared[key]=loader.images[key];
+  for(const key of Object.keys(sources)){
+   const image=loader.images[key];if(!image)continue;
+   if(prepared[key]!==image&&key in depotImageSources)depotRevision++;
+   prepared[key]=image;
+  }
   revision++;
  };
- const releaseImages=(keys:string[])=>{for(const key of keys)delete prepared[key];loader.release(keys);revision++};
+ const depotGround=createDepotGroundPicture(Skia,(canvas,area,images,draw)=>{
+  const ctx=new adapter.SkiaContext(canvas,area.width,area.height,font);
+  try{draw(ctx as unknown as CanvasRenderingContext2D,images,area)}finally{ctx.dispose()}
+ });
+ const unusedResidentFallbacks=new Set<string>();
+ const releaseImages=(keys:string[])=>{
+  for(const key of keys){
+   if(key in WALKER_IMAGE_SOURCES)unusedResidentFallbacks.delete('yardResidentWalker');
+   if(prepared[key]&&key in depotImageSources){depotGround.clear();depotRevision++}
+   delete prepared[key];
+  }
+  loader.release(keys);revision++;
+ };
  const streamSources={...CAMP_CHUNK_IMAGES,...RIVER_DETAIL_IMAGES};
  const streams=open('Terrain streams',()=>createTerrainArtStreams(warmImages,releaseImages,keys=>{loader.promote(Object.fromEntries(keys.map(k=>[k,streamSources[k]])));const images=new Set(keys.map(k=>loader.images[k]));for(const job of queue)if(images.has(job.image))job.priority='foreground'},diagnostics,'native'));
- const depotArt=createDepotArtStream(warmImages,releaseImages);
+ const depotArt=createDepotArtStream(warmImages,releaseImages,unusedResidentFallbacks);
  const patchArt=new GameplayArtwork(sources=>warmImages(sources,'background'),releaseImages);
  let nextPatchArtUpdate=0;
  return {
   warmImages,releaseImages,setFrameManaged,get revision(){return revision},
   async prepareTerrain(world:World,width:number,height:number){
+   // The bootstrap holds every Walker heading. Residents prefer these
+   // originals, so the 2048x1280 fallback is only needed for partial sets.
+   if(Object.keys(WALKER_IMAGE_SOURCES).every(key=>prepared[key]))unusedResidentFallbacks.add('yardResidentWalker');
    await patchArt.update({...patchGameplayImages(world),...activeBruteImages(world)}).catch(()=>{/* Optional set dressing will retry during play. */});
    // Use the actual draw/culling/LOD hooks to select exactly the same artwork
    // as gameplay. Finish warming the admitted buffer before removing loading.
@@ -141,14 +163,15 @@ export async function createNativeRenderer(view:EditorView={...PLAY_VIEW},diagno
    // back into React Native points. The world footprint stays identical.
    canvas.scale(1/density,1/density);
    const ctx=new adapter.SkiaContext(canvas,width*density,height*density,font);
-   const hooks=ctx as unknown as {requestDepotArtwork:DepotArtworkRequest;requestCampArtwork:(v:TerrainView)=>void;requestRiverArtwork:(v:TerrainView)=>void;riverTime:number;pixelRatio:number};
+   const hooks=ctx as unknown as {requestDepotArtwork:DepotArtworkRequest;drawDepotGroundPicture:DepotGroundPicture;requestCampArtwork:(v:TerrainView)=>void;requestRiverArtwork:(v:TerrainView)=>void;riverTime:number;pixelRatio:number};
    hooks.pixelRatio=density;hooks.requestDepotArtwork=depotArt.request;
+   hooks.drawDepotGroundPicture=(area,images,draw)=>depotGround.draw(canvas,area,depotRevision,images,draw);
    hooks.requestCampArtwork=v=>streams.camp.update(v,width*density/v.width);
    hooks.requestRiverArtwork=v=>streams.rivers.update(v,width*density/v.width);
    hooks.riverTime=world.tick/60;
    const started=diagnostics?.tracing?performance.now():undefined;
    try{drawWorldEditor(ctx as unknown as CanvasRenderingContext2D,{} as Atlas,prepared as unknown as Record<string,HTMLImageElement>,world,view,fade,peers);return recorder.finishRecordingAsPicture()}finally{if(started!==undefined)diagnostics!.phase('worldDrawMs',performance.now()-started);const cleanup=started!==undefined?performance.now():undefined;ctx.dispose();recorder.dispose();if(cleanup!==undefined)diagnostics!.phase('cleanupMs',performance.now()-cleanup)}
   },
-  dispose(){if(disposed)return;disposed=true;patchArt.dispose();depotArt.dispose();unregisterPreparation();if(!sharedPreparation)preparation.dispose();streams.dispose();for(const job of queue.splice(0))job.reject(Error('Renderer closed'));loader.dispose();for(const key of Object.keys(prepared))delete prepared[key];preparationSurface.dispose();preparationPaint.dispose();adapter.disposeLighting();dialogueFont?.dispose();font.dispose();face.dispose()}
+  dispose(){if(disposed)return;disposed=true;depotGround.clear();patchArt.dispose();depotArt.dispose();unregisterPreparation();if(!sharedPreparation)preparation.dispose();streams.dispose();for(const job of queue.splice(0))job.reject(Error('Renderer closed'));loader.dispose();for(const key of Object.keys(prepared))delete prepared[key];preparationSurface.dispose();preparationPaint.dispose();adapter.disposeLighting();dialogueFont?.dispose();font.dispose();face.dispose()}
  };
 }

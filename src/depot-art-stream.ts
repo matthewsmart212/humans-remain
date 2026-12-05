@@ -35,8 +35,8 @@ export const depotImageSources={
  [robotYardOverview.key]:robotYardOverview.url,
 };
 
-export function createDepotArtStream(warm:(images:Record<string,string>,priority:ArtworkPriority)=>Promise<void>,release:(keys:string[])=>void){
- const overview=new GameplayArtwork(sources=>warm(sources,'foreground'),release);
+export function createDepotArtStream(warm:(images:Record<string,string>,priority:ArtworkPriority)=>Promise<void>,release:(keys:string[])=>void,unusedFallbacks?:ReadonlySet<string>){
+ const overview=new GameplayArtwork(sources=>warm(sources,'foreground'),release,unusedFallbacks);
  const details=new GameplayArtwork(sources=>warm(sources,'background'),release,new Set(),1800);
  let base:Record<string,string>={},nearby:Record<string,string>={};
  let lastVisible=false,lastCrewSize=0,lastView:FoliageViewport|undefined,lastRefresh=-Infinity;

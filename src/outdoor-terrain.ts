@@ -29,8 +29,49 @@ const base={x:-HOME_TERRAIN.border*EAST_TERRAIN_SCALE,y:-HOME_TERRAIN.border*EAS
 export const OUTDOOR_FOOTPRINT=groundFootprint([base,...OUTDOOR_TILES.map(t=>({...t,width:t.width-t.paintRight,height:t.height-t.paintBottom}))]);
 export const OUTDOOR_SOURCE_SIZE={width:Math.round(OUTDOOR_FOOTPRINT.bounds.width/EAST_TERRAIN_SCALE),height:Math.round(OUTDOOR_FOOTPRINT.bounds.height/EAST_TERRAIN_SCALE)};
 export const OUTDOOR_SOURCE_BOUNDS={x:Math.round(OUTDOOR_FOOTPRINT.bounds.x/EAST_TERRAIN_SCALE+HOME_TERRAIN.border),y:Math.round(OUTDOOR_FOOTPRINT.bounds.y/EAST_TERRAIN_SCALE+HOME_TERRAIN.border),...OUTDOOR_SOURCE_SIZE};
+// The ground manifest is in paint order. Group consecutive tiles with the
+// same vertical extent so view and collision queries can skip whole rows.
+const rows:{top:number;bottom:number;tiles:OutdoorTile[]}[]=[];
+for(const tile of OUTDOOR_TILES){
+ const bottom=tile.y+tile.height;
+ let row=rows[rows.length-1];
+ if(!row||row.top!==tile.y||row.bottom!==bottom){
+  row={top:tile.y,bottom,tiles:[]};
+  rows.push(row);
+ }
+ row.tiles.push(tile);
+}
+
+export function visitOutdoorTiles(view:TerrainView|undefined,draw:(tile:OutdoorTile)=>void){
+ if(!view){OUTDOOR_TILES.forEach(draw);return}
+ const right=view.x+view.width,bottom=view.y+view.height;
+ for(const row of rows){
+  if(row.top>bottom||row.bottom<view.y)continue;
+  for(const tile of row.tiles)if(tile.x<=right&&tile.x+tile.width>=view.x)draw(tile);
+ }
+}
+
+// Consecutive movement substeps usually stay on the same loaded tile. Check
+// current residency each time so a released texture immediately blocks travel.
+let lastReadyTile:OutdoorTile|undefined;
+function pointReady(ready:ReadonlySet<string>,x:number,y:number){
+ if(inRect(base,x,y))return true;
+ for(const row of rows){
+  if(!(y>=row.top&&y<=row.bottom))continue;
+  for(const tile of row.tiles)if(x>=tile.x&&x<=tile.x+tile.width&&ready.has(tile.key)){
+   lastReadyTile=tile;
+   return true;
+  }
+ }
+ return false;
+}
+
 /** Never walk onto a missing texture if a download is slow or fails. */
 export function outdoorTerrainReadyAt(ready:ReadonlySet<string>|undefined,x:number,y:number,r=19){
  if(!ready)return true;
- return [[x-r,y-r],[x+r,y-r],[x-r,y+r],[x+r,y+r]].every(([px,py])=>inRect(base,px,py)||OUTDOOR_TILES.some(t=>ready.has(t.key)&&inRect(t,px,py)));
+ if(inRect(base,x-r,y-r)&&inRect(base,x+r,y+r))return true;
+ const tile=lastReadyTile;
+ if(tile&&inRect(tile,x-r,y-r)&&inRect(tile,x+r,y+r)&&ready.has(tile.key))return true;
+ return pointReady(ready,x-r,y-r)&&pointReady(ready,x+r,y-r)
+  &&pointReady(ready,x-r,y+r)&&pointReady(ready,x+r,y+r);
 }

@@ -9,7 +9,16 @@ export function hitCollider(c:Collider,x:number,y:number,r:number){
  if(c.shape==='circle')return Math.hypot(x-c.x,y-c.y)<r+c.r;
  if(c.shape==='rect')return Math.hypot(x-Math.max(c.x-c.hw,Math.min(c.x+c.hw,x)),y-Math.max(c.y-c.hh,Math.min(c.y+c.hh,y)))<r;
  if(c.shape==='segment')return segmentDistance(x,y,c.x,c.y,c.ex,c.ey)<r+c.r;
- let inside=false;for(let i=0,j=c.points.length-1;i<c.points.length;j=i++){const [ax,ay]=c.points[j],[bx,by]=c.points[i];if(segmentDistance(x,y,ax,ay,bx,by)<=r)return true;if((ay>y)!==(by>y)&&x<(bx-ax)*(y-ay)/(by-ay)+ax)inside=!inside}return inside;
+ let inside=false;
+ for(let i=0,j=c.points.length-1;i<c.points.length;j=i++){
+  const [ax,ay]=c.points[j],[bx,by]=c.points[i];
+  // A circle cannot touch a segment outside its expanded bounding box.
+  // Keep the precise distance test at the boundary, including r=0.
+  if(y>=Math.min(ay,by)-r&&y<=Math.max(ay,by)+r&&
+     x>=Math.min(ax,bx)-r&&x<=Math.max(ax,bx)+r&&segmentDistance(x,y,ax,ay,bx,by)<=r)return true;
+  if((ay>y)!==(by>y)&&x<(bx-ax)*(y-ay)/(by-ay)+ax)inside=!inside;
+ }
+ return inside;
 }
 // Spatial buckets keep off-screen objects out of each movement check.
 const CELL=160,buckets=new Map<string,Collider[]>();

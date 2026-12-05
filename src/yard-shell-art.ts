@@ -14,7 +14,10 @@ export const yardTiles=placement.tiles.map(tile=>({
 }));
 export const yardImageSources=Object.fromEntries([yardOverview,...yardTiles].map(image=>[image.key,image.url]));
 export type YardBox=Pick<FoliageViewport,'x'|'y'|'width'|'height'>;
-export function yardOverlaps(a:YardBox,b:YardBox,padding=0){
- return a.x+a.width+padding>b.x&&a.y+a.height+padding>b.y&&a.x-padding<b.x+b.width&&a.y-padding<b.y+b.height;
+type YardQuery=YardBox&{recordYardCull?:(box:YardBox,padding:number,visible:boolean)=>void};
+export function yardOverlaps(a:YardQuery,b:YardBox,padding=0){
+ const visible=a.x+a.width+padding>b.x&&a.y+a.height+padding>b.y&&a.x-padding<b.x+b.width&&a.y-padding<b.y+b.height;
+ a.recordYardCull?.(b,padding,visible);
+ return visible;
 }
 export function yardDetailVisible(view:FoliageViewport){return (view.scale??1)*yardUnit>1.15}

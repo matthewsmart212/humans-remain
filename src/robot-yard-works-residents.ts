@@ -1,6 +1,6 @@
 import {refPin} from './robot-yard-reference';
 import {yardPoint} from './depot-space';
-import {yardWorksAt,yardWorksCadenceSeconds} from './robot-yard-works-cycle';
+import {yardWorksTime,yardWorksCadenceSeconds} from './robot-yard-works-cycle';
 import {yardRailCycleSeconds,yardRailOperationAt} from './robot-yard-rail-operations';
 import {robotYardRooms} from './robot-yard-rooms';
 import type {Direction} from './survival-engine';
@@ -29,15 +29,18 @@ function direction(dx:number,dy:number):Direction{
  return headings[(Math.round(Math.atan2(dy,dx)/(Math.PI/4))+8)%8];
 }
 function distance(a:Point,b:Point){return Math.hypot(a.x-b.x,a.y-b.y)}
-function poseOnPath(leg:Leg,progress:number){
- const path=[leg.mark.position,...(leg.via??[]),leg.to!.position];
- const legs=path.slice(1).map((p,i)=>distance(path[i],p));
- const total=legs.reduce((sum,span)=>sum+span,0);
- const walk=total*max(progress);
+function measurePath(leg:Leg){
+ if(!leg.to)return;
+ const points=[leg.mark.position,...(leg.via??[]),leg.to.position];
+ const lengths=points.slice(1).map((p,i)=>distance(points[i],p));
+ return {points,lengths,total:lengths.reduce((sum,span)=>sum+span,0)};
+}
+function poseOnPath(path:NonNullable<ReturnType<typeof measurePath>>,progress:number){
+ const walk=path.total*max(progress);
  let i=0,s=walk;
- while(i<legs.length-1&&s>legs[i])s-=legs[i++];
- const a=path[i],b=path[i+1],q=s/(legs[i]||1);
- return {x:a.x+(b.x-a.x)*q,y:a.y+(b.y-a.y)*q,direction:direction(b.x-a.x,b.y-a.y),walk,span:total};
+ while(i<path.lengths.length-1&&s>path.lengths[i])s-=path.lengths[i++];
+ const a=path.points[i],b=path.points[i+1],q=s/(path.lengths[i]||1);
+ return {x:a.x+(b.x-a.x)*q,y:a.y+(b.y-a.y)*q,direction:direction(b.x-a.x,b.y-a.y),walk};
 }
 
 // All positions are shoe contacts in the masonry survey, not sprite centers.
@@ -120,16 +123,12 @@ const serviceShift:Assignment={id:'works-rail-service-mechanic',kind:'scrap-walk
  wait(34,yardRailCycleSeconds,serviceBench),
 ]};
 
-function legLength(leg:Leg){
- if(!leg.to)return 0;
- const path=[leg.mark.position,...(leg.via??[]),leg.to.position];
- return path.slice(1).reduce((sum,p,i)=>sum+distance(path[i],p),0);
-}
 const register=(a:Assignment)=>{
  let distanceAt=0;
  const circuit=a.circuit.map(leg=>{
-  const prior=distanceAt;distanceAt+=legLength(leg);
-  return {...leg,distanceAt:prior};
+  const prior=distanceAt,path=measurePath(leg);
+  distanceAt+=path?.total??0;
+  return {...leg,path,distanceAt:prior};
  });
  return {...a,circuit};
 };
@@ -144,7 +143,7 @@ function sample(person:ReturnType<typeof register>,t:number,reducedMotion:boolea
   const ease=Math.min(.15,.08/span);
   const travel=progress<ease?progress*progress/(2*ease*(1-ease)):
    progress>1-ease?1-(1-progress)**2/(2*ease*(1-ease)):(progress-ease/2)/(1-ease);
-  const walking=leg.to?poseOnPath(leg,travel):undefined;
+  const walking=leg.path?poseOnPath(leg.path,travel):undefined;
   const activity: YardResident['activity']=reducedMotion?'inspect':walking?'walk':leg.mark.activity;
   // The round boundary splits a single uninterrupted plate scan. Preserve
   // its frame age across the boundary so the Skitter optical head never jumps.
@@ -163,7 +162,7 @@ function sample(person:ReturnType<typeof register>,t:number,reducedMotion:boolea
  * Use through residentDrawables; the old roaming yard crew is independent.
  */
 export function yardWorksResidentsAt(seconds:number,reducedMotion=false):readonly YardResident[]{
- const t=yardWorksAt(seconds,reducedMotion).time;
+ const t=yardWorksTime(seconds,reducedMotion);
  return registered.map(person=>sample(person,t,reducedMotion));
 }
 

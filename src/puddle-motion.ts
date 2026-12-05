@@ -10,7 +10,12 @@ function waterPlacements(layout:WorldLayout){let list=puddles.get(layout);if(!li
 /** The same water outline is used for foot contact and ripple clipping. */
 export function pointInPuddle(p:Placement,x:number,y:number){
  const water=ASSET_BY_ID.get(p.assetId)?.puddle?.water;if(!water)return false;
- const b=placementBounds(p),[lx,ly]=placementPoint(p,x,y,true),u=(lx-b.x)/b.width,v=(ly-b.y)/b.height;
+ const b=placementBounds(p);
+ // Reject distant feet before inverse-rotating into each puddle. This bound
+ // encloses all four corners at any angle, including off-centre anchors.
+ const extent=Math.max(p.x-b.x,b.x+b.width-p.x)+Math.max(p.y-b.y,b.y+b.height-p.y);
+ if(Math.abs(x-p.x)>extent||Math.abs(y-p.y)>extent)return false;
+ const [lx,ly]=placementPoint(p,x,y,true),u=(lx-b.x)/b.width,v=(ly-b.y)/b.height;
  if(u<0||u>1||v<0||v>1)return false;
  let inside=false;for(let i=0,j=water.length-1;i<water.length;j=i++){
   const [ax,ay]=water[i],[bx,by]=water[j];if((ay>v)!==(by>v)&&u<(bx-ax)*(v-ay)/(by-ay)+ax)inside=!inside;
@@ -23,7 +28,7 @@ export function stepPuddles(w:World,dt:number){
  let s=w.puddleMotion;
  if(!s||s.layout!==w.layout){s=w.puddleMotion={layout:w.layout,x:p.x,y:p.y,phase:p.walkDistance,foot:0,effects:[]};return}
  for(const e of s.effects)e.age+=dt;
- s.effects=s.effects.filter(e=>e.age<1.15);
+ if(s.effects.length)s.effects=s.effects.filter(e=>e.age<1.15);
  const dx=p.x-s.x,dy=p.y-s.y,distance=Math.hypot(dx,dy),oldPhase=s.phase;
  s.x=p.x;s.y=p.y;s.phase=p.walkDistance;
  if(!w.layout||w.scene||!p.moving||distance<.01||distance>80){s.wet=undefined;return}
