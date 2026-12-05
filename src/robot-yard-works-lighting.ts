@@ -10,10 +10,10 @@ const stations:readonly [number,number,number,number][]=[
  [992,208,81,.77], // Restoration Hall's open bay
  [1172,216,56,.80], // Calibration Annex worktable
  [493,365,112,.77], // cast/machine bay lamps
- [823,390,59,.84], // furnace door and casting floor
- [928,448,63,.74], // shaft lanterns and landing
- [1125,371,55,.66], // side-entry electrical apron
- [1192,551,77,.67], // chute exit and packing yard
+ [871,378,77,.84], // furnace door and casting floor
+ [702,498,80,.74], // shaft lanterns and landing
+ [1191,367,67,.66], // side-entry electrical apron
+ [994,553,83,.67], // chute exit and packing yard
  [355,674,73,.75], // open service shop
  [935,699,91,.76], // gantry and weld apron
  [1328,796,50,.45], // rail approach lamp

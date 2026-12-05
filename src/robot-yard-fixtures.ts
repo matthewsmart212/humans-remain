@@ -1,3 +1,4 @@
+import {referenceChute,referenceFoundry,referenceMine} from './robot-yard-reference';
 import {yardWorksStaging} from './robot-yard-works-staging';
 import {hitCollider, type Collider} from './camp-collision';
 import {yardPoint, yardUnit} from './depot-space';
@@ -41,26 +42,26 @@ function lamp(id:string,x:number,bottom:number,height:number) {
 // Front posts divide four open working stalls; the player can stand between
 // their bases and the rear wall. The same post widths clip their painted faces.
 export const repairBayPosts:ReadonlyArray<readonly [number,number]>=[
-  [.055,.093],[.279,.316],[.509,.546],[.741,.777],[.959,.997],
+  [.043,.074],[.267,.298],[.493,.525],[.719,.752],[.956,.986],
 ];
 const repairBayContacts:Outline[]=[
   [[.014,.60],[.985,.60],[.985,.797],[.014,.797]],
   ...repairBayPosts.map(([l,r]):Outline=>[[l,.80],[r,.80],[r,.996],[l,.996]]),
-  // The workbench in stall two and the barrel stacks inside stall four.
-  [[.350,.755],[.480,.755],[.480,.830],[.350,.830]],
-  [[.784,.778],[.814,.778],[.814,.875],[.784,.875]],
-  [[.897,.79],[.950,.79],[.950,.891],[.897,.891]],
 ];
 
 export const robotYardFixtures:RobotYardFixture[] = [
-  fixture('dispatch-office','signal-box',347,69,223,163,[
+  fixture('dispatch-office','signal-box',333,68,234,164,[
     [[.025,.75],[.46,.66],[.71,.71],[.75,.88],[.61,.925],[.605,.85],[.527,.859],[.527,.946],[.29,.985],[.04,.927]],
     [[.70,.75],[.78,.70],[.992,.899],[.989,.94],[.912,.955],[.72,.845]],
   ],.931),
   fixture('dispatch-bench','bench-and-poppies',308,197,72,40,[
     [[.12,.777],[.674,.671],[.918,.737],[.90,.865],[.318,.975],[.112,.903]],
   ],.878),
-  fixture('dispatch-board','dispatch-noticeboard',590,146,78,65,[
+  fixture('semaphore-lookout','ref-signal-tower',566,37,89,170,[
+    [[.12,.88],[.40,.85],[.46,.97],[.12,.98]],
+    [[.57,.86],[.86,.84],[.92,.97],[.62,.99]],
+  ],.966),
+  fixture('dispatch-board','dispatch-noticeboard',662,145,67,57,[
     [[.083,.917],[.813,.899],[.866,.918],[.873,.973],[.083,.957]],
   ],.937),
   lamp('dispatch-lamp',712,171,85),
@@ -69,81 +70,97 @@ export const robotYardFixtures:RobotYardFixture[] = [
      [.917,.864],[.727,.904],[.667,.973],[.461,.98],[.461,.864],[.25,.864],[.25,.987],[.086,.919],[.016,.858]],
   ],.949),
 
-  fixture('mechanical-bay','mechanical-bay',300,274,378,109,repairBayContacts,.797),
+  fixture('mechanical-bay','ref-assembly-bay',272,271,404,118,repairBayContacts,.797),
   // A deliberately side-loaded lean-to: its big south elevation is brick,
   // while the control bench opens east to the service aisle. Leave the small
   // diagonal apron between transformer and end post clear for access.
-  fixture('electrical-bay','electrical-bay',982,307.016,168,72.8,[
-    [[.032,.693],[.644,.697],[.676,.83],[.684,.958],[.623,.979],
-     [.087,.978],[.027,.969],[.022,.845]],
-    [[.670,.774],[.742,.739],[.810,.766],[.819,.825],
-     [.774,.891],[.718,.908],[.671,.881]],
-    [[.910,.733],[.963,.659],[.974,.652],[.978,.729],
-     [.957,.768],[.926,.791],[.899,.786]],
-  ],.836),
-  lamp('workshop-lamp',1216,389,92),
+  fixture('electrical-bay','ref-electrical',1054,263,230,114,[
+    [[.018,.696],[.51,.65],[.68,.73],[.71,.85],[.59,.945],[.04,.96]],
+    [[.94,.65],[.988,.67],[.99,.955],[.91,.98],[.874,.88],[.88,.72]],
+  ],.90),
+  lamp('workshop-lamp',1294,373,78),
 
   // Two bays are live production stalls. The other two remain open to walk in.
   // All coordinates are survey pixels and the footprint is only the pedestal.
-  fixture('plates-press','works-press',352,347,31,32,[
+  fixture('plates-press','works-press',344,330,47,48,[
     [[.08,.71],[.83,.68],[.96,.93],[.61,.99],[.10,.91]],
   ],.93),
-  fixture('actuator-cell','works-lathe',613,345,32,33,[
+  fixture('actuator-cell','works-lathe',603,331,49,49,[
     [[.10,.67],[.80,.67],[.98,.91],[.62,.97],[.06,.90]],
   ],.92),
   // A mine skip lifts through the old retaining face. Only the ground shoes
   // and upper landing structure collide; there is no new walkable wall gap.
-  fixture('mine-headframe','works-headframe',895,348,75,156,[
-    [[.03,.909],[.26,.907],[.28,.99],[.02,.99]],
-    [[.73,.911],[.96,.909],[.99,.983],[.71,.982]],
-    [[.13,.30],[.23,.30],[.24,.35],[.11,.35]],
-    [[.83,.30],[.93,.30],[.93,.35],[.83,.35]],
-  ],.983),
-  fixture('ore-foundry','works-foundry',792,326,110,76,[
-    [[.06,.74],[.25,.69],[.76,.70],[.95,.79],[.93,.913],[.59,.94],[.08,.89]],
-  ],.908),
+  fixture('mine-headframe','ref-mine',referenceMine.x,referenceMine.y,referenceMine.width,referenceMine.height,[
+    [[.04,.94],[.32,.91],[.34,.984],[.035,.99]],
+    [[.67,.92],[.96,.902],[.97,.974],[.69,.986]],
+  ],.981),
+  fixture('ore-foundry','ref-foundry',referenceFoundry.x,referenceFoundry.y,referenceFoundry.width,referenceFoundry.height,[
+    [[.06,.775],[.26,.745],[.72,.757],[.95,.79],[.94,.911],[.62,.954],[.07,.927]],
+  ],.907),
   // Upper parcel lift structure hugs the retaining wall and its existing
   // collision, keeping both faces of the public stair unobstructed.
   fixture('freight-elevator','works-parcel-lift',828,216,29,92,[
     [[.08,.86],[.28,.86],[.29,.99],[.07,.98]],
     [[.70,.86],[.94,.86],[.96,.99],[.70,.99]],
   ],.955),
-  fixture('calibration-annex','works-annex',1127,111,121,97,[
-    [[.07,.71],[.67,.61],[.94,.731],[.96,.897],[.67,.967],[.14,.975],[.07,.9]],
-  ],.91),
-  fixture('quality-control','works-inspection',1153,191,38,29,[
-    [[.05,.70],[.92,.63],[.98,.86],[.62,.956],[.06,.90]],
-  ],.91),
-  fixture('drive-parts-storage','works-bins',1200,187,32,25,[
-    [[.06,.70],[.88,.64],[.96,.90],[.06,.94]],
-  ],.92),
+  fixture('calibration-annex','ref-qc-frame',1105,135,134,99,[
+    [[.03,.80],[.14,.78],[.15,.949],[.02,.95]],
+    [[.84,.80],[.96,.78],[.984,.95],[.85,.953]],
+    [[.30,.845],[.66,.845],[.676,.902],[.599,.946],[.318,.938]],
+  ],.973),
+  fixture('drive-parts-storage','ref-drive-rack',1210,180,58,37,[
+    [[.04,.70],[.96,.68],[.96,.95],[.11,.96]],
+  ],.925),
   fixture('dispatch-staging','works-bins',960,626,38,26,[
     [[.06,.70],[.88,.64],[.96,.90],[.06,.94]],
   ],.92),
-  fixture('mine-ore-reserve','works-bins',940,512,48,29,[
+  fixture('mine-ore-reserve','works-bins',804,514,91,53,[
     [[.06,.70],[.88,.64],[.96,.90],[.06,.94]],
   ],.92),
-  fixture('dispatch-chute','works-chute',1153,209,103,313,[
-    [[.07,.92],[.42,.91],[.42,.982],[.08,.982]],
-  ],.977),
-  fixture('export-packhouse','works-packhouse',1130,559,134,97,[
-    [[.022,.67],[.90,.65],[.98,.76],[.98,.92],[.91,.969],[.83,.935],[.856,.80],[.18,.83],[.15,.935],[.05,.94]],
-  ],.927),
-  fixture('foundry-ore-feeder','works-feeder',889,375,31,27,[
+  fixture('dispatch-chute','ref-covered-chute',referenceChute.x,referenceChute.y,referenceChute.width,referenceChute.height,[
+    [[.22,.66],[.29,.66],[.30,.77],[.24,.79]],
+    [[.60,.81],[.66,.80],[.68,.92],[.60,.94]],
+    [[.88,.86],[.96,.871],[.964,.98],[.89,.97]],
+  ],.94),
+  fixture('export-packhouse','ref-drive-rack',1266,542,104,66,[
+    [[.035,.69],[.89,.61],[.99,.76],[.95,.97],[.13,.925]],
+  ],.911),
+  fixture('foundry-ore-feeder','works-feeder',927,370,44,35,[
     [[.10,.76],[.80,.71],[.86,.92],[.54,.98],[.12,.91]],
   ],.88),
-  fixture('foundry-casting-molds','works-molds',802,390,47,21,[
+  fixture('foundry-casting-molds','works-molds',842,385,66,22,[
     [[.10,.70],[.89,.69],[.96,.92],[.79,.97],[.06,.92]],
   ],.87),
-  fixture('foundry-extractor','works-extractor',790,357,25,24,[
+  fixture('foundry-extractor','works-extractor',771,359,32,29,[
     [[.10,.79],[.89,.81],[.95,.91],[.70,.96],[.10,.92]],
   ],.9),
-  fixture('annex-extractor','works-extractor',1081,318,25,22,[],2.31),
-  fixture('lower-sorter','works-conveyor',1163,501,63,24,[
+  fixture('lower-sorter','works-conveyor',968,547,48,21,[
     [[.05,.65],[.93,.61],[.99,.87],[.59,.94],[.04,.86]],
   ],.86),
 
 
+  fixture('press-stock','ref-plate-stock',394,337,57,44,[
+    [[.05,.70],[.86,.70],[.97,.90],[.82,.96],[.08,.94]],
+  ],.875),
+  fixture('actuator-stock','ref-drive-rack',536,343,65,41,[
+    [[.05,.67],[.86,.68],[.97,.87],[.78,.97],[.09,.94]],
+  ],.912),
+  fixture('front-stock-west','ref-plate-stock',224,808,108,68,[
+    [[.09,.72],[.88,.68],[.946,.93],[.14,.96]],
+  ],.914),
+  fixture('front-stock-crates','ref-crate-bank',498,807,111,70,[
+    [[.07,.63],[.93,.64],[.967,.925],[.12,.96]],
+  ],.916),
+  fixture('front-stock-drive','ref-drive-rack',736,816,102,53,[
+    [[.06,.68],[.87,.67],[.963,.895],[.10,.936]],
+  ],.894),
+  fixture('front-stock-east','ref-drive-rack',967,829,111,62,[
+    [[.07,.68],[.94,.67],[.97,.90],[.11,.946]],
+  ],.918),
+  fixture('front-stock-cases','ref-crate-bank',1110,816,92,53,[
+    [[.08,.62],[.91,.61],[.969,.91],[.15,.96]],
+  ],.916),
+  lamp('exterior-sort-lamp',1265,577,88),
   // The shunter's front axle sits at survey (374.1,682.6) between the open doors.
   fixture('engine-house','engine-house',190.4,518.6,270.2,173.6,[
     [[.012,.673],[.241,.518],[.682,.511],[.967,.712],[.987,.87],

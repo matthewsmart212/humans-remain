@@ -94,3 +94,27 @@ node scripts/check-depot-layout.mjs
 node scripts/check-depot-render.mjs .qa/works --works-only --works-portrait
 node scripts/check-depot-render.mjs .qa/works-night --works-night-only
 ```
+
+
+## Approved reference art pass
+
+The reference is represented by independent layered assets: central mine
+headframe with separate rotating wheel and skip, the wider covered chute,
+cast-brick furnace with a four-frame firebox, four lit assembly bays, copper
+power plant, watch tower, the blue calibration rig and different cargo racks.
+The lower-yard earth tiles share one weathered track-and-mud projection but
+retain their original alpha survey. No foliage, walls, player or freight are
+painted into the terrain. The workshop shunter moves on its own registered
+branch, stopping before the turnout; the freight train remains independent.
+
+Verify the full view against the supplied reference, then walk the stairs,
+machine bay fronts, lower loading apron and east rail opening. Check cargo
+during the casting, inspection and return stages rather than judging one
+idle overview.
+
+```sh
+node scripts/check-yard-works-integration.mjs
+node scripts/check-yard-works-walkthrough.mjs
+node scripts/check-depot-render.mjs .qa/reference --reference-brief
+node scripts/check-depot-render.mjs .qa/reference-night --works-night-only
+```

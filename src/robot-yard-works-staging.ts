@@ -33,8 +33,8 @@ export const yardWorksStaging: YardWorksStaging[] = [
  stock('service-consumables','store-drums',148,650,38),
  stock('service-replacement-stock','packing-cases',182,676,44),
  // Mine support at the foot of the retaining wall: lifting cable and timber stock.
- stock('mine-lifting-cable','cable-reel',874,496,25),
- stock('mine-support-stock','packing-cases',825,515,48),
+ stock('mine-lifting-cable','cable-reel',601,513,33),
+ stock('mine-support-stock','packing-cases',749,526,47),
  // One small pallet beside fabrication, outside the handcart's dispatch apron.
  stock('fabrication-bearings','spares-pallet',645,707,44),
  // Eastbound export stock waits on the load apron, not on the turnout.

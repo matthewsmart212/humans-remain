@@ -32,12 +32,12 @@ const shifts:Shift[]=[
     post(1167,831),post(1249,829),post(1321,824,'down-right',2.0,'inspect','lookout'),
   ]},
   {id:'bay-fitter',kind:'scrap-walker',speed:63,patrolling:false,route:[
-    post(454,372,'up',5.2,'work','hammer'),post(454,389),post(545,389),
-    post(545,371,'up',4.4,'inspect','diagnose'),post(545,389),post(454,389,'up',1.4,'inspect','verify'),
+    post(449,384,'up',5.2,'work','hammer'),post(449,394),post(530,394),
+    post(530,380,'up',4.4,'inspect','diagnose'),post(530,394),post(449,394,'up',1.4,'inspect','verify'),
   ]},
   {id:'switchboard-inspector',kind:'skitter',speed:81,patrolling:false,route:[
-    post(1125,371,'up-left',4.3,'work','controls'),post(1137,378,'up-left',2.5,'inspect','diagnose'),post(1128,394),
-    post(1022,389,'up',3.2,'inspect','diagnose'),post(1056,397),post(1137,393),
+    post(1170,380,'up',4.3,'work','controls'),post(1196,379,'up-left',2.5,'inspect','diagnose'),post(1184,380),
+    post(1145,379,'up',3.2,'inspect','diagnose'),post(1152,382),post(1166,381),
   ]},
   {id:'shed-mechanic',kind:'scrap-walker',speed:61,patrolling:false,route:[
     post(406,707,'up-left',4.8,'work','hammer'),post(450,712),post(477,691,'up-left',3.1,'inspect','diagnose'),

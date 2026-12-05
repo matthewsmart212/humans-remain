@@ -51,7 +51,7 @@ try{
  assert.equal(g.robotYardEntrances.find(e=>e.destination.sceneId==='robot-yard-dispatch-office').approachLabel,'Factory Control');
  assert.equal(g.robotYardRooms.find(e=>e.id==='robot-yard-restoration-hall').name,'Restoration Hall');
 
- const gates=[g.yardPoint(930,405),g.yardPoint(901,414),g.yardPoint(753,220),g.yardPoint(1172,236)];
+ const gates=[g.yardPoint(930,405),g.yardPoint(901,414),g.yardPoint(753,220),g.yardPoint(1172,240)];
  let previous=poses(-1/60);
  for(let f=0;f<g.yardWorksCadenceSeconds*60;f++){
   const t=f/60,residents=poses(t);
@@ -63,7 +63,7 @@ try{
    for(const gate of gates)assert(span(r,gate)>24,r.id+' crosses reserved landing/walk lane '+survey(gate).join(','));
    if(r.id===names[3]){
     const [u,v]=survey(r);
-    assert(u>=1202.99&&u<=1218.01&&v>=530.99&&v<=553.01,'Packing attendant stays inside the lower service apron');
+    assert(u>=1017.99&&u<=1034.01&&v>=565.99&&v<=584.01,'Packing attendant stays inside the lower service apron');
    }
   }
   previous=residents;

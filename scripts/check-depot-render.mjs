@@ -24,7 +24,9 @@ try{
  const game=require(file);
  const kit=await require('canvaskit-wasm')({locateFile:name=>join(dirname(require.resolve('canvaskit-wasm')),name)});
  const skia=game.JsiSkApi(kit);adapter=game.createSkiaAdapter(skia);
- const data=skia.Data.fromBytes(readFileSync('public/fonts/barlow-condensed-black.ttf'));
+ const headline=readFileSync('public/fonts/barlow-condensed-black.ttf');
+ const data=skia.Data.fromBytes(argv.includes('--reference-brief')&&headline.subarray(0,7).toString()==='version'
+  ?readFileSync('public/fonts/barlow-medium.ttf'):headline);
  try{typeface=skia.Typeface.MakeFreeTypeFaceFromData(data);assert(typeface)}finally{data.dispose()}
  font=skia.Font(typeface,18);
  const saved=JSON.parse(readFileSync(snapshot,'utf8'));game.installImportedArt(saved.records);
@@ -88,7 +90,25 @@ try{
    console.log(id+' captured in '+Math.round(performance.now()-start)+' ms');
    return draws;
   }
-  if(argv.includes('--works-overview-only')){
+  if(argv.includes('--reference-brief')){
+   Object.assign(sources,game.depotImageSources);
+   for(const [id,u,v,pu,pv,t,key,z,width,height] of [
+    ['01-reference-match',768,512,715,635,90.9,'robotYardOverview',900/(1024*game.yardUnit),1536,1024],
+    ['02-headframe-and-chute',785,484,773,589,0,'robot-yard:ref-mine',.79,1100,660],
+    ['03-casting-works',887,352,883,413,20,'robot-yard:ref-foundry',.79,1100,660],
+    ['04-four-production-bays',470,345,426,405,33,'robot-yard:ref-assembly-bay',.60,1230,650],
+    ['05-inspection',1162,199,1171,237,67,'robot-yard:ref-qc-frame',.79,1100,660],
+    ['06-real-shop-shunter',359,647,341,726,8,'robot-yard:traction-hood',.79,1100,660],
+    ['07-electrical',1176,337,1137,385,12,'robot-yard:ref-electrical',.79,1100,660],
+    ['08-front-stock',825,838,857,846,54,'robot-yard:ref-drive-rack',.79,1100,620],
+    ['09-signal-tower',605,157,604,230,2,'robot-yard:ref-signal-tower',.79,1100,620],
+   ]){
+    world.tick=Math.round(t*60);Object.assign(world.player,game.yardPoint(pu,pv));
+    assert(!game.worldBlocked(world,world.player.x,world.player.y,19),id+' survivor camera footing');
+    const keys=capture(id,width,height,game.yardPoint(u,v),z,{playing:z>.29});
+    assert(keys.has(key),id+' uses '+key);
+   }
+  }else if(argv.includes('--works-overview-only')){
    Object.assign(sources,game.depotImageSources);
    world.tick=0;Object.assign(world.player,game.yardPoint(740,575));
    const frame=capture('works-overview',1536,1024,game.yardPoint(768,512),900/(1024*game.yardUnit));
@@ -109,7 +129,7 @@ try{
    Object.assign(sources,game.depotImageSources);
    game.setWorldTimeOfDay(world,'night',true);
    for(const [id,u,v,pu,pv,t] of [
-    ['night-mine',919,423,975,516,1],
+    ['night-mine',705,495,769,589,1],
     ['night-foundry',844,377,882,415,20.2],
     ['night-inspection',1170,210,1171,238,67],
     ['night-rail',1351,854,1368,905,21.45],
@@ -123,10 +143,10 @@ try{
    Object.assign(sources,game.depotImageSources);
    const samples=[
     ['01-working-overview',768,512,740,575,0,null,900/(1024*game.yardUnit),1536,1024],
-    ['02-mine-loaded',928,432,976,516,0,'works-ore'],
-    ['03-mine-empty',928,450,978,493,13.25,'works-skip'],
+    ['02-mine-loaded',705,480,769,589,0,'works-ore'],
+    ['03-mine-empty',705,495,769,589,13.25,'works-skip'],
     ['04-charge-foundry',854,376,881,415,12,'works-ore'],
-    ['05-casting-pour',850,365,881,415,20,'works-foundry'],
+    ['05-casting-pour',887,365,881,415,20,'ref-foundry'],
     ['06-plate-press',370,352,372,396,34.6,'works-plates'],
     ['07-actuator-cell',626,351,628,402,37.2,'works-housing'],
     ['08-parcel-lift',842,273,756,213,49.7,'works-cage'],
@@ -136,14 +156,14 @@ try{
     ['12-rail-loaded',1353,850,1332,906,21,'engine-bogie'],
     ['13-rail-empty',1353,850,1368,905,49,'rail-flatbed'],
     ['14-factory-control',466,141,478,227,54,'signal-box'],
-    ['15-electrical-annex',1088,347,1139,390,16,'electrical-bay'],
-    ['18-freight-sorter',1189,510,1216,537,6,'works-chute'],
+    ['15-electrical-annex',1088,347,1139,390,16,'ref-electrical'],
+    ['18-freight-sorter',995,520,1033,566,6,'ref-covered-chute'],
     ['19-powered-tray',1101,624,1101,651,13.6,'works-motorcart'],
     ['20-foundry-heat',842,384,883,411,20.5,'works-ladle'],
    ];
    if(argv.includes('--works-portrait'))samples.push(
     ['16-upper-portrait',1164,217,1171,238,67,'works-inspection',.79,600,920],
-    ['17-mine-portrait',930,433,976,516,1,'works-headframe',.79,600,920],
+    ['17-mine-portrait',705,491,769,589,1,'ref-mine',.79,600,920],
    );
    const frameAt=(name,u,v,pu,pv,time,zoom=.79,width=1100,height=650)=>{
     world.tick=Math.round(time*60);
@@ -171,7 +191,7 @@ try{
     assert(frame.has(room.terrain.key)&&frame.has('yardResidentWalker'),'A worker is physically on the interior floor');
    }
    game.setWorldTimeOfDay(world,'night',true);
-   frameAt('21-mine-at-night',920,428,976,516,20.3);
+   frameAt('21-mine-at-night',705,495,769,589,20.3);
    game.setWorldTimeOfDay(world,'day',true);
    if(argv.includes('--works-motion')){
     let frame=0;
@@ -301,7 +321,7 @@ try{
   assert(loading.has('yard-floor-earth'),'The low-resolution yard surface covers a pending floor page');
   const terrace=capture('yard-terrace-paving',1100,520,game.yardPoint(752,340),1,{playing:true});
   assert([...terrace].some(key=>key.startsWith('yard-floor-paving-')),'The walking camera draws detailed terrace paving');
-  for(const filename of ['engine-house.webp','gantry.webp','electrical-bay.webp','mechanical-bay.webp','restoration-hall.webp']){
+  for(const filename of ['engine-house.webp','gantry.webp','ref-electrical.webp','ref-assembly-bay.webp','restoration-hall.webp']){
    const fixture=game.robotYardFixtures.find(f=>f.url.endsWith('/'+filename));
    assert(fixture,filename+' has a placement');
    const b=fixture.bounds;

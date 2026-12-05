@@ -41,26 +41,26 @@ function poseOnPath(leg:Leg,progress:number){
 
 // All positions are shoe contacts in the masonry survey, not sprite centers.
 // These authored short trips stay off the cargo spine and public stair routes.
-const foremanWait=mark([970,408],[931,405]);
-const foremanArrival=mark([956,408],[934,404]);
-const foremanInspect=mark([956,408],[949,405],'diagnose');
-const foremanClear=mark([964,411],[950,405]);
+const foremanWait=mark([746,405],[714,434]);
+const foremanArrival=mark([732,405],[712,434]);
+const foremanInspect=mark([732,405],[715,431],'diagnose');
+const foremanClear=mark([741,411],[719,435]);
 
 const screenWait=mark([891,414],[869,400]);
-const screenLever=mark([883,410],[873,402],'controls','work');
-const screenVerify=mark([875,409],[870,402],'verify');
-const screenCool=mark([882,415],[871,402]);
+const screenLever=mark([884,413],[873,402],'controls','work');
+const screenVerify=mark([876,414],[870,402],'verify');
+const screenCool=mark([883,416],[871,402]);
 
-const plateBench=mark([1166,226],[1169,220],'diagnose');
-const housingBench=mark([1178,226],[1177,220],'verify');
-const qcStandby=mark([1189,226],[1179,220]);
+const plateBench=mark([1166,234],[1169,220],'diagnose');
+const housingBench=mark([1178,234],[1177,220],'verify');
+const qcStandby=mark([1189,234],[1179,220]);
 
 // Stand south of the sorter plinth. Its transfer is near the (1190,514)
 // return; the operator watches the near-side rollers rather than stepping
 // under the chute or following the freight out into the public route.
-const packingWait=mark([1215,535],[1205,526]);
-const sortingInspect=mark([1203,531],[1199,525],'verify');
-const packingCheck=mark([1218,553],[1204,552]);
+const packingWait=mark([1031,566],[998,559]);
+const sortingInspect=mark([1018,571],[999,565],'verify');
+const packingCheck=mark([1034,584],[1005,563]);
 
 const length=yardWorksCadenceSeconds;
 const crew:readonly Assignment[]=[
@@ -85,7 +85,7 @@ const crew:readonly Assignment[]=[
  {id:'works-packing-attendant',kind:'skitter',circuit:[
   wait(0,12.8,packingWait),go(12.8,14,packingWait,sortingInspect),
   // Plate age 84–89: sorting return and handoff toward export.
-  wait(14,19,sortingInspect),go(19,21.4,sortingInspect,packingCheck,[[1215,536]]),
+  wait(14,19,sortingInspect),go(19,21.4,sortingInspect,packingCheck,[[1032,571]]),
   wait(21.4,29,packingCheck),go(29,31.2,packingCheck,packingWait),
   wait(31.2,length,packingWait),
  ]},

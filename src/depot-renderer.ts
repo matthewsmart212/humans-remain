@@ -1,3 +1,4 @@
+import {yardReferenceShunterDrawables} from './robot-yard-service-shunt';
 import {yardWorksFreightDrawables} from './robot-yard-works-freight';
 import {drawYardWorksDispatch} from './robot-yard-works-dispatch';
 import {drawYardWorksGround,yardWorksDrawables} from './robot-yard-works-art';
@@ -124,7 +125,8 @@ export function addDepotDrawables(ctx:CanvasRenderingContext2D,images:Images,w:W
   machinery.push(...yardRailOperationDrawables(ctx,images,view,reducedMotion?0:clock,reducedMotion));
   machinery.push(...yardGantryDrawables(ctx,images,view,clock,reducedMotion),...yardWorksFreightDrawables(ctx,images,view,clock,reducedMotion));
   if(shellVisible)machinery.push(...factoryYardDrawables(ctx,images,view,clock,reducedMotion),
-   ...yardWorksDrawables(ctx,images,view,clock,reducedMotion));
+   ...yardWorksDrawables(ctx,images,view,clock,reducedMotion),
+   ...yardReferenceShunterDrawables(ctx,images,view,clock,reducedMotion));
   draws.push(...machinery);
   for(const operation of machinery)cover?.(operation,operation.bounds);
   if(!shellVisible)return;

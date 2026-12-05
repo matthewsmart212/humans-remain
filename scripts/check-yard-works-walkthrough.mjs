@@ -11,9 +11,9 @@ const layout=g.prepareAuthoredWorld(saved.layout),w=g.createCampPlaySession(layo
 w.outdoorReady=new Set(g.OUTDOOR_TILES.map(t=>t.key));
 const points=[
  ['East gate',1400,901],['Rail service shop',346,709],['Gantry',921,757],
- ['Mine bottom',977,511],['Packing canopy',1197,660],['Chute sorter',1215,538],
- ['East service stair',1005,535],['Electrical service aisle',1137,385],
- ['Ore landing',902,414],['Foundry',856,412],['West bay aisle',582,399],['Press',371,399],['Actuator',629,402],
+ ['Mine bottom',754,591],['Packing apron',1197,660],['Chute sorter',1031,569],
+ ['East service stair',1005,535],['Electrical service aisle',1128,389],
+ ['Ore landing',902,414],['Foundry',856,412],['West bay aisle',582,399],['Press',371,405],['West transit rail',505,406],['Actuator',629,406],
  ['Central stair bottom',740,345],['Central stair top',753,216],['Control office',474,226],
  ['Calibration',1170,236],['Restoration Hall',940,244],['Lower stair bottom',504,625],['Via east gate',1400,901],
 ];
@@ -23,12 +23,18 @@ const pins=points.map(([name,u,v])=>({name,...g.yardPoint(u,v)}));
 Object.assign(w.player,pins[0]);
 for(const p of pins.slice(1)){
  assert(!block(p),p.name+' target blocked');
- const path=g.pathTo(w.player,p,w,Infinity,28);
- assert(path.length>0,'not reachable: '+p.name);
+ // Follow a clear walking aisle instead of letting grid snapping graze a
+ // nearby worker on a perfectly straight route between bays.
+ const n=Math.ceil(distance(w.player,p)/5)||1;
+ const straight=Array.from({length:n+1},(_,i)=>i/n).every(t=>!block({
+  x:w.player.x+(p.x-w.player.x)*t,y:w.player.y+(p.y-w.player.y)*t,
+ }));
+ const path=straight?[]:g.pathTo(w.player,p,w,Infinity,28);
+ assert(straight||path.length>0,'not reachable: '+p.name);
  let steps=0;
  for(const q of [...path,p]){
-  let attempts=0;
-  while(distance(w.player,q)>12 && attempts++<360){
+  let attempts=0;const limit=360+Math.ceil(distance(w.player,q)/3);
+  while(distance(w.player,q)>12 && attempts++<limit){
    const dx=q.x-w.player.x,dy=q.y-w.player.y,d=Math.hypot(dx,dy);
    g.movePlayer(w,{x:dx/d,y:dy/d});
    w.tick++;g.stepYardResidents(w);steps++;

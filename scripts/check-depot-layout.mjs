@@ -125,30 +125,27 @@ try {
   const p=artPoint(id,u,v);
   assert(m.worldBlocked(world,p.x,p.y,19),id+' blocks the player at its ground contact');
  }
- // The electrical lean-to now opens toward the east aisle rather than
- // impersonating another south-facing workshop. The south wall and the
- // angled transformer are solid; the east apron is reachable from the stairs.
- const electricalSouthWall=artPoint('electrical-bay',.35,.96);
- assert(m.worldBlocked(world,electricalSouthWall.x,electricalSouthWall.y,19),
-  'Electrical annex south brick closes the old frontage');
- for(const [a,b] of [[[1070,385],[1137,385]],[[1137,385],[1137,371]],[[1137,371],[1125,371]]]){
-  walkLine(point(a),point(b),'East-facing electrical service apron');
+ // The shared power platform blocks only its painted iron and the service
+ // kiosk, not the paved east aisle leading from the service stairs.
+ for(const [a,b] of [[[1070,385],[1137,385]],[[1137,385],[1208,381]],[[1208,381],[1218,383]]]){
+  walkLine(point(a),point(b),'Electrical service apron');
  }
- assert(fixture('electrical-bay').depth<point([1125,371]).y,
-  'Worker on the east apron sorts in front of its floor');
+ assert(fixture('electrical-bay').depth<point([1170,380]).y,
+  'Worker on the apron sorts in front of its floor');
  const approach=artPoint('mechanical-bay',.54,1.06);
  assert(!m.worldBlocked(world,approach.x,approach.y,19),'Walk along the open repair-bay frontage');
  // Walk from the public apron onto each stall floor at the survivor's real
  // radius. Retain the individual load-bearing piers at the mouths.
  for(const u of [.18,.37,.65,.865]){
   const occupied=u===.18||u===.865;
-  walkLine(artPoint('mechanical-bay',u,1.12),artPoint('mechanical-bay',u,occupied?1.045:.905),'Working stall access '+u);
+  // The center two stalls are accessible up to the staged metal and rack.
+  walkLine(artPoint('mechanical-bay',u,1.12),artPoint('mechanical-bay',u,occupied?1.055:1.014),'Working stall access '+u);
   if(occupied){
-   const equipment=artPoint('mechanical-bay',u,.93);
+   const equipment=point(u===.18?[366,373]:[627,375]);
    assert(m.worldBlocked(world,equipment.x,equipment.y,19),'The production tool has a solid pedestal '+u);
   }
  }
- for(const u of [.074,.298,.527,.759,.978]){
+ for(const u of [.058,.283,.507,.736,.971]){
   const p=artPoint('mechanical-bay',u,.955);
   assert(m.worldBlocked(world,p.x,p.y,19),'Repair shelter front pier at '+u);
  }

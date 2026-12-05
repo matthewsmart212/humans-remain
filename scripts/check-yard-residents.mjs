@@ -60,12 +60,18 @@ try {
  }
  assert.equal(world.enemies.length,oldHostiles,'Resident activity does not spawn combat encounters');
  const resident=crew.find(r=>r.id==='gate-patrol');
- Object.assign(world.player,{x:resident.x,y:resident.y+80});
- const before=world.player.y;
- game.moveBody(world,world.player,0,-75,19);
- assert(world.player.y<before&&world.player.y>resident.y+39,'The survivor stops at the patrolling walker');
- game.moveBody(world,world.player,0,70,19);
- assert(world.player.y>before,'The survivor can step away');
+ // Choose a clear side of the moving body, independently of new stock
+ // pallets. Validate that collision comes from the robot, not from a crate.
+ const side=[[0,1],[1,0],[-1,0],[0,-1]].find(([dx,dy])=>[15,40,80,155].every(n=>
+  !game.worldBlocked(world,resident.x+dx*n,resident.y+dy*n,19)));
+ assert(side,'Patrol has a clear approach');
+ const [dx,dy]=side;
+ Object.assign(world.player,{x:resident.x+dx*80,y:resident.y+dy*80});
+ const gap=()=>Math.hypot(world.player.x-resident.x,world.player.y-resident.y);
+ game.moveBody(world,world.player,-dx*75,-dy*75,19);
+ assert(gap()<80&&gap()>39,'The survivor stops at the patrolling walker');
+ game.moveBody(world,world.player,dx*70,dy*70,19);
+ assert(gap()>80,'The survivor can step away');
  const resources={pin(){},ready:()=>true,prepare:async()=>{}};
  const save=game.encodeRun(new game.SceneTravel(world,resources));
  const campData=s=>s.worlds.find(([id])=>id===game.CAMP_SCENE_ID)[1];
