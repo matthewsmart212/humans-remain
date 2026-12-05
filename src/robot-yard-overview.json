@@ -2,66 +2,66 @@
  "robot-yard:gantry": [
   3,
   3,
-  589,
-  483
+  413,
+  338
  ],
  "robot-yard:engine-house": [
-  598,
+  422,
   3,
-  695,
-  447
+  487,
+  313
  ],
  "robot-yard:restoration-hall": [
+  915,
   3,
-  492,
-  823,
-  425
+  576,
+  298
  ],
  "robot-yard:signal-box": [
-  832,
-  492,
+  3,
+  347,
   402,
   294
  ],
  "robot-yard:mechanical-bay": [
-  3,
-  923,
+  411,
+  347,
   681,
   197
  ],
- "robot-yard:electrical-bay": [
-  690,
-  923,
-  433,
-  188
- ],
  "robot-yard:yard-lamp": [
-  1129,
-  923,
+  1098,
+  347,
   21,
   166
  ],
  "robot-yard:pivot-machine": [
-  1156,
-  923,
+  1125,
+  347,
   139,
   153
  ],
+ "robot-yard:electrical-bay": [
+  3,
+  647,
+  303,
+  132
+ ],
  "robot-yard:dispatch-noticeboard": [
-  1301,
-  923,
+  312,
+  647,
   141,
   117
  ],
  "robot-yard:teal-tool-chest": [
-  3,
-  1126,
+  459,
+  647,
   123,
   96
  ],
  "robot-yard:bench-and-poppies": [
-  132,
-  1126,
+  588,
+  647,
   130,
   72
  ]

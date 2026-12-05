@@ -7,7 +7,7 @@ import {build} from 'esbuild';
 
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'reclamation-yard-collision-'));
 try {
- const modules=['depot-space','yard-shell-collision','authored-world','world-layout','imported-art','survival-engine','studio-play','robot-yard-fixtures','run-save','scene-travel','world-scenes','robot-yard-track','camp-collision'];
+ const modules=['depot-space','yard-shell-collision','authored-world','world-layout','imported-art','survival-engine','studio-play','robot-yard-fixtures','run-save','scene-travel','world-scenes','robot-yard-track','robot-yard-ground','outdoor-terrain','camp-collision'];
  const outfile=path.join(temp,'model.cjs');
  await build({stdin:{contents:modules.map(name=>`export * from './src/${name}';`).join('\n'),resolveDir:process.cwd()},outfile,bundle:true,platform:'node',format:'cjs',logLevel:'error'});
  const m=createRequire(import.meta.url)(outfile);
@@ -63,6 +63,24 @@ try {
   ['Upper retaining walls',[[352,263],[605,267],[992,272],[1204,263],[1269,220]]],
   ['Stair cheeks',[[459,523],[577,461],[690,301],[794,304],[1007,495],[1052,490]]],
  ])for(const sample of uv)checkWall(sample,name);
+ // Follow the running line continuously from the switch, through the open
+ // gate, and to the end of the registered ground. Include both sleeper ends.
+ const outlet=m.yardRailSurvey[0].findIndex(([u])=>u>=1180);
+ const runningLine=m.robotYardRails[0];
+ for(let i=outlet;i<runningLine.length-1;i++){
+  const a=runningLine[i],b=runningLine[i+1];
+  assert(!m.yardShellCrossed(a.x,a.y,b.x,b.y,24*m.yardUnit),'East gate clears the whole sleeper');
+  assert(m.OUTDOOR_FOOTPRINT.contains(b.x,b.y),'Track remains on registered exterior terrain');
+  if(m.yardRailSurvey[0][i+1][0]<1510)walkLine(a,b,'Eastbound railway');
+ }
+ const exteriorView={...point([1410,1040]),width:150*m.yardUnit,height:165*m.yardUnit,scale:1};
+ assert(m.yardTrackVisible(exteriorView),'An exterior-only walking camera can stream its railway');
+ const exteriorMeshes=[];
+ m.drawRobotYardGround({drawDepotMaterial:(_image,mesh)=>exteriorMeshes.push(mesh)},{robotYardRails:{}},exteriorView);
+ assert(exteriorMeshes.length>0,'The exterior walk draws the continuation');
+ for(const mesh of exteriorMeshes)for(const vertex of mesh.positions){
+  assert(m.OUTDOOR_FOOTPRINT.contains(vertex.x,vertex.y),'Even the outer ballast stays on painted ground');
+ }
  // These samples were clear before the buildings were installed.
  // Keep the old shell routes available wherever the new fixtures have no footing.
  for(const sample of [[1074,142],[223,527],[690,542],[901,180],[655,891],[1164,159],[465,305],[399,800]]){
@@ -90,6 +108,14 @@ try {
   assert(footprints.some(foot=>depth>=foot.y-foot.hh&&depth<=foot.y+foot.hh),
    id+' sorts the survivor at its painted foundation');
  }
+ // The wheel soles are traced on the 1536 × 991 shunter painting.
+ const leftWheel=artPoint('engine-house',956/1536,941/991);
+ const rightWheel=artPoint('engine-house',1132/1536,931/991);
+ const axle={x:(leftWheel.x+rightWheel.x)/2,y:(leftWheel.y+rightWheel.y)/2};
+ const shedRail=m.robotYardRails[0];
+ assert(shedRail.some((p,i)=>i>0&&m.hitCollider(
+  {shape:'segment',...shedRail[i-1],ex:p.x,ey:p.y,r:0},axle.x,axle.y,m.yardUnit
+ )), 'The shed rails run under the midpoint of the shunter wheels');
  const covered=artPoint('engine-house',.28,.74);
  for(const [id,u,v] of [
   ['engine-house',.28,.74],['dispatch-office',.42,.84],['restoration-hall',.52,.78],
@@ -104,9 +130,14 @@ try {
  assert(!m.worldBlocked(world,approach.x,approach.y,19),'Walk along the open repair-bay frontage');
  // The siding must pass between the two shoes with clearance for both rails.
  const craneFeet=fixture('overhead-gantry').footprints;
- for(const railPoint of m.robotYardRails[1]){
-  assert(craneFeet.every(foot=>!m.hitCollider(foot,railPoint.x,railPoint.y,42)),
-   'Both gantry feet clear the siding');
+ const siding=m.robotYardRails[1];
+ for(let i=1;i<siding.length;i++){
+  const a=siding[i-1],b=siding[i];
+  const dx=b.x-a.x,dy=(b.y-a.y)/.60,length=Math.hypot(dx,dy);
+  for(const side of [-24,0,24]){
+   const x=b.x+side*m.yardUnit*dy/length,y=b.y-side*m.yardUnit*dx*.60/length;
+   assert(craneFeet.every(foot=>!m.hitCollider(foot,x,y,2)),'Both gantry feet clear the rails and sleepers');
+  }
  }
  const underBeam=artPoint('overhead-gantry',.43,.86);
  assert(!m.worldBlocked(world,underBeam.x,underBeam.y,19),'Walkway beneath the gantry');

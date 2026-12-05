@@ -1,7 +1,7 @@
 import {robotYardDetailVisible,robotYardOverview,type DepotArtworkRequest} from './depot-art-stream';
 import {robotYardFixtures} from './robot-yard-fixtures';
 import {drawYardFloor} from './robot-yard-floors';
-import {drawRobotYardGround} from './robot-yard-ground';
+import {drawRobotYardGround,yardTrackVisible} from './robot-yard-ground';
 import fixtureFrames from './robot-yard-overview.json';
 import {depotEnabled} from './depot-layout';
 import {yardUnit} from './depot-space';
@@ -78,10 +78,12 @@ function drawFixtureContacts(ctx:CanvasRenderingContext2D,images:Images,view:Fol
 }
 
 export function drawDepotGround(ctx:CanvasRenderingContext2D,images:Images,w:World,view:FoliageViewport){
- const visible=!w.scene&&depotEnabled(w.layout)&&yardOverlaps(view,yardBounds,150);
+ const shellVisible=yardOverlaps(view,yardBounds,150);
+ const visible=!w.scene&&depotEnabled(w.layout)&&(shellVisible||yardTrackVisible(view,150));
  (ctx as CanvasRenderingContext2D&{requestDepotArtwork?:DepotArtworkRequest}).requestDepotArtwork?.(visible,view);
  if(!visible)return;
  drawRobotYardGround(ctx,images,view);
+ if(!shellVisible)return;
  ctx.save();
  ctx.filter=yardStoneFilter;
  drawWalls(ctx,images,view,view);

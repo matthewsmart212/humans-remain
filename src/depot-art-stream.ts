@@ -5,7 +5,7 @@ import {GameplayArtwork} from './gameplay-artwork';
 import {robotYardFixtures,robotYardImageSources} from './robot-yard-fixtures';
 import {visibleYardFloorSources} from './robot-yard-floors';
 import {robotYardGroundSources,robotYardGroundVisible,visibleYardTrackDetails} from './robot-yard-ground';
-import {yardDetailVisible,yardImageSources,yardOverlaps,yardOverview,yardTiles} from './yard-shell-art';
+import {yardBounds,yardDetailVisible,yardImageSources,yardOverlaps,yardOverview,yardTiles} from './yard-shell-art';
 
 export const robotYardOverview={
  key:'robotYardOverview',
@@ -39,7 +39,8 @@ export function createDepotArtStream(warm:(images:Record<string,string>,priority
      &&detailed===yardDetailVisible(lastView)&&robotYardDetailVisible(view)===robotYardDetailVisible(lastView)
     :view===lastView;
    if(visible===lastVisible&&(!visible||sameView)&&now-lastRefresh<750)return;
-   base=visible?{[yardOverview.key]:yardOverview.url,[robotYardOverview.key]:robotYardOverview.url}:{};
+   const shellVisible=visible&&(!view||yardOverlaps(view,yardBounds,150));
+   base=shellVisible?{[yardOverview.key]:yardOverview.url,[robotYardOverview.key]:robotYardOverview.url}:{};
    nearby={};
    if(visible&&view){
     Object.assign(base,robotYardGroundVisible(view));

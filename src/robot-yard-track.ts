@@ -24,17 +24,24 @@ function rail(start: Pin, curves: Curve[]) {
 // the red buffer and shares the eastbound tangent at the toe of the turnout.
 const switchToe: Pin = [1179, 785];
 export const yardRailSurvey = [
-  rail([378, 681], [
-    [[367, 704], [341, 735], [348, 759]],
-    [[354, 795], [410, 803], [507, 803]],
+  // The throat starts just underneath the shunter axle, following its wheelbase.
+  rail([371.4, 679.6], [
+    [[394, 705], [408, 729], [420, 753]],
+    [[438, 789], [466, 803], [528, 803]],
     [[672, 803], [896, 804], [1043, 792]],
     [[1098, 788], [1141, 785], switchToe],
-    [[1264, 785], [1305, 792], [1348, 822]],
-    [[1394, 854], [1444, 877], [1535, 903]],
+    // Take the train down the centre of the passage before turning onto the
+    // exterior approach. The last sleepers run square to the eastern map edge.
+    [[1247, 785], [1315, 765], [1348, 824]],
+    [[1381, 883], [1408, 932], [1429, 989]],
+    [[1450, 1046], [1454, 1118], [1485, 1145]],
+    [[1500, 1158], [1505, 1158], [1512, 1158]],
+    [[1520, 1158], [1527, 1158], [1535.83, 1158]],
   ]),
   rail([687, 593], [
-    [[763, 606], [843, 648], [918, 696]],
-    [[993, 744], [1043, 780], [1101, 783]],
+    // The steeper middle tangent threads both sleeper ends between the crane shoes.
+    [[763, 606], [871, 627], [922, 699]],
+    [[973, 771], [1043, 780], [1101, 783]],
     [[1129, 785], [1151, 785], switchToe],
   ]),
 ];

@@ -7,7 +7,7 @@ import {tmpdir} from 'node:os';
 import {dirname,join,resolve} from 'node:path';
 import {build} from 'esbuild';
 import {captureExteriorRow} from './check-exterior-render.mjs';
-import {checkDepotReferenceViews} from './check-depot-reference.mjs';
+import {checkDepotRailOpening,checkDepotReferenceViews} from './check-depot-reference.mjs';
 
 const require=createRequire(import.meta.url),argv=process.argv.slice(2);
 const exteriorRow=argv.find(arg=>arg.startsWith('--exterior-row='));
@@ -18,7 +18,7 @@ const decoded=new Map();
 let adapter,font,typeface,stream;
 try{
  const file=join(temp,'game.cjs');
- const modules=['terrain-art-streams','world-master-plan','authored-world','imported-art','studio-play','camp-lighting','depot-space','survival-engine','world-assets','world-ground','world-road-pilot','outdoor-terrain','editor-image-sources','depot-art-stream','world-layout','gameplay-artwork','weather-model','placed-world-renderer','skia-adapter','yard-shell-art','robot-yard-fixtures'];
+ const modules=['terrain-art-streams','world-master-plan','authored-world','imported-art','studio-play','camp-lighting','depot-space','survival-engine','world-assets','world-ground','world-road-pilot','outdoor-terrain','editor-image-sources','depot-art-stream','world-layout','gameplay-artwork','weather-model','placed-world-renderer','skia-adapter','yard-shell-art','robot-yard-fixtures','robot-yard-track'];
  await build({stdin:{contents:modules.map(id=>"export * from './src/"+id+"';").join('\n')+
   "\nexport {JsiSkApi} from '@shopify/react-native-skia/lib/module/skia/web/JsiSkia';",resolveDir:process.cwd()},bundle:true,outfile:file,platform:'node',format:'cjs',logLevel:'error'});
  const game=require(file);
@@ -99,13 +99,27 @@ try{
   const bare=capture('yard-without-floor',1536,1024,focus,zoom,{imageSet:withoutFloor});
   assert(bare.has('robotYardRailsSurvey')&&![...bare].some(isYardFloor));
   for(const [id,u,v,feetU,feetV] of [
-   ['front-gate',750,952,750,908],['terrace-stair',745,273,745,280],['east-opening',1358,857,1355,860],
+   ['front-gate',750,952,750,908],['terrace-stair',745,273,745,280],
   ]){
    Object.assign(world.player,game.yardPoint(feetU,feetV));
    assert(!game.worldBlocked(world,world.player.x,world.player.y,19),id+' player footing is walkable');
    const drawn=capture(id,1100,520,game.yardPoint(u,v),1,{playing:true});
    assert([...drawn].some(key=>key.startsWith('yard-r')),id+' draws a streamed high-resolution tile');
   }
+  // Frame both gate pillars, the rail bed and the surrounding approach at detail resolution.
+  // This camera also catches a track that clips the foreground face of a pillar.
+  const gateFocus=game.yardPoint(1360,850);
+  Object.assign(world.player,game.yardPoint(1344,864));
+  assert(!game.worldBlocked(world,world.player.x,world.player.y,19),'The survivor can stand beside the rails in the east opening');
+  const gate=capture('east-opening',1536,900,gateFocus,.79,{playing:true});
+  assert(gate.has('yard-r2c4')&&gate.has('robotYardRails'),'The open east passage draws its wall texture and detailed rails');
+  await checkDepotRailOpening(game.yardRailSurvey[0]);
+  const exteriorFocus=game.yardPoint(1490,1125);
+  Object.assign(world.player,exteriorFocus);
+  assert(!game.worldBlocked(world,exteriorFocus.x,exteriorFocus.y,19),'The survivor can stand on the exterior approach');
+  const exterior=capture('east-rail-approach',1100,520,game.yardPoint(1400,1125),1.18,{playing:true});
+  assert(exterior.has('robotYardRails'),'Walking outside the yard still draws the railway');
+  assert(!exterior.has('yard-r2c4'),'The exterior camera lies beyond the wall tiles');
   const tracks=capture('yard-track-switch',1100,520,game.yardPoint(1130,815),1,{playing:true});
   assert(tracks.has('robotYardRails'),'The walking camera draws the track switch');
   const apronFeet=game.yardPoint(720,750);
@@ -118,7 +132,7 @@ try{
   assert(loading.has('yard-floor-earth'),'The low-resolution yard surface covers a pending floor page');
   const terrace=capture('yard-terrace-paving',1100,520,game.yardPoint(752,340),1,{playing:true});
   assert([...terrace].some(key=>key.startsWith('yard-floor-paving-')),'The walking camera draws detailed terrace paving');
-  for(const filename of ['engine-house.webp','gantry.webp','mechanical-bay.webp','restoration-hall.webp']){
+  for(const filename of ['engine-house.webp','gantry.webp','electrical-bay.webp','mechanical-bay.webp','restoration-hall.webp']){
    const fixture=game.robotYardFixtures.find(f=>f.url.endsWith('/'+filename));
    assert(fixture,filename+' has a placement');
    const b=fixture.bounds;

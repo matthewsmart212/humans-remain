@@ -37,11 +37,11 @@ paving = np.maximum(np.asarray(polygon(upper, 2.4)), np.asarray(polygon(middle, 
 survey = (ROOT / "src/yard-shell-collision.ts").read_text().split("const perimeter:Station[] = [",1)[1].split("];",1)[0]
 stations = [list(map(int, p.split(","))) for p in re.findall(r"\[([\d,]+)\]", survey)]
 perimeter = [((p[0]+p[2])/2,(p[1]+p[3])/2) for p in stations]
-# At the breach the industrial earth fades into the existing exterior ground.
-soil = polygon(perimeter + [(1485,861),(1535,880),(1535,922),(1460,907)], .7)
+# Carry the yard earth between the open piers and a short way down the rail approach.
+soil = polygon(perimeter + [(1418,866),(1440,920),(1447,960),(1423,963),(1390,930),(1366,895)], .7)
 shell = Image.open(ROOT / "public/survival/reclamation-walls-v1/yard-overview.webp").getchannel("A")
 under_wall = np.asarray(shell.filter(ImageFilter.MinFilter(11)), dtype=float)/255
-earth = np.asarray(soil,dtype=float)*(1-under_wall)
+
 
 def field(seed, size):
     """Low-frequency variations have the same coordinates on both sides of a page."""
@@ -51,6 +51,13 @@ def field(seed, size):
 
 broad, wear, fine = field(5,13),field(16,38),field(9,94)
 yy,xx = np.mgrid[:SIZE[1],:SIZE[0]]
+# Soften the transition only around the opening. Exposed patches of meadow
+# break up the edges of the track bed as it leaves the worked ground.
+gate = np.clip((xx-1270)/55,0,1) * np.clip((yy-770)/53,0,1)
+soft_soil = np.asarray(soil.filter(ImageFilter.GaussianBlur(13)),dtype=float)/255
+mixed_edge = 4*soft_soil*(1-soft_soil)
+soft_soil = np.clip(soft_soil + (.36*(wear-.5)+.19*(fine-.5))*mixed_edge,0,1)
+earth = (np.asarray(soil)*(1-gate) + soft_soil*255*gate)*(1-under_wall)
 earth *= np.clip((1536-xx)/74,0,1)
 # Grass survives beside the foundations, walls and on a few islands in the mud.
 grass = np.zeros_like(wear)
@@ -136,13 +143,13 @@ def pixels(layer,x,y,alpha):
         rgb *= (.90+.19*broad_here[:,:,None])
     # Lamplight catches individual high points of the cobbles and the wet,
     # scuffed gantry apron; gaps in the slabs retain their contact shadows.
-    cx,cy,rx,ry = (623,372,39,17) if layer=="paving" else (851,738,65,26)
+    cx,cy,rx,ry = (623,372,39,17) if layer=="paving" else (876,735,46,18)
     glow=np.exp(-((x-cx)/rx)**2-((y-cy)/ry)**2)
     grain=np.clip((rgb.mean(axis=2)-33)/88,0,1)
     light=glow*(.3+grain*.8)
     rgb+=light[:,:,None]*np.array([66,33,6])
     if layer=="earth":
-        glint=np.exp(-((x-851)/27)**2-((y-753)/5.8)**2)
+        glint=np.exp(-((x-876)/19)**2-((y-746)/4.1)**2)
         ripples=np.maximum(0,np.cos(y*3.2+np.sin(x*.13)*1.1))**3
         rgb+=(glint*grain*ripples)[:,:,None]*[88,58,19]
     rgba=np.dstack((np.clip(rgb,0,255),sampled_map(alpha,x,y))).astype(np.uint8)
@@ -200,10 +207,12 @@ crossing()
 def overview_track():
     rail=np.array(Image.open(OUT/"rail-and-ballast.webp").convert("RGBA"))
     x=np.arange(rail.shape[1])
-    head=np.exp(-((x-247)/16)**2)+np.exp(-((x-645)/16)**2)
+    # The 890-pixel sleeper bed has 352 source pixels of graded ballast on each side.
+    scale=rail.shape[1]/(890+2*352)
+    head=sum(np.exp(-((x-(source+352)*scale)/(16*scale))**2) for source in (247,645))
     rgb=rail[:,:,:3].astype(float)
     rgb+=(208-rgb)*head[None,:,None]*.74
     rail[:,:,:3]=rgb.clip(0,255).astype("uint8")
-    Image.fromarray(rail).resize((64,84),Image.Resampling.LANCZOS).save(OUT/"rail-survey.webp",lossless=True)
+    Image.fromarray(rail).resize((104,84),Image.Resampling.LANCZOS).save(OUT/"rail-survey.webp",lossless=True)
     Image.open(OUT/"crossing-deck.webp").resize((90,34),Image.Resampling.LANCZOS).save(OUT/"crossing-survey.webp",lossless=True)
 overview_track()

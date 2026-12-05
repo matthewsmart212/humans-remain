@@ -49,7 +49,7 @@ export const robotYardFixtures:RobotYardFixture[] = [
     [[.083,.917],[.813,.899],[.866,.918],[.873,.973],[.083,.957]],
   ],.937),
   lamp('dispatch-lamp',712,171,85),
-  fixture('restoration-hall','restoration-hall',758,4,457,236,[
+  fixture('restoration-hall','restoration-hall',826.55,71.1892,319.9,165.2,[
     [[.012,.696],[.36,.541],[.717,.504],[.953,.659],[.979,.809],
      [.917,.864],[.727,.904],[.667,.973],[.257,.987],[.086,.919],[.016,.858]],
   ],.949),
@@ -58,7 +58,7 @@ export const robotYardFixtures:RobotYardFixture[] = [
     [[.011,.683],[.1,.611],[.933,.614],[.989,.759],[.989,.943],
      [.828,.943],[.825,.981],[.052,.983],[.012,.923]],
   ],.968),
-  fixture('electrical-bay','electrical-bay',946,278,240,104,[
+  fixture('electrical-bay','electrical-bay',982,307.016,168,72.8,[
     [[.006,.696],[.192,.602],[.456,.639],[.47,.735],[.452,.944],
      [.311,.98],[.058,.973],[.006,.926]],
     [[.466,.709],[.694,.59],[.938,.659],[.995,.801],[.992,.931],
@@ -66,14 +66,14 @@ export const robotYardFixtures:RobotYardFixture[] = [
   ],.93),
   lamp('workshop-lamp',1216,389,92),
 
-  // The shunter and its open doors are part of the engine-house painting.
-  fixture('engine-house','engine-house',110,449,386,248,[
+  // The shunter's front axle sits at survey (374.1,682.6) between the open doors.
+  fixture('engine-house','engine-house',190.4,518.6,270.2,173.6,[
     [[.012,.673],[.241,.518],[.682,.511],[.967,.712],[.987,.87],
      [.901,.91],[.845,.981],[.795,.979],[.768,.92],[.622,.948],
      [.548,.93],[.486,.99],[.339,.964],[.112,.927],[.022,.858]],
   ],.934),
-  // Leave the full span between the two concrete gantry foundations walkable.
-  fixture('overhead-gantry','gantry',774,483,327,268,[
+  // The hanging load stays above the siding. Both concrete feet have their own contacts.
+  fixture('overhead-gantry','gantry',822.069,556.2444,228.9,187.6,[
     [[.003,.819],[.162,.712],[.25,.72],[.25,.83],[.11,.947],[.006,.929]],
     [[.746,.794],[.884,.738],[.989,.79],[.998,.92],[.899,.992],
      [.788,.975],[.786,.923],[.744,.914]],

@@ -10,6 +10,28 @@ const read=(source)=>sharp(source).ensureAlpha().raw().toBuffer({resolveWithObje
 const rgb=(pixels,x,y)=>pixels.data.subarray(4*(y*pixels.info.width+x),4*(y*pixels.info.width+x)+3);
 const diff=(a,b)=>Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1])+Math.abs(a[2]-b[2]);
 
+// The shell collision is at ground level. Tall pier artwork can still hide a
+// rail in this oblique view, so also sample the two rails and sleeper ends against its alpha.
+export async function checkDepotRailOpening(mainLine){
+ const shell=await read(join(assets,'yard-overview.webp'));
+ let stations=0;
+ for(let i=1;i<mainLine.length;i++){
+  const [x,y]=mainLine[i-1],[u,v]=mainLine[i];
+  if(x<1290||x>1450||y>940)continue;
+  const dx=u-x,dy=(v-y)/.60,length=Math.hypot(dx,dy);
+  for(let step=1;step<=8;step++){
+   for(const offset of [-19,-11,0,11,19]){
+    const px=Math.round(x+step/8*dx+offset*dy/length);
+    const py=Math.round(y+step/8*(v-y)-offset*.60*dx/length);
+    const alpha=shell.data[4*(py*shell.info.width+px)+3];
+    assert(alpha<32,'Rail and sleeper ends clear the painted east pillars at '+[px,py]);
+   }
+   stations++;
+  }
+ }
+ assert(stations>30,'The main line passes through the surveyed east opening');
+}
+
 export async function checkDepotReferenceViews(directory){
  const [art,live,ground,bare]=await Promise.all([join(assets,'yard-overview.webp'),join(directory,'district-overview.png'),join(directory,'world-ground.png'),join(directory,'yard-without-floor.png')].map(read));
  for(const image of [art,live,ground,bare])assert.deepEqual([image.info.width,image.info.height],[1536,1024],'Cameras align to the approved layout');

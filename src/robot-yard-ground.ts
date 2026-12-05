@@ -21,7 +21,7 @@ export const robotYardGroundSources:Record<string,string> = {
 };
 const box = (u:number,v:number,w:number,h:number):YardBox =>
   ({...yardPoint(u,v), width:w*yardUnit, height:h*yardUnit});
-const trackBounds = box(314,545,1240,383);
+
 const bufferBounds=box(657,565,72,42);
 const crossingBounds=box(633,787.5,82,31);
 const unit = (v:number)=>Math.max(0,Math.min(1,v));
@@ -31,13 +31,13 @@ export function robotYardGroundVisible(view:FoliageViewport): Record<string,stri
   const images=visibleYardFloorOverviews(view,160);
   if (yardOverlaps(view,bufferBounds,160)) images.spurBuffer = robotYardGroundSources.spurBuffer;
   if (yardOverlaps(view,crossingBounds,160)) images.yardCrossingSurvey = robotYardGroundSources.yardCrossingSurvey;
-  if (yardOverlaps(view,trackBounds,160)) images.robotYardRailsSurvey = robotYardGroundSources.robotYardRailsSurvey;
+  if (yardTrackVisible(view,160)) images.robotYardRailsSurvey = robotYardGroundSources.robotYardRailsSurvey;
   return images;
 }
 
 export function visibleYardTrackDetails(view:FoliageViewport):Record<string,string> {
   const sources:Record<string,string>={};
-  if(yardOverlaps(view,trackBounds,160))sources[trackKey]=robotYardGroundSources[trackKey];
+  if(yardTrackVisible(view,160))sources[trackKey]=robotYardGroundSources[trackKey];
   if(yardOverlaps(view,crossingBounds,160))sources.yardCrossing=robotYardGroundSources.yardCrossing;
   return sources;
 }
@@ -49,11 +49,20 @@ function distanceToLine(x:number,y:number,a:Point,b:Point) {
 }
 
 // The six-sleeper repeat is scanned front-to-back in the track plane. The
-// running heads are 398 atlas pixels apart, corresponding to 22 survey units.
+// running heads are 398 source pixels apart, corresponding to 22 survey units.
 const perspective=.60, textureWidth=890, textureHeight=1504;
 const trackWidth=22*textureWidth/398, sleeperCycle=63;
+// The atlas carries loose aggregate on both sides of the original tie bed.
+const shoulderPadding=352/textureWidth;
+const railU=(across:number)=>(across+shoulderPadding)/(1+shoulderPadding*2);
+// Each pair gives the cross-track position and maximum exposure of yard soil.
+type BedColumn = readonly [fraction:number, soil:number];
+const bedColumns:BedColumn[]=[
+  [-shoulderPadding,0],[.10,.50],[.27,0],[.50,.22],[.73,0],[.90,.50],[1+shoulderPadding,0],
+];
 type Row={u:number;v:number;nx:number;ny:number;station:number;ties:number;endFade:number};
 function makeRows(line:typeof yardRailSurvey[number],isSiding:boolean):Row[] {
+  const end=line[line.length-1];
   let station=0;
   return line.map(([u,v],i)=>{
     const a=line[Math.max(i-1,0)], b=line[Math.min(i+1,line.length-1)];
@@ -70,15 +79,30 @@ function makeRows(line:typeof yardRailSurvey[number],isSiding:boolean):Row[] {
       }
       ties=smooth((separation/trackWidth-.37)/.23);
     }
-    // Beyond the entrance, the last few sleepers disappear under the old approach.
-    const endFade=isSiding?smooth(Math.hypot(u-1179,v-785)/10):smooth(Math.hypot(u-1535,v-903)/26);
-    return {u,v,nx:dy/length,ny:-dx*perspective/length,station,ties,endFade};
+    // The axle is painted nearly horizontal at the engine-house sill. Blend
+    // its measured wheel spacing into the projected gauge along the throat.
+    const throat=isSiding?0:1-smooth((station-8)/52);
+    const nx=(1-throat)*dy/length+throat*30.85/22;
+    const ny=(1-throat)*-dx*perspective/length-throat*1.64/22;
+    // The last row reaches the edge of the painted exterior's 100-source-pixel fade.
+    const endFade=isSiding?smooth(Math.hypot(u-end[0],v-end[1])/10):smooth((end[0]-u)/15.67);
+    return {u,v,nx,ny,station,ties,endFade};
   });
 }
 
-const atRail=(r:Row,fraction:number)=>yardPoint(
-  r.u+(fraction-.5)*trackWidth*r.nx,r.v+(fraction-.5)*trackWidth*r.ny);
-type TrackSection={bounds:YardBox;rows:Row[];parts:{mesh:DepotGroundMesh;left:number;right:number;blades:boolean}[]};
+function atRail(r:Row,fraction:number){
+  let across=(fraction-.5)*trackWidth;
+  if(fraction<0||fraction>1){
+    // Mud and compacted gravel spread unevenly beyond each sleeper end. The
+    // unballasted margins narrow between the two piers at the east entrance.
+    const side=Math.sign(across);
+    const variation=4.0*Math.sin(r.station*.030+side*1.7)+2.4*Math.sin(r.station*.081-side*1.1);
+    const opening=smooth(Math.max((Math.abs(r.u-1365)-26)/50,(Math.abs(r.v-844)-60)/45));
+    across=side*(33+(Math.abs(across)+variation-33)*opening);
+  }
+  return yardPoint(r.u+across*r.nx,r.v+across*r.ny);
+}
+type TrackSection={bounds:YardBox;parts:{mesh:DepotGroundMesh;stride:number}[]};
 type SwitchTimber={corners:Point[];sourceY:number;bounds:YardBox};
 const switchTimbers:SwitchTimber[]=[];
 function addSwitchTimbers(main:Row[],siding:Row[]){
@@ -113,7 +137,7 @@ function drawSwitchTimber(ctx:SurfaceContext,image:HTMLImageElement,timber:Switc
   ctx.save();
   ctx.transform(q.x-p.x,q.y-p.y,r.x-p.x,r.y-p.y,p.x,p.y);
   ctx.fillStyle='rgba(34,28,24,.4)';ctx.fillRect(0,.12,1.015,1.04);
-  ctx.drawImage(image,325*width/textureWidth,timber.sourceY*height/textureHeight,192*width/textureWidth,108*height/textureHeight,0,0,1,1);
+  ctx.drawImage(image,railU(325/textureWidth)*width,timber.sourceY*height/textureHeight,(railU(517/textureWidth)-railU(325/textureWidth))*width,108*height/textureHeight,0,0,1,1);
   ctx.restore();
 }
 
@@ -123,41 +147,59 @@ addSwitchTimbers(rails[0],rails[1]);
 for(const all of rails){
   for(let first=0;first<all.length-1;first+=18){
     const rows=all.slice(first,first+19), parts:TrackSection['parts']=[];
-    const xs=rows.map(r=>r.u),ys=rows.map(r=>r.v);
-    const margin=trackWidth/2, l=Math.min(...xs)-margin,t=Math.min(...ys)-margin;
-    const bounds=box(l,t,Math.max(...xs)+margin-l,Math.max(...ys)+margin-t);
-    const add=(left:number,right:number,blades=false)=>{
+    const add=(columns:BedColumn[],blades=false)=>{
       const mesh:DepotGroundMesh={positions:[],indices:[],alpha:[],uv:[]};
+      const stride=columns.length;
       for(const r of rows){
-        const k=mesh.positions.length;
-        mesh.positions.push(atRail(r,left),atRail(r,right));
-        mesh.uv.push({x:left,y:r.station/sleeperCycle},{x:right,y:r.station/sleeperCycle});
         const opacity=r.endFade*(blades?1-r.ties:r.ties);
-        mesh.alpha.push(opacity,opacity);
-        if(k)mesh.indices.push(k-2,k-1,k,k-1,k+1,k);
+        for(const [j,[f,soil]] of columns.entries()){
+          const k=mesh.positions.length;
+          mesh.positions.push(atRail(r,f));
+          mesh.uv.push({x:railU(f),y:r.station/sleeperCycle});
+          // Ground peeks through silt-filled gaps and buried tie ends, with
+          // both running heads fully exposed even over the wettest patches.
+          const deposit=smooth(.33+.40*Math.sin(r.station*.019+f*3.4)
+            +.24*Math.cos(r.station*.049-f*5.2));
+          mesh.alpha.push(opacity*(1-soil*deposit));
+          if(k>=stride&&j>0)mesh.indices.push(k-stride-1,k-stride,k-1,k-stride,k,k-1);
+        }
       }
-      parts.push({mesh,left,right,blades});
+      parts.push({mesh,stride});
     };
-    add(0,1);
-    if(rows.some(r=>r.ties<1)){add(217/textureWidth,281/textureWidth,true);add(615/textureWidth,678/textureWidth,true)}
-    trackSections.push({bounds,rows,parts});
+    add(bedColumns);
+    if(rows.some(r=>r.ties<1)){
+      add([[217/textureWidth,0],[281/textureWidth,0]],true);
+      add([[615/textureWidth,0],[678/textureWidth,0]],true);
+    }
+    // Cull against the rendered shoulder vertices, including the wider throat.
+    const xs=parts[0].mesh.positions.map(p=>p.x), ys=parts[0].mesh.positions.map(p=>p.y);
+    const x=Math.min(...xs),y=Math.min(...ys);
+    trackSections.push({bounds:{x,y,width:Math.max(...xs)-x,height:Math.max(...ys)-y},parts});
   }
 }
 
-function drawFlatRail(ctx:SurfaceContext,image:HTMLImageElement,rows:Row[],left:number,right:number,blades:boolean,width:number,height:number){
-  // Affine sections on a plain canvas sample the same artwork and coordinates
-  // as the GPU ribbon, including cropped switch rails at the shared sleepers.
-  for(let i=1;i<rows.length;i++){
-    const a=rows[i-1],b=rows[i],opacity=(a.ties+b.ties)/2;
-    const alpha=(a.endFade+b.endFade)/2*(blades?1-opacity:opacity);
+const sectionBoxes=[...trackSections.map(section=>section.bounds),bufferBounds,crossingBounds];
+const left=Math.min(...sectionBoxes.map(b=>b.x)), top=Math.min(...sectionBoxes.map(b=>b.y));
+const trackBounds={x:left,y:top,width:Math.max(...sectionBoxes.map(b=>b.x+b.width))-left,
+  height:Math.max(...sectionBoxes.map(b=>b.y+b.height))-top};
+export function yardTrackVisible(view:FoliageViewport,padding=0) {
+  return yardOverlaps(view,trackBounds,padding)&&sectionBoxes.some(b=>yardOverlaps(view,b,padding));
+}
+
+function drawFlatRail(ctx:SurfaceContext,image:HTMLImageElement,mesh:DepotGroundMesh,stride:number,width:number,height:number){
+  // Plain canvas previews use the same shoulder profile and switch geometry as Skia.
+  for(let k=0;k<mesh.positions.length-stride;k++){
+    if((k+1)%stride===0)continue;
+    const alpha=(mesh.alpha[k]+mesh.alpha[k+1]+mesh.alpha[k+stride]+mesh.alpha[k+stride+1])/4;
     if(alpha<.01)continue;
-    const p=atRail(a,left),q=atRail(a,right),r=atRail(b,left);
+    const p=mesh.positions[k],q=mesh.positions[k+1],r=mesh.positions[k+stride];
     ctx.save();ctx.globalAlpha*=alpha;
     ctx.transform(q.x-p.x,q.y-p.y,r.x-p.x,r.y-p.y,p.x,p.y);
-    const span=(b.station-a.station)/sleeperCycle;
-    const phase=(a.station/sleeperCycle)%1, first=Math.min(span,1-phase);
-    ctx.drawImage(image,left*width,phase*height,(right-left)*width,first*height,0,0,1,first/span);
-    if(first<span)ctx.drawImage(image,left*width,0,(right-left)*width,(span-first)*height,0,first/span,1,(span-first)/span);
+    const u=mesh.uv[k].x,v=mesh.uv[k].y;
+    const span=mesh.uv[k+stride].y-v,first=Math.min(span,1-v%1);
+    const left=u*width,wide=(mesh.uv[k+1].x-u)*width;
+    ctx.drawImage(image,left,(v%1)*height,wide,first*height,0,0,1,first/span);
+    if(first<span)ctx.drawImage(image,left,0,wide,(span-first)*height,0,first/span,1,(span-first)/span);
     ctx.restore();
   }
 }
@@ -169,12 +211,12 @@ export function drawRobotYardGround(ctx:SurfaceContext, images:Images, view:Foli
   const full=detailed?images[trackKey]:undefined;
   const track=full??images.robotYardRailsSurvey;
   if(!track)return;
-  const width=full?textureWidth:64, height=full?textureHeight:84;
+  const width=full?1024:104, height=full?1280:84;
   for(const timber of switchTimbers)if(yardOverlaps(view,timber.bounds))drawSwitchTimber(ctx,track,timber,width,height);
   for(const section of trackSections)if(yardOverlaps(view,section.bounds)){
     for(const part of section.parts){
       if(ctx.drawDepotMaterial)ctx.drawDepotMaterial(track,part.mesh);
-      else drawFlatRail(ctx,track,section.rows,part.left,part.right,part.blades,width,height);
+      else drawFlatRail(ctx,track,part.mesh,part.stride,width,height);
     }
   }
   const buffer=images.spurBuffer;
