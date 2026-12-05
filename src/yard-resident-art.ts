@@ -13,9 +13,14 @@ const artwork={
   cell:192,sourceCell:SKITTER_CELL,anchor:SKITTER_ANCHOR,display:SKITTER_DISPLAY,stride:SKITTER_STRIDE,view:skitterView},
 };
 const headingRow:Record<Direction,number>={down:0,'down-left':1,'down-right':1,left:2,right:2,'up-left':3,'up-right':3,up:4};
-export const residentImageSources=Object.fromEntries(Object.values(artwork).map(a=>[a.key,a.url]));
+export const yardResidentCarryKey='yardResidentCarry';
+export const yardResidentCarryUrl='/survival/reclamation-robot-yard/residents-walker-carry.webp';
+export const residentImageSources:Record<string,string>={
+ ...Object.fromEntries(Object.values(artwork).map(a=>[a.key,a.url])),
+ [yardResidentCarryKey]:yardResidentCarryUrl,
+};
 
-function residentBounds(r:YardResident){
+export function residentBounds(r:YardResident){
  const {anchor,display,sourceCell}=artwork[r.kind];
  return {x:r.x-anchor[0]*display/sourceCell,y:r.y-anchor[1]*display/sourceCell,width:display,height:display};
 }
@@ -33,8 +38,12 @@ export function visibleResidentImages(residents:readonly YardResident[],view:Yar
 // Steps are registered to distance just like the playable robots. At a station,
 // a Walker raises its arm, reaches, holds pressure and retracts. Skitters lower
 // and lift their optical assembly to inspect the ground.
+export function residentGaitFrame(r:YardResident,reduced:boolean){
+ if(reduced||!r.moving)return 0;
+ return Math.floor(Math.max(0,r.walkDistance)/artwork[r.kind].stride)%4;
+}
 function residentFrame(r:YardResident,reduced:boolean){
- if(r.moving)return Math.floor(r.walkDistance/artwork[r.kind].stride)%4;
+ if(r.moving)return residentGaitFrame(r,reduced);
  if(r.duty==='lookout')return 0;
  if(r.activity!=='work'&&r.activity!=='inspect')return 0;
  if(reduced)return 4;
@@ -43,6 +52,30 @@ function residentFrame(r:YardResident,reduced:boolean){
  if(r.kind==='skitter')return phase<.6?0:phase<1.4?4:phase<2.2?6:7;
  if(r.activity==='inspect')return phase<.45||phase>1.7?0:4;
  return phase<.6||phase>=1.6?4:phase<1.04?5:6;
+}
+
+const footContacts=[
+ [[-25,24],[-25], [24], [24]],
+ [[-25,22],[-18],[-25],[-23]],
+ [[-28,20],[20],[17],[24]],
+ [[-25,19],[-23],[-18],[-16]],
+ [[-29,24],[-26],[23],[-25]],
+] as const;
+function drawResidentFooting(ctx:CanvasRenderingContext2D,r:YardResident,reduced:boolean,mirror:boolean){
+ if(r.kind==='skitter'){
+  drawActorGroundShadow(ctx,0,1,artwork.skitter.display*.25,artwork.skitter.display*.06);
+  return;
+ }
+ drawActorGroundShadow(ctx,0,1,WALKER_DISPLAY*.18,WALKER_DISPLAY*.043);
+ // The smaller contacts favour the foot visibly bearing each gait frame.
+ const bearing=footContacts[headingRow[r.direction]][residentGaitFrame(r,reduced)];
+ ctx.fillStyle='#14110d4d';
+ ctx.beginPath();
+ for(const contact of bearing){
+  const x=contact*(mirror?-1:1)*WALKER_DISPLAY/256;
+  ctx.moveTo(x+12,0);ctx.ellipse(x,0,12,4,0,0,Math.PI*2);
+ }
+ ctx.fill();
 }
 
 const dutyHeading:Record<Direction,number>={
@@ -56,15 +89,51 @@ function drawSkitterInspection(ctx:CanvasRenderingContext2D,r:YardResident,displ
  if(r.kind!=='skitter'||r.moving||!(r.duty==='diagnose'||r.duty==='verify'||r.duty==='controls'||r.duty==='release'&&r.activity==='work'))return;
  const phase=r.activityTime%2.8;
  if(!reduced&&(phase<.6||phase>2.3))return;
- const a=dutyHeading[r.direction]+(reduced?0:Math.sin(phase*3.2)*.11);
- const dx=Math.cos(a),dy=Math.sin(a),length=display*.23;
- ctx.fillStyle=reduced?'rgba(255,193,109,.12)':'rgba(255,193,109,.18)';
- ctx.beginPath();
- ctx.moveTo(dx*display*.10,dy*display*.08);
- ctx.lineTo(dx*length-dy*length*.36,dy*length*.72+dx*length*.26);
- ctx.lineTo(dx*length+dy*length*.36,dy*length*.72-dx*length*.26);
- ctx.closePath();
- ctx.fill();
+ const a=dutyHeading[r.direction]+(reduced?0:Math.sin(phase*3.2)*.10);
+ const length=display*.27;
+ const power=reduced?.46:Math.min(1,(phase-.6)*5,(2.3-phase)*5);
+ ctx.save();ctx.rotate(a);ctx.scale(1,.52);
+ const pool=ctx.createRadialGradient(length*.90,0,0,length*.90,0,length*.54);
+ pool.addColorStop(0,`rgba(255,190,110,${.34*power})`);
+ pool.addColorStop(.46,`rgba(248,157,71,${.18*power})`);
+ pool.addColorStop(1,'#f89d4700');
+ ctx.fillStyle=pool;
+ ctx.beginPath();ctx.ellipse(length*.90,0,length*.54,length*.54,0,0,Math.PI*2);ctx.fill();
+ ctx.restore();
+}
+
+// A single fully painted carry cell, not two independent combat/walk
+// sprites cropped at the waist. Grip coordinates still use the original
+// measured frame 5. Tiny unloading and heading transitions pivot the
+// upper chassis above feet that stay on the route.
+export function drawYardResidentCarry(ctx:CanvasRenderingContext2D,imgs:Record<string,HTMLImageElement>,
+ r:YardResident,reduced:boolean,grip:{dx:number;dy:number}){
+ const a=artwork['scrap-walker'],facing=walkerView(r.direction),bounds=residentBounds(r),carry=imgs[yardResidentCarryKey];
+ const original=imgs[facing.key],fallback=imgs[a.key];
+ const image=carry??original??fallback;
+ if(!image)return;
+ const cell=carry?192:original?a.sourceCell:a.cell;
+ const sx=carry?residentGaitFrame(r,reduced)*cell:original?cell:5*cell;
+ const sy=(original&&!carry?1:headingRow[r.direction])*cell;
+ const fist=walkerFistOffset(r.direction,5),fistY=fist.y;
+ const limit=(a:number,m:number)=>Math.max(-m,Math.min(m,a));
+ const shear=!reduced&&fistY<-1?limit(grip.dx/fistY,.31):0;
+ const squish=1+(!reduced&&fistY<-1?limit(grip.dy/fistY,.18):0);
+ const top=bounds.y-r.y,bottom=top+bounds.height;
+ const left=Math.min(bounds.x+top*shear,bounds.x+bottom*shear,r.x-WALKER_DISPLAY*.18);
+ const right=Math.max(bounds.x+bounds.width+top*shear,bounds.x+bounds.width+bottom*shear,r.x+WALKER_DISPLAY*.18);
+ const upper=Math.min(r.y+top*squish,r.y-WALKER_DISPLAY*.043);
+ const lower=Math.max(r.y+bottom*squish,r.y+1+WALKER_DISPLAY*.043);
+ return {bounds:{x:left,y:upper,width:right-left,height:lower-upper},draw:()=>{
+  ctx.save();ctx.translate(r.x,r.y);
+  drawResidentFooting(ctx,r,reduced,facing.mirror);
+  // Turn the body to follow the continuously moving cargo grip. The shear
+  // goes to zero at foot level, so the sprite cannot drag its planted boots.
+  if(shear||squish!==1)ctx.transform(1,0,shear,squish,0,0);
+  if(facing.mirror)ctx.scale(-1,1);
+  ctx.drawImage(image,sx,sy,cell,cell,bounds.x-r.x,bounds.y-r.y,bounds.width,bounds.height);
+  ctx.restore();
+ }};
 }
 
 export function residentDrawables(ctx:CanvasRenderingContext2D,imgs:Record<string,HTMLImageElement>,
@@ -81,7 +150,7 @@ export function residentDrawables(ctx:CanvasRenderingContext2D,imgs:Record<strin
   draws.push({y:r.y,bounds,draw:()=>{
    ctx.save();
    ctx.translate(r.x,r.y);
-   drawActorGroundShadow(ctx,0,1,a.display*.17,a.display*.035);
+   drawResidentFooting(ctx,r,reduced,facing.mirror);
    drawSkitterInspection(ctx,r,a.display,reduced);
    if(r.kind==='scrap-walker'&&r.activity==='work'&&!r.moving&&
       (r.duty===undefined||r.duty==='hammer')&&imgs.repairHammer){

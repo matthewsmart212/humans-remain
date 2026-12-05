@@ -1,6 +1,6 @@
 import {yardPoint,yardUnit as U} from './depot-space';
 import {drawActorGroundShadow} from './actor-ground-shadow';
-import {residentDrawables} from './yard-resident-art';
+import {drawYardResidentCarry,residentBounds} from './yard-resident-art';
 import {walkerFistOffset,WALKER_DISPLAY} from './walker-sprites';
 import type {YardResident} from './yard-residents';
 import type {Direction} from './survival-engine';
@@ -72,26 +72,8 @@ export function yardWorksHaulAt(segment:Segment,t:number,anchorAt:(n:number)=>Pi
  return {cargo,foot,contact,fist,bed,handle,heading:walk.heading,walker,mode,engagement,segment:segment.id};
 }
 
-function stroke(ctx:CanvasRenderingContext2D,a:Pin,b:Pin,color:string,width:number){
- ctx.lineWidth=width*U;ctx.strokeStyle=color;ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke();
-}
-function drawWorldLink(ctx:CanvasRenderingContext2D,a:Pin,b:Pin,power:number){
- const A=yardPoint(...a),B=yardPoint(...b);
- if(Math.hypot(A.x-B.x,A.y-B.y)<.75*U)return;
- ctx.save();ctx.globalAlpha*=power;ctx.lineCap='round';
- const source=[A.x,A.y] as const,dest=[B.x,B.y] as const;
- stroke(ctx,source,dest,'#221b17',2.6);
- stroke(ctx,source,dest,'#75604c',1.32);
- stroke(ctx,source,dest,'#b88d58',.46);
- ctx.restore();
-}
-function mask(ctx:CanvasRenderingContext2D,x:number,y:number,w:number,h:number,draw:()=>void){
- ctx.save();ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+w,y);ctx.lineTo(x+w,y+h);
- ctx.lineTo(x,y+h);ctx.closePath();ctx.clip();draw();ctx.restore();
-}
-
-/** Matching leg gait and posed arms preserve the illustrated character's
- * silhouette while its cargo is an independent object with one owner. */
+/** Painted full-body carry cells preserve the Walker's anatomical joints
+ * while cargo and the handcart are independently depth-sorted props. */
 export function drawYardWorksHauler(ctx:CanvasRenderingContext2D,images:Record<string,HTMLImageElement>,view:YardBox,
  haul:YardWorksHaul,reduced:boolean):Draw[]{
  const result:Draw[]=[],r=haul.walker;
@@ -105,15 +87,14 @@ export function drawYardWorksHauler(ctx:CanvasRenderingContext2D,images:Record<s
     ctx.drawImage(cargoCart,-cartWidth*halfBed*U,-cartHeight*halfHeight*U,cartWidth*U,cartHeight*U);ctx.restore()}
   }});
  }
- const upper=residentDrawables(ctx,images,[{...r,moving:false,activity:'work',activityTime:.86}],view,reduced)[0];
- const legs=residentDrawables(ctx,images,[r],view,reduced)[0];
- if(upper&&legs){
-  const b=upper.bounds,cut=r.y-WALKER_DISPLAY*.30;
-  result.push({y:r.y,bounds:b,draw:()=>{
-   if(haul.engagement)drawWorldLink(ctx,haul.fist,haul.contact,haul.engagement);
-   mask(ctx,b.x-1,b.y-1,b.width+2,cut-b.y+1,upper.draw);
-   mask(ctx,b.x-1,cut,b.width+2,b.y+b.height+6-cut,legs.draw);
-  }});
+ const b=residentBounds(r);
+ // The foot-fixed chassis bend can extend a frame at a viewport edge;
+ // cull the painted envelope rather than the neutral cell.
+ if(yardOverlaps(view,b,WALKER_DISPLAY*.30)){
+  const a=haul.engagement;
+  const dx=(haul.contact[0]-haul.fist[0])*U*a,dy=(haul.contact[1]-haul.fist[1])*U*a;
+  const illustrated=drawYardResidentCarry(ctx,images,r,reduced,{dx,dy});
+  if(illustrated&&yardOverlaps(view,illustrated.bounds))result.push({y:r.y,bounds:illustrated.bounds,draw:illustrated.draw});
  }
  return result;
 }

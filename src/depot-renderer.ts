@@ -5,7 +5,7 @@ import {drawYardWorksGround,yardWorksDrawables} from './robot-yard-works-art';
 import {yardWorksResidentsAt,yardWorksRoomResidentsAt} from './robot-yard-works-residents';
 import {factoryYardDrawables} from './robot-yard-fabrication-art';
 import {yardResidentsForWorld} from './yard-residents';
-import {drawYardPivotArm} from './robot-yard-pivot-arm';
+import {drawYardPivotArm,yardPivotArmBounds} from './robot-yard-pivot-arm';
 import {yardRailOperationDrawables} from './robot-yard-rail-operations';
 import {clipYardGantryStructure,drawYardGantryContacts,yardGantryDrawables} from './robot-yard-gantry-operations';
 import {residentDrawables} from './yard-resident-art';
@@ -141,9 +141,10 @@ export function addDepotDrawables(ctx:CanvasRenderingContext2D,images:Images,w:W
  const depths=draws.map(drawable=>drawable.y);
  const fixtureDetail=robotYardDetailVisible(view);
  const overview=images[robotYardOverview.key];
- const visibleFixtures=robotYardFixtures.filter(f=>yardOverlaps(view,f.bounds));
- for(const fixture of visibleFixtures){
+ for(const fixture of robotYardFixtures){
   const b=fixture.bounds;
+  const visualBounds=fixture.id==='crane-service-arm'?yardPivotArmBounds(b,clock,reducedMotion):b;
+  if(!yardOverlaps(view,visualBounds))continue;
   const image=fixtureDetail||!overview?images[fixture.key]:undefined;
   const frame=overviewFrames[fixture.key];
   if(!image&&(!overview||!frame))continue;
@@ -157,7 +158,7 @@ export function addDepotDrawables(ctx:CanvasRenderingContext2D,images:Images,w:W
    :drawOriginalFixture;
   const drawable={y:fixture.depth,draw:drawFixture};
   draws.push(drawable);
-  cover?.(drawable,b);
+  cover?.(drawable,visualBounds);
   if(fixture.id==='mechanical-bay'){
    // The back wall sorts behind people working on the open floor. Replay
    // the shelter's posts and lintel in front of feet that are still inside.

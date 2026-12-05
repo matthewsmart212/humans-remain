@@ -3,7 +3,7 @@ import {yardPoint,yardUnit as U} from './depot-space';
 import {yardOverlaps,type YardBox} from './yard-shell-art';
 import {yardRailGauge,yardRailNormal,yardRailPerspective,yardRailSurvey} from './robot-yard-track';
 
-const region={...yardPoint(321,598),width:134*U,height:160*U};
+const region={...yardPoint(290,535),width:210*U,height:247*U};
 const key='robot-yard:traction-hood'; // the actual painted locomotive, also used for headstock trim
 const line=yardRailSurvey[0];
 const yardBranch=line.slice(0,line.findIndex(([,v])=>v>=761)+1);
@@ -50,6 +50,7 @@ export function yardReferenceShunterDrawables(ctx:CanvasRenderingContext2D,image
  const limX=Math.min(x,x+xx,shellX,shellX+shellXX),limY=Math.min(y,y+xy,shellY,shellY+shellXY);
  const bounds={x:limX,y:limY,width:Math.max(x,x+xx,shellX,shellX+shellXX)-limX,
   height:Math.max(y,y+xy,shellY,shellY+shellXY)-limY+h};
+ if(!yardOverlaps(view,bounds))return [];
  return [{y:footing.y+2*U,bounds,draw:()=>{
   ctx.save();
   if(p<.67){

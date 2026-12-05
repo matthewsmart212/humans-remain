@@ -3,7 +3,7 @@ import {yardRailCycleSeconds,yardRailOperationAt} from './robot-yard-rail-operat
 import {yardWorksCadenceSeconds,yardWorksPhaseOffsetSeconds} from './robot-yard-works-cycle';
 import {yardOverlaps,type YardBox} from './yard-shell-art';
 import {drawYardWorksHauler,type YardWorksHaul} from './robot-yard-works-haul';
-import {residentDrawables,residentImageSources} from './yard-resident-art';
+import {residentDrawables,residentImageSources,yardResidentCarryKey,yardResidentCarryUrl} from './yard-resident-art';
 import {walkerFistOffset} from './walker-sprites';
 import type {YardResident} from './yard-residents';
 import type {Direction} from './survival-engine';
@@ -27,7 +27,7 @@ type Pin=readonly [number,number];
 const prepare=yardPoint(979,656);
 const surveyOrigin=yardPoint(0,0);
 const loadZone={...yardPoint(889,604),width:128*U,height:148*U};
-export const yardWorksLoaderSources={yardResidentWalker:residentImageSources.yardResidentWalker};
+export const yardWorksLoaderSources={yardResidentWalker:residentImageSources.yardResidentWalker,[yardResidentCarryKey]:yardResidentCarryUrl};
 export const yardWorksLoaderVisible=(view:YardBox)=>yardOverlaps(view,loadZone,140);
 const fist=(direction:Direction)=>walkerFistOffset(direction,5);
 const up=fist('up-left'),side=fist('down-left');
@@ -66,8 +66,7 @@ export function worksLoaderAt(time:number,car:Point,active:boolean) {
  const handHold=add(part,{x:2.10*U,y:1.1*U});
  const grip:YardWorksHaul={cargo:screenPin(part),foot:screenPin(foot),contact:screenPin(handHold),fist:screenPin(actualKnuckle),
   heading:[-1,0],walker,mode:'carry',engagement:.95,
-  // A visible short painted gripper bridges the authored forearm to its load.
-  // The two direction frames can pivot without detaching cargo from the hand.
+  // Preserve the common grip registration through the turn and unload.
   handle:screenPin(handHold)};
  return {worker:walker,hold:handHold,gripping,grip,part};
 }

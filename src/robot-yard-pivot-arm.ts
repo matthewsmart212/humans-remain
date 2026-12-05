@@ -42,18 +42,42 @@ function slice(ctx:CanvasRenderingContext2D,b:YardBox,points:readonly Pin[],draw
  ctx.closePath();ctx.clip();draw();ctx.restore();
 }
 
+function pivotRig(b:YardBox,angle:number){
+ const point=([u,v]:Pin)=>({x:b.x+u/W*b.width,y:b.y+v/H*b.height});
+ const root=point(mainPin),lower=point(lowerClevis),upper=point(upperClevis);
+ const cos=Math.cos(angle),sin=Math.sin(angle);
+ const rotate=(p:{x:number;y:number})=>{
+  const x=p.x-root.x,y=p.y-root.y;
+  return {x:root.x+x*cos-y*sin,y:root.y+x*sin+y*cos};
+ };
+ const moving=rotate(upper);
+ const shaft0=Math.atan2(upper.y-lower.y,upper.x-lower.x);
+ const shaft1=Math.atan2(moving.y-lower.y,moving.x-lower.x);
+ const extend=Math.hypot(moving.x-lower.x,moving.y-lower.y)/Math.hypot(upper.x-lower.x,upper.y-lower.y);
+ return {point,root,lower,rotate,shaft0,shaft1,extend};
+}
+/** Use the painted sweep for viewport registration, not the idle sprite rectangle. */
+export function yardPivotArmBounds(b:YardBox,seconds:number,reducedMotion=false):YardBox{
+ const angle=yardPivotAngleAt(seconds,reducedMotion);
+ if(Math.abs(angle)<.0001)return b;
+ const {point,lower,rotate,shaft0,shaft1,extend}=pivotRig(b,angle);
+ const c0=Math.cos(shaft0),s0=Math.sin(shaft0),c1=Math.cos(shaft1),s1=Math.sin(shaft1);
+ const ram=piston.map(p=>{
+  const q=point(p),dx=q.x-lower.x,dy=q.y-lower.y;
+  const x=(dx*c0+dy*s0)*extend,y=-dx*s0+dy*c0;
+  return {x:lower.x+x*c1-y*s1,y:lower.y+x*s1+y*c1};
+ });
+ const pins=[{x:b.x,y:b.y},{x:b.x+b.width,y:b.y+b.height},...arm.map(p=>rotate(point(p))),...ram];
+ const x=Math.min(...pins.map(p=>p.x)),y=Math.min(...pins.map(p=>p.y));
+ return {x,y,width:Math.max(...pins.map(p=>p.x))-x,height:Math.max(...pins.map(p=>p.y))-y};
+}
+
 /** Paint the two moving sections through the original fixture draw, so both
  * high-res and atlas art retain the same chips, rust, clearances and lighting. */
 export function drawYardPivotArm(ctx:CanvasRenderingContext2D,b:YardBox,seconds:number,reducedMotion:boolean,draw:()=>void){
  const angle=yardPivotAngleAt(seconds,reducedMotion);
  if(Math.abs(angle)<.0001){draw();return}
- const point=([u,v]:Pin)=>({x:b.x+u/W*b.width,y:b.y+v/H*b.height});
- const root=point(mainPin),lower=point(lowerClevis),upper=point(upperClevis);
- const a=upper.x-root.x,c=upper.y-root.y;
- const moving={x:root.x+a*Math.cos(angle)-c*Math.sin(angle),y:root.y+a*Math.sin(angle)+c*Math.cos(angle)};
- const shaft0=Math.atan2(upper.y-lower.y,upper.x-lower.x);
- const shaft1=Math.atan2(moving.y-lower.y,moving.x-lower.x);
- const extend=Math.hypot(moving.x-lower.x,moving.y-lower.y)/Math.hypot(upper.x-lower.x,upper.y-lower.y);
+ const {root,lower,shaft0,shaft1,extend}=pivotRig(b,angle);
  // First extend the ram along its own axis; its two painted ends stay pinned.
  ctx.save();
  ctx.translate(lower.x,lower.y);ctx.rotate(shaft1);ctx.scale(extend,1);ctx.rotate(-shaft0);ctx.translate(-lower.x,-lower.y);

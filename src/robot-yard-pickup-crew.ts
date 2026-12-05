@@ -76,9 +76,10 @@ export function yardPickupCrewIdleAt(kind:YardDownhillProduct,localAge:number,re
   activity='work';duty='controls';activityTime=.48+.38*((age-entry+.4)/.4);
  }else if(age>=delivered&&age<=leavesTool){
   feet=d.inbound[d.inbound.length-1];heading='up';walkDistance=yardPickupCrewDistance(kind,'finished');
-  activity='inspect';
+  activity='inspect';duty='diagnose';activityTime=age-delivered;
  }else if(age>=deliveredOutput&&age<d.returnAt){
   feet=d.outbound[d.outbound.length-1];heading='up';walkDistance=yardPickupCrewDistance(kind,'finished')+length(d.outbound);
+  if(d.returnAt-age>1){duty='verify';activityTime=age-deliveredOutput}
  }else if(age>=d.returnAt&&age<d.homeAt){
   const walk=lookup(d.return,travel(age,d.returnAt,d.homeAt));
   feet=walk.pin;heading=walk.heading;moving=true;

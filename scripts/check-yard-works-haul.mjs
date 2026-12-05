@@ -7,7 +7,7 @@ import {build} from 'esbuild';
 
 const tmp=mkdtempSync(join(tmpdir(),'yard-works-haul-'));
 try{
- const modules=['robot-yard-works-art','robot-yard-works-cycle','robot-yard-ingot-casting','robot-yard-reference','robot-yard-downhill-line','robot-yard-pickup-crew','robot-yard-ingot-art','depot-space','survival-engine','studio-play','authored-world','imported-art'];
+ const modules=['yard-resident-art','robot-yard-works-haul','robot-yard-works-art','robot-yard-works-cycle','robot-yard-ingot-casting','robot-yard-reference','robot-yard-downhill-line','robot-yard-pickup-crew','robot-yard-ingot-art','depot-space','survival-engine','studio-play','authored-world','imported-art'];
  const gameFile=join(tmp,'game.cjs');
  await build({stdin:{contents:modules.map(id=>"export * from './src/"+id+"';").join('\n'),
   resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:gameFile});
@@ -57,6 +57,31 @@ try{
   const farView={...localView,x:visible.x+100000};
   const sources=g.visibleYardWorksSources(localView);
   assert(sources.yardResidentWalker&&!g.visibleYardWorksSources(farView).yardResidentWalker,'Future pickup image streams at the approaching camera, not far away');
+  assert.equal(sources[g.yardResidentCarryKey],g.yardResidentCarryUrl,'Full-body carry artwork streams with the loading station');
+  assert(!g.visibleYardWorksSources(farView)[g.yardResidentCarryKey],'Distant terrain does not load the carry atlas');
+  const paint=[],atlas={};
+  const context=new Proxy({drawImage:(...a)=>paint.push(a)},{get:(o,k)=>o[k]??(()=>{})});
+  const posed={...visible,moving:true,walkDistance:31};
+  const body=g.drawYardResidentCarry(context,{[g.yardResidentCarryKey]:atlas},posed,false,{dx:0,dy:0});
+  assert(body);
+  body.draw();
+  assert.equal(paint.length,1,'One registered full-body sprite, not slices of two different poses');
+  assert.equal(paint[0][0],atlas);
+  assert.equal(paint[0][1],192*g.residentGaitFrame(posed,false),'The stride changes the integrated frame, including its feet');
+  paint.length=0;
+  g.drawYardResidentCarry(context,{[g.yardResidentCarryKey]:atlas},posed,true,{dx:0,dy:0}).draw();
+  assert.equal(paint[0][1],0,'Reduced-motion actors choose the planted carry frame');
+  const actual=workerAt(start+.01).haul;
+  const b=g.residentBounds(actual.walker);
+  for(const side of [-1,1]){
+   const reach=28*side;
+   const forced={...actual,contact:[actual.fist[0]+reach/g.yardUnit,actual.fist[1]-25/g.yardUnit],engagement:1};
+   const withBend=g.drawYardResidentCarry(context,{[g.yardResidentCarryKey]:atlas},forced.walker,false,{dx:reach,dy:-25});
+   const edgeView={x:side<0?b.x-12:b.x+b.width+4,y:b.y-6,width:8,height:14};
+   assert(withBend.bounds.y<b.y-.1,'Carry bounds enclose upward chassis stretch');
+   assert.equal(g.drawYardWorksHauler(context,{[g.yardResidentCarryKey]:atlas},edgeView,forced,false).length,
+    1,'A bent loader remains drawn when only the upper sprite enters across a camera edge');
+  }
   for(const sampleTime of [start-.1,start+.01]){
    const p=workerAt(sampleTime).walker;
    const draws=g.yardWorksDrawables({}, {yardResidentWalker:{}},localView,sampleTime-g.yardWorksPhaseOffsetSeconds,false);

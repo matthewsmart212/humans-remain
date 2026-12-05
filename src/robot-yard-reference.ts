@@ -18,6 +18,9 @@ export const referenceFoundry={...refBounds(634.15,-60.51,1213.28,249.59),
 // These working dies are on the lower yard beside the cooled-ingot delivery.
 export const lowerPlateTool=[763,581] as const;
 export const lowerActuatorTool=[807,588] as const;
+// Feet approach the old floor pins, but the metal is lifted onto the painted dies.
+export const lowerPlateBed=[763,573.6] as const;
+export const lowerActuatorBed=[805,582.4] as const;
 export const lowerPressApron={x:728,y:566,width:109,height:38};
 export const lowerPickupLight={mount:refPin(705,507),floor:refPin(687,551)} as const;
 export const lowerPressLights=[

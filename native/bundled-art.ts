@@ -68,6 +68,7 @@ export const BUNDLED_ART:Record<string,number>={
  "/survival/reclamation-robot-yard/rail-and-ballast.webp":require("./../public/survival/reclamation-robot-yard/rail-and-ballast.webp"),
  "/survival/reclamation-robot-yard/rail-survey.webp":require("./../public/survival/reclamation-robot-yard/rail-survey.webp"),
  "/survival/reclamation-robot-yard/residents-scrap-walker-v3.webp":require("./../public/survival/reclamation-robot-yard/residents-scrap-walker-v3.webp"),
+ "/survival/reclamation-robot-yard/residents-walker-carry.webp":require("./../public/survival/reclamation-robot-yard/residents-walker-carry.webp"),
  "/survival/reclamation-robot-yard/residents-skitter-v1.webp":require("./../public/survival/reclamation-robot-yard/residents-skitter-v1.webp"),
  "/survival/reclamation-robot-yard/restoration-hall-interior.webp":require("./../public/survival/reclamation-robot-yard/restoration-hall-interior.webp"),
  "/survival/reclamation-robot-yard/restoration-hall.webp":require("./../public/survival/reclamation-robot-yard/restoration-hall.webp"),

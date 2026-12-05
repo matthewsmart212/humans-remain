@@ -1,14 +1,15 @@
+import {yardWorksMotionFxDrawables} from './robot-yard-motion-fx';
 import {yardDownhillArtSources,visibleYardDownhillSources,yardDownhillDrawables} from './robot-yard-downhill-art';
 import {yardDownhillReceivePins} from './robot-yard-downhill-line';
 import {yardOreConveyorDrawables,visibleYardOreConveyorSources,yardOreConveyorImageSources} from './robot-yard-ore-conveyor';
 import {yardIngotCastingDrawables,yardIngotCastingSources} from './robot-yard-ingot-casting';
 import {yardMineLiftAt,mineSkipContact,mineSkipPaint,mineLiftDepth} from './robot-yard-mine-lift';
-import {refPin,refV,referenceFoundry as furnace,referenceMine as shaft,referenceSorter,lowerPlateTool,lowerActuatorTool,lowerPartStorage,lowerPressApron,lowerPickupLight,lowerPressLights} from './robot-yard-reference';
+import {refPin,refV,referenceFoundry as furnace,referenceMine as shaft,referenceSorter,lowerPlateTool,lowerActuatorTool,lowerPlateBed,lowerActuatorBed,lowerPartStorage,lowerPressApron,lowerPickupLight,lowerPressLights} from './robot-yard-reference';
 import {yardPoint,yardUnit as U} from './depot-space';
 import {drawActorGroundShadow} from './actor-ground-shadow';
 import {yardWorksAt,yardWorksCadenceSeconds,yardWorksPhaseOffsetSeconds,type YardWorksPose} from './robot-yard-works-cycle';
 import {yardOverlaps,type YardBox} from './yard-shell-art';
-import {residentDrawables,residentImageSources} from './yard-resident-art';
+import {residentDrawables,residentImageSources,yardResidentCarryKey,yardResidentCarryUrl} from './yard-resident-art';
 import {drawYardWorksHauler,yardWorksHaulAt,type YardWorksHaul} from './robot-yard-works-haul';
 import {yardCampIngotWorldImage} from './robot-yard-ingot-art';
 import {yardPickupCrewDistance,yardPickupCrewFacing,yardPickupCrewIdleAt,yardPickupCrewIds,yardPickupCrewKinds,yardPickupCrewRoutes} from './robot-yard-pickup-crew';
@@ -60,6 +61,7 @@ export function visibleYardWorksSources(view:YardBox){
   visible[key('motorcart-front')]=yardWorksImageSources[key('motorcart-front')];
   visible['robot-yard:factory-handcart']='/survival/reclamation-robot-yard/factory-handcart.webp';
   visible.yardResidentWalker=residentImageSources.yardResidentWalker;
+  visible[yardResidentCarryKey]=yardResidentCarryUrl;
   visible.yardResidentSkitter=residentImageSources.yardResidentSkitter;
  }
  Object.assign(visible,visibleYardOreConveyorSources(view),visibleYardDownhillSources(view));
@@ -72,7 +74,7 @@ export function visibleYardWorksSources(view:YardBox){
 // merchandise. Loading paths are authored as survey pins. The covered parts of
 // the runs disappear under steel where the route goes behind occupied buildings.
 type Payload={kind:'ore'|'plates'|'housing';pin:Pin;depth:number;width:number;height:number;
- material?:'ingot'|'finished';mount?:'cart'|'cage';light?:number;clip?:YardBox;heading?:Pin;park?:Pin;haul?:YardWorksHaul};
+ material?:'ingot'|'finished';artPin?:Pin;mount?:'cart'|'cage';light?:number;clip?:YardBox;heading?:Pin;park?:Pin;haul?:YardWorksHaul};
 // Both tools dwell fully closed before retracting. Change the one workpiece
 // under the closed tool; the carrier should never leave with a false output.
 const pressStart=.305;
@@ -81,6 +83,15 @@ export function yardWorksToolEngagement(progress:number){
  const time=progress-pressStart;
  return unit(time/.024)*(1-unit((time-.072)/.039));
 }
+// Register the open mouths and foreground depth to their lower press/lathe
+// fixture sprites, rather than the porter footing on the approach apron.
+const cells={
+ 'plates-line':{floor:lowerPlateTool,bed:lowerPlateBed,depth:lowerPlateTool[1]-40+48*.93,
+  mouth:box(753.3,560.7,21.1,17.4),openOffset:-10.7,throw:7.1,size:[8.1,6.4]},
+ 'actuator-line':{floor:lowerActuatorTool,bed:lowerActuatorBed,depth:lowerActuatorTool[1]-38+49*.92,
+  mouth:box(793.3,573.2,25,13.6),openOffset:-7.2,throw:4.3,size:[9.55,4.4]},
+} as const;
+const ease=(t:number)=>{const p=unit(t);return p*p*(3-2*p)};
 export function yardWorksPayloadSprite(payload:Pick<Payload,'kind'|'material'>):Piece{
  return payload.material==='ingot'?'ingot':payload.kind;
 }
@@ -91,9 +102,8 @@ export function yardWorksPayloads(pose:YardWorksPose):Payload[]{
  for(const p of pose.products){
   const plate=p.kind==='plates',kind=plate?'plates':'housing',t=p.progress;
   if(!p.visible||p.station==='external'||p.station==='cooling')continue; // batch consumed by the rail buffer at this exact handoff
-  const cell:Pin=plate?lowerPlateTool:lowerActuatorTool;
   let material:NonNullable<Payload['material']>='finished';
-  let pin:Pin,depth:number,mount:Payload['mount'],light:number|undefined,heading:Pin|undefined,park:Pin|undefined,haul:YardWorksHaul|undefined;
+  let pin:Pin,depth:number,mount:Payload['mount'],light:number|undefined,heading:Pin|undefined,park:Pin|undefined,haul:YardWorksHaul|undefined,artPin:Pin|undefined,clip:YardBox|undefined;
   let route:readonly (readonly [number,Pin])[]=[];
   const movement=(path:typeof route)=>{
    route=path;
@@ -107,6 +117,7 @@ export function yardWorksPayloads(pose:YardWorksPose):Payload[]{
   switch(p.station){
    case 'plates-line':
    case 'actuator-line': {
+    const {floor:cell,bed,depth:fixtureDepth,mouth}=cells[p.station];
     // No raw ingot renders here until the cooling line releases it at
     // the same pickup pocket. Feed and tool pressure each own one token.
     if(t<yardWorksMaterialContact)material='ingot';
@@ -123,7 +134,15 @@ export function yardWorksPayloads(pose:YardWorksPose):Payload[]{
     })??handle('machine',.447,.94,crew.outbound,'carry',undefined,{
      walkerId,gaitOffset:yardPickupCrewDistance(id,'finished'),
     });
-    depth=t>=.30&&t<=.415?cell[1]+3:pin[1]+4;
+    depth=pin[1]+4;
+    if(t>=.262&&t<.447){
+     const seat=ease((t-.262)/(.31-.262))*(1-ease((t-.40)/(.447-.40)));
+     artPin=[pin[0]+(bed[0]-cell[0])*seat,pin[1]+(bed[1]-cell[1])*seat];
+     depth=Math.max(depth,fixtureDepth+.08);
+     // The bed owns the piece while seated; its aperture prevents a wide
+     // housing brushing over the frame, without clipping it during transfer.
+     if(t>=.31&&t<=.40){clip=mouth;depth=fixtureDepth+.08}
+    }
     light=t<.30?Math.max(.08,.29-t*.5):t<.415?.14:0;
     break;
    }
@@ -149,7 +168,7 @@ export function yardWorksPayloads(pose:YardWorksPose):Payload[]{
   result.push({kind,material,pin,depth,mount,light,
    width:material==='ingot'?10.4:p.station==='inspection'?(plate?16:21):plate?12:10.4,
    height:material==='ingot'?5.6:p.station==='inspection'?(plate?11:15):plate?10:10.5,heading,park,haul,
-   clip:undefined});
+   artPin,clip});
  }
  return result;
 }
@@ -252,6 +271,7 @@ export function yardWorksDrawables(ctx:CanvasRenderingContext2D,images:Images,vi
  const m=yardMineLiftAt(shift,reduced);
  draws.push(...yardOreConveyorDrawables(ctx,images,view,shift,clock,reduced),
   ...yardIngotCastingDrawables(ctx,images,view,shift,clock,reduced),
+  ...yardWorksMotionFxDrawables(ctx,view,shift,reduced,yardWorksMaterialContact),
   ...yardDownhillDrawables(ctx,images,view,shift.time,reduced,
    Math.floor((t+yardWorksPhaseOffsetSeconds)/yardWorksCadenceSeconds)));
  bounded(draws,view,mine,mineLiftDepth,()=>{
@@ -334,15 +354,14 @@ export function yardWorksDrawables(ctx:CanvasRenderingContext2D,images:Images,vi
  }
  // Painted press die travels into the actual gap only while the material
  // is held on its bed. The contact spark sits at the die, not above the roof.
- for(const [id,u,v] of [['plates-line',lowerPlateTool[0],lowerPlateTool[1]-2],['actuator-line',lowerActuatorTool[0],lowerActuatorTool[1]-3]] as const){
-  const station=shift.stations[id],cell=box(u-18,v-20,36,37);
+ for(const id of ['plates-line','actuator-line'] as const){
+  const station=shift.stations[id],cell=cells[id];
   if(!station.active||station.progress<.305||station.progress>.42)continue;
-  bounded(draws,view,cell,v+7,()=>{
-   const p=yardPoint(u,v),engage=yardWorksToolEngagement(station.progress);
-   if(id==='plates-line')sprite(ctx,images,'ram',p.x,p.y-(8-engage*6.5)*U,8.1,6.4);
-   else sprite(ctx,images,'chuck',p.x,p.y-(6.25-engage*8.4)*U,9.55,4.4);
-   glow(ctx,p.x,p.y+1.2*U,6.4*U,'251,168,90',engage*.28,.6);
-   if(!reduced&&engage>.78)slag(ctx,p.x,p.y,t,id==='plates-line'?.66:.9);
+  bounded(draws,view,cell.mouth,cell.depth+.18,()=>{
+   const p=yardPoint(cell.bed[0],cell.bed[1]),engage=yardWorksToolEngagement(station.progress);
+   ctx.save();clipBox(ctx,cell.mouth);
+   sprite(ctx,images,id==='plates-line'?'ram':'chuck',p.x,p.y+(cell.openOffset+engage*cell.throw)*U,cell.size[0],cell.size[1]);
+   ctx.restore();
   });
  }
 
@@ -357,7 +376,7 @@ export function yardWorksDrawables(ctx:CanvasRenderingContext2D,images:Images,vi
  const pickupCrew=yardWorksPickupCrewAt(shift,payloads,reduced);
  draws.push(...residentDrawables(ctx,images,pickupCrew.filter(c=>!c.haul).map(c=>c.walker),view,reduced));
  for(const cargo of payloads){
-  const [u,v]=cargo.pin,{x,y}=yardPoint(u,v);
+  const [u,v]=cargo.artPin??cargo.pin,{x,y}=yardPoint(u,v);
   if(cargo.haul)draws.push(...drawYardWorksHauler(ctx,images,view,cargo.haul,reduced));
   if(cargo.park){
    const [pu,pv]=cargo.park,p=yardPoint(pu,pv);

@@ -366,17 +366,20 @@ export function yardGantryDrawables(ctx:CanvasRenderingContext2D,images:Record<s
    ctx.restore();
   }});
  }
- if(yardOverlaps(view,transferBounds)){
-  const a=p.trolley,b=p.hook;
-  const bounds=box(a.x-15*yardUnit,a.y-12*yardUnit,30*yardUnit,Math.max(24*yardUnit,b.y-a.y+30*yardUnit));
-  if(yardOverlaps(view,bounds)){
-   result.push({y:p.engaged?p.freightDepth+.12*yardUnit:pad.y+2.5*yardUnit,
-    bounds,draw:()=>drawHoist(ctx,p,images)});
-   // The trolley's wheels ride the rail on the foreground flange. Draw its
-   // body just ahead of the stationary beam rather than hiding the motor.
-   const mounted=box(a.x-10*yardUnit,a.y-12*yardUnit,20*yardUnit,20*yardUnit);
-   result.push({y:yardPoint(0,731).y,bounds:mounted,draw:()=>drawRunner(ctx,a,images)});
-  }
+ // Evaluate both moving pieces against their painted extent, not the fixed
+ // footprint of the staging pad. A beam-height camera may see the runner
+ // without seeing the ground below it.
+ const a=p.trolley,b=p.hook;
+ const left=Math.min(a.x-6*yardUnit,b.x-10*yardUnit);
+ const top=Math.min(a.y+3.5*yardUnit,b.y-7*yardUnit);
+ const hoist=box(left,top,Math.max(a.x+6*yardUnit,b.x+10*yardUnit)-left,
+  Math.max(a.y+6.5*yardUnit,b.y+17*yardUnit)-top);
+ if(yardOverlaps(view,hoist))result.push({y:p.engaged?p.freightDepth+.12*yardUnit:pad.y+2.5*yardUnit,
+  bounds:hoist,draw:()=>drawHoist(ctx,p,images)});
+ const mounted=box(a.x-11*yardUnit,a.y-12*yardUnit,23*yardUnit,19*yardUnit);
+ if(yardOverlaps(view,mounted)){
+  // Its wheels ride the foreground flange, in front of the stationary beam.
+  result.push({y:yardPoint(0,731).y,bounds:mounted,draw:()=>drawRunner(ctx,a,images)});
  }
  return result;
 }
