@@ -1,3 +1,4 @@
+import {furnaceU} from './robot-yard-reference';
 import {yardPoint} from './depot-space';
 import {yardWorksAt,yardWorksCadenceSeconds} from './robot-yard-works-cycle';
 import {yardRailCycleSeconds,yardRailOperationAt} from './robot-yard-rail-operations';
@@ -46,10 +47,10 @@ const foremanArrival=mark([732,405],[712,434]);
 const foremanInspect=mark([732,405],[715,431],'diagnose');
 const foremanClear=mark([741,411],[719,435]);
 
-const screenWait=mark([891,414],[869,400]);
-const screenLever=mark([884,413],[873,402],'controls','work');
-const screenVerify=mark([876,414],[870,402],'verify');
-const screenCool=mark([883,416],[871,402]);
+const screenWait=mark([furnaceU(891),414],[furnaceU(869),400]);
+const screenLever=mark([furnaceU(884),413],[furnaceU(873),402],'controls','work');
+const screenVerify=mark([furnaceU(876),414],[furnaceU(870),402],'verify');
+const screenCool=mark([furnaceU(883),416],[furnaceU(871),402]);
 
 const plateBench=mark([1166,234],[1169,220],'diagnose');
 const housingBench=mark([1178,234],[1177,220],'verify');

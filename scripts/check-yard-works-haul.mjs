@@ -19,7 +19,7 @@ try{
  const span=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1]);
  const atAge=(age,kind)=>g.yardWorksPayloads(g.yardWorksAt(age-g.yardWorksPhaseOffsetSeconds)).find(c=>c.kind===kind);
  for(const [kind,finishAge,mold,tool] of [
-  ['plates',67,[861,398],[368,370]],['housing',74,[886,398],[628,369]],
+  ['plates',67,[902,398],[368,370]],['housing',74,[927,398],[628,369]],
  ]){
   assert(!atAge(30.99,kind),'Mold ownership remains exclusive through the end of casting');
   const released=atAge(31,kind);

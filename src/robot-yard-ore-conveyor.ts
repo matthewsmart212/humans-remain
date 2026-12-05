@@ -2,7 +2,7 @@ import {yardPoint,yardUnit as U} from './depot-space';
 import {mineSkipContact,yardMineLiftAt} from './robot-yard-mine-lift';
 import {yardWorksCadenceSeconds,yardWorksPhaseOffsetSeconds,type YardWorksPose} from './robot-yard-works-cycle';
 import {mineLiftDepth} from './robot-yard-mine-lift';
-import {oreConveyorSupportFeet} from './robot-yard-reference';
+import {furnaceU,oreConveyorSupportFeet} from './robot-yard-reference';
 import {yardOverlaps,type YardBox} from './yard-shell-art';
 
 type Pin=readonly [number,number];
@@ -22,10 +22,10 @@ export const yardOreConveyorImageSources={
 };
 
 export const oreConveyorIntake=[754,430] as const;
-export const oreConveyorDischarge=[836,377] as const;
-export const oreChargeMouth=[842,370] as const;
+export const oreConveyorDischarge=[furnaceU(836),377] as const;
+export const oreChargeMouth=[furnaceU(842),370] as const;
 const box=(u:number,v:number,w:number,h:number):YardBox=>({...yardPoint(u,v),width:w*U,height:h*U});
-const bounds=box(700,340,234,162);
+const bounds=box(700,340,270,162);
 const receivingGallery=box(707,406,61,70);
 const width=21;
 const rise=oreConveyorDischarge[1]-oreConveyorIntake[1];
@@ -141,7 +141,7 @@ function underFrame(ctx:CanvasRenderingContext2D,image:HTMLImageElement|undefine
   if(!trestle){pedestal(ctx,image,foot,spanFractions[i]*L,i);return}
   const head=oreConveyorPoint(spanFractions[i]*L,5,-3);
   const height=Math.max(10,foot[1]-head[1]+4);
-  if(i>0&&i<4){
+  if(i>1&&i<4){
    // These bays span the wall rather than resting on thin piles in the
    // air. The short wall-side shoes are bolted into the retaining face.
    pedestal(ctx,image,foot,spanFractions[i]*L,i);
@@ -279,7 +279,7 @@ export function yardOreConveyorDrawables(ctx:CanvasRenderingContext2D,images:Ima
    ctx.save();
    if(material.stage==='feed'){
     // Behind this fixed steel threshold the sprite is actually occluded.
-    trace(ctx,[[819,349],[844,349],[837,385],[818,385]]);ctx.clip();
+    trace(ctx,[[furnaceU(819),349],[furnaceU(844),349],[furnaceU(837),385],[furnaceU(818),385]]);ctx.clip();
    }
    if(material.stage!=='fall')ring(ctx,[x,y-.8],4,.82,'#1c171384');
    // Bottom of the pile equals its current slat surface/contact point.

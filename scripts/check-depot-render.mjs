@@ -95,9 +95,9 @@ try{
    const views=[
     ['01-shaft-tipping',730,482,769,589,2.6,'mine-cage',.67],
     ['02-ore-on-slats',808,430,769,589,6.8,'belt-slats',.67],
-    ['03-ore-into-mouth',885,404,883,415,11.2,'ore',.79],
-    ['04-hot-metal-pour',877,380,884,414,19.58,'casting-crucible',.90],
-    ['05-cast-ingots',870,382,884,414,21.7,'ingot',.86],
+    ['03-ore-into-mouth',925,404,925,416,11.2,'ore',.79],
+    ['04-hot-metal-pour',918,380,925,416,19.58,'casting-crucible',.90],
+    ['05-cast-ingots',911,382,925,416,21.7,'ingot',.86],
     ['06-ingot-carrier',696,390,752,403,26.3,'ingot',.76],
     ['07-press-before',374,361,372,405,34.05,'ingot',.95],
     ['08-press-finished',374,361,372,405,34.4,'plates',.95],
@@ -113,11 +113,11 @@ try{
     const frame=sceneAt(name,u,v,pu,pv,t,z);
     assert(frame.has('robot-yard:works-'+k),name+' renders painted '+k);
    }
-   sceneAt('00-mockup-angle',816,433,769,589,7.8,.53,1250,900);
+   sceneAt('00-mockup-angle',839,447,769,589,7.8,.51,1260,940);
    if(argv.includes('--line-motion')){
     const segments=[
      ['ore',806,434,769,589,3.25,9.9,.66],
-     ['cast',871,382,885,412,19,22,.89],
+     ['cast',912,382,925,416,19,22,.89],
      ['ingot',699,389,752,403,25.2,28.1,.77],
      ['ship',1354,853,1367,905,19,23,.78],
     ];

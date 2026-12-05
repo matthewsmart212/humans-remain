@@ -1,4 +1,4 @@
-import {referenceChute,referenceFoundry,referenceMine,oreConveyorSupportFeet} from './robot-yard-reference';
+import {furnaceU,referenceChute,referenceFoundry,referenceMine,oreConveyorSupportFeet} from './robot-yard-reference';
 import {yardWorksStaging} from './robot-yard-works-staging';
 import {hitCollider, type Collider} from './camp-collision';
 import {yardPoint, yardUnit} from './depot-space';
@@ -125,10 +125,10 @@ export const robotYardFixtures:RobotYardFixture[] = [
   fixture('export-packhouse','ref-drive-rack',1266,542,104,66,[
     [[.035,.69],[.89,.61],[.99,.76],[.95,.97],[.13,.925]],
   ],.911),
-  fixture('foundry-casting-molds','works-molds',842,385,66,22,[
+  fixture('foundry-casting-molds','works-molds',furnaceU(842),385,66,22,[
     [[.10,.70],[.89,.69],[.96,.92],[.79,.97],[.06,.92]],
   ],.87),
-  fixture('foundry-extractor','works-extractor',771,359,32,29,[
+  fixture('foundry-extractor','works-extractor',furnaceU(771),359,32,29,[
     [[.10,.79],[.89,.81],[.95,.91],[.70,.96],[.10,.92]],
   ],.9),
   fixture('lower-sorter','works-conveyor',968,547,48,21,[

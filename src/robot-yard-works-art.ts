@@ -1,7 +1,7 @@
 import {yardOreConveyorDrawables,visibleYardOreConveyorSources,yardOreConveyorImageSources} from './robot-yard-ore-conveyor';
-import {yardIngotCastingDrawables,yardIngotCastingSources} from './robot-yard-ingot-casting';
+import {yardIngotCastPins,yardIngotCastingDrawables,yardIngotCastingSources} from './robot-yard-ingot-casting';
 import {yardMineLiftAt,mineSkipContact,mineSkipPaint,mineLiftDepth} from './robot-yard-mine-lift';
-import {referenceFoundry as furnace,referenceMine as shaft,referenceSorter} from './robot-yard-reference';
+import {furnaceU,referenceFoundry as furnace,referenceMine as shaft,referenceSorter} from './robot-yard-reference';
 import {yardPoint,yardUnit as U} from './depot-space';
 import {drawActorGroundShadow} from './actor-ground-shadow';
 import {yardWorksAt,type YardWorksPose} from './robot-yard-works-cycle';
@@ -109,14 +109,14 @@ export function yardWorksPayloads(pose:YardWorksPose):Payload[]{
     // and lift take over on their machine beds/landings.
     if(t<yardWorksMaterialContact)material='ingot';
     const apron:Pin=plate?[368,383]:[628,382];
-    const blank:Pin=plate?[861,398]:[886,398];
+    const blank:Pin=yardIngotCastPins[plate?0:1];
     // On-screen casting output is the same material which reaches the
     // respective machine. Give the two carts separate loading lanes.
     pin=movement([[0,blank],[.048,blank],[.26,apron],
       [.31,cell],[.40,cell],[.45,apron],[.61,[783,409]],[.67,[783,335]],
       [.72,parcelLower],[.79,parcelUpper],[.805,[867,240]],[.97,[1155,239]],[1,inspection]]);
     haul=handle('cast',.048,.263,plate?
-     [[875,412],[825,412],[825,396],[377,396]]:[[900,412],[829,412],[829,396],[638,396]])??
+     [[furnaceU(875),412],[825,412],[825,396],[377,396]]:[[furnaceU(900),412],[829,412],[829,396],[638,396]])??
      handle('machine',.447,.604,plate?[[376,396],[752,396],[776,407]]:[[637,407],[753,407],[776,407]])??
      handle('calibration',.800,.987,plate?[[863,239],[1158,239],[1166,236]]:[[863,248],[1158,248],[1166,248]]);
     if(t>=.72&&t<=.79)mount='cage';
@@ -320,9 +320,9 @@ export function yardWorksDrawables(ctx:CanvasRenderingContext2D,images:Images,vi
   if(!reduced&&shift.furnace.phase==='charge')slag(ctx,fire.x+U,fire.y,t,hot*.9);
 
  });
- bounded(draws,view,box(819,216,149,85),408,()=>{
+ bounded(draws,view,box(furnaceU(819),216,149,85),408,()=>{
   if(reduced)return;
-  const chimney=yardPoint(881,251),second=yardPoint(966,285);
+  const chimney=yardPoint(furnaceU(881),251),second=yardPoint(furnaceU(966),285);
   soot(ctx,chimney.x,chimney.y,t,shift.furnace.heat);
   if(shift.furnace.heat>.44)soot(ctx,second.x,second.y,t+.35,shift.furnace.heat*.75);
  });
@@ -341,7 +341,7 @@ export function yardWorksDrawables(ctx:CanvasRenderingContext2D,images:Images,vi
  }
  // Machine intensity is stateful: the inspection lamp follows a measured
  // batch. Discrete pulses and arc effects are suppressed in reduced motion.
- if(!reduced)for(const [u,v,w,h,depth] of [[771,359,32,29,389]] as const){
+ if(!reduced)for(const [u,v,w,h,depth] of [[furnaceU(771),359,32,29,389]] as const){
   bounded(draws,view,box(u,v-12,w,h+12),depth,()=>{
    const art=images[key('fan-blades')],p=yardPoint(u+w*.277,v+h*.551);
    if(!art)return;

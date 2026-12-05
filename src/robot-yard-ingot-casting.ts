@@ -1,5 +1,5 @@
 import {yardPoint,yardUnit as U} from './depot-space';
-import {referenceFoundry} from './robot-yard-reference';
+import {furnaceU,referenceFoundry} from './robot-yard-reference';
 import {robotYardFixtures} from './robot-yard-fixtures';
 import type {YardWorksPose} from './robot-yard-works-cycle';
 import {yardOverlaps,type YardBox} from './yard-shell-art';
@@ -18,9 +18,9 @@ export const yardIngotCastingSources={
  [fallbackLadle]:artRoot+'works-ladle.webp',
 };
 export const yardIngotCastRelease=31;
-export const yardIngotCastPins=[[861,398],[886,398]] as const;
+export const yardIngotCastPins=[[furnaceU(861),398],[furnaceU(886),398]] as const;
 export const yardIngotDimensions={width:10.4,height:5.6};
-export const yardIngotCastingBounds={...yardPoint(831,343),width:88*U,height:71*U};
+export const yardIngotCastingBounds={...yardPoint(furnaceU(831),343),width:88*U,height:71*U};
 type Pocket={pin:Pin;surface:Pin;fill:number;hot:number;solid:number};
 type Stream={from:Pin;to:Pin;rate:number};
 export type YardIngotCastingPose={axis:Pin;spout:Pin;tilt:number;pockets:readonly [Pocket,Pocket];stream?:Stream;thermal:number};
@@ -33,7 +33,7 @@ const cycles=[
  {open:28.15,close:29.08,set:29.59},
  {open:29.43,close:30.28,set:30.75},
 ] as const;
-const parked=[873,368.2] as const;
+const parked=[furnaceU(873),368.2] as const;
 const pocketDepth=Math.max(yardPoint(0,referenceFoundry.stageDepth).y,robotYardFixtures.find(f=>f.id==='foundry-casting-molds')?.depth??0)+.16*U;
 // Physical center on the front of the foundry mouth, from the artwork. The
 // spout is the low visible lip of the detachable casting cradle cutout.
@@ -54,7 +54,7 @@ export function yardIngotCastingAt(shift:Pick<YardWorksPose,'time'>,reduced=fals
  // teleport between pockets and finishes on its initial furnace seat.
  const deployment=ease(time,27.72,28.20)*(1-ease(time,30.36,31.18));
  const traverse=ease(time,29.10,29.44);
- const workAxis:Pin=between([862.6,373.1],[883.0,373.1],traverse);
+ const workAxis:Pin=between([furnaceU(862.6),373.1],[furnaceU(883),373.1],traverse);
  const axis=between(parked,workAxis,deployment);
  const f=flowAt(time,0),g=flowAt(time,1);
  const tilt=.065*deployment+.16*Math.max(f,g);
@@ -85,7 +85,7 @@ function pool(ctx:CanvasRenderingContext2D,p:Point,rx:number,ry:number,opacity:n
 
 function cradleTrack(ctx:CanvasRenderingContext2D,images:Images){
  const art=images['robot-yard:ref-foundry'];
- const p=yardPoint(849,369.5);
+ const p=yardPoint(furnaceU(849),369.5);
  ctx.save();ctx.translate(p.x,p.y);
  // Register the toothed guide to the furnace doorstep. Both cast-lug
  // positions stay inside it throughout the traverse.
