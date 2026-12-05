@@ -75,44 +75,51 @@ function soft(ctx:CanvasRenderingContext2D,x:number,y:number,r:number,aspect:num
 }
 function chips(ctx:CanvasRenderingContext2D,x:number,y:number,p:Pulse){
  const cut=p.kind==='lathe-cut',life=specs[p.kind].life,time=p.age;
- const flash=Math.sin(Math.PI*Math.min(1,time/.14));
- soft(ctx,x,y, (cut?8:6)*U,.60,cut?'255,169,88':'255,191,111',flash*p.strength*(cut?.42:.31));
- for(let i=0;i<(cut?9:5);i++){
-  const seed=p.seed+i*11,age=(time-i*(cut?.014:.009))/life;
+ const flash=Math.sin(Math.PI*Math.min(1,time/.15));
+ soft(ctx,x,y,(cut?9.2:7.2)*U,.62,cut?'255,164,72':'255,186,96',flash*p.strength*(cut?.56:.48));
+ soft(ctx,x,y,(cut?4.2:3.6)*U,.55,'255,246,204',flash*p.strength*(cut?.68:.62));
+ const count=cut?13:9;
+ for(let i=0;i<count;i++){
+  const seed=p.seed+i*11,age=(time-i*(cut?.012:.008))/life;
   if(age<=0||age>=.85)continue;
-  const direction=cut?(i===0?-1:1):i%2===0?-1:1;
-  const dx=direction*lerp(6,cut?24:15,rand(seed)),dy=lerp(5,cut?23:14,rand(seed+1));
-  const point=(t:number)=>[x+dx*t*U,y+(-dy*t+(cut?18:24)*t*t)*U] as const;
-  const head=point(age),tail=point(Math.max(0,age-lerp(.055,.145,rand(seed+2))));
-  const alpha=Math.min(1,age*17)*((1-age/.86)**1.4)*p.strength;
-  ctx.strokeStyle=`rgba(255,${Math.round(lerp(142,206,rand(seed+3)))},83,${alpha*.85})`;
-  ctx.lineWidth=lerp(.28,.52,rand(seed+4))*U;
+  const direction=cut?(i%3===0?-1:1):i%2===0?-1:1;
+  const dx=direction*lerp(5.5,cut?21.5:14.2,rand(seed)),dy=lerp(5,cut?20.5:13.2,rand(seed+1));
+  const point=(t:number)=>[x+dx*t*U,y+(-dy*t+(cut?17:22)*t*t)*U] as const;
+  const head=point(age),tail=point(Math.max(0,age-lerp(.065,.155,rand(seed+2))));
+  const alpha=Math.min(1,age*18)*((1-age/.86)**1.35)*p.strength;
+  ctx.strokeStyle=`rgba(255,${Math.round(lerp(138,214,rand(seed+3)))},78,${alpha*.92})`;
+  ctx.lineWidth=lerp(.32,.58,rand(seed+4))*U;
   ctx.beginPath();ctx.moveTo(...tail);ctx.lineTo(...head);ctx.stroke();
-  ctx.fillStyle=`rgba(255,233,174,${alpha*.91})`;
-  ctx.beginPath();ctx.ellipse(...head,.38*U,.27*U,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle=`rgba(255,244,196,${alpha*.96})`;
+  ctx.beginPath();ctx.ellipse(...head,.42*U,.30*U,0,0,Math.PI*2);ctx.fill();
  }
 }
 function plume(ctx:CanvasRenderingContext2D,x:number,y:number,p:Pulse){
  const steam=p.kind==='press-vent',iron=p.kind==='ingot-impact',life=specs[p.kind].life;
  if(steam){
-  // Dense start at the side fitting, then the plume loosens and curls up
-  // as pressure bleeds off. Leave the operator and the bed unobstructed.
-  const thrust=Math.sin(Math.PI*Math.min(1,p.age/.60));
-  soft(ctx,x-2.4*U,y-.60*U,3.9*U,.48,'205,215,211',thrust*.29*p.strength);
+  // Dense high-pressure steam burst at the side fitting, billowing upward
+  // as hydraulic pressure bleeds off without obstructing the operator.
+  const thrust=Math.sin(Math.PI*Math.min(1,p.age/.56));
+  soft(ctx,x-2.6*U,y-.60*U,4.6*U,.52,'224,232,228',thrust*.42*p.strength);
+ }else if(iron){
+  const glint=Math.sin(Math.PI*Math.min(1,p.age/.16));
+  soft(ctx,x,y-.6*U,3.6*U,.46,'255,214,142',glint*.28*p.strength);
  }
- for(let i=0;i<(iron?3:4);i++){
-  const seed=p.seed+i*13,age=(p.age-i*(steam?.085:.03))/life;
+ const count=steam?6:iron?3:5;
+ for(let i=0;i<count;i++){
+  const seed=p.seed+i*13,age=(p.age-i*(steam?.062:.028))/life;
   if(age<=0||age>=1)continue;
-  const t=eased(age),alpha=Math.sin(Math.PI*age)*(1-age)**.7*p.strength;
-  const drift=steam?-lerp(3,11,rand(seed)):lerp(-8,12,rand(seed));
-  const lift=steam?lerp(10,21,rand(seed+1)):iron?lerp(1.5,4,rand(seed+1)):lerp(5,12,rand(seed+1));
-  const r=(lerp(1.1,steam?7.1:iron?3.6:6.5,t)*(1+rand(seed+2)*.3))*U;
+  const t=eased(age),alpha=Math.sin(Math.PI*age)*(1-age)**.68*p.strength;
+  const drift=steam?-lerp(2.8,10.8,rand(seed)):lerp(-8.5,12.5,rand(seed));
+  const lift=steam?lerp(9,20.5,rand(seed+1)):iron?lerp(1.5,4.2,rand(seed+1)):lerp(5,12.5,rand(seed+1));
+  const r=(lerp(1.2,steam?7.4:iron?3.9:6.8,t)*(1+rand(seed+2)*.26))*U;
   const px=x+drift*t*U,py=y-lift*t*U;
-  soft(ctx,px,py,r,steam?.84:.63,steam?'203,211,205':iron?'183,164,136':'163,134,100',alpha*(steam?.60:iron?.17:.39));
-  if(!steam&&!iron&&i!==2){
+  soft(ctx,px,py,r,steam?.84:.63,steam?'216,224,218':iron?'192,174,146':'164,132,96',alpha*(steam?.66:iron?.24:.48));
+  if(!steam&&!iron){
    const q=age**.85;
-   ctx.fillStyle=`rgba(170,137,99,${alpha*.69})`;
-   ctx.beginPath();ctx.ellipse(x+drift*q*1.3*U,y+(-lift*q+14*q*q)*U,.46*U,.34*U,0,0,Math.PI*2);ctx.fill();
+   const gx=x+drift*q*1.25*U,gy=y+(-lift*q+13.5*q*q)*U;
+   ctx.fillStyle=i%2===0?`rgba(255,196,118,${alpha*.72})`:`rgba(148,116,84,${alpha*.78})`;
+   ctx.beginPath();ctx.ellipse(gx,gy,.48*U,.36*U,0,0,Math.PI*2);ctx.fill();
   }
  }
 }

@@ -2,223 +2,211 @@
  "robot-yard:ref-mine": [
   3,
   3,
-  221,
-  355
+  262,
+  383
  ],
  "robot-yard:gantry": [
-  230,
+  271,
   3,
   413,
   338
  ],
  "robot-yard:engine-house": [
-  649,
+  690,
   3,
   487,
   313
  ],
  "robot-yard:ref-signal-tower": [
-  1142,
+  1183,
   3,
-  160,
+  161,
   306
  ],
  "robot-yard:restoration-hall": [
   3,
-  364,
+  392,
   576,
   298
  ],
  "robot-yard:signal-box": [
   585,
-  364,
-  402,
-  294
+  392,
+  422,
+  296
  ],
  "robot-yard:ref-foundry": [
-  993,
-  364,
-  412,
-  270
+  1013,
+  392,
+  454,
+  243
  ],
  "robot-yard:ref-assembly-bay": [
   3,
-  668,
-  727,
-  212
+  696,
+  728,
+  213
  ],
  "robot-yard:ref-electrical": [
-  3,
-  886,
+  737,
+  696,
   414,
-  205
+  206
  ],
  "robot-yard:ref-qc-frame": [
-  423,
-  886,
-  241,
-  178
- ],
- "robot-yard:yard-lamp": [
-  670,
-  886,
-  21,
-  166
+  1157,
+  696,
+  242,
+  179
  ],
  "robot-yard:works-parcel-lift": [
-  697,
-  886,
+  1405,
+  696,
   53,
   166
  ],
  "robot-yard:fabrication-shed": [
-  756,
-  886,
+  3,
+  915,
   202,
   164
  ],
  "robot-yard:pivot-machine": [
-  964,
-  886,
+  211,
+  915,
   139,
   153
  ],
+ "robot-yard:yard-lamp": [
+  356,
+  915,
+  20,
+  153
+ ],
  "robot-yard:ref-crate-bank": [
-  1109,
-  886,
+  382,
+  915,
   200,
   126
  ],
- "robot-yard:dispatch-noticeboard": [
-  1315,
-  886,
-  141,
-  117
+ "robot-yard:ref-plate-stock": [
+  588,
+  915,
+  195,
+  123
+ ],
+ "robot-yard:ref-drive-rack": [
+  789,
+  915,
+  200,
+  112
  ],
  "robot-yard:works-vent": [
-  1462,
-  886,
-  56,
-  114
+  995,
+  915,
+  81,
+  112
+ ],
+ "robot-yard:dispatch-noticeboard": [
+  1082,
+  915,
+  121,
+  103
  ],
  "robot-yard:teal-tool-chest": [
-  3,
-  1097,
+  1209,
+  915,
   123,
   96
  ],
- "robot-yard:ref-plate-stock": [
-  132,
-  1097,
-  103,
-  79
+ "robot-yard:ref-ore-bins": [
+  1338,
+  915,
+  125,
+  94
+ ],
+ "robot-yard:works-lathe": [
+  3,
+  1085,
+  89,
+  89
+ ],
+ "robot-yard:works-lathe-iron": [
+  98,
+  1085,
+  89,
+  89
+ ],
+ "robot-yard:works-press": [
+  193,
+  1085,
+  85,
+  87
+ ],
+ "robot-yard:works-press-iron": [
+  284,
+  1085,
+  85,
+  87
  ],
  "robot-yard:bench-and-poppies": [
-  241,
-  1097,
+  375,
+  1085,
   130,
   72
  ],
- "robot-yard:ref-drive-rack": [
-  377,
-  1097,
-  104,
-  67
+ "robot-yard:cable-reel": [
+  511,
+  1085,
+  60,
+  68
  ],
  "robot-yard:store-drums": [
-  487,
-  1097,
-  72,
-  67
+  577,
+  1085,
+  69,
+  63
  ],
  "robot-yard:packing-cases": [
-  565,
-  1097,
-  89,
-  64
+  652,
+  1085,
+  85,
+  61
  ],
- "robot-yard:works-lathe": [
-  660,
-  1097,
-  58,
+ "robot-yard:ref-shaft-crates": [
+  743,
+  1085,
+  95,
   60
  ],
- "robot-yard:works-press": [
-  724,
-  1097,
-  56,
-  58
- ],
- "robot-yard:works-bins": [
-  786,
-  1097,
-  87,
-  53
- ],
  "robot-yard:spares-pallet": [
-  879,
-  1097,
+  844,
+  1085,
   83,
   53
  ],
- "robot-yard:cable-reel": [
-  968,
-  1097,
-  45,
-  51
- ],
- "robot-yard:works-feeder": [
-  1019,
-  1097,
-  56,
-  49
- ],
- "robot-yard:works-extractor": [
-  1081,
-  1097,
-  45,
-  44
+ "robot-yard:works-bins": [
+  933,
+  1085,
+  69,
+  47
  ],
  "robot-yard:fabrication-jig": [
-  1132,
-  1097,
+  1008,
+  1085,
   63,
   44
  ],
  "robot-yard:works-conveyor": [
-  1201,
-  1097,
-  116,
-  42
- ],
- "robot-yard:works-molds": [
-  1323,
-  1097,
-  85,
+  1077,
+  1085,
+  87,
   38
  ],
- "robot-yard:ref-ore-bins": [
-  3,
-  1199,
-  179,
-  146
- ],
- "robot-yard:ref-shaft-crates": [
-  190,
-  1199,
-  179,
-  146
- ],
- "robot-yard:works-press-iron": [
-  3,
-  1359,
-  56,
-  58
- ],
- "robot-yard:works-lathe-iron": [
-  116,
-  1359,
-  58,
-  60
+ "robot-yard:works-molds": [
+  1170,
+  1085,
+  80,
+  35
  ]
 }

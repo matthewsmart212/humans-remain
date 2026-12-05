@@ -118,8 +118,17 @@ function railMarkers(ctx:CanvasRenderingContext2D,p:Sample,marker:Marker,length:
  ctx.drawImage(metal,118,722,242,75,0,0,1,1);
  ctx.restore();
  const tint=marker.parked?'#ffb55e':marker.head?'#f0f6ff':'#f84d35';
- const haze=marker.parked?'#ffb55e35':marker.head?'#d4e7ff3b':'#e93e283a';
+ const haze=marker.parked?'#ffb55e3d':marker.head?'#d8ecff48':'#e93e2842';
  const u=yardUnit;
+ // Subtle warm directional headlamp beam projecting ahead onto the ballast when moving
+ if(!reduced&&marker.head&&!marker.parked){
+  const aim=plotInTrack(p,marker.end*(lamp+21),0,2.5);
+  ctx.save();ctx.translate(aim.x,aim.y);ctx.scale(14*u,8.5*u);
+  ctx.globalAlpha*=.24;
+  const cone=ctx.createRadialGradient(0,0,0,0,0,1);
+  cone.addColorStop(0,'rgba(245,232,196,1)');cone.addColorStop(.55,'rgba(235,204,142,.42)');cone.addColorStop(1,'rgba(235,204,142,0)');
+  ctx.fillStyle=cone;ctx.fillRect(-1,-1,2,2);ctx.restore();
+ }
  for(const across of [-8,8]){
   const edge=beam(across,lampHeight);
   const sw=2.45*u,sh=2.70*u;
@@ -128,7 +137,7 @@ function railMarkers(ctx:CanvasRenderingContext2D,p:Sample,marker:Marker,length:
   ctx.fillStyle=tint+(marker.head?'25':'4c');ctx.fillRect(edge.x-sw*.5,edge.y-sh*.5,sw,sh);
   ctx.restore();
   if(!reduced){
-   ctx.save();ctx.translate(edge.x,edge.y);ctx.scale(2.55*u,2.55*u);
+   ctx.save();ctx.translate(edge.x,edge.y);ctx.scale(3.1*u,3.1*u);
    const glow=ctx.createRadialGradient(0,0,0,0,0,1);
    glow.addColorStop(0,haze);glow.addColorStop(1,haze.slice(0,7)+'00');
    ctx.fillStyle=glow;ctx.fillRect(-1,-1,2,2);ctx.restore();
@@ -207,6 +216,25 @@ function drawTractionHood(ctx:CanvasRenderingContext2D,images:Record<string,HTML
  ctx.drawImage(images[ready],center.x-artW*yardUnit*.5,center.y-artH*yardUnit*base,artW*yardUnit,artH*yardUnit);
 }
 
+function drawTractionExhaust(ctx:CanvasRenderingContext2D,state:ReturnType<typeof yardRailOperationAt>,seconds:number){
+ const moving=state.phase==='depart'||state.phase==='return';
+ const stack=plotInTrack(state.tractor,-3,0,28.5);
+ const u=yardUnit,rate=moving?1.65:.72,count=moving?4:2;
+ const driftX=-state.tractor.tx*(moving?10:3.5);
+ for(let i=0;i<count;i++){
+  const age=((seconds*rate+i/count)%1);
+  const px=stack.x+(driftX*age+Math.sin(seconds*2.8+i*2.1)*1.4*age)*u;
+  const py=stack.y-(1.2+age*(moving?16:10))*u;
+  const r=(1.4+age*(moving?4.8:3.1))*u;
+  const alpha=(moving?.30:.16)*Math.sin(Math.PI*age)*(1-age*.35);
+  ctx.save();ctx.translate(px,py);ctx.scale(r,r*.82);
+  ctx.globalAlpha*=alpha;
+  const g=ctx.createRadialGradient(0,0,0,0,0,1);
+  g.addColorStop(0,'rgba(116,105,94,1)');g.addColorStop(.55,'rgba(148,138,126,.45)');g.addColorStop(1,'rgba(148,138,126,0)');
+  ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore();
+ }
+}
+
 function vehicleBounds(p:Sample,length:number){
  const {x,y}=worldAt(p),u=yardUnit;
  return {x:x-length*.65*u,y:y-length*.38*u-37*u,width:length*1.30*u,height:length*.76*u+55*u};
@@ -217,19 +245,36 @@ export function yardRailOperationDrawables(ctx:CanvasRenderingContext2D,images:R
  const state=yardRailOperationAt(timeSeconds);
  const markers=railMarkersFor(state);
  const coupler=(p:Sample,offset:number)=>yardPoint(p.x+p.tx*offset,p.y+p.ty*offset-6);
+ const clock=Number.isFinite(timeSeconds)?Math.max(0,timeSeconds):0;
  return ([[state.wagon,72,false],[state.tractor,45,true]] as const).flatMap(([p,length,isTractor])=>{
   const bounds=vehicleBounds(p,length);
   if(!yardOverlaps(view,bounds))return [];
   return [{y:worldAt(p).y,bounds,draw:()=>{
    if(isTractor){
     const a=coupler(state.tractor,20),b=coupler(state.wagon,-39);
-    ctx.save();ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);
-    ctx.lineCap='round';ctx.lineWidth=2.3*yardUnit;ctx.strokeStyle='#3c3429';ctx.stroke();
+    ctx.save();ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);
+    ctx.lineWidth=3.2*yardUnit;ctx.strokeStyle='#1d1510';ctx.stroke();
+    ctx.lineWidth=1.8*yardUnit;ctx.strokeStyle='#5a4b3d';ctx.stroke();
+    local(ctx,a.x,a.y,1.15*yardUnit,'#9c7e58');
+    local(ctx,b.x,b.y,1.15*yardUnit,'#9c7e58');
     ctx.restore();
    }
    trackFlatbed(ctx,art,p,length);
-   if(isTractor)drawTractionHood(ctx,images,state);
-   ctx.save();railMarkers(ctx,p,isTractor?markers.tractor:markers.wagon,length,reducedMotion,images[motorKey]);ctx.restore();
+   const marker=isTractor?markers.tractor:markers.wagon;
+   // Draw the tractor's rear buffer beam BEFORE the upright yellow engine hood whenever
+   // that end sits behind the hood in screen Y so the bumper never slices across the cab!
+   const markerBehindHood=isTractor&&marker.end*p.ty<=.05;
+   if(markerBehindHood){
+    ctx.save();railMarkers(ctx,p,marker,length,reducedMotion,images[motorKey]);ctx.restore();
+   }
+   if(isTractor){
+    drawTractionHood(ctx,images,state);
+    if(!reducedMotion)drawTractionExhaust(ctx,state,clock);
+   }
+   if(!markerBehindHood){
+    ctx.save();railMarkers(ctx,p,marker,length,reducedMotion,images[motorKey]);ctx.restore();
+   }
   }}];
  });
 }

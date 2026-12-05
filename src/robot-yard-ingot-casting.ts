@@ -37,8 +37,8 @@ const cycles=[
 const parked=refPin(993,165);
 const pocketDepth=Math.max(yardPoint(0,referenceFoundry.stageDepth).y,robotYardFixtures.find(f=>f.id==='foundry-casting-molds')?.depth??0)+.16*U;
 // Physical center on the front of the foundry mouth, from the artwork. The
-// spout is the low visible lip of the detachable casting cradle cutout.
-const cradle={width:21.315,height:18.705,pivotX:.50,pivotY:.50,spoutX:.802,spoutY:.953};
+// spout is the low visible lip of the riveted cast-iron pouring crucible.
+const cradle={width:21.315,height:18.705,pivotX:.50,pivotY:.50,spoutX:.828,spoutY:.845};
 export const yardCastingGuide={left:refPin(944,127),right:refPin(1066,127)} as const;
 function onVessel(axis:Pin,tilt:number,x:number,y:number):Pin {
  const dx=(x-cradle.pivotX)*cradle.width,dy=(y-cradle.pivotY)*cradle.height;
@@ -140,46 +140,60 @@ function castRig(ctx:CastContext,images:Images,p:YardIngotCastingPose,front=fals
   // Surface-mounted end shoes remain on the furnace shell; no new floor posts
   // are imposed on the player route. The slide is captured by two guide lips.
   for(const x of [1,length-1]){
-   ctx.fillStyle='#231913bb';ctx.fillRect(x-3.9,-5.5,8.4,11.6);
+   ctx.fillStyle='#19110cd6';ctx.fillRect(x-4.2,-5.6,8.9,12.2);
   }
   if(ctx.drawTexturedMesh)ctx.drawTexturedMesh(image,rigShoesMesh);
   else for(const x of [1,length-1])steel(ctx,image,shoeCrop,x-3.5,-5.7,7,11.4);
   for(const x of [1,length-1]){
+   ctx.strokeStyle='#1c130e';ctx.lineWidth=.58;ctx.strokeRect(x-3.55,-5.7,7.1,11.4);
+   ctx.fillStyle='#9e7d5748';ctx.fillRect(x-3.1,-5.25,6.2,.65);
    pinHead(ctx,x,-4.1,.74);pinHead(ctx,x,4.05,.74);
   }
-  ctx.fillStyle='#291d16d9';ctx.fillRect(0,-2.1,length,5.6);
+  // Drop shadow & dark riveted steel I-beam rail with recessed slide track
+  ctx.fillStyle='#19110cc8';ctx.fillRect(0,-1.8,length,6.2);
   if(ctx.drawTexturedMesh)ctx.drawTexturedMesh(image,rigBeamMesh);
   else for(let i=0;i<3;i++)steel(ctx,image,beamCrop,i*length/3,-2.35,length/3+.08,4.6);
+  // Darken & unify rail flanges so the cropped beam reads as one cohesive forged I-beam
+  const flange=ctx.createLinearGradient(0,-2.45,0,2.45);
+  flange.addColorStop(0,'rgba(44,31,22,.68)');flange.addColorStop(.18,'rgba(128,96,65,.32)');
+  flange.addColorStop(.5,'rgba(24,17,13,.82)');flange.addColorStop(.82,'rgba(98,71,48,.38)');
+  flange.addColorStop(1,'rgba(28,19,14,.85)');
+  ctx.fillStyle=flange;ctx.fillRect(0,-2.4,length,4.85);
+  ctx.strokeStyle='#1b120d';ctx.lineWidth=.48;ctx.strokeRect(0,-2.4,length,4.85);
+  ctx.fillStyle='#c49c6e58';ctx.fillRect(.4,-2.15,length-.8,.36);
+  ctx.fillStyle='#19120e';ctx.fillRect(.4,-.52,length-.8,1.12);
   for(let i=1;i<3;i++){
    const l=i*length/3;
-   ctx.fillStyle='#31251f';ctx.fillRect(l-.18,-2.27,.30,4.38);pinHead(ctx,l+.78,-1.7,.39);
+   ctx.fillStyle='#241913';ctx.fillRect(l-.25,-2.35,.50,4.7);
+   pinHead(ctx,l+.85,-1.65,.38);pinHead(ctx,l+.85,1.65,.38);
   }
-  ctx.fillStyle='#251d1a';ctx.fillRect(0,-.64,length,1.04);
-  steel(ctx,image,[597,188,55,4],0,1.38,length,.92);
   // Both arms share the sliding shoe; the clevis terminates at the painted
-  // journals and follows them as the body tilts. Each link is itself painted.
+  // journals and follows them as the body tilts. Each link is dark riveted iron.
   const strut=(x:number,y:number,to:{x:number;y:number},w:number)=>{
    const dx=to.x-x,dy=to.y-y,span=Math.hypot(dx,dy);
    ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan2(dy,dx));
-   ctx.fillStyle='#271d19';ctx.fillRect(-.55,-w/2,span+1.55,w);
-   // Rotate a true vertical strip on the shell into the link's local axis.
+   ctx.fillStyle='#1c1410';ctx.fillRect(-.6,-w/2-.2,span+1.65,w+.4);
    ctx.save();ctx.rotate(Math.PI/2);
    steel(ctx,image,[560,225,10,45],-w/2+.31,-span-.56,w-.60,span+.8);
    ctx.restore();
+   ctx.fillStyle='rgba(40,28,20,.46)';ctx.fillRect(-.3,-w/2+.2,span+1.0,w-.4);
+   ctx.fillStyle='rgba(198,162,118,.34)';ctx.fillRect(0,-w/2+.32,span,.34);
    ctx.restore();
   };
   strut(shoe.x+3.15,1.45,far,2.6);
   strut(shoe.x-2.65,2.2,near,3.1);
+  // Travelling roller carriage block with bolted cap plates
+  ctx.fillStyle='#1b120dd9';ctx.fillRect(shoe.x-5.85,-3.65,11.7,7.9);
   steel(ctx,image,shoeCrop,shoe.x-5.55,-3.8,11.1,7.4);
   steel(ctx,image,[597,188,28,12],shoe.x-3.9,-1.8,7.8,5.3);
+  ctx.fillStyle='rgba(36,24,17,.45)';ctx.fillRect(shoe.x-5.55,-3.8,11.1,7.4);
+  ctx.strokeStyle='#1a120d';ctx.lineWidth=.55;ctx.strokeRect(shoe.x-5.55,-3.8,11.1,7.4);
+  ctx.fillStyle='#c49c6e60';ctx.fillRect(shoe.x-5.1,-3.45,10.2,.45);
   pinHead(ctx,shoe.x-3.55,-1.05,.82);pinHead(ctx,shoe.x+3.56,-1.05,.82);
   pinHead(ctx,far.x,far.y,1);
  }
  ctx.restore();
 }
-
-const hotPixelsWorld=([[.48,.61],[.53,.72],[.64,.79],[.74,.896],[.80,.95],[.867,.902],[.919,.79],[.953,.68],[.884,.62],[.756,.572],[.62,.575]] as const)
- .map(([x,y])=>[(x-cradle.pivotX)*cradle.width*U,(y-cradle.pivotY)*cradle.height*U] as const);
 
 function crucible(ctx:CanvasRenderingContext2D,images:Images,p:YardIngotCastingPose){
  const image=images[crucibleKey];
@@ -190,31 +204,32 @@ function crucible(ctx:CanvasRenderingContext2D,images:Images,p:YardIngotCastingP
  ctx.save();ctx.translate(at.x,at.y);ctx.rotate(p.tilt);
  {
   ctx.drawImage(image,-cradle.width*cradle.pivotX*U,-cradle.height*cradle.pivotY*U,cradle.width*U,cradle.height*U);
-  // Contain the heat attenuation in the original painted molten interior;
-  // a cold phase does not appear to be casting while the head is parked.
-  const shadeAlpha=.81*(1-p.thermal);
+  // Smoothly dim the painted molten interior when parked cold between batches,
+  // keeping the attenuation strictly inside the open cast-iron mouth.
+  const shadeAlpha=.78*(1-p.thermal);
   if(shadeAlpha>.002){
-   const cx=-.25*U,cy=-.45*U;
-   ctx.save();ctx.translate(cx,cy);ctx.scale(7.8*U,7.8*U);
+   const cx=2.15*U,cy=1.15*U;
+   ctx.save();ctx.translate(cx,cy);ctx.rotate(-.24);ctx.scale(5.4*U,4.6*U);
    const shade=ctx.createRadialGradient(0,0,0,0,0,1);
-   shade.addColorStop(0,'#342319');shade.addColorStop(.75,'#36271e9a');shade.addColorStop(1,'#513b2b00');
+   shade.addColorStop(0,'#2a1b13');shade.addColorStop(.70,'#301e15bf');shade.addColorStop(1,'#3a251a00');
    ctx.globalAlpha*=shadeAlpha;ctx.fillStyle=shade;
-   ctx.beginPath();ctx.ellipse(0,0,7.9/7.8,4.2/7.8,0,0,Math.PI*2);ctx.fill();ctx.restore();
+   ctx.beginPath();ctx.ellipse(0,0,1,1,0,0,Math.PI*2);ctx.fill();ctx.restore();
   }
-  // The PNG includes a hot drop at the tip; close/dim the cast in place while
-  // the trunnion resets, so the baked brightness cannot suggest a phantom pour.
-  const dimAlpha=1-(p.stream?.rate??0);
-  if(dimAlpha>.002){
-   ctx.save();
-   shape(ctx,hotPixelsWorld);
-   const tone=ctx.createLinearGradient(0,1.75*U,0,8.25*U);
-   tone.addColorStop(0,'#2a181600');tone.addColorStop(.54,'#3a1b0d9e');tone.addColorStop(1,'#1c120def');
-   ctx.globalAlpha*=dimAlpha;ctx.fillStyle=tone;ctx.fill();ctx.restore();
+  // When pouring, brighten the glowing liquid lip right at the spout exit
+  const pourRate=p.stream?.rate??0;
+  if(pourRate>.01){
+   const sx=(cradle.spoutX-cradle.pivotX)*cradle.width*U;
+   const sy=(cradle.spoutY-cradle.pivotY)*cradle.height*U;
+   ctx.save();ctx.translate(sx,sy-.6*U);ctx.scale(2.8*U,2.4*U);
+   ctx.globalAlpha*=pourRate*.88;
+   const lip=ctx.createRadialGradient(0,0,0,0,0,1);
+   lip.addColorStop(0,'#fff5b8');lip.addColorStop(.45,'#ff9b2e');lip.addColorStop(1,'#e64c0d00');
+   ctx.fillStyle=lip;ctx.fillRect(-1,-1,2,2);ctx.restore();
   }
  }
  ctx.restore();
  // A warm halo lives at the metal lip itself and never fills the apron.
- if(p.stream)pool(ctx,yardPoint(...p.spout),6.2,4.8,p.stream.rate*.38);
+ if(p.stream)pool(ctx,yardPoint(...p.spout),7.4,5.6,p.stream.rate*.52);
 }
 function stockIngot(ctx:CanvasRenderingContext2D,images:Images,at:Point){
  const w=yardIngotDimensions.width*U,h=yardIngotDimensions.height*U,image=images[ingotKey];
@@ -224,29 +239,43 @@ function stockIngot(ctx:CanvasRenderingContext2D,images:Images,at:Point){
 function castPocket(ctx:CanvasRenderingContext2D,images:Images,state:Pocket,seconds:number){
  if(!state.fill)return;
  const at=yardPoint(...state.surface),f=state.fill,hot=state.hot;
- const left=mix(-1.5,-4.25,f),right=mix(1.6,4.3,f);
- pool(ctx,at,10.3,5.5,hot*.33);
- // Liquid stretches toward the four walls, and is strictly confined to the
- // open pocket: it is not a free-floating light on top of the table.
+ const left=mix(-1.4,-4.15,f),right=mix(1.4,4.15,f);
+ // Fiery orange glow reflecting off the mold trolley walls & hearth floor
+ pool(ctx,at,12.2,6.4,hot*.46);
+ // Liquid stretches toward the four iron trough walls, strictly confined to
+ // the recessed mold cavity without spilling onto the front iron rim.
  if(1-state.solid>.002){
   ctx.save();ctx.translate(at.x,at.y);ctx.scale(U,U);
-  const liquid=[[left,-1.3],[right-1.2,-1.3],[right,1.6],[left-.45,1.6]] as const;
+  const liquid=[[left,-1.55],[right,-1.55],[right,.62],[left,.62]] as const;
   shape(ctx,liquid);ctx.clip();
-  const melt=ctx.createLinearGradient(0,-1.3,0,1.65);
-  melt.addColorStop(0,'#a32c0a');melt.addColorStop(.28,'#f24009');melt.addColorStop(.57,'#ffa326');melt.addColorStop(1,'#e65713');
+  const melt=ctx.createLinearGradient(0,-1.55,0,.70);
+  melt.addColorStop(0,'#b83008');melt.addColorStop(.26,'#ff540f');melt.addColorStop(.58,'#ffbe38');melt.addColorStop(.86,'#ff8c1e');melt.addColorStop(1,'#d9480d');
   ctx.globalAlpha*=1-state.solid;
-  ctx.fillStyle=melt;ctx.fillRect(left-.5,-1.4,right-left+.55,3.2);
-  for(let i=0;i<4;i++){
-   const ripple=(Math.cos(seconds*13+i*2)+1)/2;
-   const x=mix(left+.1,right-1.6,(i+.15)/4);
-   ctx.fillStyle='#ffd36bab';ctx.fillRect(x,-.56+ripple*.94,.75+.55*ripple,.19+ripple*.16);
+  ctx.fillStyle=melt;ctx.fillRect(left-.3,-1.6,right-left+.6,2.4);
+  for(let i=0;i<5;i++){
+   const ripple=(Math.cos(seconds*15+i*2.1)+1)/2;
+   const x=mix(left+.15,right-1.35,(i+.1)/5);
+   ctx.fillStyle='#fff0a6cc';ctx.fillRect(x,-1.05+ripple*1.12,.68+.58*ripple,.22+ripple*.15);
   }
   ctx.restore();
  }
  if(state.solid>0){
   const pin=yardPoint(...state.pin);
   ctx.save();ctx.globalAlpha*=state.solid;stockIngot(ctx,images,pin);ctx.restore();
-  pool(ctx,{x:pin.x,y:pin.y-.1*U},5.8,2.6,hot*.28,false);
+  pool(ctx,{x:pin.x,y:pin.y-.2*U},6.8,3.2,hot*.38,false);
+  // Subtle hot cooling vapor rising off freshly solidified cast iron before release
+  if(hot>.12&&seconds>0){
+   for(let i=0;i<2;i++){
+    const w=((seconds*1.65+i*.48)%1);
+    const wx=pin.x+(i-.5)*3.0*U+Math.sin(seconds*5+i*2.4)*1.1*U;
+    const wy=pin.y-(1.4+w*6.2)*U;
+    ctx.save();ctx.translate(wx,wy);ctx.scale((1.2+w*2.2)*U,(1.0+w*1.6)*U);
+    ctx.globalAlpha*=state.solid*hot*(1-w)*.28;
+    const g=ctx.createRadialGradient(0,0,0,0,0,1);
+    g.addColorStop(0,'rgba(240,226,205,1)');g.addColorStop(1,'rgba(240,226,205,0)');
+    ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore();
+   }
+  }
  }
 }
 
@@ -255,29 +284,33 @@ function sampleStream(stream:Stream,t:number,seconds:number){
  // A stream falls nearly straight at its head; acceleration shifts the
  // centre near the lip and the base splashes at the same painted pocket.
  const travelX=stream.from[0]+(stream.to[0]-stream.from[0])*(.35*t+.65*q);
- const flutter=Math.sin(seconds*19+t*8)*.35*Math.sin(Math.PI*t);
+ const flutter=Math.sin(seconds*21+t*8.5)*.28*Math.sin(Math.PI*t);
  return yardPoint(travelX+flutter,xy[1]);
 }
 function castStream(ctx:CanvasRenderingContext2D,state:Stream,seconds:number){
- const points=Array.from({length:12},(_,i)=>sampleStream(state,i/11,seconds));
+ const points=Array.from({length:14},(_,i)=>sampleStream(state,i/13,seconds));
  const stroke=(color:string|CanvasGradient,width:number)=>{
   ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));
+  ctx.lineCap='round';ctx.lineJoin='round';
   ctx.strokeStyle=color;ctx.lineWidth=width*U;ctx.stroke();
  };
  ctx.save();ctx.globalAlpha*=state.rate;
  const head=points[0],tail=points.at(-1)!;
  const energy=ctx.createLinearGradient(head.x,head.y,tail.x,tail.y);
- energy.addColorStop(0,'#ff7b1b');energy.addColorStop(.31,'#ffcf65');energy.addColorStop(.66,'#fff6a1');energy.addColorStop(1,'#ffac37');
- stroke('#e8641b41',4.8);
- stroke('#e2390d',2.9);
- stroke(energy,1.64);
- for(let i=0;i<3;i++){
-  const t=(seconds*(2.23+i*.33)+i*.319)%1,travel=Math.sin(t*Math.PI);
-  const x=tail.x+(i-1)*3.5*t*U,y=tail.y-travel*(2.7+i*.33)*U;
-  ctx.fillStyle=i===1?'#ffc153d8':'#ef8032b0';
-  ctx.beginPath();ctx.ellipse(x,y,(.18+.31*(1-t))*U,(.17+.18*(1-t))*U,0,0,Math.PI*2);ctx.fill();
+ energy.addColorStop(0,'#ff962a');energy.addColorStop(.28,'#ffe07d');energy.addColorStop(.62,'#fff9c2');energy.addColorStop(1,'#ffb83c');
+ stroke('#f0641848',5.8);
+ stroke('#e23b0d',3.0);
+ stroke(energy,1.72);
+ stroke('#fffde0d8',.72);
+ // Lively incandescent molten droplets & sparks bursting out of the mold cavity on impact
+ for(let i=0;i<7;i++){
+  const t=(seconds*(2.45+i*.27)+i*.143)%1,travel=Math.sin(t*Math.PI);
+  const spread=((i%2===0?1:-1)*(1.6+(i%4)*1.35));
+  const x=tail.x+spread*t*U,y=tail.y-travel*(2.4+(i%3)*1.35)*U;
+  ctx.fillStyle=i%2===0?'#ffe588e8':'#ff8a2bc8';
+  ctx.beginPath();ctx.ellipse(x,y,(.20+.32*(1-t))*U,(.18+.22*(1-t))*U,0,0,Math.PI*2);ctx.fill();
  }
- ctx.restore();pool(ctx,tail,6.2,3.9,state.rate*.52);
+ ctx.restore();pool(ctx,tail,8.2,4.8,state.rate*.68);
 }
 
 export function yardIngotCastingDrawables(ctx:CanvasRenderingContext2D,images:Images,view:YardBox,

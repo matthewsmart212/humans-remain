@@ -245,36 +245,39 @@ function drawSaddle(ctx:GantryContext,p:GantryPose,steel?:HTMLImageElement){
  // a positive stop. Its moving edge marks advance with the physical load.
  local(ctx,pad,()=>{
   const {pt}=saddleStatic;
-  contact(ctx,-8,10,19,13,'8c');
-  polygon(ctx,[pt(-1.02,-.12,3),pt(.95,-.12,3),pt(1.06,1.14,3),pt(-1.06,1.14,3)],'#34342d');
-  polygon(ctx,[pt(.94,-.12,3),pt(1.06,1.14,3),pt(1.03,1.14),pt(.94,-.12)],'#211f1b');
-  drawQuadGroup(ctx,steel,saddleStatic.sleeperMesh,saddleStatic.sleeperItems,.65);
-  drawQuadGroup(ctx,steel,saddleStatic.edgeMesh,saddleStatic.edgeItems,.80);
+  contact(ctx,-8,10,21,14,'98');
+  polygon(ctx,[pt(-1.05,-.14,3),pt(.98,-.14,3),pt(1.09,1.16,3),pt(-1.09,1.16,3)],'#231b15');
+  polygon(ctx,[pt(.94,-.12,3),pt(1.06,1.14,3),pt(1.03,1.14),pt(.94,-.12)],'#19130f');
+  drawQuadGroup(ctx,steel,saddleStatic.sleeperMesh,saddleStatic.sleeperItems,.52);
+  drawQuadGroup(ctx,steel,saddleStatic.edgeMesh,saddleStatic.edgeItems,.85);
   const mark=Math.floor(p.rollerTravel*7.75);
   for(let i=0;i<7;i++){
    const v=i*.14;
-   const gleam=(i+mark)%4===0?'#9a835d':'#776b57';
-   stroke(ctx,[pt(-.87,v,3.7),pt(.86,v,3.7)],'#1e1c18',2.9);
-   stroke(ctx,[pt(-.85,v-.04,4.4),pt(.84,v-.04,4.4)],gleam,1.3);
+   const active=(i+mark)%4===0;
+   stroke(ctx,[pt(-.89,v,3.6),pt(.88,v,3.6)],'#18120e',3.1);
+   stroke(ctx,[pt(-.86,v-.03,4.2),pt(.85,v-.03,4.2)],active?'#b28c5c':'#6d5944',1.45);
   }
-  drawQuadGroup(ctx,steel,saddleStatic.rollerMesh,saddleStatic.rollerItems,.76);
+  drawQuadGroup(ctx,steel,saddleStatic.rollerMesh,saddleStatic.rollerItems,.68);
   for(let i=0;i<7;i++){
    const v=i*.14;
-   stroke(ctx,[pt(-.84,v-.049,4.4),pt(.81,v-.049,4.4)],'#b198713c',.42);
+   stroke(ctx,[pt(-.84,v-.049,4.45),pt(.81,v-.049,4.45)],'#d8b88848',.48);
   }
   for(const u of [-1,1]){
-   stroke(ctx,[pt(u,-.08,3),pt(u,1.09,3)],'#6e6246',1.8);
-   stroke(ctx,[pt(u,-.11,4.1),pt(u,1.09,4.1)],'#92815a',.75);
+   stroke(ctx,[pt(u,-.10,2.9),pt(u,1.12,2.9)],'#1d1510',2.8);
+   stroke(ctx,[pt(u,-.08,3.2),pt(u,1.10,3.2)],'#6f4e32',1.85);
+   stroke(ctx,[pt(u,-.11,4.25),pt(u,1.09,4.25)],'#a88356',.72);
   }
-  drawQuadGroup(ctx,steel,saddleStatic.railMesh,saddleStatic.railItems,.86);
+  drawQuadGroup(ctx,steel,saddleStatic.railMesh,saddleStatic.railItems,.76);
   for(const u of [-1,1]){
    for(const v of [.01,.29,.87,1.08]){
-    const bolt=pt(u,v,4.7);ctx.fillStyle='#2d251c';ctx.fillRect(bolt[0]-.60,bolt[1]-.42,1.15,.9);
-    ctx.fillStyle='#a18b65';ctx.fillRect(bolt[0]-.48,bolt[1]-.42,.5,.42);
+    const bolt=pt(u,v,4.7);ctx.fillStyle='#1c140e';ctx.fillRect(bolt[0]-.65,bolt[1]-.46,1.25,.98);
+    ctx.fillStyle='#b89464';ctx.fillRect(bolt[0]-.48,bolt[1]-.42,.52,.44);
    }
   }
-  stroke(ctx,[pt(-1,-.15,3),pt(1,-.15,3)],'#463325',3.2);
-  for(const u of [-.7,.04,.78])stroke(ctx,[pt(u,-.17,2.9),pt(u+.14,-.15,4.5)],'#b18a45',1.1);
+  // Forged iron stop bumper with subtle weathered hazard chevrons
+  stroke(ctx,[pt(-1.04,-.16,3.1),pt(1.04,-.16,3.1)],'#1f1610',3.6);
+  stroke(ctx,[pt(-1.0,-.16,3.4),pt(1.0,-.16,3.4)],'#583d28',2.2);
+  for(const u of [-.68,.02,.72])stroke(ctx,[pt(u,-.18,3.0),pt(u+.14,-.16,4.2)],'#c29240',.95);
  });
 }
 const exteriorStatic=(()=>{
@@ -307,25 +310,27 @@ function drawExteriorRollers(ctx:GantryContext,p:GantryPose,steel?:HTMLImageElem
  // A separate ground-mounted loading shoe bridges the stopped flatbed to the
  // landward receiving hopper. The turnaround cargo is never alpha-faded at the dock.
  const {c,d,e,f,shadow,feet,bars}=exteriorStatic,s=yardUnit;
- polygon(ctx,shadow,'#211e187a');
+ polygon(ctx,shadow,'#19140f8c');
  // The outer shoe stands on both bolted legs; the bin receives the exit
  // end instead of supporting the ramp in mid-air.
  for(const [x,y] of feet){
-  polygon(ctx,[[x-4*s,y+10*s],[x+4*s,y+9*s],[x+4*s,y+12*s],[x-4*s,y+13*s]],'#30271d');
-  polygon(ctx,[[x-1.8*s,y],[x+2.2*s,y],[x+2.2*s,y+11*s],[x-1.8*s,y+12*s]],'#605141');
+  polygon(ctx,[[x-4.2*s,y+10*s],[x+4.2*s,y+9*s],[x+4.2*s,y+12.2*s],[x-4.2*s,y+13.2*s]],'#241a13');
+  polygon(ctx,[[x-2.0*s,y],[x+2.4*s,y],[x+2.4*s,y+11.2*s],[x-2.0*s,y+12.2*s]],'#563e2c');
+  stroke(ctx,[[x-1.8*s,y],[x-1.8*s,y+11.5*s]],'#94714d',.48*s);
  }
- drawQuadGroup(ctx,steel,exteriorStatic.legMesh,exteriorStatic.legItems,.85);
- polygon(ctx,[c,d,e,f],'#46463c');
- drawQuadGroup(ctx,steel,exteriorStatic.deckMesh,exteriorStatic.deckItems,.83);
+ drawQuadGroup(ctx,steel,exteriorStatic.legMesh,exteriorStatic.legItems,.78);
+ polygon(ctx,[c,d,e,f],'#2d2219');
+ drawQuadGroup(ctx,steel,exteriorStatic.deckMesh,exteriorStatic.deckItems,.72);
  const phase=Math.floor(p.offloadTravel*10);
  for(let i=0;i<bars.length;i++){
   const {a,b}=bars[i];
-  stroke(ctx,[a,b],'#262521',1.65*s);
-  const active=(i+phase)%5===0;
-  stroke(ctx,[[a[0],a[1]-.65*s],[b[0],b[1]-.65*s]],active?'#a58d63':'#746a56',.65*s);
+  stroke(ctx,[a,b],'#1a140f',1.85*s);
+  const active=(i+phase)%4===0;
+  stroke(ctx,[[a[0],a[1]-.65*s],[b[0],b[1]-.65*s]],active?'#be9866':'#755e47',.75*s);
  }
- drawQuadGroup(ctx,steel,exteriorStatic.rollerMesh,exteriorStatic.rollerItems,.76);
- stroke(ctx,[c,f],'#827254',1.1*s);stroke(ctx,[d,e],'#625840',1.4*s);
+ drawQuadGroup(ctx,steel,exteriorStatic.rollerMesh,exteriorStatic.rollerItems,.68);
+ stroke(ctx,[c,f],'#1e150f',2.2*s);stroke(ctx,[c,f],'#9a774f',1.05*s);
+ stroke(ctx,[d,e],'#1e150f',2.5*s);stroke(ctx,[d,e],'#785a3c',1.35*s);
 }
 function drawExteriorReceiver(ctx:CanvasRenderingContext2D,image:HTMLImageElement,p:GantryPose,front:boolean){
  local(ctx,dockBin,()=>{
@@ -374,10 +379,17 @@ function drawPendant(ctx:GantryContext,p:GantryPose,steel?:HTMLImageElement,gant
   drawQuadGroup(ctx,gantry,pendantStatic.cashMesh,pendantStatic.cashItems,.96);
   polygon(ctx,[[-4,-14],[-1,-17],[6,-17],[3,-13]],'#767459');
   drawQuadGroup(ctx,steel,pendantStatic.steelMesh,pendantStatic.steelItems,.83);
-  stroke(ctx,[[-4,-14],[-1,-17],[5.8,-17]],'#a58d6d',.55);
-  stroke(ctx,[[2,-10.1],[2.2,-5],[3,-3],[2.1,.35]],'#211f19',.7);
-  ctx.fillStyle=p.stationActive?'#dabb6d':'#6a7152';
+  stroke(ctx,[[-4,-14],[-1,-17],[5.8,-17]],'#b09169',.6);
+  stroke(ctx,[[2,-10.1],[2.2,-5],[3,-3],[2.1,.35]],'#1e1a14',.75);
+  ctx.fillStyle=p.stationActive?'#ffcf6b':'#6a7152';
   ctx.fillRect(-.5,-15.4,2.2,1.3);
+  if(p.stationActive){
+   ctx.save();ctx.translate(.6,-14.75);ctx.scale(4.2,3.4);
+   ctx.globalAlpha*=.48;
+   const lamp=ctx.createRadialGradient(0,0,0,0,0,1);
+   lamp.addColorStop(0,'rgba(255,204,96,1)');lamp.addColorStop(1,'rgba(255,160,54,0)');
+   ctx.fillStyle=lamp;ctx.fillRect(-1,-1,2,2);ctx.restore();
+  }
   ctx.fillStyle='#986738';ctx.fillRect(2.4,-14.8,1.1,1.1);
  });
 }
@@ -427,7 +439,7 @@ function rope(ctx:GantryContext,a:Point,b:Point,gantry:HTMLImageElement|undefine
  }
  stroke(ctx,[edge(a,-.68),edge(b,-.68)],'#bfad8770',.34*s);
 }
-function drawRunner(ctx:CanvasRenderingContext2D,a:Point,images:Record<string,HTMLImageElement>){
+function drawRunner(ctx:CanvasRenderingContext2D,a:Point,images:Record<string,HTMLImageElement>,active:boolean,seconds:number){
  const runner=images[runnerKey],gantry=images['robot-yard:gantry'];
  local(ctx,a,()=>{
   if(runner){
@@ -439,6 +451,17 @@ function drawRunner(ctx:CanvasRenderingContext2D,a:Point,images:Record<string,HT
   }else{
    polygon(ctx,[[-8,-3],[-5,-6],[8,-5],[11,-1],[9,3],[-8,3]],'#352b20');
    stroke(ctx,[[-6,-2],[7,-1]],'#84714c',.5);
+  }
+  // Pulsing warm amber warning beacon on the overhead hoist trolley while moving freight
+  if(active){
+   const pulse=.55+.45*Math.sin(seconds*8.4);
+   ctx.save();ctx.translate(4.8,-6.4);ctx.scale(5.2,4.4);
+   ctx.globalAlpha*=.46*pulse;
+   const g=ctx.createRadialGradient(0,0,0,0,0,1);
+   g.addColorStop(0,'rgba(255,212,102,1)');g.addColorStop(.5,'rgba(255,156,52,.45)');g.addColorStop(1,'rgba(255,140,40,0)');
+   ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore();
+   ctx.fillStyle=`rgba(255,232,148,${.65+.35*pulse})`;
+   ctx.beginPath();ctx.arc(4.8,-6.4,.95,0,Math.PI*2);ctx.fill();
   }
  });
 }
@@ -522,7 +545,7 @@ export function yardGantryDrawables(ctx:CanvasRenderingContext2D,images:Record<s
  const mounted=box(a.x-11*yardUnit,a.y-12*yardUnit,23*yardUnit,19*yardUnit);
  if(yardOverlaps(view,mounted)){
   // Its wheels ride the foreground flange, in front of the stationary beam.
-  result.push({y:yardPoint(0,731).y,bounds:mounted,draw:()=>drawRunner(ctx,a,images)});
+  result.push({y:yardPoint(0,731).y,bounds:mounted,draw:()=>drawRunner(ctx,a,images,p.stationActive,seconds)});
  }
  return result;
 }
