@@ -1,4 +1,5 @@
 import {DIRECTION_ANGLES,distance,facing,lineClear,timeOf,worldBlocked,type Animal,type Vec,type World} from './survival-engine';
+import {COMBAT_ENEMY_LIMIT,type EnemyKind} from './enemy-types';
 import {spawnCombatEnemies,clearCombatEnemies,type SpawnView} from './studio-combat';
 import {DEER_HEALTH} from './camp-deer';
 import {PREDATOR_RULES} from './camp-predators';
@@ -13,6 +14,8 @@ import {HOUND_IMAGE_SOURCES} from './hound-sprites';
 import {BRUTE_IMAGE_SOURCES} from './brute-sprites';
 
 export type SpawnKind='chicken'|'rabbit'|'doe'|'stag'|'boar'|'wolf'|'scrap-bomber'|'scrap-walker'|'skitter'|'iron-brute'|'scrap-hound';
+export const ALL_ROBOTS_SPAWN_ID='all-robots' as const;
+export type SpawnSelection=SpawnKind|typeof ALL_ROBOTS_SPAWN_ID;
 export const SPAWNABLES:{id:SpawnKind;name:string;group:'Animals'|'Robots';note:string;image:string}[]=[
  {id:'chicken',name:'Chicken',group:'Animals',note:'Foraging animal',image:'/survival/spawn-menu-v1/chicken.webp'},
  {id:'rabbit',name:'Rabbit',group:'Animals',note:'Fast and timid',image:'/survival/spawn-menu-v1/rabbit.webp'},
@@ -26,8 +29,12 @@ export const SPAWNABLES:{id:SpawnKind;name:string;group:'Animals'|'Robots';note:
  {id:'scrap-hound',name:'Scrap Hound',group:'Robots',note:'Fast hunter · Overdrive Pounce',image:'/survival/scrap-hound-v1/thumbnail.webp'},
  {id:'iron-brute',name:'Iron Brute',group:'Robots',note:'Heavy tank · leap, grapple and crush',image:'/survival/iron-brute-v1/thumbnail.webp'},
 ];
+export const ROBOT_SPAWNABLES=SPAWNABLES.filter((s):s is (typeof SPAWNABLES)[number]&{id:EnemyKind;group:'Robots'}=>s.group==='Robots');
+export const ROBOT_SPAWN_KINDS:readonly EnemyKind[]=ROBOT_SPAWNABLES.map(s=>s.id);
+export const ALL_ROBOTS_SPAWN={id:ALL_ROBOTS_SPAWN_ID,name:'All robots',group:'Robots' as const,note:'Spawns every robot type nearby',image:'/survival/scrap-walker-v3/thumbnail.webp'};
 export const TEST_ANIMAL_LIMIT=30;
-export function spawnImages(kind:SpawnKind):Record<string,string>{
+export function spawnImages(kind:SpawnSelection):Record<string,string>{
+ if(kind===ALL_ROBOTS_SPAWN_ID)return Object.assign({},...ROBOT_SPAWN_KINDS.map(k=>spawnImages(k)));
  if(kind==='scrap-bomber')return BOMBER_IMAGE_SOURCES;
  if(kind==='scrap-walker')return WALKER_IMAGE_SOURCES;
  if(kind==='skitter')return SKITTER_IMAGE_SOURCES;
@@ -38,7 +45,26 @@ export function spawnImages(kind:SpawnKind):Record<string,string>{
  return Object.fromEntries(Object.entries(kind==='doe'||kind==='stag'?DEER_IMAGES:PREDATOR_IMAGES).filter(([key])=>key.startsWith(kind)));
 }
 /** Runtime-only entities: no habitat slots, map placements or saved records. */
-export function spawnPlayCreature(w:World,kind:SpawnKind,requested:number,view?:SpawnView){
+export function spawnPlayCreature(w:World,kind:SpawnSelection,requested:number,view?:SpawnView){
+ if(kind===ALL_ROBOTS_SPAWN_ID){
+  if(!w.combatTest||w.phase==='over'||w.player.downedUntil)return{spawned:0,message:'Start or restart Play before spawning.'};
+  const active=w.enemies.filter(e=>e.hp>0).length;
+  if(active>=COMBAT_ENEMY_LIMIT)return{spawned:0,message:`Limit reached: ${COMBAT_ENEMY_LIMIT} enemies. Clear some before spawning more.`};
+  const perType=Math.max(0,Math.min(COMBAT_ENEMY_LIMIT,Math.floor(requested)||0));
+  if(perType<=0)return{spawned:0,message:'Choose a quantity to spawn.'};
+  let spawned=0;
+  for(let round=0;round<perType;round++){
+   let placed=0;
+   for(const robot of ROBOT_SPAWN_KINDS){
+    if(w.enemies.filter(e=>e.hp>0).length>=COMBAT_ENEMY_LIMIT)break;
+    const result=spawnCombatEnemies(w,robot,1,view);
+    spawned+=result.spawned;placed+=result.spawned;
+   }
+   if(!placed||w.enemies.filter(e=>e.hp>0).length>=COMBAT_ENEMY_LIMIT)break;
+  }
+  const target=perType*ROBOT_SPAWN_KINDS.length,atCap=w.enemies.filter(e=>e.hp>0).length>=COMBAT_ENEMY_LIMIT;
+  return{spawned,message:spawned?`${spawned} robot${spawned===1?'':'s'} spawned nearby across all types.${spawned<target?(atCap?` Limit of ${COMBAT_ENEMY_LIMIT} reached.`:' No more clear space in view.'):''}`:'No clear ground nearby in view. Move to an open area or use Player to centre the camera.'};
+ }
  const spec=SPAWNABLES.find(s=>s.id===kind);
  if(!spec||!w.combatTest||w.phase==='over'||w.player.downedUntil)return{spawned:0,message:'Start or restart Play before spawning.'};
  if(kind==='scrap-bomber'||kind==='scrap-walker'||kind==='skitter'||kind==='iron-brute'||kind==='scrap-hound')return spawnCombatEnemies(w,kind,requested,view);

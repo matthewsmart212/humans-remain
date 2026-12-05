@@ -7,7 +7,7 @@ import {build} from 'esbuild';
 
 const require=createRequire(import.meta.url),temp=fs.mkdtempSync(path.join(os.tmpdir(),'play-test-tools-'));
 try{
- await build({stdin:{contents:`export * from './src/play-test-tools';export * from './src/survival-engine';export * from './src/survival-needs';export * from './src/survival-cycle';export * from './src/studio-play';export * from './src/world-layout';export * from './src/scene-travel';export * from './src/run-save';export * from './src/brute-ai';export * from './src/brute-control';export {default as React} from 'react';export {renderToStaticMarkup} from 'react-dom/server';export {default as GamePlayMenu} from './src/GamePlayMenu';`,resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'game.cjs')});
+ await build({stdin:{contents:`export * from './src/play-test-tools';export * from './src/play-spawns';export * from './src/survival-engine';export * from './src/survival-needs';export * from './src/survival-cycle';export * from './src/studio-play';export * from './src/world-layout';export * from './src/scene-travel';export * from './src/run-save';export * from './src/brute-ai';export * from './src/brute-control';export {default as React} from 'react';export {renderToStaticMarkup} from 'react-dom/server';export {default as GamePlayMenu} from './src/GamePlayMenu';export {default as SpawnMenu} from './src/SpawnMenu';`,resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'game.cjs')});
  const m=require(path.join(temp,'game.cjs'));
  const make=(mode='sandbox')=>m.createCampPlaySession({...m.emptyLayout(),spawn:{x:1500,y:1500}},undefined,mode);
  const tick=(w,seconds,sprint=false)=>{for(let i=0;i<Math.round(seconds*60);i++)m.stepCampPlaySession(w,sprint?{x:Math.floor(i/120)%2?-1:1,y:0}:{x:0,y:0},sprint,false)};
@@ -101,5 +101,15 @@ try{
  }
  const endedMenu=m.renderToStaticMarkup(m.React.createElement(m.GamePlayMenu,{...menuProps,playTestTools:flags(source),defeated:true}));
  assert(!endedMenu.includes('role="switch"'),'Ended runs cannot toggle testing switches');
- console.log(JSON.stringify({passed:true,checks:['default-off session options','invincibility and unlimited health cover lethal combat, needs and tree recoil','invincibility prevents and releases brute grabs','independent reversible health switches','unlimited stamina releases exhaustion and lasts through sprinting','frozen dusk, day/night boundaries and lighting with live simulation','day/night resumes at the frozen instant','scene transfer continuity','save formats omit testing flags','accessible menu switches reflect active options and hide after defeat']},null,2));
+ const spawnControls={robotsOnly:true,activeEnemies:()=>2,onSpawn:async()=>'ok',onClear(){},onHeal(){}};
+ const survivalDevMenu=m.renderToStaticMarkup(m.React.createElement(m.GamePlayMenu,{...menuProps,survival:true,playTestTools:flags(source),spawns:spawnControls}));
+ assert(survivalDevMenu.includes('Spawn robots'),'Dev tools exposes Spawn robots in Survival runs');
+ const endedSpawnMenu=m.renderToStaticMarkup(m.React.createElement(m.GamePlayMenu,{...menuProps,survival:true,playTestTools:flags(source),spawns:spawnControls,defeated:true}));
+ assert(!endedSpawnMenu.includes('Spawn robots'),'Ended runs hide Spawn robots');
+ const spawnHtml=m.renderToStaticMarkup(m.React.createElement(m.SpawnMenu,{controls:spawnControls,onBack(){}}));
+ for(const robot of m.ROBOT_SPAWNABLES)assert(spawnHtml.includes(robot.name),`SpawnMenu exposes ${robot.name}`);
+ assert(spawnHtml.includes('All robots'),'SpawnMenu exposes All robots option');
+ assert(spawnHtml.includes('Decrease spawn count')&&spawnHtml.includes('Increase spawn count'),'SpawnMenu exposes quantity stepper');
+ assert(spawnHtml.includes('Active robots: 2/12'),'SpawnMenu displays active robot count');
+ console.log(JSON.stringify({passed:true,checks:['default-off session options','invincibility and unlimited health cover lethal combat, needs and tree recoil','invincibility prevents and releases brute grabs','independent reversible health switches','unlimited stamina releases exhaustion and lasts through sprinting','frozen dusk, day/night boundaries and lighting with live simulation','day/night resumes at the frozen instant','scene transfer continuity','save formats omit testing flags','accessible menu switches reflect active options and hide after defeat','dev tools exposes Spawn robots with every robot type, all-robots option and quantity stepper']},null,2));
 }finally{fs.rmSync(temp,{recursive:true,force:true})}

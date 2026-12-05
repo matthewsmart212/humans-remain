@@ -19,9 +19,10 @@ export function spawnCombatEnemies(w:World,kind:EnemyKind,requested:number,view?
  const spec=ENEMY_TYPES[kind],active=w.enemies.filter(e=>e.hp>0).length;
  if(!w.combatTest||!spec)return{spawned:0,message:'Start Play to spawn enemies.'};
  if(active>=COMBAT_ENEMY_LIMIT)return{spawned:0,message:`Limit reached: ${COMBAT_ENEMY_LIMIT} enemies. Clear some before spawning more.`};
- const count=Math.min(COMBAT_ENEMY_LIMIT-active,Math.max(0,Math.min(5,Math.floor(requested)||0)));
+ const count=Math.min(COMBAT_ENEMY_LIMIT-active,Math.max(0,Math.min(COMBAT_ENEMY_LIMIT,Math.floor(requested)||0)));
+ if(count<=0)return{spawned:0,message:'Choose a quantity to spawn.'};
  let spawned=0;const angle=DIRECTION_ANGLES[w.player.direction],t=timeOf(w),body=combatEnemyBody(kind);
- for(const radius of [200,260,330,410,170]){
+ for(const radius of [200,260,330,410,480,170]){
   for(let i=0;i<24&&spawned<count;i++){
    const turn=(i%2?-1:1)*Math.ceil(i/2)*Math.PI/12,a=angle+turn;
    const p={x:w.player.x+Math.cos(a)*radius,y:w.player.y+Math.sin(a)*radius};

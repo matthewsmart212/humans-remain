@@ -26,6 +26,8 @@ import {GestureHandlerRootView,GestureDetector} from 'react-native-gesture-handl
 import * as Haptics from 'expo-haptics';
 import * as Font from 'expo-font';
 import {createCampPlaySession,stepCampPlaySession,type SimulationProfiler} from '../src/studio-play';
+import {restoreCombatHealth} from '../src/studio-combat';
+import {spawnPlayCreature,spawnImages,clearPlaySpawns,type SpawnSelection} from '../src/play-spawns';
 import {STEP,clearAttackQueue,dodgePlayer,toggleAxe,type World} from '../src/survival-engine';
 import {samplePlayer,presentPlayer,type PlayerSample} from '../src/player-presentation';
 import {stepCampLighting,setWorldTimeOfDay} from '../src/camp-lighting';
@@ -47,6 +49,7 @@ import NativeFieldKitHUD from './FieldKitHUD';
 import NativePlayerMap from './PlayerMap';
 import {GamePerformanceRecorder} from '../src/performance-recording';
 import NativePerformancePanel,{NativePerformanceMenuOptions,NativePerformanceOverlay} from './PerformancePanel';
+import NativeSpawnPanel from './SpawnPanel';
 import {NativeFrameDiagnostics,nativeMapCoversWorld} from './frame-diagnostics';
 import {performanceWorldContext} from '../src/performance-context';
 import {NativeUiFrameProbe} from './UiFrameProbe';
@@ -134,6 +137,7 @@ function Game({role,onHome,entryVisible,onBootProgress,onBootError,coop}:{role:S
  const profileSimulation=useMemo<SimulationProfiler>(()=>(phase,ms)=>gamePerformance.system(phase,ms),[gamePerformance]);
  const frameDiagnostics=useMemo(()=>new NativeFrameDiagnostics(gamePerformance),[gamePerformance]);
  const [performanceOpen,setPerformanceOpen]=useState(false);
+ const [spawnOpen,setSpawnOpen]=useState(false);
  const [pauseSection,setPauseSection]=useState<'settings'|'tools'|null>(null);
  const profileRender:React.ProfilerOnRenderCallback=(id,phase,actualDuration,_baseDuration,startTime)=>{if(gamePerformance.recording&&actualDuration>=4)gamePerformance.trace(startTime,'native-react-commit',actualDuration,{id,phase,atlasZoom:continuousZoom.current,mapVisible:mapVisible.current})};
  const startRecording=()=>{if(world.current?.phase==='over'||saveBlocked.current)return;gamePerformance.start(performance.now(),{platform:Platform.OS,osVersion:Platform.Version,developmentBuild:__DEV__,sourceAtMetroStart:{commit:process.env.EXPO_PUBLIC_GAME_SOURCE_COMMIT??'unavailable',trackedChanges:process.env.EXPO_PUBLIC_GAME_SOURCE_DIRTY??'unknown',capturedAt:process.env.EXPO_PUBLIC_GAME_SOURCE_CAPTURED_AT??'unavailable',scope:'Metro startup snapshot; restart Metro after pulling or editing code before a comparison run.'},jsEngine:typeof (globalThis as {HermesInternal?:unknown}).HermesInternal==='object'?'Hermes':'unknown',reactNativeVersion:Platform.constants.reactNativeVersion,renderer:'native-skia-picture',pixelRatio:PixelRatio.get(),renderPixelRatio:Math.min(2,PixelRatio.get()),canvasPixelRatio:gameCanvasLayout(dimensions.current.width,dimensions.current.height,PixelRatio.get()).density,viewport:dimensions.current,worldUpdatedAt:runtime.current?.saved.layout.updatedAt,worldRevision:runtime.current?.saved.revision,overlayEnabled:gamePerformance.overlay,nativeDiagnosticsRevision:'ios-native-smoothness-v2',nativeSaveFormat:'split-layouts-v2',sharedPreparationBudget:true,reactProfilerAvailable:__DEV__,uiCadenceAvailable:true});clear();change('playing')};
@@ -142,7 +146,7 @@ function Game({role,onHome,entryVisible,onBootProgress,onBootError,coop}:{role:S
  useEffect(()=>{if(mode!=='paused')setPauseSection(null)},[mode]);
  const empty=useMemo(()=>{const r=Skia.PictureRecorder();r.beginRecording();const p=r.finishRecordingAsPicture();r.dispose();return p},[]),picture=useSharedValue<SkPicture>(empty);
  const clear=(preserveZoom=false)=>{if(world.current)closePatchChat(world.current);input.current=zero();sprint.current=false;swing.current=false;fieldKit.cancel();if(!preserveZoom)pinch.cancel();setSprinting(false);if(world.current)clearAttackQueue(world.current)};
- const change=(next:Mode)=>{frameDiagnostics.reset();if(next!=='playing'){pinch.stopAnimation();mapVisible.current=false;continuousZoom.current=playView.current.zoom;mapRequested.current=false;setMapOpen(false);atlasZoom.set(continuousZoom.current)}gamePerformance.setActivity(next==='playing'?'playing':next==='bag'?'bag':next==='paused'||next==='map'?'paused':next==='error'?'error':'menu',performance.now());if(next==='error')gamePerformance.stop(performance.now(),'Runtime error');modeRef.current=next;enabled.current=next==='playing';if(next!=='paused')setPerformanceOpen(false);setMode(next)};
+ const change=(next:Mode)=>{frameDiagnostics.reset();if(next!=='playing'){pinch.stopAnimation();mapVisible.current=false;continuousZoom.current=playView.current.zoom;mapRequested.current=false;setMapOpen(false);atlasZoom.set(continuousZoom.current)}gamePerformance.setActivity(next==='playing'?'playing':next==='bag'?'bag':next==='paused'||next==='map'?'paused':next==='error'?'error':'menu',performance.now());if(next==='error')gamePerformance.stop(performance.now(),'Runtime error');modeRef.current=next;enabled.current=next==='playing';if(next!=='paused'){setPerformanceOpen(false);setSpawnOpen(false)}setMode(next)};
  const openMap=()=>{gamePerformance.trace(performance.now(),'native-map-button');if(!enabled.current||runtime.current?.travel.busy||!world.current||world.current.phase==='over')return;const c=mapCamera();if(c){mapRequested.current=true;animateZoom(MIN_PLAY_ZOOM*Math.min(2.5,c.entry*.5)/c.entry)}};
  const pause=()=>{if(modeRef.current==='playing'||modeRef.current==='bag'||modeRef.current==='map'){clear();change('paused');saveRun()}};
  const bindTravel=(r:Runtime,next:World)=>{
@@ -161,6 +165,22 @@ function Game({role,onHome,entryVisible,onBootProgress,onBootError,coop}:{role:S
  const toggleFishingAssist=(key:'autoHook'|'toggleReel')=>{const w=world.current;if(modeRef.current!=='paused'||!w?.fishing?.claimed||w.phase==='over'||saveBlocked.current)return;setFishingAssist(w,{[key]:!w.fishing[key]});saveRunRef.current();refresh(n=>n+1)};
   const toggleCreative=()=>{const w=world.current;if(coop||modeRef.current!=='paused'||!w?.progression||w.phase==='over')return;const next=!w.creativeMode;w.creativeMode=next;setCreativeMode(next);fieldKit.cancel();refresh(n=>n+1)};
  const togglePlayTestTool=(key:PlayTestTool)=>{const w=world.current;if(coop||modeRef.current!=='paused'||!w||w.phase==='over')return;setPlayTestTool(w,key,!readPlayTestTools(w)[key]);playTestTools.current=readPlayTestTools(w);fieldKit.cancel();refresh(n=>n+1)};
+ const spawnRobots=async(kind:SpawnSelection,count:number)=>{
+  const r=runtime.current,w=world.current;
+  if(coop||!r||!w||modeRef.current!=='paused'||w.phase==='over')return 'Start or restart Play before spawning.';
+  if(r.travel.busy)return 'Wait until you arrive before spawning robots.';
+  // Paused native frames do not drain background warm jobs. Temporarily use
+  // the standalone image preparation queue to avoid deadlocking the menu.
+  r.renderer.setFrameManaged(false);
+  try{
+   await r.renderer.warmImages(spawnImages(kind),'foreground');
+   if(world.current!==w||runtime.current!==r||modeRef.current!=='paused'||r.travel.busy)return 'Spawn cancelled because the session changed.';
+   const size=dimensions.current,c=editorCamera(size.width,size.height,w,playView.current,1);
+   const result=spawnPlayCreature(w,kind,count,{x:c.x,y:c.y,width:size.width/c.scale,height:size.height/c.scale});
+   if(result.spawned){setSpawnOpen(false);clear();change('playing');refresh(n=>n+1)}
+   return result.message;
+  }finally{r.renderer.setFrameManaged(true)}
+ };
   const changeCharacter=async(next:SurvivorRoleId)=>{
   const r=runtime.current,w=world.current;
   if(coop||!r||!w||modeRef.current!=='paused'||w.phase==='over'||characterLoading||next===activeRole)return;
@@ -308,7 +328,7 @@ function Game({role,onHome,entryVisible,onBootProgress,onBootError,coop}:{role:S
   {w&&active&&<Profiler id="native-map" onRender={profileRender}><NativePlayerMap nativePinch={pinch.registration} presentation={pinch.amount} pinchGesture={pinch.gesture} pinching={pinch.uiPinching} preparation={preparation} diagnostics={gamePerformance} onReady={onMapReady} active={mapOpen} fullZoom={fullZoom} world={world} width={width} height={height} safe={safe} camera={atlasCamera} zoom={atlasZoom} pump={mapPump} onTouchStart={pinch.start} onClose={closeMap}/></Profiler>}
   {coop&&w&&active&&<View pointerEvents="none" style={{position:'absolute',right:safe.right+12,bottom:safe.bottom+12,backgroundColor:'#071d1ddc',borderRadius:7,paddingHorizontal:9,paddingVertical:5}}><Text style={{color:'#ffe1a5',fontSize:11}}>CO-OP · {coopInfo}</Text></View>}
   {w&&active&&<NativePerformanceOverlay recorder={gamePerformance} top={mapOpen?safe.top+8:safe.top+116} left={mapOpen?safe.left+8:safe.left+16}/>}
-   {!active&&mode!=='bag'&&mode!=='map'&&<View style={[s.overlay,{paddingTop:safe.top+20,paddingBottom:safe.bottom+20,paddingLeft:safe.left+20,paddingRight:safe.right+20}]}>{mode==='paused'&&performanceOpen?<NativePerformancePanel recorder={gamePerformance} onStart={startRecording} onBack={()=>setPerformanceOpen(false)} defeated={w?.phase==='over'||saveBlocked.current} wide={wide}/>:<ScrollView style={[s.dialog,wide&&s.dialogWide]} contentContainerStyle={s.dialogContent}>
+   {!active&&mode!=='bag'&&mode!=='map'&&<View style={[s.overlay,{paddingTop:safe.top+20,paddingBottom:safe.bottom+20,paddingLeft:safe.left+20,paddingRight:safe.right+20}]}>{mode==='paused'&&performanceOpen?<NativePerformancePanel recorder={gamePerformance} onStart={startRecording} onBack={()=>setPerformanceOpen(false)} defeated={w?.phase==='over'||saveBlocked.current} wide={wide}/>:mode==='paused'&&spawnOpen&&w&&w.phase!=='over'&&!coop?<ScrollView style={[s.dialog,wide&&s.dialogWide]} contentContainerStyle={s.dialogContent}><NativeSpawnPanel robotsOnly activeEnemies={w.enemies.filter(e=>e.hp>0).length} onSpawn={spawnRobots} onClear={()=>{if(world.current){clearPlaySpawns(world.current);refresh(n=>n+1)}}} onHeal={()=>{if(world.current){restoreCombatHealth(world.current);refresh(n=>n+1)}}} onBack={()=>setSpawnOpen(false)}/></ScrollView>:<ScrollView style={[s.dialog,wide&&s.dialogWide]} contentContainerStyle={s.dialogContent}>
     <Text style={s.title}>{mode==='paused'&&characterOpen?'Change character':mode==='paused'?(w?.phase==='over'?'Run ended':'Game paused'):mode==='error'?'Unable to open game':'Humans Remain'}</Text>
     {(characterOpen||mode==='loading'||mode==='error'||w?.phase==='over')&&<Text style={s.description}>{mode==='paused'&&characterOpen?'Switch characters without resetting your position, gear, or run.':mode==='loading'?status:mode==='error'?error:w?.phase==='over'?(w.cause||'Your health reached zero.'):''}</Text>}
     {mode==='paused'&&!characterOpen&&!!saveNotice&&<Text style={s.description}>{saveNotice}</Text>}
@@ -336,6 +356,7 @@ function Game({role,onHome,entryVisible,onBootProgress,onBootError,coop}:{role:S
      </>}
      {disclosure('tools','Dev tools')}
      {pauseSection==='tools'&&<>
+      {!coop&&w&&w.phase!=='over'&&button('Spawn robots',()=>setSpawnOpen(true),false,wide&&s.menuItem)}
       {!coop&&w?.phase!=='over'&&button('Creative Mode · '+(creativeMode?'ON':'OFF'),toggleCreative,false,wide&&s.menuItem)}
       {!coop&&creativeMode&&<Text style={s.description}>Unlimited building supplies · Instant repairs and upgrades. Off restores original quantities.</Text>}
       {!coop&&w&&w.phase!=='over'&&<>
