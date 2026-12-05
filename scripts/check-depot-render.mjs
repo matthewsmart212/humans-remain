@@ -18,7 +18,7 @@ const decoded=new Map();
 let adapter,font,typeface,stream;
 try{
  const file=join(temp,'game.cjs');
- const modules=['terrain-art-streams','world-master-plan','authored-world','imported-art','studio-play','camp-lighting','depot-space','survival-engine','world-assets','world-ground','world-road-pilot','outdoor-terrain','editor-image-sources','depot-art-stream','world-layout','gameplay-artwork','weather-model','placed-world-renderer','skia-adapter','yard-shell-art','robot-yard-fixtures','robot-yard-track','robot-yard-rail-operations','robot-yard-fabrication-cycle','yard-residents','world-scenes'];
+ const modules=['terrain-art-streams','world-master-plan','authored-world','imported-art','studio-play','camp-lighting','depot-space','survival-engine','world-assets','world-ground','world-road-pilot','outdoor-terrain','editor-image-sources','depot-art-stream','world-layout','gameplay-artwork','weather-model','placed-world-renderer','skia-adapter','yard-shell-art','robot-yard-fixtures','robot-yard-track','robot-yard-rail-operations','robot-yard-fabrication-cycle','robot-yard-works-cycle','robot-yard-works-art','robot-yard-works-freight','yard-residents','world-scenes'];
  await build({stdin:{contents:modules.map(id=>"export * from './src/"+id+"';").join('\n')+
   "\nexport {JsiSkApi} from '@shopify/react-native-skia/lib/module/skia/web/JsiSkia';",resolveDir:process.cwd()},bundle:true,outfile:file,platform:'node',format:'cjs',logLevel:'error'});
  const game=require(file);
@@ -88,7 +88,89 @@ try{
    console.log(id+' captured in '+Math.round(performance.now()-start)+' ms');
    return draws;
   }
-  if(argv.includes('--factory-only')){
+  if(argv.includes('--works-night-only')){
+   Object.assign(sources,game.depotImageSources);
+   game.setWorldTimeOfDay(world,'night',true);
+   for(const [id,u,v,pu,pv,t] of [
+    ['night-mine',919,423,975,516,1],
+    ['night-foundry',844,377,882,415,20.2],
+    ['night-inspection',1170,210,1171,238,67],
+    ['night-rail',1351,854,1368,905,21.45],
+   ]){
+    world.tick=Math.round(t*60);
+    Object.assign(world.player,game.yardPoint(pu,pv));
+    assert(!game.worldBlocked(world,world.player.x,world.player.y,19),id+' clear footing');
+    capture(id,1100,650,game.yardPoint(u,v),.79,{playing:true});
+   }
+  }else if(argv.includes('--works-only')){
+   Object.assign(sources,game.depotImageSources);
+   const samples=[
+    ['01-working-overview',768,512,740,575,0,null,900/(1024*game.yardUnit),1536,1024],
+    ['02-mine-loaded',928,432,976,516,0,'works-ore'],
+    ['03-mine-empty',928,450,978,493,13.25,'works-skip'],
+    ['04-charge-foundry',854,376,881,415,12,'works-ore'],
+    ['05-casting-pour',850,365,881,415,20,'works-foundry'],
+    ['06-plate-press',370,352,372,396,34.6,'works-plates'],
+    ['07-actuator-cell',626,351,628,402,37.2,'works-housing'],
+    ['08-parcel-lift',842,273,756,213,49.7,'works-cage'],
+    ['09-plate-calibration',1172,207,1171,238,59,'works-plates'],
+    ['10-housing-calibration',1172,207,1171,238,67,'works-housing'],
+    ['11-exports',1101,624,1101,651,13.35,'works-plates'],
+    ['12-rail-loaded',1353,850,1332,906,21,'engine-bogie'],
+    ['13-rail-empty',1353,850,1368,905,49,'rail-flatbed'],
+    ['14-factory-control',466,141,478,227,54,'signal-box'],
+    ['15-electrical-annex',1088,347,1139,390,16,'electrical-bay'],
+    ['18-freight-sorter',1189,510,1216,537,6,'works-chute'],
+    ['19-powered-tray',1101,624,1101,651,13.6,'works-motorcart'],
+    ['20-foundry-heat',842,384,883,411,20.5,'works-ladle'],
+   ];
+   if(argv.includes('--works-portrait'))samples.push(
+    ['16-upper-portrait',1164,217,1171,238,67,'works-inspection',.79,600,920],
+    ['17-mine-portrait',930,433,976,516,1,'works-headframe',.79,600,920],
+   );
+   const frameAt=(name,u,v,pu,pv,time,zoom=.79,width=1100,height=650)=>{
+    world.tick=Math.round(time*60);
+    Object.assign(world.player,game.yardPoint(pu,pv));
+    assert(!game.worldBlocked(world,world.player.x,world.player.y,19),name+' place to stand');
+    return capture(name,width,height,game.yardPoint(u,v),zoom,{playing:zoom>.28});
+   };
+   for(const [name,u,v,pu,pv,time,expected,zoom,width,height] of samples){
+    const frame=frameAt(name,u,v,pu,pv,time,zoom,width,height);
+    if(expected)assert(frame.has('robot-yard:'+expected),name+' renders painted '+expected);
+    if(name==='03-mine-empty')assert(!frame.has('robot-yard:works-ore'),'The empty descending skip has no ore duplicate');
+    if(name==='13-rail-empty'){
+     assert(!frame.has('robot-yard:engine-bogie'),'Returning rail wagon has no heavy payload');
+     assert.equal(game.yardWorksFreightAt(time).owner,'none','Returning rail wagon has no plate load');
+    }
+   }
+   for(const [id,seconds,focus] of [
+    ['dispatch-office',12.4,{x:570,y:410}],['engine-house',10,{x:1010,y:480}]
+   ]){
+    const room=game.SCENES.get('robot-yard-'+id), frameWorld=game.createWorld({...game.emptyLayout(),name:room.name,spawn:room.spawns.door});
+    frameWorld.scene=room;frameWorld.tick=Math.round(seconds*60);
+    Object.assign(frameWorld.player,room.spawns.door);
+    Object.assign(sources,game.sceneImages(room));
+    const frame=capture('works-interior-'+id,1100,650,focus,1,{playing:true,frameWorld});
+    assert(frame.has(room.terrain.key)&&frame.has('yardResidentWalker'),'A worker is physically on the interior floor');
+   }
+   game.setWorldTimeOfDay(world,'night',true);
+   frameAt('21-mine-at-night',920,428,976,516,20.3);
+   game.setWorldTimeOfDay(world,'day',true);
+   if(argv.includes('--works-motion')){
+    let frame=0;
+    const shots=[
+     [927,438,976,515,0,4,], [927,447,976,515,8,12.5],
+     [851,378,881,415,17.7,21.8], [370,352,372,396,33,36.6],
+     [842,270,756,213,48.5,50.95], [1172,208,1171,238,65.2,68.6],
+     [1101,624,1101,651,12,15.4], [1353,850,1368,905,19,23], [1353,850,1368,905,47,50.8],
+    ];
+    for(const [u,v,pu,pv,start,end] of shots){
+     for(let n=0;n<Math.round((end-start)*8);n++){
+      frameAt('works-motion-'+String(frame++).padStart(3,'0'),u,v,pu,pv,Math.max(0,(start<0?70:0)+start+n/8),.79,770,440);
+     }
+    }
+   }
+  }else if(argv.includes('--factory-only')){
    Object.assign(sources,game.depotImageSources);
    const views=[
     ['01-welding',792,702,780,771,42.25],

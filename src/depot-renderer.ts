@@ -1,3 +1,7 @@
+import {yardWorksFreightDrawables} from './robot-yard-works-freight';
+import {drawYardWorksDispatch} from './robot-yard-works-dispatch';
+import {drawYardWorksGround,yardWorksDrawables} from './robot-yard-works-art';
+import {yardWorksResidentsAt,yardWorksRoomResidentsAt} from './robot-yard-works-residents';
 import {factoryYardDrawables} from './robot-yard-fabrication-art';
 import {yardResidentsForWorld} from './yard-residents';
 import {drawYardPivotArm} from './robot-yard-pivot-arm';
@@ -76,7 +80,8 @@ function drawFixtureContacts(ctx:CanvasRenderingContext2D,images:Images,view:Fol
 export function drawDepotGround(ctx:CanvasRenderingContext2D,images:Images,w:World,view:FoliageViewport){
  const shellVisible=yardOverlaps(view,yardBounds,150);
  const visible=!w.scene&&depotEnabled(w.layout)&&(shellVisible||yardTrackVisible(view,150));
- const residents=w.scene||visible&&shellVisible?yardResidentsForWorld(w):[];
+ const residents=w.scene?[...yardResidentsForWorld(w),...yardWorksRoomResidentsAt(w.scene.id,w.tick*STEP,!!w.weather?.reducedMotion)]
+  :visible&&shellVisible?yardResidentsForWorld(w):[];
  (ctx as CanvasRenderingContext2D&{requestDepotArtwork?:DepotArtworkRequest}).requestDepotArtwork?.(visible,view,residents);
  if(!visible)return;
  drawRobotYardGround(ctx,images,view);
@@ -88,6 +93,7 @@ export function drawDepotGround(ctx:CanvasRenderingContext2D,images:Images,w:Wor
  // The shell includes both decks. Replace their masked walking surfaces above its ground pass.
  drawYardFloor(ctx,images,view,'paving');
  drawFixtureContacts(ctx,images,view);
+ drawYardWorksGround(ctx,images,view);
  drawYardGantryContacts(ctx,view,w.tick*STEP,!!w.weather?.reducedMotion);
 }
 
@@ -116,14 +122,16 @@ export function addDepotDrawables(ctx:CanvasRenderingContext2D,images:Images,w:W
  if(!w.scene){
   if(!depotEnabled(w.layout)||(!shellVisible&&!yardTrackVisible(view)))return;
   machinery.push(...yardRailOperationDrawables(ctx,images,view,reducedMotion?0:clock,reducedMotion));
-  machinery.push(...yardGantryDrawables(ctx,images,view,clock,reducedMotion));
-  if(shellVisible)machinery.push(...factoryYardDrawables(ctx,images,view,clock,reducedMotion));
+  machinery.push(...yardGantryDrawables(ctx,images,view,clock,reducedMotion),...yardWorksFreightDrawables(ctx,images,view,clock,reducedMotion));
+  if(shellVisible)machinery.push(...factoryYardDrawables(ctx,images,view,clock,reducedMotion),
+   ...yardWorksDrawables(ctx,images,view,clock,reducedMotion));
   draws.push(...machinery);
   for(const operation of machinery)cover?.(operation,operation.bounds);
   if(!shellVisible)return;
  }
  const residents=yardResidentsForWorld(w);
- const visibleResidents=residentDrawables(ctx,images,residents,view,!!w.weather?.reducedMotion);
+ const visibleResidents=residentDrawables(ctx,images,w.scene?[...residents,...yardWorksRoomResidentsAt(w.scene.id,clock,reducedMotion)]
+  :[...residents,...yardWorksResidentsAt(clock,reducedMotion)],view,reducedMotion);
  draws.push(...visibleResidents);
  for(const resident of visibleResidents)cover?.(resident,resident.bounds);
  if(w.scene)return;
@@ -143,6 +151,7 @@ export function addDepotDrawables(ctx:CanvasRenderingContext2D,images:Images,w:W
   };
   const drawFixture=fixture.id==='overhead-gantry'?()=>clipYardGantryStructure(ctx,b,drawOriginalFixture)
    :fixture.id==='crane-service-arm'?()=>drawYardPivotArm(ctx,b,clock,reducedMotion,drawOriginalFixture)
+   :fixture.id==='dispatch-office'?()=>drawYardWorksDispatch(ctx,b,clock,reducedMotion,drawOriginalFixture)
    :drawOriginalFixture;
   const drawable={y:fixture.depth,draw:drawFixture};
   draws.push(drawable);

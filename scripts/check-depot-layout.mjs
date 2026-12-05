@@ -141,7 +141,12 @@ try {
  // Walk from the public apron onto each stall floor at the survivor's real
  // radius. Retain the individual load-bearing piers at the mouths.
  for(const u of [.18,.37,.65,.865]){
-  walkLine(artPoint('mechanical-bay',u,1.12),artPoint('mechanical-bay',u,.905),'Repair stall '+u);
+  const occupied=u===.18||u===.865;
+  walkLine(artPoint('mechanical-bay',u,1.12),artPoint('mechanical-bay',u,occupied?1.045:.905),'Working stall access '+u);
+  if(occupied){
+   const equipment=artPoint('mechanical-bay',u,.93);
+   assert(m.worldBlocked(world,equipment.x,equipment.y,19),'The production tool has a solid pedestal '+u);
+  }
  }
  for(const u of [.074,.298,.527,.759,.978]){
   const p=artPoint('mechanical-bay',u,.955);

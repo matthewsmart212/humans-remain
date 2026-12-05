@@ -1,3 +1,5 @@
+import {depotEnabled} from './depot-layout';
+import {visibleYardWorksLightField} from './robot-yard-works-lighting';
 import type {PatchScanFrame} from './patch-scanner';
 import {buildingRestored} from './camp-restoration';
 import {patchNightLight} from './patch-renderer';
@@ -65,7 +67,12 @@ export function visibleCampLights(lights:CampLight[],view:LightViewport):CampLig
 export type CampLightingContext=CanvasRenderingContext2D&{drawNightLighting:(lights:CampLight[],amount:number,viewport:LightViewport,torch?:TorchBeam,warningLights?:CampLight[],rescueLight?:CampLight,scan?:PatchScanFrame)=>void};
 export function drawCampLighting(ctx:CanvasRenderingContext2D,world:World,view:LightViewport,images?:Readonly<Record<string,unknown>>,scan?:PatchScanFrame){
  const amount=nightStrength(world),torch=torchBeam(world,images);if(amount<=0&&!torch)return;
- const lights=campLights(world);
+ const ordinary=campLights(world);
+ const works=!world.scene&&depotEnabled(world.layout)?visibleYardWorksLightField(view):undefined;
+ // Camp and factory are far apart. Do not make the low-resolution cached
+ // mask span dead miles just to light the other end of the map.
+ const local=works&&visibleCampLights(ordinary,view);
+ const lights=works?(local?.length?[...works,...local]:works):ordinary;
  // Ordinary camps retain one world-space lightmap across the entire camera
  // journey. Only unusually dense maps need a smaller visible-light budget.
  (ctx as CampLightingContext).drawNightLighting(lights.length<=MAX_NIGHT_LIGHTS?lights:visibleCampLights(lights,view),amount,view,torch,bomberLights(world),amount>0?patchNightLight(world,view,images):undefined,scan);

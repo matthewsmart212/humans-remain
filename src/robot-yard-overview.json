@@ -76,5 +76,119 @@
   647,
   63,
   44
+ ],
+ "robot-yard:works-headframe": [
+  3,
+  785,
+  87,
+  287
+ ],
+ "robot-yard:works-foundry": [
+  96,
+  785,
+  198,
+  137
+ ],
+ "robot-yard:works-vent": [
+  300,
+  785,
+  56,
+  114
+ ],
+ "robot-yard:store-drums": [
+  362,
+  785,
+  72,
+  67
+ ],
+ "robot-yard:packing-cases": [
+  440,
+  785,
+  89,
+  64
+ ],
+ "robot-yard:works-lathe": [
+  535,
+  785,
+  58,
+  60
+ ],
+ "robot-yard:works-press": [
+  599,
+  785,
+  56,
+  58
+ ],
+ "robot-yard:spares-pallet": [
+  661,
+  785,
+  83,
+  53
+ ],
+ "robot-yard:works-bins": [
+  750,
+  785,
+  87,
+  53
+ ],
+ "robot-yard:works-inspection": [
+  843,
+  785,
+  69,
+  53
+ ],
+ "robot-yard:cable-reel": [
+  918,
+  785,
+  45,
+  51
+ ],
+ "robot-yard:works-conveyor": [
+  969,
+  785,
+  116,
+  42
+ ],
+ "robot-yard:works-chute": [
+  3,
+  1078,
+  186,
+  564
+ ],
+ "robot-yard:works-annex": [
+  195,
+  1078,
+  218,
+  175
+ ],
+ "robot-yard:works-packhouse": [
+  419,
+  1078,
+  242,
+  175
+ ],
+ "robot-yard:works-parcel-lift": [
+  667,
+  1078,
+  53,
+  166
+ ],
+ "robot-yard:works-feeder": [
+  726,
+  1078,
+  56,
+  49
+ ],
+ "robot-yard:works-extractor": [
+  788,
+  1078,
+  45,
+  44
+ ],
+ "robot-yard:works-molds": [
+  839,
+  1078,
+  85,
+  38
  ]
 }

@@ -1,3 +1,4 @@
+import {yardWorksStaging} from './robot-yard-works-staging';
 import {hitCollider, type Collider} from './camp-collision';
 import {yardPoint, yardUnit} from './depot-space';
 import {segmentIntersection} from './world-plan-geometry';
@@ -82,12 +83,76 @@ export const robotYardFixtures:RobotYardFixture[] = [
   ],.836),
   lamp('workshop-lamp',1216,389,92),
 
+  // Two bays are live production stalls. The other two remain open to walk in.
+  // All coordinates are survey pixels and the footprint is only the pedestal.
+  fixture('plates-press','works-press',352,347,31,32,[
+    [[.08,.71],[.83,.68],[.96,.93],[.61,.99],[.10,.91]],
+  ],.93),
+  fixture('actuator-cell','works-lathe',613,345,32,33,[
+    [[.10,.67],[.80,.67],[.98,.91],[.62,.97],[.06,.90]],
+  ],.92),
+  // A mine skip lifts through the old retaining face. Only the ground shoes
+  // and upper landing structure collide; there is no new walkable wall gap.
+  fixture('mine-headframe','works-headframe',895,348,75,156,[
+    [[.03,.909],[.26,.907],[.28,.99],[.02,.99]],
+    [[.73,.911],[.96,.909],[.99,.983],[.71,.982]],
+    [[.13,.30],[.23,.30],[.24,.35],[.11,.35]],
+    [[.83,.30],[.93,.30],[.93,.35],[.83,.35]],
+  ],.983),
+  fixture('ore-foundry','works-foundry',792,326,110,76,[
+    [[.06,.74],[.25,.69],[.76,.70],[.95,.79],[.93,.913],[.59,.94],[.08,.89]],
+  ],.908),
+  // Upper parcel lift structure hugs the retaining wall and its existing
+  // collision, keeping both faces of the public stair unobstructed.
+  fixture('freight-elevator','works-parcel-lift',828,216,29,92,[
+    [[.08,.86],[.28,.86],[.29,.99],[.07,.98]],
+    [[.70,.86],[.94,.86],[.96,.99],[.70,.99]],
+  ],.955),
+  fixture('calibration-annex','works-annex',1127,111,121,97,[
+    [[.07,.71],[.67,.61],[.94,.731],[.96,.897],[.67,.967],[.14,.975],[.07,.9]],
+  ],.91),
+  fixture('quality-control','works-inspection',1153,191,38,29,[
+    [[.05,.70],[.92,.63],[.98,.86],[.62,.956],[.06,.90]],
+  ],.91),
+  fixture('drive-parts-storage','works-bins',1200,187,32,25,[
+    [[.06,.70],[.88,.64],[.96,.90],[.06,.94]],
+  ],.92),
+  fixture('dispatch-staging','works-bins',960,626,38,26,[
+    [[.06,.70],[.88,.64],[.96,.90],[.06,.94]],
+  ],.92),
+  fixture('mine-ore-reserve','works-bins',940,512,48,29,[
+    [[.06,.70],[.88,.64],[.96,.90],[.06,.94]],
+  ],.92),
+  fixture('dispatch-chute','works-chute',1153,209,103,313,[
+    [[.07,.92],[.42,.91],[.42,.982],[.08,.982]],
+  ],.977),
+  fixture('export-packhouse','works-packhouse',1130,559,134,97,[
+    [[.022,.67],[.90,.65],[.98,.76],[.98,.92],[.91,.969],[.83,.935],[.856,.80],[.18,.83],[.15,.935],[.05,.94]],
+  ],.927),
+  fixture('foundry-ore-feeder','works-feeder',889,375,31,27,[
+    [[.10,.76],[.80,.71],[.86,.92],[.54,.98],[.12,.91]],
+  ],.88),
+  fixture('foundry-casting-molds','works-molds',802,390,47,21,[
+    [[.10,.70],[.89,.69],[.96,.92],[.79,.97],[.06,.92]],
+  ],.87),
+  fixture('foundry-extractor','works-extractor',790,357,25,24,[
+    [[.10,.79],[.89,.81],[.95,.91],[.70,.96],[.10,.92]],
+  ],.9),
+  fixture('annex-extractor','works-extractor',1081,318,25,22,[],2.31),
+  fixture('lower-sorter','works-conveyor',1163,501,63,24,[
+    [[.05,.65],[.93,.61],[.99,.87],[.59,.94],[.04,.86]],
+  ],.86),
+
+
   // The shunter's front axle sits at survey (374.1,682.6) between the open doors.
   fixture('engine-house','engine-house',190.4,518.6,270.2,173.6,[
     [[.012,.673],[.241,.518],[.682,.511],[.967,.712],[.987,.87],
      [.901,.91],[.845,.981],[.795,.979],[.768,.92],[.622,.948],[.596,.902],[.574,.859],
      [.534,.86],[.534,.939],[.486,.99],[.339,.964],[.112,.927],[.022,.858]],
   ],.934),
+  fixture('service-ventilation','works-vent',148,553,45,62,[
+    [[.05,.86],[.86,.84],[.91,.98],[.06,.98]],
+  ],.92),
   // Former human metal shop with an open mouth onto the service apron.
   // Keep the two jambs and workshop equipment solid independently; neither
   // reaches into the trolley lane or the north-south pedestrian bypass.
@@ -111,6 +176,8 @@ export const robotYardFixtures:RobotYardFixture[] = [
     [[.037,.711],[.782,.604],[.977,.659],[.893,.957],[.779,.986],[.034,.902]],
   ],.92),
 ];
+
+for(const stock of yardWorksStaging)robotYardFixtures.push(fixture(stock.id,stock.art,stock.left,stock.top,stock.width,stock.height,stock.body,stock.depthFraction));
 
 export const robotYardImageSources = Object.fromEntries(robotYardFixtures.map(f=>[f.key,f.url]));
 const bodies = robotYardFixtures.flatMap(f=>f.footprints);

@@ -5,7 +5,7 @@ import type {SceneDefinition, ScenePortal} from './scene-model';
 type YardBuilding = 'restoration-hall' | 'dispatch-office' | 'engine-house';
 const sceneId = (building:YardBuilding) => 'robot-yard-' + building;
 const names:Record<YardBuilding,string>={
-  'restoration-hall':'Restoration Hall', 'dispatch-office':'Signal Office', 'engine-house':'Rail Service Shop',
+  'restoration-hall':'Restoration Hall', 'dispatch-office':'Factory Control', 'engine-house':'Rail Service Shop',
 };
 
 // Register a door by its façade, so moving or resizing the fixture carries the

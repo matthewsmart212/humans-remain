@@ -1,3 +1,5 @@
+import {yardWorksFreightVisible,yardWorksPlateFreightKey} from './robot-yard-works-freight';
+import {yardWorksImageSources,visibleYardWorksSources} from './robot-yard-works-art';
 import {factoryYardImageSources,visibleFactoryYardImageSources} from './robot-yard-fabrication-art';
 import {yardGantryImageSources} from './robot-yard-gantry-operations';
 import {visibleYardRailOperationSources,yardRailOperationSources} from './robot-yard-rail-operations';
@@ -28,6 +30,7 @@ export const depotImageSources={
  ...yardRailOperationSources,
  ...yardGantryImageSources,
  ...factoryYardImageSources,
+ ...yardWorksImageSources,
  ...residentImageSources,
  [robotYardOverview.key]:robotYardOverview.url,
 };
@@ -56,7 +59,8 @@ export function createDepotArtStream(warm:(images:Record<string,string>,priority
     const railOperationImages=visibleYardRailOperationSources(view);
     Object.assign(base,robotYardGroundVisible(view),railOperationImages);
     if(shellVisible||Object.keys(railOperationImages).length)Object.assign(base,yardGantryImageSources);
-    if(shellVisible)Object.assign(base,visibleFactoryYardImageSources(view));
+    if(shellVisible)Object.assign(base,visibleFactoryYardImageSources(view),visibleYardWorksSources(view));
+    if(yardWorksFreightVisible(view))base[yardWorksPlateFreightKey]=yardWorksImageSources[yardWorksPlateFreightKey];
     if(detailed){
      Object.assign(nearby,visibleYardFloorSources(view,160),visibleYardTrackDetails(view));
      for(const tile of yardTiles)if(yardOverlaps(view,tile.bounds,150))nearby[tile.key]=tile.url;

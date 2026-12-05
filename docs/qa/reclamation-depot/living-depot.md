@@ -58,3 +58,38 @@ node scripts/check-robot-yard-rail-operations.mjs
 node scripts/check-depot-layout.mjs
 node scripts/check-depot-render.mjs .qa/fabrication --factory-only
 ```
+
+## Reclamation Works: three working tiers
+
+- **Lower yard:** the rail service shop prepares running gear; the welding
+  shed builds heavy bogies; the packing canopy and lower sorter handle the
+  inspected plates. The full-size shuttle takes staged plates alongside its
+  heavy load when stock is available, unloads outside and returns empty.
+- **Middle works:** a loaded skip rises from below the retaining wall. The
+  empty skip returns down the same shaft. Ore travels to the feed hopper,
+  the furnace pours into two different molds, and the press and lathe finish
+  plates and actuator housings. Powered trays take each part to the parcel
+  lift, without cutting across either public staircase.
+- **Upper works:** the separate Calibration Annex checks both products.
+  Housings go into restoration stock; plates enter the covered descent
+  chute. Factory Control has a lever operator and grants the railway's
+  movement authority before departure and return. The Restoration Hall and
+  existing quest/room IDs are unchanged.
+
+The work uses existing simulation time, clear footpaths and registered
+colliders rather than altering the shell or painting over walk lanes. It is
+an ambient loop, not a player inventory or damage simulation. Finish and
+inspect separate machine stops at normal zoom, then look at the visible
+loaded/empty wagon pair before accepting a cut. Image captures use actual
+shared Skia rendering; they are not physical iPhone frame-time data. The night work pools are fixed to the fixtures so machinery animation does not rebuild the light map.
+
+```sh
+node scripts/check-robot-yard-works-cycle.mjs
+node scripts/check-yard-works-residents.mjs
+node scripts/check-yard-works-staging.mjs
+node scripts/check-yard-works-dispatch.mjs
+node scripts/check-yard-works-integration.mjs
+node scripts/check-depot-layout.mjs
+node scripts/check-depot-render.mjs .qa/works --works-only --works-portrait
+node scripts/check-depot-render.mjs .qa/works-night --works-night-only
+```
