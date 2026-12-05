@@ -1,3 +1,4 @@
+import {yardExportDock} from './robot-yard-export-dock';
 import {referenceOreBins,referenceShaftCrates,referenceCastCart,lowerPlateTool,lowerActuatorTool,lowerPartStorage,downhillSupportFeet,referenceFoundry,referenceMine,oreConveyorSupportFeet} from './robot-yard-reference';
 import {yardWorksStaging} from './robot-yard-works-staging';
 import {hitCollider, type Collider} from './camp-collision';
@@ -214,7 +215,14 @@ for(const [i,[u,v]] of downhillSupportFeet.entries()){
  const b={...yardPoint(u-3.5,v-2),width:7*yardUnit,height:5*yardUnit};
  bodies.push(...footprints('ingot-belt-shoe-'+i,b,[[[0,0],[1,0],[1,1],[0,1]]]));
 }
-const topLeft = yardPoint(0,0), bottomRight = yardPoint(1536,1024);
+// Exterior hopper is ordinary solid scenery, but its raised throat can
+// overhang the working area. Register only the feet planted on the ground.
+const receiverFoot={x:yardExportDock.bin.x-18*yardUnit,y:yardExportDock.bin.y+10*yardUnit,
+ width:29*yardUnit,height:12*yardUnit};
+bodies.push(...footprints('exterior-receiving-hopper',receiverFoot,[
+ [[.08,.28],[.95,.14],[.98,.77],[.83,.98],[.12,.90],[.02,.62]],
+]));
+const topLeft = yardPoint(0,0), bottomRight = yardPoint(1536,1201);
 function outside(l:number,t:number,r:number,b:number) {
   return r<topLeft.x || l>bottomRight.x || b<topLeft.y || t>bottomRight.y;
 }

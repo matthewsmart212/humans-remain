@@ -34,3 +34,7 @@ export const referenceOreBins=refBounds(889.32,486.11,1048.89,605.75);
 export const referenceShaftCrates=refBounds(518.6,499.86,639.65,576.18);
 export const referenceSorter=[998,568] as const;
 export const oreConveyorSupportFeet=[refPin(657,339),refPin(768,357),refPin(862,242),refPin(541,517)] as const;
+// Finished cargo keeps one footprint through the press, inspection, cart and rail.
+export const yardFinishedPlate={width:12,height:9} as const;
+export const yardFinishedHousing={width:10.4,height:10.5} as const;
+export const yardPlateStagingPin=[972,639] as const;

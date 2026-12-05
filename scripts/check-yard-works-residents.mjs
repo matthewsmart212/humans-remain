@@ -63,7 +63,7 @@ try{
    for(const gate of gates)assert(span(r,gate)>24,r.id+' crosses reserved landing/walk lane '+survey(gate).join(','));
    if(r.id===names[3]){
     const [u,v]=survey(r);
-    assert(u>=1017.99&&u<=1045.01&&v>=565.99&&v<=587.01,'Packing attendant stays inside the lower service apron');
+    assert(u>=1017.99&&u<=1045.01&&v>=565.99&&v<=600.01,'Packing attendant stays inside the lower service apron');
    }
   }
   previous=residents;

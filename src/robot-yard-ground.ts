@@ -1,3 +1,4 @@
+import {drawYardApronGravel,yardApronGravelBounds,yardApronGravelKey,yardApronGravelUrl} from './robot-yard-apron-art';
 import {yardPoint, yardUnit} from './depot-space';
 import type {DepotGroundMesh} from './depot-ground';
 import type {FoliageViewport} from './foliage-renderer';
@@ -13,6 +14,7 @@ type SurfaceContext = CanvasRenderingContext2D & {
 const trackKey = 'robotYardRails';
 export const robotYardGroundSources:Record<string,string> = {
   ...yardFloorSources,
+  [yardApronGravelKey]:yardApronGravelUrl,
   robotYardRailsSurvey:'/survival/reclamation-robot-yard/rail-survey.webp',
   yardCrossingSurvey:'/survival/reclamation-robot-yard/crossing-survey.webp',
   spurBuffer:'/survival/reclamation-robot-yard/spur-buffer.webp',
@@ -29,6 +31,7 @@ const smooth = (v:number)=>{const t=unit(v);return t*t*(3-2*t)};
 
 export function robotYardGroundVisible(view:FoliageViewport): Record<string,string> {
   const images=visibleYardFloorOverviews(view,160);
+  if(yardOverlaps(view,yardApronGravelBounds,160))images[yardApronGravelKey]=yardApronGravelUrl;
   if (yardOverlaps(view,bufferBounds,160)) images.spurBuffer = robotYardGroundSources.spurBuffer;
   if (yardOverlaps(view,crossingBounds,160)) images.yardCrossingSurvey = robotYardGroundSources.yardCrossingSurvey;
   if (yardTrackVisible(view,160)) images.robotYardRailsSurvey = robotYardGroundSources.robotYardRailsSurvey;
@@ -261,6 +264,7 @@ function drawFlatRail(ctx:SurfaceContext,image:HTMLImageElement,mesh:DepotGround
 
 export function drawRobotYardGround(ctx:SurfaceContext, images:Images, view:FoliageViewport) {
   drawYardFloor(ctx,images,view,'earth');
+  drawYardApronGravel(ctx,images,view);
   if(!yardOverlaps(view,trackBounds))return;
   const detailed=yardDetailVisible(view);
   const full=detailed?images[trackKey]:undefined;

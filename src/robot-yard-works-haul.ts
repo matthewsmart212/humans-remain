@@ -22,10 +22,10 @@ function walkOn(path:readonly Pin[],amount:number){
 }
 export type YardWorksHaul={
  cargo:Pin; foot:Pin; contact:Pin; fist:Pin; bed?:Pin; handle?:Pin; heading:Pin;
- walker:YardResident; mode:'carry'|'cart'; engagement:number;segment?:string;
+ walker:YardResident; mode:'carry'|'cart'; engagement:number;segment?:string;cartSide?:1|-1;
 };
 type Segment={id:string;start:number;end:number;route:readonly Pin[];mode?:'carry'|'cart';transfer?:number;
- walkerId?:string;gaitOffset?:number;pickupDirection?:Direction;departAt?:number;arriveAt?:number};
+ walkerId?:string;gaitOffset?:number;pickupDirection?:Direction;departAt?:number;arriveAt?:number;cartSide?:1|-1};
 const halfBed=213/370;
 const halfHeight=150/278;
 const cartWidth=23,cartHeight=17;
@@ -51,11 +51,11 @@ export function yardWorksHaulAt(segment:Segment,t:number,anchorAt:(n:number)=>Pi
  const travelDirection=headings[(Math.round(Math.atan2(dy,dx)/(Math.PI/4))+8)%8];
  const turn=segment.pickupDirection?smooth((local-start)/.084):1;
  const direction=segment.pickupDirection&&turn<.5?segment.pickupDirection:travelDirection;
- const sign=dx<-.03?-1:1;
+ const sign=segment.cartSide??(dx<-.03?-1:1);
  const shear=dy*.10;
  const f=walkerFistOffset(direction,5);
  const bed:Pin|undefined=mode==='cart'?[walk.at[0],walk.at[1]-cartDeck]:undefined;
- const handle:Pin|undefined=bed?[bed[0]+gripX*sign,bed[1]+gripY+shear*gripX]:undefined;
+ const handle:Pin|undefined=bed?[bed[0]+gripX*sign,bed[1]+gripY+shear*gripX*sign]:undefined;
  const foot:Pin=handle?[handle[0]-f.x/U-dx*.48,handle[1]-f.y/U+.24]:walk.at;
  const plant=yardPoint(...foot);
  const fist:Pin=[foot[0]+f.x/U,foot[1]+f.y/U];
@@ -69,7 +69,7 @@ export function yardWorksHaulAt(segment:Segment,t:number,anchorAt:(n:number)=>Pi
  const walker:YardResident={...plant,id:segment.walkerId??'works-hauler-'+segment.id,kind:'scrap-walker',direction,
   moving:travelling,walkDistance:(segment.gaitOffset??0)+walk.steps,next:0,activity:travelling?'walk':'work',
   activityTime:.86,remaining:0,duty:'controls'};
- return {cargo,foot,contact,fist,bed,handle,heading:walk.heading,walker,mode,engagement,segment:segment.id};
+ return {cargo,foot,contact,fist,bed,handle,heading:walk.heading,walker,mode,engagement,segment:segment.id,cartSide:segment.cartSide};
 }
 
 /** Painted full-body carry cells preserve the Walker's anatomical joints
@@ -78,7 +78,7 @@ export function drawYardWorksHauler(ctx:CanvasRenderingContext2D,images:Record<s
  haul:YardWorksHaul,reduced:boolean):Draw[]{
  const result:Draw[]=[],r=haul.walker;
  if(haul.bed){
-  const p=yardPoint(...haul.bed),[dx,dy]=haul.heading,sign=dx<-.03?-1:1;
+  const p=yardPoint(...haul.bed),[dx,dy]=haul.heading,sign=haul.cartSide??(dx<-.03?-1:1);
   const bounds={x:p.x-cartWidth*.62*U,y:p.y-cartHeight*.7*U,width:cartWidth*1.24*U,height:cartHeight*1.6*U};
   if(yardOverlaps(view,bounds))result.push({y:p.y+cartDeck*U,bounds,draw:()=>{
    const cargoCart=images['robot-yard:factory-handcart'];

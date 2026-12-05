@@ -1,3 +1,4 @@
+import {clipExportReceiver,yardExportDock,yardExportDockBounds} from './robot-yard-export-dock';
 import {yardPoint, yardUnit} from './depot-space';
 import type {FoliageViewport} from './foliage-renderer';
 import {yardRailOperationAt} from './robot-yard-rail-operations';
@@ -14,8 +15,9 @@ const artKey='robot-yard:engine-bogie';
 const runnerKey='robot-yard:gantry-runner',blockKey='robot-yard:gantry-block';
 const jawLKey='robot-yard:gantry-jaw-left',jawRKey='robot-yard:gantry-jaw-right';
 const assets='/survival/reclamation-robot-yard/';
+const binKey='robot-yard:works-bins';
 export const yardGantryImageSources={
- [artKey]:assets+'engine-bogie.webp',
+ [artKey]:assets+'engine-bogie.webp',[binKey]:assets+'works-bins.webp',
  [runnerKey]:assets+'gantry-runner.webp',[blockKey]:assets+'gantry-block.webp',
  [jawLKey]:assets+'gantry-jaw-left.webp',[jawRKey]:assets+'gantry-jaw-right.webp',
 };
@@ -32,10 +34,8 @@ const lerp=(a:number,b:number,t:number)=>a+(b-a)*t;
 const at=(a:Point,b:Point,t:number):Point=>({x:lerp(a.x,b.x,t),y:lerp(a.y,b.y,t)});
 const box=(x:number,y:number,width:number,height:number)=>({x,y,width,height});
 const dock=yardRailOperationAt(29);
-const dockHead={x:dock.cargoAnchor.x+13*yardUnit,y:dock.cargoAnchor.y+19*yardUnit};
-const dockMouth={x:dockHead.x+12*yardUnit,y:dockHead.y+18*yardUnit};
-const dockBin={x:dockMouth.x+16*yardUnit,y:dockMouth.y+13*yardUnit};
-const dockBounds=box(dock.cargoAnchor.x-12*yardUnit,dock.cargoAnchor.y+8*yardUnit,79*yardUnit,64*yardUnit);
+const {head:dockHead,mouth:dockMouth,bin:dockBin}=yardExportDock;
+const dockBounds=yardExportDockBounds;
 
 /** The original frame contains a hung robot. Mask only that silhouette and its rigging.
  * The plated beam, motor, legs, painted background cables and both concrete shoes are retained.
@@ -91,8 +91,10 @@ export function yardGantryPoseAt(seconds:number,reducedMotion=false):GantryPose{
  }else if(rail.phase==='outside'){
   externalDischarge=t>=2.1&&t<8.4;
   offloadTravel=ramp(t,2.1,8.4);
+  const sink={x:dockBin.x,y:dockBin.y+39*yardUnit};
   const offload=t<4.2?at(target,dockHead,ramp(t,2.1,4.2)):
-   t<5.9?at(dockHead,dockMouth,ramp(t,4.2,5.9)):at(dockMouth,dockBin,ramp(t,5.9,8.4));
+   t<5.9?at(dockHead,dockMouth,ramp(t,4.2,5.9)):
+   t<7.0?at(dockMouth,dockBin,ramp(t,5.9,7.0)):at(dockBin,sink,ramp(t,7.0,8.4));
   freight=t<8.4?offload:undefined;
   floor=offload;
   freightDepth=Math.max(rail.cargoDepth,offload.y+2*yardUnit);
@@ -201,11 +203,19 @@ function drawSaddle(ctx:CanvasRenderingContext2D,p:GantryPose,steel?:HTMLImageEl
 }
 function drawExteriorRollers(ctx:CanvasRenderingContext2D,p:GantryPose,steel?:HTMLImageElement){
  // A separate ground-mounted loading shoe bridges the stopped flatbed to the
- // old tin-clad receiver. The turnaround cargo is never alpha-faded at the dock.
+ // landward receiving hopper. The turnaround cargo is never alpha-faded at the dock.
  const h=(point:Point,x:number,y:number):[number,number]=>[point.x+x*yardUnit,point.y+y*yardUnit];
- const lip={x:dockHead.x-5*yardUnit,y:dockHead.y-9*yardUnit};
- const c=h(lip,-12,0),d=h(lip,12,-3),e=h(dockMouth,12,-3),f=h(dockMouth,-12,0);
+ const lip={x:dockHead.x+3*yardUnit,y:dockHead.y-3*yardUnit};
+ const c=h(lip,-10,-5),d=h(lip,10,5),e=h(dockMouth,10,5),f=h(dockMouth,-10,-5);
  polygon(ctx,[h(lip,-12,4),h(lip,12,1),h(dockMouth,13,3),h(dockMouth,-12,5)],'#211e187a');
+ // The outer shoe stands on both bolted legs; the bin receives the exit
+ // end instead of supporting the ramp in mid-air.
+ for(const foot of [h(at(lip,dockMouth,.43),-9,-4),h(at(lip,dockMouth,.65),9,4)] as const){
+  const [x,y]=foot,s=yardUnit;
+  polygon(ctx,[[x-4*s,y+10*s],[x+4*s,y+9*s],[x+4*s,y+12*s],[x-4*s,y+13*s]],'#30271d');
+  polygon(ctx,[[x-1.8*s,y],[x+2.2*s,y],[x+2.2*s,y+11*s],[x-1.8*s,y+12*s]],'#605141');
+  material(ctx,steel,darkSteel,[[x-1.8*s,y],[x+2.2*s,y],[x+2.2*s,y+11*s],[x-1.8*s,y+12*s]],.85);
+ }
  polygon(ctx,[c,d,e,f],'#46463c');
  material(ctx,steel,sleeperWood,[c,d,e,f],.83);
  for(let i=0;i<9;i++){
@@ -220,29 +230,24 @@ function drawExteriorRollers(ctx:CanvasRenderingContext2D,p:GantryPose,steel?:HT
  }
  stroke(ctx,[c,f],'#827254',1.1*yardUnit);stroke(ctx,[d,e],'#625840',1.4*yardUnit);
 }
-function drawExteriorReceiver(ctx:CanvasRenderingContext2D,p:GantryPose,steel?:HTMLImageElement){
+function drawExteriorReceiver(ctx:CanvasRenderingContext2D,image:HTMLImageElement,p:GantryPose,front:boolean){
  local(ctx,dockBin,()=>{
-  // Dusty channel and dark mouth run under the foreground casing; no stock
-  // remains visibly on the road after the skid disappears inside.
-  polygon(ctx,[[-26,-15],[-1,-20],[24,-8],[18,5],[-14,1]],'#25231f72');
-  polygon(ctx,[[-23,-21],[-1,-27],[21,-13],[19,-5],[-12,-8]],'#252421');
-  polygon(ctx,[[-15,-24],[4,-27],[21,-17],[23,-9],[3,-10]],'#3b4137');
-  polygon(ctx,[[-15,-24],[-13,-31],[6,-34],[28,-21],[21,-17],[4,-27]],'#676556');
-  material(ctx,steel,[596,228,254,27],[[-13,-31],[6,-34],[28,-21],[4,-27]],.9);
-  material(ctx,steel,darkSteel,[[-13,-23],[4,-27],[22,-16],[3,-12]],.68);
-  polygon(ctx,[[21,-17],[28,-21],[28,-7],[23,-5]],'#363830');
-  polygon(ctx,[[-4,-21],[14,-12],[20,-13],[13,-6],[-4,-17]],'#5d5949');
-  for(let i=0;i<6;i++){
-   stroke(ctx,[[-9+i*3,-30-i*.5],[10+i*3,-18-i*.6]],'#827963',.55);
-   stroke(ctx,[[-8+i*3,-29.4-i*.5],[-2+i*3,-25.4-i*.55]],'#998c6e',.28);
-   if(i%2===0)stroke(ctx,[[2+i*3,-23.2-i*.55],[5+i*3,-21.2-i*.55]],'#85694a',.55);
+  if(!front)contact(ctx,1,16,22,7,'85');
+  ctx.save();
+  // Take the left rusted bin from the actual packing rack artwork, trimming
+  // its neighbour while keeping the painted thickness and all the rivets.
+  const outline:readonly Pixel[]=[[-18,22],[-18,1],[-11,-14],[16,-14],[11,6],[10,22]];
+  ctx.beginPath();
+  outline.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
+  ctx.closePath();ctx.clip();
+  if(front){
+   ctx.beginPath();ctx.moveTo(-20,6);ctx.lineTo(22,6);ctx.lineTo(22,22);ctx.lineTo(-20,22);ctx.closePath();ctx.clip();
   }
-  for(const [x,y] of [[-12,-29],[5,-32],[21,-20],[25,-21],[23,-9]]){
-   ctx.fillStyle='#302d23';ctx.fillRect(x,y,.9,.9);
-   ctx.fillStyle='#9d8b68';ctx.fillRect(x-.23,y-.22,.37,.35);
+  ctx.drawImage(image,0,0,201,291,-18,-15,36,37);
+  ctx.restore();
+  if(front&&p.externalDischarge){
+   ctx.fillStyle='#edb46b';ctx.fillRect(8,11,1.35,.9);
   }
-  stroke(ctx,[[-16,-24],[-12,-31],[6,-33],[27,-21]],'#998766',.8);
-  ctx.fillStyle=p.externalDischarge?'#ddaa5b':'#575d48';ctx.fillRect(24,-14,1.9,1.4);
  });
 }
 function drawPendant(ctx:CanvasRenderingContext2D,p:GantryPose,steel?:HTMLImageElement,gantry?:HTMLImageElement){
@@ -333,7 +338,11 @@ export function yardGantryDrawables(ctx:CanvasRenderingContext2D,images:Record<s
  const steel=images['robot-yard:rail-flatbed'],gantry=images['robot-yard:gantry'];
  if(yardOverlaps(view,dockBounds)){
   result.push({y:dock.cargoDepth-.12*yardUnit,bounds:dockBounds,draw:()=>drawExteriorRollers(ctx,p,steel)});
-  result.push({y:dockBin.y+7*yardUnit,bounds:dockBounds,draw:()=>drawExteriorReceiver(ctx,p,steel)});
+  const receiver=images[binKey];
+  if(receiver){
+   result.push({y:dockBin.y-3*yardUnit,bounds:dockBounds,draw:()=>drawExteriorReceiver(ctx,receiver,p,false)});
+   result.push({y:dockBin.y+39*yardUnit,bounds:dockBounds,draw:()=>drawExteriorReceiver(ctx,receiver,p,true)});
+  }
  }
  if(yardOverlaps(view,transferBounds)){
   const cradleBounds=box(pad.x-36*yardUnit,pad.y-13*yardUnit,61*yardUnit,39*yardUnit);
@@ -351,12 +360,7 @@ export function yardGantryDrawables(ctx:CanvasRenderingContext2D,images:Record<s
    if(clipX!==undefined&&clipX>bounds.x)clipRightOf(ctx,bounds,clipX);
    // The final section passes beneath a metal casing. Clip at the surveyed
    // mouth instead of fading independent of location or vanishing on the deck.
-   if(p.externalDischarge){
-    const mx=dockMouth.x+11*yardUnit,my=dockMouth.y-5*yardUnit;
-    ctx.beginPath();ctx.moveTo(dockBounds.x-30*yardUnit,dockBounds.y-50*yardUnit);
-    ctx.lineTo(mx+20*yardUnit,dockBounds.y-50*yardUnit);ctx.lineTo(mx-14*yardUnit,my+25*yardUnit);
-    ctx.lineTo(dockBounds.x-30*yardUnit,my+25*yardUnit);ctx.closePath();ctx.clip();
-   }
+   if(p.externalDischarge)clipExportReceiver(ctx);
    if(image)ctx.drawImage(image,bounds.x,bounds.y,bounds.width,bounds.height);
    else local(ctx,f,()=>{
     polygon(ctx,[[-14,-6],[-11,-17],[-4,-24],[9,-23],[14,-15],[15,-4],[9,0],[-9,-1]],'#433d35');

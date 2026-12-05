@@ -1,10 +1,11 @@
+import {yardDispatchCrew,yardDispatchHaul,yardDispatchTracks,yardEmptyDispatchCart} from './robot-yard-dispatch-crew';
 import {yardWorksMotionFxDrawables} from './robot-yard-motion-fx';
 import {yardDownhillArtSources,visibleYardDownhillSources,yardDownhillDrawables} from './robot-yard-downhill-art';
 import {yardDownhillReceivePins} from './robot-yard-downhill-line';
 import {yardOreConveyorDrawables,visibleYardOreConveyorSources,yardOreConveyorImageSources} from './robot-yard-ore-conveyor';
 import {yardIngotCastingDrawables,yardIngotCastingSources} from './robot-yard-ingot-casting';
 import {yardMineLiftAt,mineSkipContact,mineSkipPaint,mineLiftDepth} from './robot-yard-mine-lift';
-import {refPin,refV,referenceFoundry as furnace,referenceMine as shaft,referenceSorter,lowerPlateTool,lowerActuatorTool,lowerPlateBed,lowerActuatorBed,lowerPartStorage,lowerPressApron,lowerPickupLight,lowerPressLights} from './robot-yard-reference';
+import {refPin,refV,referenceFoundry as furnace,referenceMine as shaft,referenceSorter,lowerPlateTool,lowerActuatorTool,lowerPlateBed,lowerActuatorBed,lowerPartStorage,lowerPressApron,lowerPickupLight,lowerPressLights,yardFinishedPlate,yardFinishedHousing,yardPlateStagingPin} from './robot-yard-reference';
 import {yardPoint,yardUnit as U} from './depot-space';
 import {drawActorGroundShadow} from './actor-ground-shadow';
 import {yardWorksAt,yardWorksCadenceSeconds,yardWorksPhaseOffsetSeconds,type YardWorksPose} from './robot-yard-works-cycle';
@@ -39,7 +40,7 @@ const mine=box(shaft.x,shaft.y,shaft.width,shaft.height),works=box(furnace.x-20,
 const mineSlot=box(shaft.slotMin,shaft.slotTop,shaft.slotMax-shaft.slotMin,shaft.slotBase-shaft.slotTop+2);
 const forge=box(723,523,219,114);
 const quality=box(942,525,132,106),release=box(729,415,429,340);
-const inspection=referenceSorter,storage=lowerPartStorage,staging:Pin=[972,639];
+const inspection=referenceSorter,storage=lowerPartStorage,staging=yardPlateStagingPin;
 
 const resources:readonly [readonly string[],YardBox][]=[
  [['mine-cage','mine-cage-empty','mine-lamp','skip','ore','ref-wheel'],mine],
@@ -150,25 +151,22 @@ export function yardWorksPayloads(pose:YardWorksPose):Payload[]{
     pin=inspection;depth=571;light=.17;break;
    case 'archive':
     pin=movement([[0,inspection],[.15,inspection],[.82,storage],[1,storage]]);
-    haul=handle('archive',.15,.82,[[992,581],[992,603],[948,620],[950,673],[929,676]]);
+    haul=yardDispatchHaul('archive',t,p=>at(route,p));
     depth=pin[1]+5;break;
    case 'dispatch':
     // Lower-floor inspection feeds the existing cart and rail loader.
     // No hidden shuttle or covered chute is left connected to the mine.
     pin=movement([[0,inspection],[.22,inspection],[.47,[1073,573]],
       [.68,[1080,622]],[.88,staging],[1,staging]]);
-    haul=handle('dispatch-sort-pickup',.22,.47,[[1001,579],[1059,577]],'carry',.19)??
-     handle('dispatch-ground',.47,.68,[[1073,578],[1077,601],[1080,627]],'cart')??
-     handle('dispatch-stock-carry',.68,.88,[[1090,630],[1005,636],[1002,643]]);
+    haul=yardDispatchHaul('sort',t,p=>at(route,p))??yardDispatchHaul('cart',t,p=>at(route,p))??
+     yardDispatchHaul('pack',t,p=>at(route,p));
     depth=pin[1]+5;
     break;
    default:continue;
   }
   if(haul){pin=haul.cargo;depth=Math.max(haul.foot[1],haul.bed?haul.bed[1]+6:haul.foot[1])+.7}
-  result.push({kind,material,pin,depth,mount,light,
-   width:material==='ingot'?10.4:p.station==='inspection'?(plate?16:21):plate?12:10.4,
-   height:material==='ingot'?5.6:p.station==='inspection'?(plate?11:15):plate?10:10.5,heading,park,haul,
-   artPin,clip});
+  const {width,height}=material==='ingot'?{width:10.4,height:5.6}:plate?yardFinishedPlate:yardFinishedHousing;
+  result.push({kind,material,pin,depth,mount,light,width,height,heading,park,haul,artPin,clip});
  }
  return result;
 }
@@ -243,6 +241,9 @@ function slag(ctx:CanvasRenderingContext2D,x:number,y:number,clock:number,power:
 // Traced conduit routes are built from small strips of actual painted steel.
 // The narrow darker shoulder sits under the textured support, not on top of
 // the player. The two hoists and near transfer positions supply readable depth.
+const cartRoute=yardDispatchTracks.cart.path;
+const cartDockPads=[cartRoute[0],cartRoute[cartRoute.length-1]].map(([x,y])=>box(x-18,y-7,36,15));
+const cartWheelWear=box(1057,581,36,47);
 const groundWear:readonly [Piece,YardBox,number][]=[
  ['ruts',box(1110,515,148,160),.58],
  ['ruts',box(902,548,190,132),.22],
@@ -257,6 +258,21 @@ export function drawYardWorksGround(ctx:CanvasRenderingContext2D,images:Images,v
  const apron=box(lowerPressApron.x,lowerPressApron.y,lowerPressApron.width,lowerPressApron.height);
  const bed=images[key('press-apron')];
  if(bed&&yardOverlaps(view,apron))ctx.drawImage(bed,apron.x,apron.y,apron.width,apron.height);
+ // Matching stoned set-down pads and compressed dirt make the open packing
+ // lane legible as a place the cart actually uses, without blocking walkers.
+ const wheelDust=images[key('ruts')];
+ if(wheelDust&&yardOverlaps(view,cartWheelWear)){
+  const b=cartWheelWear;
+  ctx.save();
+  ctx.globalAlpha*=.36;
+  ctx.drawImage(wheelDust,b.x,b.y,b.width,b.height);
+  ctx.restore();
+ }
+ if(bed)for(const mark of cartDockPads)if(yardOverlaps(view,mark)){
+  ctx.save();ctx.globalAlpha*=.91;
+  ctx.drawImage(bed,mark.x,mark.y,mark.width,mark.height);
+  ctx.restore();
+ }
  for(const [name,b,a] of groundWear){
   const image=images[key(name)];
   if(!image||!yardOverlaps(view,b))continue;
@@ -374,6 +390,10 @@ export function yardWorksDrawables(ctx:CanvasRenderingContext2D,images:Images,vi
  });
  const payloads=yardWorksPayloads(shift);
  const pickupCrew=yardWorksPickupCrewAt(shift,payloads,reduced);
+ const working=new Set(payloads.map(c=>c.haul?.walker.id));
+ draws.push(...residentDrawables(ctx,images,yardDispatchCrew(shift.time,reduced).filter(r=>!working.has(r.id)),view,reduced));
+ const emptyCart=yardEmptyDispatchCart(shift.time,reduced);
+ if(!working.has(emptyCart.walker.id))draws.push(...drawYardWorksHauler(ctx,images,view,emptyCart,reduced));
  draws.push(...residentDrawables(ctx,images,pickupCrew.filter(c=>!c.haul).map(c=>c.walker),view,reduced));
  for(const cargo of payloads){
   const [u,v]=cargo.artPin??cargo.pin,{x,y}=yardPoint(u,v);

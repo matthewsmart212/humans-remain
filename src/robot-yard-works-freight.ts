@@ -1,3 +1,5 @@
+import {clipExportReceiver,yardExportDock} from './robot-yard-export-dock';
+import {yardFinishedPlate,yardPlateStagingPin} from './robot-yard-reference';
 import {yardPoint,yardUnit} from './depot-space';
 import {yardRailCycleSeconds,yardRailOperationAt} from './robot-yard-rail-operations';
 import {yardWorksCadenceSeconds,yardWorksPhaseOffsetSeconds} from './robot-yard-works-cycle';
@@ -12,12 +14,12 @@ type Point={x:number;y:number};
 const loadMoment=1.2;
 const deliveryEpoch=95-yardWorksPhaseOffsetSeconds;
 const delivered=(seconds:number)=>Math.floor((seconds-deliveryEpoch)/yardWorksCadenceSeconds);
-export const worksFreightStaging=yardPoint(972,639);
+export const worksFreightStaging=yardPoint(...yardPlateStagingPin);
 const U=yardUnit;
 const left=yardPoint(875,615);
 const right=yardPoint(1550,1217);
 const zone={...left,width:right.x-left.x,height:right.y-left.y};
-const outletReceiver=yardPoint(1511,1174);
+const outletReceiver=yardExportDock.bin;
 export const yardWorksPlateFreightKey='robot-yard:works-plates';
 const clamp=(v:number)=>Math.min(1,Math.max(0,v));
 const ease=(a:number,b:number,t:number)=>{const v=clamp((t-a)/(b-a));return v*v*(3-2*v)};
@@ -88,20 +90,29 @@ export function yardWorksFreightAt(seconds:number,reducedMotion=false){
  const loader=worksLoaderAt(t,station,!reducedMotion&&accepted>previous);
  let owner:'handoff'|'wagon'|'unload'|'none'='none';
  let at=car,depth=rail.cargoDepth+U,opacity=1;
- if(!reducedMotion&&accepted>previous&&t>=loadMoment&&t<38){
+ if(!reducedMotion&&accepted>previous&&t>=loadMoment&&t<39.65){
   if(t<8.2){
    owner='handoff';
    at=loader.part;
    const deck=ease(7.6,8.2,t);
    depth=(loader.worker.y+.15*U)*(1-deck)+(rail.cargoDepth+U)*deck;
-  }else if(t<35.4)owner='wagon';
+  }else if(t<37.45)owner='wagon';
   else{
    owner='unload';
-   at=mix(car,outletReceiver,ease(35.4,38,t));depth=at.y+5*U;
-   opacity=1-ease(37.55,38,t); // covered lip of exterior receiver
+   const {head,mouth}=yardExportDock;
+   const down={x:outletReceiver.x,y:outletReceiver.y+22*U};
+   at=t<38.07?mix(car,head,ease(37.45,38.07,t)):
+    t<38.79?mix(head,mouth,ease(38.07,38.79,t)):
+    t<39.19?mix(mouth,outletReceiver,ease(38.79,39.19,t)):mix(outletReceiver,down,ease(39.19,39.65,t));
+   depth=Math.max(at.y+5*U,rail.cargoDepth+U);
   }
  }
- return {queued,owner,at,depth,opacity,loader};
+ // The shared anchor is the body's centre on the rack or in a grip. The
+ // railway's deck mark is a surface contact, so lift half the thickness by
+ // the time the porter opens its gripper, not when the draw owner changes.
+ const deckRise=owner==='handoff'?ease(7.6,8.2,t):owner==='wagon'||owner==='unload'?1:0;
+ const paintAt={x:at.x,y:at.y-2.7*U*deckRise};
+ return {queued,owner,at,depth,opacity,loader,paintAt};
 }
 export function yardWorksFreightVisible(view:YardBox){return yardOverlaps(view,zone,125)}
 type Images=Record<string,HTMLImageElement>;
@@ -110,16 +121,16 @@ export function yardWorksFreightDrawables(ctx:CanvasRenderingContext2D,images:Im
  if(!yardWorksFreightVisible(view))return [];
  const pose=yardWorksFreightAt(seconds,reducedMotion);
  const draws:{y:number;bounds:YardBox;draw:()=>void}[]=[];
- function add(p:Point,y:number,opacity=1){
+ function add(p:Point,y:number,opacity=1,receiver=false){
   if(!plate)return;
   const bounds={x:p.x-11*U,y:p.y-10*U,width:22*U,height:22*U};
   if(!yardOverlaps(view,bounds))return;
   draws.push({y,bounds,draw:()=>{
-   ctx.save();ctx.globalAlpha*=opacity;ctx.drawImage(plate,p.x-6*U,p.y-9*U,12*U,9*U);ctx.restore();
+   ctx.save();ctx.globalAlpha*=opacity;if(receiver)clipExportReceiver(ctx);ctx.drawImage(plate,p.x-yardFinishedPlate.width*.5*U,p.y-yardFinishedPlate.height*.5*U,yardFinishedPlate.width*U,yardFinishedPlate.height*U);ctx.restore();
   }});
  }
- if(pose.queued)add(worksFreightStaging,worksFreightStaging.y+11*U);
- if(pose.owner!=='none')add(pose.at,pose.depth,pose.opacity);
+ if(pose.queued)add(worksFreightStaging,worksFreightStaging.y+5*U);
+ if(pose.owner!=='none')add(pose.paintAt,pose.depth,pose.opacity,pose.owner==='unload');
  if(yardWorksLoaderVisible(view)){
   if(pose.loader.gripping)draws.push(...drawYardWorksHauler(ctx,images,view,pose.loader.grip,reducedMotion));
   else draws.push(...residentDrawables(ctx,images,[pose.loader.worker],view,reducedMotion));

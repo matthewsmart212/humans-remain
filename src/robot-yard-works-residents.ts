@@ -59,7 +59,7 @@ const qcStandby=mark([1189,234],[1179,220]);
 // Stand south of the sorter plinth. Its transfer is near the (1190,514)
 // return; the operator watches the near-side rollers rather than stepping
 // under the chute or following the freight out into the public route.
-const packingWait=mark([1038,583],[998,559]);
+const packingWait=mark([1040,600],[998,559]);
 const sortingInspect=mark([1018,582],[999,565],'verify');
 const packingCheck=mark([1045,587],[1005,563]);
 

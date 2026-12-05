@@ -150,6 +150,7 @@ export const BUNDLED_ART:Record<string,number>={
  "/survival/reclamation-robot-yard/works-traction-side.webp":require("./../public/survival/reclamation-robot-yard/works-traction-side.webp"),
  "/survival/reclamation-robot-yard/ref-assembly-bay.webp":require("./../public/survival/reclamation-robot-yard/ref-assembly-bay.webp"),
  "/survival/reclamation-robot-yard/works-iron-ingot-mip.webp":require("./../public/survival/reclamation-robot-yard/works-iron-ingot-mip.webp"),
+ "/survival/reclamation-robot-yard/works-ground-gravel.webp":require("./../public/survival/reclamation-robot-yard/works-ground-gravel.webp"),
  "/survival/reclamation-robot-yard/works-ingot-down-frame.webp":require("./../public/survival/reclamation-robot-yard/works-ingot-down-frame.webp"),
  "/survival/reclamation-robot-yard/works-ingot-down-table.webp":require("./../public/survival/reclamation-robot-yard/works-ingot-down-table.webp"),
  "/survival/reclamation-robot-yard/ref-crate-bank.webp":require("./../public/survival/reclamation-robot-yard/ref-crate-bank.webp"),
