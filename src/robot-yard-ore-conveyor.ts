@@ -12,23 +12,22 @@ type ImageMap=Record<string,HTMLImageElement>;
 type Draw={y:number;bounds:YardBox;draw:()=>void};
 const key='robot-yard:works-conveyor',oreKey='robot-yard:works-ore';
 const intakeKey='robot-yard:works-belt-intake',slatsKey='robot-yard:works-belt-slats';
-const trestleKey='robot-yard:works-belt-trestle',mouthKey='robot-yard:works-belt-mouth';
+const trestleKey='robot-yard:works-belt-trestle';
 export const yardOreConveyorImageSources={
  [key]:'/survival/reclamation-robot-yard/works-conveyor.webp',
  [oreKey]:'/survival/reclamation-robot-yard/works-ore.webp',
  [intakeKey]:'/survival/reclamation-robot-yard/works-belt-intake.webp',
  [slatsKey]:'/survival/reclamation-robot-yard/works-belt-slats.webp',
  [trestleKey]:'/survival/reclamation-robot-yard/works-belt-trestle.webp',
- [mouthKey]:'/survival/reclamation-robot-yard/works-belt-mouth.webp',
 };
 
-export const oreConveyorIntake=[733,474] as const;
-export const oreConveyorDischarge=[839,378] as const;
-export const oreChargeMouth=[850,371] as const;
+export const oreConveyorIntake=[754,430] as const;
+export const oreConveyorDischarge=[836,377] as const;
+export const oreChargeMouth=[842,370] as const;
 const box=(u:number,v:number,w:number,h:number):YardBox=>({...yardPoint(u,v),width:w*U,height:h*U});
-const bounds=box(704,371,224,150);
-const outputFeed=box(827,356,38,29);
-const width=14;
+const bounds=box(700,340,234,162);
+const receivingGallery=box(707,406,61,70);
+const width=21;
 const rise=oreConveyorDischarge[1]-oreConveyorIntake[1];
 const run=oreConveyorDischarge[0]-oreConveyorIntake[0];
 export const oreConveyorLength=Math.hypot(run,rise);
@@ -60,8 +59,9 @@ export function yardOreConveyorAt(shift:YardWorksPose,reducedMotion=false):{trav
    // Registered to the vessel's actual moving tip, not to the image bounds.
    const lip=mineSkipContact(yardMineLiftAt(shift),7,-6);
    const t=ore.progress/intakeFraction;
-   const natural=blend(lip,oreConveyorIntake,t);
-   return {travel,ore:{pin:[natural[0],natural[1]-2.25*Math.sin(Math.PI*t)],stage:'fall',scale:1}};
+   const chute:Pin=[724,425];
+   const natural=t<.27?blend(lip,chute,t/.27):blend(chute,oreConveyorIntake,(t-.27)/.73);
+   return {travel,ore:{pin:[natural[0],natural[1]-1.9*Math.sin(Math.PI*Math.min(1,t/.27))],stage:'fall',scale:1}};
   }
   return {travel,ore:{pin:oreConveyorPoint(travel),stage:'slats',beltDistance:travel,scale:1}};
  }
@@ -141,7 +141,13 @@ function underFrame(ctx:CanvasRenderingContext2D,image:HTMLImageElement|undefine
   if(!trestle){pedestal(ctx,image,foot,spanFractions[i]*L,i);return}
   const head=oreConveyorPoint(spanFractions[i]*L,5,-3);
   const height=Math.max(10,foot[1]-head[1]+4);
-  const span=i===0?15:13;
+  if(i>0&&i<4){
+   // These bays span the wall rather than resting on thin piles in the
+   // air. The short wall-side shoes are bolted into the retaining face.
+   pedestal(ctx,image,foot,spanFractions[i]*L,i);
+   return;
+  }
+  const span=i===0?20:18;
   const p=yardPoint(foot[0]-span/2,foot[1]-height+3);
   ring(ctx,move(foot,1,4),9,2.4,'#2d251d63');
   ctx.drawImage(trestle,p.x,p.y,span*U,height*U);
@@ -183,16 +189,16 @@ function beltTop(ctx:CanvasRenderingContext2D,image:HTMLImageElement|undefined,s
  // Rivet spacing follows the frame, not the moving plate spacing.
  for(const side of [-edge,edge]){
   for(let t=0;t<L;t+=27){
-   const n=Math.min(L,t+27),q=along(t,n,side-.48,side+.48,.6);
+   const n=Math.min(L,t+27),q=along(t,n,side-.9,side+.9,1.35);
    face(ctx,q,'#71604c');texture(ctx,slats??image,slats?[43,203,88,44]:rim,q,.95);
   }
-  for(let t=2;t<L;t+=10)ring(ctx,oreConveyorPoint(t,side,1),.45,.44,'#c2a78a');
+  for(let t=2;t<L;t+=7.5)ring(ctx,oreConveyorPoint(t,side,1.35),.58,.53,'#c2a78a');
  }
 }
 function hopper(ctx:CanvasRenderingContext2D,image:HTMLImageElement|undefined,asset:HTMLImageElement|undefined,front:boolean){
  const [u,v]=oreConveyorIntake;
  if(asset){
-  const p=yardPoint(u-21,v-13),w=27*U,h=32*U;
+  const p=yardPoint(u-22,v-15),w=32*U,h=37*U;
   // Intake slot on the drawing is exactly on the bed's first slat.
   if(!front)ctx.drawImage(asset,p.x,p.y,w,h);
   else{
@@ -231,39 +237,25 @@ function hopper(ctx:CanvasRenderingContext2D,image:HTMLImageElement|undefined,as
  }
 }
 
-function furnaceFeed(ctx:CanvasRenderingContext2D,image:HTMLImageElement|undefined,mouth:HTMLImageElement|undefined,front:boolean){
- const [u,v]=oreConveyorDischarge;
- if(mouth){
-  // Its painted mouth faces down the incoming ramp, while its back is inset
-  // into the foundry apron. The front lip covers ore disappearing inside.
-  const p=yardPoint(u-10,v-16),w=18*U,h=22*U;
-  if(!front)ctx.drawImage(mouth,p.x,p.y,w,h);
-  else{
-   ctx.save();trace(ctx,[[u-10,v-16],[u+8,v-16],[u+8,v-4],[u-10,v-4]]);ctx.clip();
-   ctx.drawImage(mouth,p.x,p.y,w,h);ctx.restore();
-  }
-  return;
- }
- const a:Pin=[u+3,v-8],b:Pin=[u+5,v+2],c:Pin=[u-8,v+2],d:Pin=[u-14,v-7];
+function loadingTrough(ctx:CanvasRenderingContext2D,image:HTMLImageElement|undefined,front:boolean){
+ const back:Quad=[[714,420],[746,422],[750,434],[719,431]];
  if(!front){
-  const floor:Quad=[a,b,c,d];face(ctx,floor,'#2f2822');
-  texture(ctx,image,rollers,floor,.72);
-  // Raised lip follows the old foundry apron instead of paving a platform.
-  const far:Quad=[move(a,-1,-5),move(d,0,-4),d,a];
-  face(ctx,far,'#3b2d24');texture(ctx,image,steel,far,.84);
-  return;
+  face(ctx,back,'#29231e');texture(ctx,image,oxidized,back,.79);
+  plate(ctx,image,back[0],back[1],2.5,'#786048');
+  plate(ctx,image,[721,433],[737,451],2.6,'#4c3a2c');
+  plate(ctx,image,[745,436],[735,452],2.4,'#584334');
+ }else{
+  const side:Quad=[back[3],back[2],[748,440],[720,437]];
+  face(ctx,side,'#75513a');texture(ctx,image,oxidized,side,.87);
+  plate(ctx,image,back[3],back[2],1.05,'#9d7755',rim);
+  for(const x of [724,733,742])ring(ctx,[x,434+(x-724)*.10],.63,.59,'#b7997b');
  }
- const frontRim:Quad=[b,c,move(c,0,4),move(b,0,4)];
- face(ctx,frontRim,'#47372a');texture(ctx,image,oxidized,frontRim,.88);
- const brow:Quad=[[u-14,v-14],[u-8,v-13],[u-8,v-2],[u-14,v-3]];
- face(ctx,brow,'#362c24');texture(ctx,image,steel,brow,.90);
- plate(ctx,image,b,c,.6,'#896b52',rim);
 }
 export function yardOreConveyorDrawables(ctx:CanvasRenderingContext2D,images:ImageMap,view:YardBox,
  shift:YardWorksPose,seconds:number,reducedMotion=false):Draw[]{
  if(!yardOverlaps(view,bounds))return [];
  const pose=yardOreConveyorAt(shift,reducedMotion),conveyor=images[key],ore=images[oreKey];
- const intake=images[intakeKey],slats=images[slatsKey],trestle=images[trestleKey],mouth=images[mouthKey];
+ const intake=images[intakeKey],slats=images[slatsKey],trestle=images[trestleKey];
  const broad=((view as YardBox&{scale?:number}).scale??1)*U<1.8;
  // The belt physically keeps the same slat under the motor when stopped;
  // its UV phase advances through successive batches, rather than jumping.
@@ -278,8 +270,7 @@ export function yardOreConveyorDrawables(ctx:CanvasRenderingContext2D,images:Ima
  // Top run sits on taller trestles above the separate low roof. The
  // molded steel feet still sort normally underneath both decks.
  add(bounds,beltDepth,()=>beltTop(ctx,conveyor,slats,runningSurface,broad));
- add(box(708,457,43,40),hopperDepth,()=>hopper(ctx,conveyor,intake,false));
- add(outputFeed,beltDepth+.1,()=>furnaceFeed(ctx,conveyor,mouth,false));
+ add(receivingGallery,hopperDepth,()=>{loadingTrough(ctx,conveyor,false);hopper(ctx,conveyor,intake,false)});
  if(pose.ore&&ore){
   const material=pose.ore;
   const [x,y]=material.pin,p=yardPoint(x,y);
@@ -288,7 +279,7 @@ export function yardOreConveyorDrawables(ctx:CanvasRenderingContext2D,images:Ima
    ctx.save();
    if(material.stage==='feed'){
     // Behind this fixed steel threshold the sprite is actually occluded.
-    trace(ctx,[[827,355],[849,355],[851,386],[827,386]]);ctx.clip();
+    trace(ctx,[[819,349],[844,349],[837,385],[818,385]]);ctx.clip();
    }
    if(material.stage!=='fall')ring(ctx,[x,y-.8],4,.82,'#1c171384');
    // Bottom of the pile equals its current slat surface/contact point.
@@ -296,7 +287,6 @@ export function yardOreConveyorDrawables(ctx:CanvasRenderingContext2D,images:Ima
    ctx.restore();
   });
  }
- add(box(708,457,43,40),hopperDepth+.2,()=>hopper(ctx,conveyor,intake,true));
- add(outputFeed,beltDepth+.3,()=>furnaceFeed(ctx,conveyor,mouth,true));
+ add(receivingGallery,hopperDepth+.2,()=>{loadingTrough(ctx,conveyor,true);hopper(ctx,conveyor,intake,true)});
  return drawings;
 }

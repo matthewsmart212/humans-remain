@@ -90,7 +90,7 @@ function cradleTrack(ctx:CanvasRenderingContext2D,images:Images){
  // Register the toothed guide to the furnace doorstep. Both cast-lug
  // positions stay inside it throughout the traverse.
  ctx.fillStyle='#271e16a8';ctx.fillRect(-.5*U,.55*U,48*U,2.8*U);
- if(art)ctx.drawImage(art,45,543,585,28,0,-.5*U,47*U,3.9*U);
+ if(art)ctx.drawImage(art,363,454,175,16,0,-.5*U,47*U,3.9*U);
  else{
   ctx.fillStyle='#70503a';ctx.fillRect(0,0,47*U,2.3*U);
   ctx.fillStyle='#9b7754';ctx.fillRect(0,-.25*U,47*U,.53*U);

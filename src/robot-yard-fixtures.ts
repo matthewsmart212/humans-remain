@@ -125,9 +125,6 @@ export const robotYardFixtures:RobotYardFixture[] = [
   fixture('export-packhouse','ref-drive-rack',1266,542,104,66,[
     [[.035,.69],[.89,.61],[.99,.76],[.95,.97],[.13,.925]],
   ],.911),
-  fixture('foundry-ore-feeder','works-feeder',927,370,44,35,[
-    [[.10,.76],[.80,.71],[.86,.92],[.54,.98],[.12,.91]],
-  ],.88),
   fixture('foundry-casting-molds','works-molds',842,385,66,22,[
     [[.10,.70],[.89,.69],[.96,.92],[.79,.97],[.06,.92]],
   ],.87),

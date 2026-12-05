@@ -249,8 +249,13 @@ export function yardWorksDrawables(ctx:CanvasRenderingContext2D,images:Images,vi
   const wheel=images[key('ref-wheel')];
   if(wheel){
    const {x,y}=yardPoint(shaft.wheelX,shaft.wheelY);
-   ctx.save();clipBox(ctx,box(shaft.wheelX-24,shaft.wheelY-28,48,34));
-   ctx.translate(x,y);ctx.scale(1,1.27);ctx.rotate(m.wheelRadians);
+   ctx.save();ctx.translate(x,y);
+   // The near axle bearing and visible groove wall are not moving parts.
+   ctx.beginPath();ctx.moveTo(-12*U,-27*U);ctx.lineTo(12*U,-27*U);
+   ctx.lineTo(12*U,-5*U);ctx.lineTo(3*U,-5*U);ctx.lineTo(3*U,25*U);
+   ctx.lineTo(-12*U,25*U);ctx.closePath();ctx.clip();
+   ctx.scale(1,2.25);ctx.beginPath();ctx.arc(0,0,shaft.wheelRadius*U,0,Math.PI*2);ctx.clip();
+   ctx.rotate(m.wheelRadians);
    centered(ctx,wheel,0,0,shaft.wheelRadius*2*U,shaft.wheelRadius*2*U);ctx.restore();
   }
   const foot=yardPoint(m.u,m.v);

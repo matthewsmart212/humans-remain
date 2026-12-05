@@ -38,10 +38,10 @@ try{
  assert.deepEqual(g.yardOreConveyorAt(shift(16),true),{travel:0});
  const view={...g.yardPoint(640,340),width:351*g.yardUnit,height:208*g.yardUnit,scale:.72};
  const keys=g.visibleYardOreConveyorSources(view);
- assert.equal(Object.keys(keys).length,6);
+ assert.equal(Object.keys(keys).length,5);
  assert.equal(Object.keys(g.visibleYardOreConveyorSources({x:0,y:0,width:5,height:5})).length,0);
  const order=g.yardOreConveyorDrawables({}, {[Object.keys(keys)[1]]:{}},view,shift(17),17);
- assert(order[4].y>order[3].y&&order[4].y<order[5].y,'The material sits in front of the belt and behind the hopper lip');
+ assert(order[3].y>order[1].y&&order[3].y<order[4].y,'Ore rides in front of belt slats and below the far-side gallery in depth');
  const kit=await require('canvaskit-wasm')({locateFile:name=>join(dirname(require.resolve('canvaskit-wasm')),name)});
  const skia=g.JsiSkApi(kit),adapter=g.createSkiaAdapter(skia),images={};
  function open(url) {
@@ -68,7 +68,7 @@ try{
      ctx.drawImage(image,p.x,p.y,b.width*g.yardUnit,b.height*g.yardUnit);
     }
     const draws=g.yardOreConveyorDrawables(ctx,images,view,shift(sec),sec,reduced);
-    assert(draws.length===(reduced?6:7));
+    assert(draws.length===(reduced?4:5));
     draws.sort((a,b)=>a.y-b.y).forEach(d=>d.draw());
     surface.flush();
     const shot=surface.makeImageSnapshot();

@@ -95,7 +95,7 @@ try{
    const views=[
     ['01-shaft-tipping',730,482,769,589,2.6,'mine-cage',.67],
     ['02-ore-on-slats',808,430,769,589,6.8,'belt-slats',.67],
-    ['03-ore-into-mouth',885,404,883,415,11.2,'belt-mouth',.79],
+    ['03-ore-into-mouth',885,404,883,415,11.2,'ore',.79],
     ['04-hot-metal-pour',877,380,884,414,19.58,'casting-crucible',.90],
     ['05-cast-ingots',870,382,884,414,21.7,'ingot',.86],
     ['06-ingot-carrier',696,390,752,403,26.3,'ingot',.76],
@@ -113,6 +113,7 @@ try{
     const frame=sceneAt(name,u,v,pu,pv,t,z);
     assert(frame.has('robot-yard:works-'+k),name+' renders painted '+k);
    }
+   sceneAt('00-mockup-angle',816,433,769,589,7.8,.53,1250,900);
    if(argv.includes('--line-motion')){
     const segments=[
      ['ore',806,434,769,589,3.25,9.9,.66],
