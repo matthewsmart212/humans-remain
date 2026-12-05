@@ -18,7 +18,7 @@ const decoded=new Map();
 let adapter,font,typeface,stream;
 try{
  const file=join(temp,'game.cjs');
- const modules=['terrain-art-streams','world-master-plan','authored-world','imported-art','studio-play','camp-lighting','depot-space','survival-engine','world-assets','world-ground','world-road-pilot','outdoor-terrain','editor-image-sources','depot-art-stream','world-layout','gameplay-artwork','weather-model','placed-world-renderer','skia-adapter','yard-shell-art','robot-yard-fixtures','robot-yard-track','robot-yard-rail-operations','robot-yard-fabrication-cycle','robot-yard-works-cycle','robot-yard-mine-lift','robot-yard-works-art','robot-yard-works-freight','yard-residents','world-scenes'];
+ const modules=['terrain-art-streams','world-master-plan','authored-world','imported-art','studio-play','camp-lighting','depot-space','survival-engine','world-assets','world-ground','world-road-pilot','outdoor-terrain','editor-image-sources','depot-art-stream','world-layout','gameplay-artwork','weather-model','placed-world-renderer','skia-adapter','yard-shell-art','robot-yard-fixtures','robot-yard-track','robot-yard-rail-operations','robot-yard-fabrication-cycle','robot-yard-works-cycle','robot-yard-mine-lift','robot-yard-ore-conveyor','robot-yard-ingot-casting','robot-yard-works-art','robot-yard-works-freight','yard-residents','world-scenes'];
  await build({stdin:{contents:modules.map(id=>"export * from './src/"+id+"';").join('\n')+
   "\nexport {JsiSkApi} from '@shopify/react-native-skia/lib/module/skia/web/JsiSkia';",resolveDir:process.cwd()},bundle:true,outfile:file,platform:'node',format:'cjs',logLevel:'error'});
  const game=require(file);
@@ -90,7 +90,44 @@ try{
    console.log(id+' captured in '+Math.round(performance.now()-start)+' ms');
    return draws;
   }
-  if(argv.includes('--polish-rails')){
+  if(argv.includes('--line-proof')){
+   Object.assign(sources,game.depotImageSources);
+   const views=[
+    ['01-shaft-tipping',730,482,769,589,2.6,'mine-cage',.67],
+    ['02-ore-on-slats',808,430,769,589,6.8,'belt-slats',.67],
+    ['03-ore-into-mouth',885,404,883,415,11.2,'belt-mouth',.79],
+    ['04-hot-metal-pour',877,380,884,414,19.58,'casting-crucible',.90],
+    ['05-cast-ingots',870,382,884,414,21.7,'ingot',.86],
+    ['06-ingot-carrier',696,390,752,403,26.3,'ingot',.76],
+    ['07-press-before',374,361,372,405,34.05,'ingot',.95],
+    ['08-press-finished',374,361,372,405,34.4,'plates',.95],
+    ['09-loading-flatbed',943,671,1011,674,6.1,'plates',.79],
+    ['10-laden-eastbound',1354,850,1367,905,21,'plates',.80],
+   ];
+   const sceneAt=(name,u,v,pu,pv,t,z,width=1050,height=610)=>{
+    world.tick=Math.round(t*60);Object.assign(world.player,game.yardPoint(pu,pv));
+    assert(!game.worldBlocked(world,world.player.x,world.player.y,19),name+' clear player footing');
+    return capture(name,width,height,game.yardPoint(u,v),z,{playing:true});
+   };
+   for(const [name,u,v,pu,pv,t,k,z] of views){
+    const frame=sceneAt(name,u,v,pu,pv,t,z);
+    assert(frame.has('robot-yard:works-'+k),name+' renders painted '+k);
+   }
+   if(argv.includes('--line-motion')){
+    const segments=[
+     ['ore',806,434,769,589,3.25,9.9,.66],
+     ['cast',871,382,885,412,19,22,.89],
+     ['ingot',699,389,752,403,25.2,28.1,.77],
+     ['ship',1354,853,1367,905,19,23,.78],
+    ];
+    for(const [name,u,v,pu,pv,start,end,z] of segments){
+     let n=0;
+     for(let t=start;t<end;t+=.22){
+      sceneAt('line-'+name+'-'+String(n++).padStart(3,'0'),u,v,pu,pv,t,z,890,540);
+     }
+    }
+   }
+  }else if(argv.includes('--polish-rails')){
    Object.assign(sources,game.depotImageSources);
    for(const [name,u,v,pu,pv,t] of [
     ['shed-rail-sill',375,680,343,728,17],['siding-buffer-rails',704,586,742,615,22],
@@ -133,13 +170,13 @@ try{
    for(const [name,t,loaded] of [['01-loaded-bottom',-5,true],['02-loaded-rising',-3,true],['03-docked-top',2.1,true],
     ['04-lowered-empty',10.7,false],['05-reserve-trip',21,true]]){
     const keys=frameAt(name,t);
-    assert(keys.has('robot-yard:works-skip')&&keys.has('robot-yard:works-ref-wheel'),'Mine uses its painted mechanical parts at '+name);
+    assert(keys.has('robot-yard:works-mine-cage')&&keys.has('robot-yard:works-ref-wheel'),'Mine uses its painted mechanical parts at '+name);
     const pose=game.yardMineLiftAt(game.yardWorksAt(70+t));
     assert.equal(pose.loaded,loaded,'Correct loaded/empty skip at '+name);
     if(loaded)assert(keys.has('robot-yard:works-ore'),'The renderer draws the loaded ore at '+name);
    }
    const transfer=frameAt('06-tip-into-transfer',3.4);
-   assert(transfer.has('robot-yard:works-conveyor')&&transfer.has('robot-yard:works-ore'),'Ore and its receiving throat render together at the tipping stop');
+   assert(transfer.has('robot-yard:works-belt-intake')&&transfer.has('robot-yard:works-ore'),'Ore and its receiving throat render together at the tipping stop');
    if(argv.includes('--polish-mine-motion')){
     let n=0;
     for(const range of [[-5.7,3.25],[6.5,13.75]]){
@@ -200,7 +237,7 @@ try{
    const samples=[
     ['01-working-overview',768,512,740,575,0,null,900/(1024*game.yardUnit),1536,1024],
     ['02-mine-loaded',705,480,769,589,0,'works-ore'],
-    ['03-mine-empty',705,495,769,589,13.25,'works-skip'],
+    ['03-mine-empty',705,495,769,589,13.25,'works-mine-cage'],
     ['04-charge-foundry',854,376,881,415,12,'works-ore'],
     ['05-casting-pour',887,365,881,415,20,'ref-foundry'],
     ['06-plate-press',370,352,372,396,34.6,'works-plates'],

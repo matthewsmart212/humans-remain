@@ -146,3 +146,28 @@ node scripts/check-depot-render.mjs .qa/polish-mine --polish-mine
 node scripts/check-depot-render.mjs .qa/polish-cargo --polish-cargo
 node scripts/check-depot-render.mjs .qa/polish-rails --polish-rails
 ```
+
+
+## Open ore-to-ingot line
+
+The upgraded mine's caged skip tips into the riveted hopper on the upper
+landing. A separate open slat belt climbs to the furnace inlet; the moving
+ore rides the same registered surface as the slats. Only the trestle feet
+collide, and the covered chute remains the downstream stock route.
+
+The furnace's mounted crucible pours into two actual rectangular ingot
+pockets. As each cast solidifies it becomes a silver ingot rather than a
+finished part. A Walker picks each one up from its mold, delivers it to the
+press or lathe, and the die contact swaps its material while it is hidden
+under the tool. Finished work goes through inspection, with the steel plate
+batch carried to the stopped wagon by the export loader. The native Reduced
+Motion preference still keeps the machines readable without running them.
+
+```sh
+node scripts/check-yard-ore-conveyor.mjs
+node scripts/check-yard-ingot-casting.mjs
+node scripts/check-yard-works-haul.mjs
+node scripts/check-yard-works-freight-loader.mjs
+node scripts/check-yard-works-walkthrough.mjs
+node scripts/check-depot-render.mjs .qa/line --line-proof
+```

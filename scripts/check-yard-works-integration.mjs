@@ -37,7 +37,7 @@ try{
   }
   if(p.products[0].station==='external')assert(!payloads.some(o=>o.kind==='plates'),'The plate token has transferred to rail');
  }
- assert(encountered.ore.has('loose')&&encountered.plates.has('cage')&&encountered.housing.has('carry')&&encountered.plates.has('cart'));
+ assert(!encountered.ore.size&&encountered.plates.has('cage')&&encountered.housing.has('carry')&&encountered.plates.has('cart'));
  const freightTimes={handoff:0,wagon:0,unload:0,none:0};
  const departureCount=35;let consumed=0;
  for(let cycle=0;cycle<departureCount;cycle++){

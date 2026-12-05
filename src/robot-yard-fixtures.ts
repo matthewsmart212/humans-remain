@@ -1,4 +1,4 @@
-import {referenceChute,referenceFoundry,referenceMine} from './robot-yard-reference';
+import {referenceChute,referenceFoundry,referenceMine,oreConveyorSupportFeet} from './robot-yard-reference';
 import {yardWorksStaging} from './robot-yard-works-staging';
 import {hitCollider, type Collider} from './camp-collision';
 import {yardPoint, yardUnit} from './depot-space';
@@ -198,6 +198,16 @@ for(const stock of yardWorksStaging)robotYardFixtures.push(fixture(stock.id,stoc
 
 export const robotYardImageSources = Object.fromEntries(robotYardFixtures.map(f=>[f.key,f.url]));
 const bodies = robotYardFixtures.flatMap(f=>f.footprints);
+for(const [index,[u,v]] of oreConveyorSupportFeet.entries()){
+ // The bolted cast feet are quite narrow in the side-on projection.
+ const span=index===0?6.2:5.4;
+ const origin=yardPoint(u-span-2.3,v-2);
+ const base={...origin,width:(span*2+4.6)*yardUnit,height:4.6*yardUnit};
+ bodies.push(...footprints('ore-trestle-foot-'+index,base,[
+  [[.02,.12],[.26,.02],[.26,.96],[.01,.94]],
+  [[.74,.12],[.98,.02],[.99,.96],[.75,.94]],
+ ]));
+}
 const topLeft = yardPoint(0,0), bottomRight = yardPoint(1536,1024);
 function outside(l:number,t:number,r:number,b:number) {
   return r<topLeft.x || l>bottomRight.x || b<topLeft.y || t>bottomRight.y;

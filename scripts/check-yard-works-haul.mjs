@@ -17,6 +17,27 @@ try{
  const w=g.createCampPlaySession(g.prepareAuthoredWorld(snapshot.layout),g.yardPoint(700,570),'survival');
  const seen=new Map(),prior=new Map();
  const span=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1]);
+ const atAge=(age,kind)=>g.yardWorksPayloads(g.yardWorksAt(age-g.yardWorksPhaseOffsetSeconds)).find(c=>c.kind===kind);
+ for(const [kind,finishAge,mold,tool] of [
+  ['plates',67,[861,398],[368,370]],['housing',74,[886,398],[628,369]],
+ ]){
+  assert(!atAge(30.99,kind),'Mold ownership remains exclusive through the end of casting');
+  const released=atAge(31,kind);
+  assert.equal(released.material,'ingot','Unprocessed material is a solid ingot');
+  assert.equal(g.yardWorksPayloadSprite(released),'ingot');
+  assert.deepEqual(released.pin,mold,'Ingot is picked up from its own cast mold');
+  assert.deepEqual([released.width,released.height],[10.4,5.6],'Released billet matches the casting sprite scale');
+  const contactAge=31+(finishAge-31)*g.yardWorksMaterialContact;
+  const before=atAge(contactAge-.002,kind),after=atAge(contactAge+.002,kind);
+  assert.deepEqual(before.pin,tool,'Machine receives the billet on the registered tool bed');
+  assert.deepEqual(after.pin,tool,'Finished part takes over the exact same tool bed position');
+  assert.equal(before.material,'ingot');
+  assert.equal(after.material,'finished');
+  assert.equal(g.yardWorksPayloadSprite(after),kind);
+  assert.equal(g.yardWorksToolEngagement(g.yardWorksMaterialContact),1,'Replace the billet only during full physical tool pressure');
+  assert.equal(atAge(finishAge+.1,kind).material,'finished','QC receives a completed part, never the raw ingot');
+ }
+ assert.equal(g.yardWorksImageSources['robot-yard:works-ingot'],'/survival/reclamation-robot-yard/works-ingot.webp');
  let lowerPlate;
  for(let frame=0;frame<g.yardWorksCadenceSeconds*60;frame++){
   const shift=g.yardWorksAt(frame/60),payloads=g.yardWorksPayloads(shift);
@@ -34,8 +55,14 @@ try{
    Math.hypot(crew[i].x-crew[j].x,crew[i].y-crew[j].y)>=39,
    crew[i].id+' overlaps '+crew[j].id+' at '+frame/60+'s');
   for(const c of goods){
+   const pState=shift.products[c.kind==='plates'?0:1];
+   const stage=pState.station;
+   assert.equal(c.material,((stage==='plates-line'||stage==='actuator-line')&&
+    pState.progress<g.yardWorksMaterialContact)?'ingot':'finished');
    if(!c.haul)continue;
    const h=c.haul,id=h.walker.id,last=prior.get(id),count=seen.get(id)??0,p=c.pin;
+   assert.equal(c.material,id.endsWith('-cast')?'ingot':'finished',
+    id+' must never carry the wrong material stage');
    assert.equal(c.mount,undefined,'Hauler serves as sole draw path; no old loose cargo cart');
    assert(!g.worldBlocked(w,h.walker.x,h.walker.y,22),id+' feet cross scenery at '+frame/60+' seconds');
    if(h.bed){
