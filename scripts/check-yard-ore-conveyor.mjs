@@ -61,11 +61,10 @@ try{
   finally{data.dispose();}
  }
  for(const [key,url] of Object.entries(keys))images[key]=open(url);
- const f=g.referenceFoundry,m=g.referenceMine,c=g.referenceChute,root='/survival/reclamation-robot-yard/';
+ const f=g.referenceFoundry,m=g.referenceMine,root='/survival/reclamation-robot-yard/';
  const scene=[
   [f,open(root+'ref-foundry.webp')],
   [m,open(root+'ref-mine.webp')],
-  [c,open(root+'ref-covered-chute.webp')],
  ];
  const out=process.argv[2];if(out)mkdirSync(out,{recursive:true});
  try{

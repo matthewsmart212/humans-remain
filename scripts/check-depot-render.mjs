@@ -18,7 +18,7 @@ const decoded=new Map();
 let adapter,font,typeface,stream;
 try{
  const file=join(temp,'game.cjs');
- const modules=['terrain-art-streams','world-master-plan','authored-world','imported-art','studio-play','camp-lighting','depot-space','survival-engine','world-assets','world-ground','world-road-pilot','outdoor-terrain','editor-image-sources','depot-art-stream','world-layout','gameplay-artwork','weather-model','placed-world-renderer','skia-adapter','yard-shell-art','robot-yard-fixtures','robot-yard-track','robot-yard-rail-operations','robot-yard-fabrication-cycle','robot-yard-works-cycle','robot-yard-mine-lift','robot-yard-ore-conveyor','robot-yard-ingot-casting','robot-yard-works-art','robot-yard-works-freight','robot-yard-reference','yard-residents','world-scenes'];
+ const modules=['terrain-art-streams','world-master-plan','authored-world','imported-art','studio-play','camp-lighting','depot-space','survival-engine','world-assets','world-ground','world-road-pilot','outdoor-terrain','editor-image-sources','depot-art-stream','world-layout','gameplay-artwork','weather-model','placed-world-renderer','skia-adapter','yard-shell-art','robot-yard-fixtures','robot-yard-track','robot-yard-rail-operations','robot-yard-fabrication-cycle','robot-yard-works-cycle','robot-yard-mine-lift','robot-yard-ore-conveyor','robot-yard-ingot-casting','robot-yard-works-art','robot-yard-works-freight','robot-yard-reference','robot-yard-downhill-line','yard-residents','world-scenes'];
  await build({stdin:{contents:modules.map(id=>"export * from './src/"+id+"';").join('\n')+
   "\nexport {JsiSkApi} from '@shopify/react-native-skia/lib/module/skia/web/JsiSkia';",resolveDir:process.cwd()},bundle:true,outfile:file,platform:'node',format:'cjs',logLevel:'error'});
  const game=require(file);
@@ -90,7 +90,28 @@ try{
    console.log(id+' captured in '+Math.round(performance.now()-start)+' ms');
    return draws;
   }
-  if(argv.includes('--exact-factory')){
+  if(argv.includes('--downhill-proof')){
+   Object.assign(sources,game.depotImageSources);
+   const focus=game.yardPoint(...game.refPin(575,323.5));
+   const zoom=1/(game.factoryReferenceScale*game.yardUnit*Math.max(1150/1800,647/900));
+   const player=game.yardPoint(801,576);
+   assert(!game.worldBlocked(world,player.x,player.y,19),'The lower receiving aisle is open');
+   Object.assign(world.player,player);
+   for(const [name,t,near,z,w,h] of [
+    ['casting',19.65,focus,zoom,1150,647],
+    ['cooling-belt',30.0,focus,zoom,1150,647],
+    ['lower-hand-off',37.1,game.yardPoint(848,570),.83,1000,650],
+    ['lower-press',42.96,game.yardPoint(878,591),.83,1000,650],
+    ['train-loading',6.1,game.yardPoint(943,671),.79,1050,610],
+   ]){
+    world.tick=Math.round(t*60);
+    const keys=capture(name,w,h,near,z,{playing:true});
+    assert(!keys.has('robot-yard:ref-covered-chute'),'Old covered chute must not render');
+    if(name==='cooling-belt'){
+     assert(keys.has('robot-yard:works-ingot-down-frame')&&keys.has('robot-yard:works-ingot-down-table')&&keys.has('robot-yard:works-ingot-down-bar'));
+    }
+   }
+  }else if(argv.includes('--exact-factory')){
    Object.assign(sources,game.depotImageSources);
    const f=game.yardPoint(...game.refPin(575,323.5));
    const z=1/(game.factoryReferenceScale*game.yardUnit*Math.max(1150/1800,647/900));
@@ -111,9 +132,9 @@ try{
     ['03-ore-into-mouth',905,398,920,406,10.22,'belt-pan-b',.79],
     ['04-hot-metal-pour',942,389,920,406,19.58,'casting-crucible',.90],
     ['05-cast-ingots',936,391,920,406,21.7,'ingot',.86],
-    ['06-ingot-carrier',696,390,752,403,26.3,'ingot',.76],
-    ['07-press-before',374,361,372,405,34.05,'ingot',.95],
-    ['08-press-finished',374,361,372,405,34.4,'plates',.95],
+    ['06-ingot-carrier',838,576,815,552,37.5,'ingot',.76],
+    ['07-press-before',848,573,815,552,43.27,'ingot',.95],
+    ['08-press-finished',848,573,815,552,43.53,'plates',.95],
     ['09-loading-flatbed',943,671,1011,674,6.1,'plates',.79],
     ['10-laden-eastbound',1354,850,1367,905,21,'plates',.80],
    ];
@@ -131,7 +152,7 @@ try{
     const segments=[
      ['ore',806,434,769,589,3.25,9.9,.66],
      ['cast',936,391,920,406,19,22,.89],
-     ['ingot',699,389,752,403,25.2,28.1,.77],
+     ['ingot',838,576,815,552,35.9,39.5,.77],
      ['ship',1354,853,1367,905,19,23,.78],
     ];
     for(const [name,u,v,pu,pv,start,end,z] of segments){
@@ -155,10 +176,10 @@ try{
   }else if(argv.includes('--polish-cargo')){
    Object.assign(sources,game.depotImageSources);
    for(const [name,u,v,pu,pv,t,key] of [
-    ['carry-to-calibration',1037,226,1080,240,54,'robot-yard:works-plates'],
-    ['casting-hauler',714,398,752,403,26.3,'robot-yard:works-plates'],
+    ['carry-to-calibration',936,588,1016,588,51,'robot-yard:works-plates'],
+    ['casting-hauler',838,576,815,552,37.5,'robot-yard:works-ingot'],
     ['cart-at-packing-apron',1075,600,1108,612,10.5,'robot-yard:factory-handcart'],
-    ['housing-to-rack',1173,228,1156,239,3.8,'robot-yard:works-housing']
+    ['housing-to-rack',944,625,1020,616,8.8,'robot-yard:works-housing']
    ]){
     Object.assign(world.player,game.yardPoint(pu,pv));
     assert(!game.worldBlocked(world,world.player.x,world.player.y,19),name+' clear footing');
@@ -264,7 +285,7 @@ try{
     ['13-rail-empty',1353,850,1368,905,49,'rail-flatbed'],
     ['14-factory-control',466,141,478,227,54,'signal-box'],
     ['15-electrical-annex',1088,347,1139,390,16,'ref-electrical'],
-    ['18-freight-sorter',995,520,1033,566,6,'ref-covered-chute'],
+    ['18-freight-sorter',985,560,1020,586,6,'works-conveyor'],
     ['19-packing-handcart',1075,600,1108,612,10.5,'factory-handcart'],
     ['20-foundry-heat',842,384,883,411,20.5,'works-ladle'],
    ];

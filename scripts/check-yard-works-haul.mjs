@@ -7,7 +7,7 @@ import {build} from 'esbuild';
 
 const tmp=mkdtempSync(join(tmpdir(),'yard-works-haul-'));
 try{
- const modules=['robot-yard-works-art','robot-yard-works-cycle','robot-yard-ingot-casting','robot-yard-reference','depot-space','survival-engine','studio-play','authored-world','imported-art'];
+ const modules=['robot-yard-works-art','robot-yard-works-cycle','robot-yard-ingot-casting','robot-yard-reference','robot-yard-downhill-line','depot-space','survival-engine','studio-play','authored-world','imported-art'];
  const gameFile=join(tmp,'game.cjs');
  await build({stdin:{contents:modules.map(id=>"export * from './src/"+id+"';").join('\n'),
   resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:gameFile});
@@ -18,16 +18,17 @@ try{
  const seen=new Map(),prior=new Map();
  const span=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1]);
  const atAge=(age,kind)=>g.yardWorksPayloads(g.yardWorksAt(age-g.yardWorksPhaseOffsetSeconds)).find(c=>c.kind===kind);
- for(const [kind,finishAge,mold,tool] of [
-  ['plates',67,g.refPin(1009,211),[368,370]],['housing',74,g.refPin(1033,211),[628,369]],
+ for(const [kind,startAge,finishAge,table,tool] of [
+  ['plates',g.yardDownhillReleaseAge.plates,67,g.yardDownhillReceivePins.plates,g.lowerPlateTool],
+  ['housing',g.yardDownhillReleaseAge.actuator,74,g.yardDownhillReceivePins.actuator,g.lowerActuatorTool],
  ]){
-  assert(!atAge(30.99,kind),'Mold ownership remains exclusive through the end of casting');
-  const released=atAge(31,kind);
+  assert(!atAge(startAge-.001,kind),'The conveyor remains sole owner until lower-table pickup');
+  const released=atAge(startAge,kind);
   assert.equal(released.material,'ingot','Unprocessed material is a solid ingot');
   assert.equal(g.yardWorksPayloadSprite(released),'ingot');
-  assert.deepEqual(released.pin,mold,'Ingot is picked up from its own cast mold');
+  assert.deepEqual(released.pin,table,'The robot takes the exact cooled ingot from its lower table slot');
   assert.deepEqual([released.width,released.height],[10.4,5.6],'Released billet matches the casting sprite scale');
-  const contactAge=31+(finishAge-31)*g.yardWorksMaterialContact;
+  const contactAge=startAge+(finishAge-startAge)*g.yardWorksMaterialContact;
   const before=atAge(contactAge-.002,kind),after=atAge(contactAge+.002,kind);
   assert.deepEqual(before.pin,tool,'Machine receives the billet on the registered tool bed');
   assert.deepEqual(after.pin,tool,'Finished part takes over the exact same tool bed position');
@@ -82,8 +83,8 @@ try{
    prior.set(id,{frame,pin:p,moving:h.walker.moving,walkDistance:h.walker.walkDistance});
   }
  }
- for(const id of ['plates-cast','housing-cast','plates-machine','housing-machine','plates-calibration',
-  'housing-calibration','housing-archive','plates-dispatch-sort-pickup','plates-dispatch-stock-carry','plates-dispatch-ground','plates-dispatch-upper']){
+ for(const id of ['plates-cast','housing-cast','plates-machine','housing-machine',
+  'housing-archive','plates-dispatch-sort-pickup','plates-dispatch-stock-carry','plates-dispatch-ground']){
   assert((seen.get('works-hauler-'+id)??0)>80,id+' takes several visible strides');
  }
  console.log('Visible carried goods, occupied cart, single payload ownership, exact grip, feet and cart clearance passed across all works frames.');

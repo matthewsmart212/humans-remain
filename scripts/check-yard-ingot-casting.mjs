@@ -33,8 +33,8 @@ try{
  assert(warm.pockets[1].hot>.96&&warm.pockets[1].fill>.95);
  assert(settled.pockets.every(p=>p.hot>0&&p.solid===1),'Both solid casts stay visible until workers take them');
  assert(claimed.pockets.every(p=>p.fill===0&&p.solid===0),'No casting duplicates after production takes ownership');
- assert(g.yardWorksAt(31-g.yardWorksPhaseOffsetSeconds).products.every(p=>p.visible&&p.progress===0),
-  'The existing production line accepts both tokens at the registered release time');
+ assert(g.yardWorksAt(31-g.yardWorksPhaseOffsetSeconds).products.every(p=>p.visible&&p.station==='cooling'&&p.progress===0),
+  'The cooling line accepts both tokens at the registered release time');
  for(let step=0;step<350;step++){
   const t=27.7+step/100,cur=at(t),next=at(t+.01);
   assert(Math.hypot(cur.axis[0]-next.axis[0],cur.axis[1]-next.axis[1])<1.2,'The pouring head moves continuously');

@@ -14,6 +14,7 @@ try{
   robotYardFixtures,yardWorksCadenceSeconds,yardRailCycleSeconds}=createRequire(import.meta.url)(out);
  const atlas=JSON.parse(readFileSync('src/robot-yard-overview.json','utf8'));
  const bundle=readFileSync('native/bundled-art.ts','utf8');
+ assert(!robotYardFixtures.some(f=>f.id==='dispatch-chute'),'Old shaft chute must not remain in scene or collision');
  for(const item of robotYardFixtures){
   assert(atlas[item.key]?.length===4,item.key+' has a loading fallback');
   assert(bundle.includes('"'+item.url+'"'),item.url+' is explicitly bundled on native');
@@ -37,7 +38,7 @@ try{
   }
   if(p.products[0].station==='external')assert(!payloads.some(o=>o.kind==='plates'),'The plate token has transferred to rail');
  }
- assert(!encountered.ore.size&&encountered.plates.has('cage')&&encountered.housing.has('carry')&&encountered.plates.has('cart'));
+ assert(!encountered.ore.size&&encountered.plates.has('carry')&&encountered.housing.has('carry')&&encountered.plates.has('cart'));
  const freightTimes={handoff:0,wagon:0,unload:0,none:0};
  const departureCount=35;let consumed=0;
  for(let cycle=0;cycle<departureCount;cycle++){
@@ -73,5 +74,5 @@ try{
   assert(yardRailSurvey[0].slice(1,36).some((b,j)=>distance(yardRailSurvey[0][j],b)<.01),'The shunter follows its real branch');
  }
  assert.deepEqual(referenceServiceShuntAt(2,true),referenceServiceShuntAt(30,true),'Reduced motion keeps the shunter in one pose');
- console.log('Works artwork and atlas, single cargo ownership, caged transfers, rail pickup and empty return passed.');
+ console.log('Works artwork and atlas, single cargo ownership, ground transfers, rail pickup and empty return passed.');
 }finally{rmSync(tmp,{recursive:true,force:true})}

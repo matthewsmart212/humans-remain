@@ -11,7 +11,7 @@ const layout=g.prepareAuthoredWorld(saved.layout),w=g.createCampPlaySession(layo
 w.outdoorReady=new Set(g.OUTDOOR_TILES.map(t=>t.key));
 const points=[
  ['East gate',1400,901],['Rail service shop',346,709],['Gantry',921,757],
- ['Mine bottom',754,591],['Packing apron',1197,660],['Chute sorter',1020,586],
+ ['Mine bottom',754,591],['Packing apron',1197,660],['Cooling belt pickup',801,576],['Lower press aisle',845,598],['Freight sorter',1020,586],
  ['East service stair',1005,535],['Electrical service aisle',1128,389],
  ['Ore landing',921,416],['Foundry',915,411],['West bay aisle',582,399],['Press',371,405],['West transit rail',505,406],['Actuator',629,406],
  ['Central stair bottom',740,345],['Central stair top',753,216],['Control office',474,226],

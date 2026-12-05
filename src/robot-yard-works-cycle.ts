@@ -1,3 +1,4 @@
+import {yardDownhillReleaseAge} from './robot-yard-downhill-line';
 /**
  * The material works is a buffered two-product line, independent of the
  * existing bogie gantry and its 58-second rail shift. This module describes
@@ -7,14 +8,14 @@
 export const yardWorksCadenceSeconds=70;
 export const yardWorksPhaseOffsetSeconds=9;
 
-export type YardWorksStationId='mine'|'ore-intake'|'furnace'|'plates-line'|'actuator-line'|
+export type YardWorksStationId='mine'|'ore-intake'|'furnace'|'cooling'|'plates-line'|'actuator-line'|
  'inspection'|'archive'|'dispatch'|'external';
 export type YardWorksStationPose={active:boolean;progress:number};
 type MinePhase='hidden'|'emerge'|'arrive'|'unload'|'return';
 type OreStation='mine'|'ore-intake'|'furnace'|'none';
 type FurnacePhase='idle'|'charge'|'smelt'|'pour'|'reset';
 type ProductKind='plates'|'actuator';
-type ProductStation='hidden'|'plates-line'|'actuator-line'|'inspection'|'archive'|'dispatch'|'external';
+type ProductStation='hidden'|'cooling'|'plates-line'|'actuator-line'|'inspection'|'archive'|'dispatch'|'external';
 type ProductPose={kind:ProductKind;station:ProductStation;progress:number;visible:boolean};
 export type YardWorksPose={
  time:number;
@@ -56,13 +57,13 @@ function atLocal(time:number):YardWorksPose {
  // be on its outgoing lane, but it finishes before the next mold releases.
  // This gives the yard an already-running conveyor on entering the scene.
  const productAge=t<31?t+yardWorksCadenceSeconds:t;
- const plateStation:ProductStation=phase(productAge,31,67)?'plates-line':phase(productAge,67,71)?'inspection':
+ const plateStation:ProductStation=phase(productAge,31,yardDownhillReleaseAge.plates)?'cooling':phase(productAge,yardDownhillReleaseAge.plates,67)?'plates-line':phase(productAge,67,71)?'inspection':
   phase(productAge,71,95)?'dispatch':phase(productAge,95,99)?'external':'hidden';
- const plateProgress=plateStation==='plates-line'?interval(productAge,31,67):plateStation==='inspection'?interval(productAge,67,71):
+ const plateProgress=plateStation==='plates-line'?interval(productAge,yardDownhillReleaseAge.plates,67):plateStation==='inspection'?interval(productAge,67,71):
   plateStation==='dispatch'?interval(productAge,71,95):plateStation==='external'?interval(productAge,95,99):0;
- const actuatorStation:ProductStation=phase(productAge,31,74)?'actuator-line':phase(productAge,74,79)?'inspection':
+ const actuatorStation:ProductStation=phase(productAge,31,yardDownhillReleaseAge.actuator)?'cooling':phase(productAge,yardDownhillReleaseAge.actuator,74)?'actuator-line':phase(productAge,74,79)?'inspection':
   phase(productAge,79,92)?'archive':'hidden';
- const actuatorProgress=actuatorStation==='actuator-line'?interval(productAge,31,74):actuatorStation==='inspection'?interval(productAge,74,79):
+ const actuatorProgress=actuatorStation==='actuator-line'?interval(productAge,yardDownhillReleaseAge.actuator,74):actuatorStation==='inspection'?interval(productAge,74,79):
   actuatorStation==='archive'?interval(productAge,79,92):0;
  const products:readonly [ProductPose,ProductPose]=[
   {kind:'plates',station:plateStation,progress:plateProgress,visible:plateStation!=='hidden'},
@@ -72,7 +73,7 @@ function atLocal(time:number):YardWorksPose {
   mine:minePhase==='hidden'?inactive():active(mineProgress),
   'ore-intake':oreStation==='ore-intake'?active(oreProgress):inactive(),
   furnace:furnacePhase==='idle'?inactive():active(furnaceProgress),
-  'plates-line':inactive(),'actuator-line':inactive(),inspection:inactive(),archive:inactive(),dispatch:inactive(),external:inactive()
+  cooling:inactive(),'plates-line':inactive(),'actuator-line':inactive(),inspection:inactive(),archive:inactive(),dispatch:inactive(),external:inactive()
  };
  for(const item of products)if(item.station!=='hidden')stations[item.station]=active(item.progress);
  return {time:t,mine,ore,furnace,products,stations};

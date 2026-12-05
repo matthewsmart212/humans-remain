@@ -1,4 +1,4 @@
-import {referenceOreBins,referenceShaftCrates,referenceCastCart,referenceChute,referenceFoundry,referenceMine,oreConveyorSupportFeet} from './robot-yard-reference';
+import {referenceOreBins,referenceShaftCrates,referenceCastCart,lowerPlateTool,lowerActuatorTool,lowerPartStorage,downhillSupportFeet,referenceFoundry,referenceMine,oreConveyorSupportFeet} from './robot-yard-reference';
 import {yardWorksStaging} from './robot-yard-works-staging';
 import {hitCollider, type Collider} from './camp-collision';
 import {yardPoint, yardUnit} from './depot-space';
@@ -90,6 +90,15 @@ export const robotYardFixtures:RobotYardFixture[] = [
   ],.92),
   // A mine skip lifts through the old retaining face. Only the ground shoes
   // and upper landing structure collide; there is no new walkable wall gap.
+  fixture('lower-plates-press','works-press',lowerPlateTool[0]-24,lowerPlateTool[1]-40,47,48,[
+    [[.08,.71],[.83,.68],[.96,.93],[.61,.99],[.10,.91]],
+  ],.93),
+  fixture('lower-actuator-cell','works-lathe',lowerActuatorTool[0]-25,lowerActuatorTool[1]-38,49,49,[
+    [[.10,.67],[.80,.67],[.98,.91],[.62,.97],[.06,.90]],
+  ],.92),
+  fixture('lower-actuator-stock','ref-drive-rack',lowerPartStorage[0]-24,lowerPartStorage[1]-31,48,39,[
+    [[.12,.64],[.85,.64],[.94,.92],[.12,.95]],
+  ],.91),
   fixture('mine-headframe','ref-mine',referenceMine.x,referenceMine.y,referenceMine.width,referenceMine.height,[
     [[.024,.94],[.33,.94],[.33,.99],[.025,.99]],
     [[.69,.94],[.97,.94],[.97,.99],[.69,.99]],
@@ -120,11 +129,6 @@ export const robotYardFixtures:RobotYardFixture[] = [
   fixture('mine-spare-crates','ref-shaft-crates',referenceShaftCrates.x,referenceShaftCrates.y,referenceShaftCrates.width,referenceShaftCrates.height,[
     [[.10,.60],[.87,.58],[.94,.89],[.16,.93]],
   ],.87),
-  fixture('dispatch-chute','ref-covered-chute',referenceChute.x,referenceChute.y,referenceChute.width,referenceChute.height,[
-    [[.316,.79],[.356,.79],[.36,.86],[.31,.86]],
-    [[.53,.86],[.575,.86],[.58,.97],[.53,.97]],
-    [[.945,.89],[.973,.89],[.979,.96],[.945,.96]],
-  ],.94),
   fixture('export-packhouse','ref-drive-rack',1266,542,104,66,[
     [[.035,.69],[.89,.61],[.99,.76],[.95,.97],[.13,.925]],
   ],.911),
@@ -205,6 +209,10 @@ for(const [index,[u,v]] of oreConveyorSupportFeet.entries()){
   [[.02,.12],[.26,.02],[.26,.96],[.01,.94]],
   [[.74,.12],[.98,.02],[.99,.96],[.75,.94]],
  ]));
+}
+for(const [i,[u,v]] of downhillSupportFeet.entries()){
+ const b={...yardPoint(u-3.5,v-2),width:7*yardUnit,height:5*yardUnit};
+ bodies.push(...footprints('ingot-belt-shoe-'+i,b,[[[0,0],[1,0],[1,1],[0,1]]]));
 }
 const topLeft = yardPoint(0,0), bottomRight = yardPoint(1536,1024);
 function outside(l:number,t:number,r:number,b:number) {
