@@ -32,8 +32,8 @@ const shifts:Shift[]=[
     post(1167,831),post(1249,829),post(1321,824,'down-right',2.0,'inspect','lookout'),
   ]},
   {id:'bay-fitter',kind:'scrap-walker',speed:63,patrolling:false,route:[
-    post(454,372,'up',5.2,'work','hammer'),post(454,392),post(545,392),
-    post(545,371,'up',4.4,'inspect','diagnose'),post(545,395),post(454,395,'up',1.4,'inspect','verify'),
+    post(454,372,'up',5.2,'work','hammer'),post(454,389),post(545,389),
+    post(545,371,'up',4.4,'inspect','diagnose'),post(545,389),post(454,389,'up',1.4,'inspect','verify'),
   ]},
   {id:'switchboard-inspector',kind:'skitter',speed:81,patrolling:false,route:[
     post(1125,371,'up-left',4.3,'work','controls'),post(1137,378,'up-left',2.5,'inspect','diagnose'),post(1128,394),

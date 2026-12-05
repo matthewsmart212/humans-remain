@@ -54,15 +54,26 @@ try{
  assert.deepEqual([...gateDirections].sort(),['depart','return'],'Train crosses the actual east opening in both directions');
  assert.deepEqual(sources(inView(230,130)),{},'Does not stream rail stock in a distant corner');
  assert.deepEqual(sources(inView(5000,1000)),{},'Does not stream stock off site');
- const art=sources(inView(920,696));assert.equal(Object.keys(art).length,2);
- const [imageKey,motorKey]=Object.keys(art);
+ const art=sources(inView(920,696));assert.equal(Object.keys(art).length,5);
+ const [imageKey,motorKey,paintAngle,paintSide,paintRear]=Object.keys(art);
  const commands=[];
- const ctx=new Proxy({},{get:(_,method)=>(...args)=>commands.push([method,...args]),set:()=>true});
+ const ctx=new Proxy({},{get:(_,method)=>method==='createRadialGradient'?()=>({addColorStop(){}}):(...args)=>commands.push([method,...args]),set:()=>true});
  assert.equal(draws(ctx,{},inView(920,696),0).length,0,'Wait for artwork instead of a missing sprite');
  assert.equal(draws(ctx,{[imageKey]:{}},inView(5000,1000),0).length,0);
- const yard=draws(ctx,{[imageKey]:{},[motorKey]:{}},inView(920,696,240,240),0);assert.equal(yard.length,2);
+ const angle={kind:'angle'},side={kind:'side'},rear={kind:'rear'},marker={kind:'original-painted-lens'};
+ const assets={[imageKey]:{},[motorKey]:marker,[paintAngle]:angle,[paintSide]:side,[paintRear]:rear};
+ const yard=draws(ctx,assets,inView(920,696,240,240),0);assert.equal(yard.length,2);
  for(const render of yard)render.draw();
- assert.equal(commands.filter(([m])=>m==='drawImage').length,9);
+ assert.equal(commands.filter(([m])=>m==='drawImage').length,13);
+ assert(commands.some(([method,image])=>method==='drawImage'&&image===rear),'Powered cart uses a real painted casing');
+ assert(commands.some(([method,image])=>method==='drawImage'&&image===marker),'Original rail steel and painted lights are present');
+ for(const [seconds,expected] of [[21,angle],[49,rear]]){
+  commands.length=0;
+  const gate=draws(ctx,assets,inView(1353,850,240,340),seconds);
+  assert.equal(gate.length,2,'Both vehicles reach the actual east gate');
+  for(const draw of gate)draw.draw();
+  assert(commands.some(([method,image])=>method==='drawImage'&&image===expected),'Painted direction at gate: '+seconds);
+ }
  for(const [,a,b,c,d,e,f] of commands.filter(([m])=>m==='transform')){
   assert([a,b,c,d,e,f].every(Number.isFinite));assert(Math.abs(a*d-b*c)>1e-7,'No projected surface collapses at the transfer pose');
  }

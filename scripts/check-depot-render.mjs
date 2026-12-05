@@ -88,7 +88,24 @@ try{
    console.log(id+' captured in '+Math.round(performance.now()-start)+' ms');
    return draws;
   }
-  if(argv.includes('--works-night-only')){
+  if(argv.includes('--works-overview-only')){
+   Object.assign(sources,game.depotImageSources);
+   world.tick=0;Object.assign(world.player,game.yardPoint(740,575));
+   const frame=capture('works-overview',1536,1024,game.yardPoint(768,512),900/(1024*game.yardUnit));
+   assert(frame.has(game.robotYardOverview.key),'Final factory appears in the real overview atlas');
+  }else if(argv.includes('--works-rail-motion')){
+   Object.assign(sources,game.depotImageSources);
+   for(const [id,start,end] of [['outbound',19,23],['return',47,50.75]]){
+    Object.assign(world.player,game.yardPoint(1368,905));
+    assert(!game.worldBlocked(world,world.player.x,world.player.y,19),'East gate standing point');
+    for(let n=0;n<Math.round((end-start)*8);n++){
+     world.tick=Math.round((start+n/8)*60);
+     const frame=capture(id+'-'+String(n).padStart(3,'0'),770,440,game.yardPoint(1353,850),.79,{playing:true});
+     assert(frame.has('robot-yard:rail-flatbed'),'Wagon remains on the existing surveyed rail');
+     if(id==='return')assert(!frame.has('robot-yard:engine-bogie'),'The return is empty');
+    }
+   }
+  }else if(argv.includes('--works-night-only')){
    Object.assign(sources,game.depotImageSources);
    game.setWorldTimeOfDay(world,'night',true);
    for(const [id,u,v,pu,pv,t] of [

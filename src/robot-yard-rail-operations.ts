@@ -14,9 +14,17 @@ const outerDockU = 1498;
 const perspective = .60;
 const flatbedKey = 'robot-yard:rail-flatbed';
 const motorKey = 'robot-yard:traction-hood';
+const paintedHoods={
+ oblique:'robot-yard:rail-tug-oblique',
+ side:'robot-yard:rail-tug-side',
+ rear:'robot-yard:rail-tug-rear',
+} as const;
 export const yardRailOperationSources = {
  [flatbedKey]:'/survival/reclamation-robot-yard/flatbed.webp',
  [motorKey]:'/survival/reclamation-robot-yard/shunter.webp',
+ [paintedHoods.oblique]:'/survival/reclamation-robot-yard/works-traction-angle.webp',
+ [paintedHoods.side]:'/survival/reclamation-robot-yard/works-traction-side.webp',
+ [paintedHoods.rear]:'/survival/reclamation-robot-yard/works-traction-rear.webp',
 };
 const main = yardRailSurvey[0], siding = yardRailSurvey[1];
 const eastToe = siding[siding.length-1];
@@ -76,7 +84,7 @@ export function visibleYardRailOperationSources(view:YardBox):Record<string,stri
  return yardOverlaps(view,railOperationsBounds,160)?yardRailOperationSources:{};
 }
 
-function local(ctx:CanvasRenderingContext2D,x:number,y:number,r:number,s:string){
+function local(ctx:CanvasRenderingContext2D,x:number,y:number,r:number,s:string|CanvasGradient){
  ctx.fillStyle=s;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
 }
 const body=(p:Sample)=>({ground:worldAt(p),tangent:{x:p.tx,y:p.ty},
@@ -93,29 +101,37 @@ function plotInTrack(p:Sample,along:number,across:number,height:number){
  return {x:ground.x+(along*tangent.x+across*normal.x)*yardUnit,
   y:ground.y+(along*tangent.y+across*normal.y-height)*yardUnit};
 }
-function railMarkers(ctx:CanvasRenderingContext2D,p:Sample,marker:Marker,length:number,reduced:boolean){
+function railMarkers(ctx:CanvasRenderingContext2D,p:Sample,marker:Marker,length:number,reduced:boolean,metal:HTMLImageElement|undefined){
+ if(!metal)return;
  const lamp=length*.4085;
  const lampHeight=8.35;
  const beam=(across:number,height:number)=>plotInTrack(p,marker.end*lamp,across,height);
- const corners=[beam(-12,10.3),beam(12,10.3),beam(12,6.4),beam(-12,6.4)];
- ctx.fillStyle='#423b32';ctx.beginPath();corners.forEach(({x,y},i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill();
- ctx.strokeStyle='#776456';ctx.lineWidth=.38*yardUnit;ctx.beginPath();
- ctx.moveTo(corners[0].x,corners[0].y);ctx.lineTo(corners[1].x,corners[1].y);ctx.stroke();
- for(const across of [-11,11]){
-  const bolt=beam(across,8.3);local(ctx,bolt.x,bolt.y,.5*yardUnit,'#988372');
- }
- const tint=marker.parked?['#291b0f','#f1bb69','#ffc26038']:marker.head?['#202c2c','#effbff','#c6ecff55']:['#36140d','#fa6248','#eb422c44'];
- // End-of-consist lights are present on both ends, but the white pair is
- // always on the actual leading unit. The now empty flatbed carries red out
- // of the dock while the power trolley pulls it back towards the gantry.
+ // Original oily steel buffer plate and real brass lens rings from the
+ // hand-painted locomotive. Orient only the endplate; the small protective
+ // rings remain upright like the wheels rather than rotating into the floor.
+ const [a,b,c]=[beam(-11.9,10),beam(11.9,10),beam(-11.9,6.8)];
+ ctx.save();ctx.transform(b.x-a.x,b.y-a.y,c.x-a.x,c.y-a.y,a.x,a.y);
+ ctx.drawImage(metal,118,722,242,75,0,0,1,1);
+ ctx.restore();
+ const tint=marker.parked?'#ffb55e':marker.head?'#f0f6ff':'#f84d35';
+ const haze=marker.parked?'#ffb55e35':marker.head?'#d4e7ff3b':'#e93e283a';
+ const u=yardUnit;
  for(const across of [-8,8]){
-  const edge=plotInTrack(p,marker.end*lamp,across,lampHeight);
-  local(ctx,edge.x,edge.y,2.0*yardUnit,tint[0]);
-  if(!reduced)local(ctx,edge.x,edge.y,3.0*yardUnit,tint[2]);
-  local(ctx,edge.x,edge.y,1.12*yardUnit,tint[1]);
+  const edge=beam(across,lampHeight);
+  const sw=2.45*u,sh=2.70*u;
+  ctx.save();ctx.beginPath();ctx.ellipse(edge.x,edge.y,sw*.5,sh*.5,0,0,Math.PI*2);ctx.clip();
+  ctx.drawImage(metal,21,693,105,111,edge.x-sw*.5,edge.y-sh*.5,sw,sh);
+  ctx.fillStyle=tint+(marker.head?'25':'4c');ctx.fillRect(edge.x-sw*.5,edge.y-sh*.5,sw,sh);
+  ctx.restore();
+  if(!reduced){
+   const glow=ctx.createRadialGradient(edge.x,edge.y,0,edge.x,edge.y,2.55*u);
+   glow.addColorStop(0,haze);glow.addColorStop(1,haze.slice(0,7)+'00');
+   local(ctx,edge.x,edge.y,2.55*u,glow);
+  }
+  local(ctx,edge.x,edge.y,.55*u,tint);
  }
 }
-function trackFlatbed(ctx:CanvasRenderingContext2D,image:HTMLImageElement,p:Sample,length:number,motor:HTMLImageElement|undefined,tract:boolean){
+function trackFlatbed(ctx:CanvasRenderingContext2D,image:HTMLImageElement,p:Sample,length:number){
  const {ground,tangent,normal}=body(p);
  const u=yardUnit;
  ctx.save();
@@ -163,44 +179,29 @@ function trackFlatbed(ctx:CanvasRenderingContext2D,image:HTMLImageElement,p:Samp
  ctx.beginPath();ctx.moveTo(115,151);ctx.lineTo(722,55);ctx.lineTo(639,1);ctx.lineTo(32,97);ctx.closePath();ctx.clip();
  ctx.drawImage(image,0,0,743,240);
  ctx.restore();
- if(!tract)return;
- ctx.save();
- // A squat motor and protected marker lights distinguish the powered
- // inspection carrier from the open payload deck. Draw as an object in the
- // rail plane, so its vertical faces remain upright around the curve.
- const project=(along:number,across:number,height:number)=>plotInTrack(p,along,across,height);
- const poly=(points:Point[],color:string)=>{ctx.fillStyle=color;ctx.beginPath();points.forEach(({x,y},i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill()};
- const a=project(-9,-7,10),b=project(9,-7,10),c=project(9,7,10),d=project(-9,7,10);
- const f=project(9,7,19),g=project(-9,7,19),h=project(-9,-7,19),j=project(9,-7,19);
- const roofA=project(-8,-5,23),roofB=project(8,-5,23),roofC=project(8,5,23),roofD=project(-8,5,23);
- const patch=(ul:Point,ur:Point,ll:Point,crop:readonly [number,number,number,number],grade:string)=>{
-  if(!motor)return;
-  ctx.save();
-  ctx.transform(ur.x-ul.x,ur.y-ul.y,ll.x-ul.x,ll.y-ul.y,ul.x,ul.y);
-  const [sx,sy,sw,sh]=crop;
-  ctx.drawImage(motor,sx,sy,sw,sh,0,0,1,1);
-  ctx.fillStyle=grade;ctx.fillRect(0,0,1,1);
-  ctx.restore();
- };
- const grill=[151,513,254,186] as const;
- if(tangent.y>=0){poly([b,c,f,j],'#524137');patch(j,f,b,grill,'#171b1b52');poly([j,f,roofC,roofB],'#63513c')}
- else{poly([a,d,g,h],'#524137');patch(h,g,a,grill,'#171b1b52');poly([h,g,roofD,roofA],'#62533a')}
- poly([d,c,f,g],'#675440');patch(g,f,d,[541,516,114,105],'#252d2a54');
- poly([g,f,roofC,roofD],'#766747');
- poly([roofD,roofC,roofB,roofA],'#89754f');patch(roofA,roofB,roofD,[265,402,218,56],'#283c392e');
- // Worn exhaust collar and grab rails break the silhouette of the traction
- // hood, rather than making the trolley look like a box on a plank.
- const stack=project(4,-2.5,26),stackBase=project(4,-2.5,23);
- ctx.beginPath();ctx.moveTo(stackBase.x,stackBase.y);ctx.lineTo(stack.x,stack.y);
- ctx.lineWidth=2.2*u;ctx.lineCap='round';ctx.strokeStyle='#4a3f33';ctx.stroke();
- local(ctx,stack.x,stack.y,1.3*u,'#211b18');
- for(const sign of [-1,1]){
-  const aa=project(sign*13,10,10),bb=project(sign*13,10,13),cc=project(sign*6.5,10,13),dd=project(sign*6.5,10,10);
-  ctx.beginPath();ctx.moveTo(aa.x,aa.y);ctx.lineTo(bb.x,bb.y);ctx.lineTo(cc.x,cc.y);ctx.lineTo(dd.x,dd.y);
-  ctx.lineWidth=.7*u;ctx.strokeStyle='#7e7055';ctx.stroke();
- }
- ctx.restore();
 }
+// The source is full painted art (rivets, split-metal casing, exhaust and
+// directional highlights intact), not reconstructed solid-color panels.
+// The footing remains at the same survey plane as the original traction deck.
+function drawTractionHood(ctx:CanvasRenderingContext2D,images:Record<string,HTMLImageElement>,state:ReturnType<typeof yardRailOperationAt>){
+ const p=state.tractor;
+ const slope=p.ty/perspective;
+ // The bidirectional module does not rotate on an unpowered stop. Its
+ // end view only changes when reversing through the covered dock or when
+ // wheel angle changes along the adjoining bends. Use the painted side on
+ // straight sections. Footing is the center of the lower mounting plate,
+ // slightly above the lowest nontransparent source pixel.
+ const returning=state.phase==='return'||state.phase==='outside'&&state.phaseTime>=9.5||state.phase==='load'&&state.phaseTime<12.75;
+ const intended=Math.abs(slope)<.39?paintedHoods.side:returning?paintedHoods.rear:paintedHoods.oblique;
+ const ready=[intended,paintedHoods.oblique,paintedHoods.rear,paintedHoods.side].find(key=>images[key]);
+ if(!ready)return;
+ const center=plotInTrack(p,0,0,10.2);
+ const artW=ready===paintedHoods.side?28:21;
+ const artH=artW*(ready===paintedHoods.side?399/490:ready===paintedHoods.rear?490/391:490/385);
+ const base=ready===paintedHoods.side?.90:.82;
+ ctx.drawImage(images[ready],center.x-artW*yardUnit*.5,center.y-artH*yardUnit*base,artW*yardUnit,artH*yardUnit);
+}
+
 function vehicleBounds(p:Sample,length:number){
  const {x,y}=worldAt(p),u=yardUnit;
  return {x:x-length*.65*u,y:y-length*.38*u-37*u,width:length*1.30*u,height:length*.76*u+55*u};
@@ -221,8 +222,9 @@ export function yardRailOperationDrawables(ctx:CanvasRenderingContext2D,images:R
     ctx.lineCap='round';ctx.lineWidth=2.3*yardUnit;ctx.strokeStyle='#3c3429';ctx.stroke();
     ctx.restore();
    }
-   trackFlatbed(ctx,art,p,length,images[motorKey],isTractor);
-   ctx.save();railMarkers(ctx,p,isTractor?markers.tractor:markers.wagon,length,reducedMotion);ctx.restore();
+   trackFlatbed(ctx,art,p,length);
+   if(isTractor)drawTractionHood(ctx,images,state);
+   ctx.save();railMarkers(ctx,p,isTractor?markers.tractor:markers.wagon,length,reducedMotion,images[motorKey]);ctx.restore();
   }}];
  });
 }

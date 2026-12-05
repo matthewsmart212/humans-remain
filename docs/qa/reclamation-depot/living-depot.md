@@ -89,6 +89,7 @@ node scripts/check-yard-works-residents.mjs
 node scripts/check-yard-works-staging.mjs
 node scripts/check-yard-works-dispatch.mjs
 node scripts/check-yard-works-integration.mjs
+node scripts/check-yard-works-walkthrough.mjs
 node scripts/check-depot-layout.mjs
 node scripts/check-depot-render.mjs .qa/works --works-only --works-portrait
 node scripts/check-depot-render.mjs .qa/works-night --works-night-only
