@@ -1,3 +1,4 @@
+import {restoreYardResidents} from './yard-residents';
 import {patchDriveSite} from './patch-drive-site';
 import {clearDepotLanding,depotBlocked,depotEnabled,DEPOT_POINTS} from './depot-layout';
 import {robotYardBlocked} from './robot-yard-fixtures';
@@ -206,6 +207,7 @@ export function decodeRun(text:string):TravelSnapshot{
    }
    restorePatchQuest(w);
   }
+  restoreYardResidents(w);
  }
  if(!ids.has(CAMP_SCENE_ID)||!ids.has(data.currentId)||data.route.some((r:any)=>!ids.has(r?.sceneId)||!r.spawn||!Number.isFinite(r.spawn.x)||!Number.isFinite(r.spawn.y)))throw Error('The expedition return route is missing.');
  const active=data.worlds.find(([id]:[string])=>id===data.currentId)[1] as World,p=active.progression;

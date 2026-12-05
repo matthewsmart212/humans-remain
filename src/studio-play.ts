@@ -1,3 +1,4 @@
+import {restoreYardResidents,stepYardResidents} from './yard-residents';
 import {clearDepotLanding,depotBlocked,depotEnabled} from './depot-layout';
 import {placeRailworks} from './railworks-placement';
 import {patchMeetingInput} from './patch-chat';
@@ -57,6 +58,7 @@ export function createCampPlaySession(draft:WorldLayout,from?:{x:number;y:number
  seedCampRabbits(world);
  seedCampDeer(world);
  seedCampPredators(world); }
+ restoreYardResidents(world);
  seedScrapSalvage(world);
  startSurvivalCycle(world);
  if(mode==='survival'){startExpedition(world);ensurePatchQuest(world)}
@@ -88,6 +90,7 @@ export function stepCampPlaySession(world:World,input:{x:number;y:number},sprint
  finishPhase?.('simCombatMs');
  stepWildlife(world);stepCampChickens(world,STEP);stepCampRabbits(world,STEP);stepCampDeer(world,STEP);stepCampPredators(world,STEP);
  finishPhase?.('simWildlifeMs');
+ stepYardResidents(world);
  stepBonfireCooking(world);stepFoliage(world,STEP);stepPuddles(world,STEP);
  finishPhase?.('simEnvironmentMs');
  stepBuildingRepair(world,input);

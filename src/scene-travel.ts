@@ -35,6 +35,7 @@ export class SceneTravel{
  private trip?:Trip;
  private elapsed=0;
  private cooldown=0;
+ private lastPortalProbe?:{x:number;y:number};
  private suppressed=new Set<string>();
  private epoch=0;
  private disposed=false;
@@ -45,11 +46,18 @@ export class SceneTravel{
  private prefetch(){
   const currentId=sceneId(this.current),back=this.route.at(-1)?.sceneId;
   this.resources.pin([currentId,...(back?[back]:[])]);
-  // A distant entrance should not load an entire underground map at camp spawn.
-  const player=this.current.player;
-  const next=scenePortals(this.current).find(p=>'sceneId' in p.destination&&this.scenes.has(p.destination.sceneId)
-   &&Math.hypot(p.returnSpawn.x-player.x,p.returnSpawn.y-player.y)<1650);
-  if(next&&'sceneId' in next.destination)void this.resources.prepare(next.destination.sceneId).catch(()=>{});
+  this.warmNearestEntrance(scenePortals(this.current));
+ }
+ private warmNearestEntrance(portals:ScenePortal[]){
+  const {x,y}=this.current.player;
+  this.lastPortalProbe={x,y};
+  let nearest:string|undefined,range=1650;
+  for(const portal of portals){
+   if(!('sceneId' in portal.destination)||!this.scenes.has(portal.destination.sceneId))continue;
+   const distance=Math.hypot(portal.returnSpawn.x-x,portal.returnSpawn.y-y);
+   if(distance<range){range=distance;nearest=portal.destination.sceneId}
+  }
+  if(nearest&&!this.resources.ready(nearest))void this.resources.prepare(nearest).catch(()=>{});
  }
  private destination(portal:ScenePortal):Trip{
   if('return' in portal.destination){const back=this.route.at(-1);if(!back)throw Error('No return route is available.');return{portal,sceneId:back.sceneId,spawn:portal.destination.spawn??back.spawn,returning:true}}
@@ -91,6 +99,11 @@ export class SceneTravel{
   }
   throw Error('The destination entrance is blocked. Clear the landing before travelling.');
  }
+ private suppressOccupiedPortals(){
+  const {player}=this.current;
+  this.suppressed=new Set(scenePortals(this.current)
+   .filter(p=>inSceneArea(p.area,player.x,player.y)).map(p=>p.id));
+ }
  private transfer(next:World,spawn:SceneSpawn){
   const from=this.current;stopFishing(from);stopFishing(next);cancelPatchRepair(from);cancelPatchRepair(next);cancelBuildingRepair(from,false);cancelBuildingRepair(next,false);releaseBruteGrab(from);releaseBruteGrab(next);
   // Local entities, doors, drops, cooking and collision stay on their own map.
@@ -104,7 +117,7 @@ export class SceneTravel{
   for(const animal of next.animals){const m=animal.predator;if(!m||animal.hp<=0)continue;m.engaged=false;m.state='return';m.since=timeOf(next);m.readyAt=timeOf(next)+.75;m.contactAt=undefined;m.wolf=undefined;m.boar=undefined;m.hitAt=undefined;m.reactedHitAt=undefined;animal.moving=false}
   this.current=next;this.cooldown=.75;
   const camp=this.worlds.get(CAMP_SCENE_ID);if(camp)setCampThreatSource(next,camp);
-  this.suppressed=new Set(scenePortals(next).map(p=>p.id));
+  this.suppressOccupiedPortals();
   this.changed(next);
  }
  tick(seconds:number,enabled=true){
@@ -128,9 +141,11 @@ export class SceneTravel{
    if(home){shareRun(this.current,home);stepCampSiege(home,true);stepBonfireCooking(home);if(home.phase==='over'){this.current.phase='over';this.current.cause=home.cause}}
   }
   const w=this.current,portals=scenePortals(w);
+  const probe=this.lastPortalProbe;
+  if(!probe||Math.abs(w.player.x-probe.x)+Math.abs(w.player.y-probe.y)>300)this.warmNearestEntrance(portals);
   for(const portal of portals){
    const inside=inSceneArea(portal.area,w.player.x,w.player.y);
-   if(!inside){if(this.cooldown===0)this.suppressed.delete(portal.id);continue}
+   if(!inside){this.suppressed.delete(portal.id);continue}
    if(this.cooldown>0||this.suppressed.has(portal.id))continue;
    if(portal.animationPlacementId){
     const p=w.layout?.items.find(p=>p.id===portal.animationPlacementId),asset=p&&ASSET_BY_ID.get(p.assetId);
@@ -150,7 +165,7 @@ export class SceneTravel{
   const camp=this.worlds.get(CAMP_SCENE_ID);
   for(const w of this.worlds.values()){shareRun(this.current,w);if(camp)setCampThreatSource(w,camp)}
   this.phase='idle';this.opacity=0;this.trip=undefined;this.elapsed=0;this.cooldown=.75;
-  this.suppressed=new Set(scenePortals(this.current).map(p=>p.id));this.changed(this.current);this.prefetch();
+  this.suppressOccupiedPortals();this.changed(this.current);this.prefetch();
  }
  /** Build always edits the authored camp; never serialise an interior into its draft. */
  returnToCamp(){

@@ -37,9 +37,23 @@ function lamp(id:string,x:number,bottom:number,height:number) {
   return fixture(id,'yard-lamp',x-width/2,bottom-height,width,height,[lampBase],.99);
 }
 
+// Front posts divide four open working stalls; the player can stand between
+// their bases and the rear wall. The same post widths clip their painted faces.
+export const repairBayPosts:ReadonlyArray<readonly [number,number]>=[
+  [.055,.093],[.279,.316],[.509,.546],[.741,.777],[.959,.997],
+];
+const repairBayContacts:Outline[]=[
+  [[.014,.60],[.985,.60],[.985,.797],[.014,.797]],
+  ...repairBayPosts.map(([l,r]):Outline=>[[l,.80],[r,.80],[r,.996],[l,.996]]),
+  // The workbench in stall two and the barrel stacks inside stall four.
+  [[.350,.755],[.480,.755],[.480,.830],[.350,.830]],
+  [[.784,.778],[.814,.778],[.814,.875],[.784,.875]],
+  [[.897,.79],[.950,.79],[.950,.891],[.897,.891]],
+];
+
 export const robotYardFixtures:RobotYardFixture[] = [
   fixture('dispatch-office','signal-box',347,69,223,163,[
-    [[.025,.75],[.46,.66],[.71,.71],[.75,.88],[.29,.985],[.04,.927]],
+    [[.025,.75],[.46,.66],[.71,.71],[.75,.88],[.61,.925],[.605,.85],[.527,.859],[.527,.946],[.29,.985],[.04,.927]],
     [[.70,.75],[.78,.70],[.992,.899],[.989,.94],[.912,.955],[.72,.845]],
   ],.931),
   fixture('dispatch-bench','bench-and-poppies',308,197,72,40,[
@@ -51,13 +65,10 @@ export const robotYardFixtures:RobotYardFixture[] = [
   lamp('dispatch-lamp',712,171,85),
   fixture('restoration-hall','restoration-hall',826.55,71.1892,319.9,165.2,[
     [[.012,.696],[.36,.541],[.717,.504],[.953,.659],[.979,.809],
-     [.917,.864],[.727,.904],[.667,.973],[.257,.987],[.086,.919],[.016,.858]],
+     [.917,.864],[.727,.904],[.667,.973],[.461,.98],[.461,.864],[.25,.864],[.25,.987],[.086,.919],[.016,.858]],
   ],.949),
 
-  fixture('mechanical-bay','mechanical-bay',300,274,378,109,[
-    [[.011,.683],[.1,.611],[.933,.614],[.989,.759],[.989,.943],
-     [.828,.943],[.825,.981],[.052,.983],[.012,.923]],
-  ],.968),
+  fixture('mechanical-bay','mechanical-bay',300,274,378,109,repairBayContacts,.797),
   fixture('electrical-bay','electrical-bay',982,307.016,168,72.8,[
     [[.006,.696],[.192,.602],[.456,.639],[.47,.735],[.452,.944],
      [.311,.98],[.058,.973],[.006,.926]],
@@ -69,8 +80,8 @@ export const robotYardFixtures:RobotYardFixture[] = [
   // The shunter's front axle sits at survey (374.1,682.6) between the open doors.
   fixture('engine-house','engine-house',190.4,518.6,270.2,173.6,[
     [[.012,.673],[.241,.518],[.682,.511],[.967,.712],[.987,.87],
-     [.901,.91],[.845,.981],[.795,.979],[.768,.92],[.622,.948],
-     [.548,.93],[.486,.99],[.339,.964],[.112,.927],[.022,.858]],
+     [.901,.91],[.845,.981],[.795,.979],[.768,.92],[.622,.948],[.596,.902],[.574,.859],
+     [.534,.86],[.534,.939],[.486,.99],[.339,.964],[.112,.927],[.022,.858]],
   ],.934),
   // The hanging load stays above the siding. Both concrete feet have their own contacts.
   fixture('overhead-gantry','gantry',822.069,556.2444,228.9,187.6,[
@@ -78,10 +89,10 @@ export const robotYardFixtures:RobotYardFixture[] = [
     [[.746,.794],[.884,.738],[.989,.79],[.998,.92],[.899,.992],
      [.788,.975],[.786,.923],[.744,.914]],
   ],.927),
-  fixture('crane-service-arm','pivot-machine',1123,657,77,85,[
+  fixture('crane-service-arm','pivot-machine',1091,657,77,85,[
     [[.02,.797],[.73,.74],[.893,.778],[.819,.979],[.035,.946]],
   ],.928),
-  fixture('crane-tool-chest','teal-tool-chest',1206,690,68,53,[
+  fixture('crane-tool-chest','teal-tool-chest',1194,690,68,53,[
     [[.037,.711],[.782,.604],[.977,.659],[.893,.957],[.779,.986],[.034,.902]],
   ],.92),
 ];

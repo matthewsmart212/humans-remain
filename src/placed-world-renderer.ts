@@ -33,6 +33,7 @@ import {drawBowLock} from './bow-lock-renderer';
 import {scrapDrawables} from './scrap-salvage';
 import {drawWarehouse} from './warehouse-renderer';
 import {drawWorldWaypoint} from './waypoint-renderer';
+import {drawDoorwaySign} from './doorway-sign';
 import {drawAnimalHealth,drawAnimalHitFeedback} from './animal-combat-renderer';
 import {chickenDrawables} from './chicken-renderer';
 import {deerDrawables} from './deer-renderer';
@@ -414,6 +415,7 @@ export function drawWorldEditor(ctx:CanvasRenderingContext2D,atlas:Atlas,imgs:Re
  if(view.playing)drawCampfireHud(ctx,imgs,w,pickupScale);
  if(view.playing)drawBowLock(ctx,w,{x:c.x,y:c.y,width:ctx.canvas.width/c.scale,height:ctx.canvas.height/c.scale,scale:pickupScale});
  if(view.playing)drawWorldWaypoint(ctx,w,{x:c.x,y:c.y,width:ctx.canvas.width/c.scale,height:ctx.canvas.height/c.scale,scale:pickupScale});
+ if(view.playing)drawDoorwaySign(ctx,w,pickupScale);
  if(view.playing && w.scene?.id==='iron-mine'){
   const mask=imgs[MINE_CHAMBER_MASK];
   if(mask)drawMineSightlines(ctx,mask,w.player,w.scene.width,w.scene.height);

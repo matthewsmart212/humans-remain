@@ -53,6 +53,13 @@ try{
  assert([...depotLoads.keys()].every(k=>k in m.depotImageSources),'The area never requests retired artwork');
  for(const job of depotLoads.values())job.resolve();
  await tick();depotStream.dispose();
+ const roomLoads={},roomStream=m.createDepotArtStream(async sources=>Object.assign(roomLoads,sources),()=>{});
+ const roomView={x:20,y:10,width:550,height:400};
+ roomStream.request(false,roomView);
+ roomStream.request(false,roomView,[{kind:'scrap-walker',x:300,y:200},{kind:'skitter',x:2400,y:200}]);
+ await roomStream.prepareVisible();
+ assert.deepEqual(Object.keys(roomLoads),['yardResidentWalker'],'An interior camera warms only the visible worker page');
+ roomStream.dispose();
  const nativeBundle=fs.readFileSync('native/bundled-art.ts','utf8');
  const bindings=new Map([...nativeBundle.matchAll(/^\s*"([^"]+)":require\("([^"]+)"\)/gm)].map(([,url,file])=>[url,file]));
  const urls=new Set(Object.values(m.depotImageSources));

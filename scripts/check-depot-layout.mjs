@@ -7,7 +7,7 @@ import {build} from 'esbuild';
 
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'reclamation-yard-collision-'));
 try {
- const modules=['depot-space','yard-shell-collision','authored-world','world-layout','imported-art','survival-engine','studio-play','robot-yard-fixtures','run-save','scene-travel','world-scenes','robot-yard-track','robot-yard-ground','outdoor-terrain','camp-collision'];
+ const modules=['depot-space','yard-shell-collision','authored-world','world-layout','imported-art','survival-engine','studio-play','robot-yard-fixtures','run-save','scene-travel','world-scenes','robot-yard-track','robot-yard-ground','yard-residents','outdoor-terrain','camp-collision'];
  const outfile=path.join(temp,'model.cjs');
  await build({stdin:{contents:modules.map(name=>`export * from './src/${name}';`).join('\n'),resolveDir:process.cwd()},outfile,bundle:true,platform:'node',format:'cjs',logLevel:'error'});
  const m=createRequire(import.meta.url)(outfile);
@@ -128,6 +128,17 @@ try {
  }
  const approach=artPoint('mechanical-bay',.54,1.06);
  assert(!m.worldBlocked(world,approach.x,approach.y,19),'Walk along the open repair-bay frontage');
+ // Walk from the public apron onto each stall floor at the survivor's real
+ // radius. Retain the individual load-bearing piers at the mouths.
+ for(const u of [.18,.37,.65,.865]){
+  walkLine(artPoint('mechanical-bay',u,1.12),artPoint('mechanical-bay',u,.905),'Repair stall '+u);
+ }
+ for(const u of [.074,.298,.527,.759,.978]){
+  const p=artPoint('mechanical-bay',u,.955);
+  assert(m.worldBlocked(world,p.x,p.y,19),'Repair shelter front pier at '+u);
+ }
+ // The gantry tender and survivor use the aisle between the arm and tool chest.
+ walkLine(point([1181,757]),point([1181,712]),'Gantry tool aisle');
  // The siding must pass between the two shoes with clearance for both rails.
  const craneFeet=fixture('overhead-gantry').footprints;
  const siding=m.robotYardRails[1];
@@ -149,6 +160,54 @@ try {
  walkLine(around.at(-1),craneEast,'Gantry foot approach');
  assert(m.robotYardBlocked(covered.x,covered.y,19)&&!m.yardShellBlocked(covered.x,covered.y,19));
  const resources={pin(){},ready:()=>true,prepare:async()=>{}};
+ // Walk onto each painted sill, save while indoors, then head straight back
+ // to the exit. A newly restored character can reach it during the cooldown.
+ const yardDoors=m.scenePortals(world).filter(p=>p.id.startsWith('door:robot-yard-'));
+ assert.equal(yardDoors.length,3);
+ const customLayout={...layout,terrainImage:{url:'/custom-map.webp',width:1536,height:1024}};
+ assert(!m.scenePortals({...world,layout:customLayout}).some(p=>p.id.startsWith('door:robot-yard-')));
+ function walkThrough(travel,portal,destination){
+  const target=portal.area.reduce((p,[x,y])=>({x:p.x+x/portal.area.length,y:p.y+y/portal.area.length}),{x:0,y:0});
+  for(let n=0;n<150;n++){
+   const w=travel.current, dx=target.x-w.player.x,dy=target.y-w.player.y,d=Math.hypot(dx,dy);
+   if(!travel.busy&&m.sceneId(w)!==destination&&d>3)m.movePlayer(w,{x:dx/d,y:dy/d});
+   travel.tick(m.STEP);
+   if(!travel.busy&&m.sceneId(travel.current)===destination)return;
+  }
+  assert.fail('Cannot walk through '+portal.id+' to '+destination);
+ }
+ const roomSolids={
+  'robot-yard-restoration-hall':[224,579],
+  'robot-yard-dispatch-office':[756,466],
+  'robot-yard-engine-house':[376,612],
+ };
+ for(const door of yardDoors){
+  const camp=m.createCampPlaySession(layout,undefined,'survival');
+  Object.assign(camp.player,door.returnSpawn);
+  const travel=new m.SceneTravel(camp,resources),id=door.destination.sceneId;
+  walkThrough(travel,door,id);
+  const inside=travel.current, scale=inside.scene.width/1536, [u,v]=roomSolids[id];
+  assert(!m.worldBlocked(inside,inside.player.x,inside.player.y,19),id+' arrival floor');
+  assert(m.worldBlocked(inside,u*scale,v*scale,19),id+' equipment footprint');
+  const workingHall=id==='robot-yard-restoration-hall';
+  if(workingHall){
+   assert.equal(m.yardResidentsForWorld(inside)[0].id,'hall-machinist');
+   for(let t=0;t<480;t++){inside.tick++;m.stepYardResidents(inside)}
+   assert(inside.yardResidents[0].walkDistance>0,'Hall machinist leaves the first workbench');
+  }
+  const snapshot=m.decodeRun(m.encodeRun(travel));
+  const restoredTravel=new m.SceneTravel(camp,resources);
+  await restoredTravel.restore(snapshot);
+  assert.equal(m.sceneId(restoredTravel.current),id);
+  walkThrough(restoredTravel,m.scenePortals(restoredTravel.current)[0],m.CAMP_SCENE_ID);
+  const feet=restoredTravel.current.player;
+  assert(Math.hypot(feet.x-door.returnSpawn.x,feet.y-door.returnSpawn.y)<1,id+' returns to its own door');
+  if(workingHall){
+   walkThrough(restoredTravel,door,id);
+   assert.deepEqual(restoredTravel.current.yardResidents,inside.yardResidents,'Visiting after an indoor save resumes the same shift');
+  }
+  restoredTravel.dispose();travel.dispose();
+ }
  const saved=JSON.parse(m.encodeRun(new m.SceneTravel(world,resources)));
  const camp=saved.worlds.find(([id])=>id===m.CAMP_SCENE_ID)[1];
  const safe=point([753,216]);

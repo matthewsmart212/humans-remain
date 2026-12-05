@@ -1,5 +1,7 @@
+import {yardResidentsForWorld} from './yard-residents';
+import {residentDrawables} from './yard-resident-art';
 import {robotYardDetailVisible,robotYardOverview,type DepotArtworkRequest} from './depot-art-stream';
-import {robotYardFixtures} from './robot-yard-fixtures';
+import {repairBayPosts,robotYardFixtures} from './robot-yard-fixtures';
 import {drawYardFloor} from './robot-yard-floors';
 import {drawRobotYardGround,yardTrackVisible} from './robot-yard-ground';
 import fixtureFrames from './robot-yard-overview.json';
@@ -80,7 +82,8 @@ function drawFixtureContacts(ctx:CanvasRenderingContext2D,images:Images,view:Fol
 export function drawDepotGround(ctx:CanvasRenderingContext2D,images:Images,w:World,view:FoliageViewport){
  const shellVisible=yardOverlaps(view,yardBounds,150);
  const visible=!w.scene&&depotEnabled(w.layout)&&(shellVisible||yardTrackVisible(view,150));
- (ctx as CanvasRenderingContext2D&{requestDepotArtwork?:DepotArtworkRequest}).requestDepotArtwork?.(visible,view);
+ const residents=w.scene||visible&&shellVisible?yardResidentsForWorld(w):[];
+ (ctx as CanvasRenderingContext2D&{requestDepotArtwork?:DepotArtworkRequest}).requestDepotArtwork?.(visible,view,residents);
  if(!visible)return;
  drawRobotYardGround(ctx,images,view);
  if(!shellVisible)return;
@@ -111,7 +114,12 @@ function propsAtWalls(layout:WorldLayout){
 }
 
 export function addDepotDrawables(ctx:CanvasRenderingContext2D,images:Images,w:World,view:FoliageViewport,draws:Draw[],cover?:YardCover,peers:readonly CoopPeer[]=[]){
- if(w.scene||!depotEnabled(w.layout)||!yardOverlaps(view,yardBounds))return;
+ if(!w.scene&&(!depotEnabled(w.layout)||!yardOverlaps(view,yardBounds)))return;
+ const residents=yardResidentsForWorld(w);
+ const visibleResidents=residentDrawables(ctx,images,residents,view,!!w.weather?.reducedMotion);
+ draws.push(...visibleResidents);
+ for(const resident of visibleResidents)cover?.(resident,resident.bounds);
+ if(w.scene)return;
  // Only narrow faces are painted over actors. The decks, landings and stair treads are walked on.
  const depths=draws.map(drawable=>drawable.y);
  const fixtureDetail=robotYardDetailVisible(view);
@@ -122,12 +130,33 @@ export function addDepotDrawables(ctx:CanvasRenderingContext2D,images:Images,w:W
   const image=fixtureDetail||!overview?images[fixture.key]:undefined;
   const frame=overviewFrames[fixture.key];
   if(!image&&(!overview||!frame))continue;
-  const drawable={y:fixture.depth,draw:()=>{
+  const drawFixture=()=>{
    if(image)ctx.drawImage(image,b.x,b.y,b.width,b.height);
    else ctx.drawImage(overview,frame[0],frame[1],frame[2],frame[3],b.x,b.y,b.width,b.height);
-  }};
+  };
+  const drawable={y:fixture.depth,draw:drawFixture};
   draws.push(drawable);
   cover?.(drawable,b);
+  if(fixture.id==='mechanical-bay'){
+   // The back wall sorts behind people working on the open floor. Replay
+   // the shelter's posts and lintel in front of feet that are still inside.
+   const front=b.y+b.height*.996;
+   if(depths.some(y=>y>=fixture.depth&&y<front)){
+    const face={y:front,draw:()=>{
+     ctx.save();ctx.beginPath();
+     const band=(left:number,top:number,right:number,bottom:number)=>{
+      ctx.moveTo(b.x+left*b.width,b.y+top*b.height);
+      ctx.lineTo(b.x+right*b.width,b.y+top*b.height);
+      ctx.lineTo(b.x+right*b.width,b.y+bottom*b.height);
+      ctx.lineTo(b.x+left*b.width,b.y+bottom*b.height);ctx.closePath();
+     };
+     band(0,0,1,.30);
+     for(const [left,right] of repairBayPosts)band(left,.30,right,1);
+     ctx.clip();drawFixture();ctx.restore();
+    }};
+    draws.push(face);cover?.(face,b);
+   }
+  }
  }
  // At overview scale an entire district can share a screen. Limit the depth
  // passes to the actual occupants and any editor props that touch a wall.
@@ -136,7 +165,7 @@ export function addDepotDrawables(ctx:CanvasRenderingContext2D,images:Images,w:W
   const moving:{x:number;y:number}[]=[w.player,...w.enemies,...w.animals,...w.loot,...w.effects,...(w.bowArrows??[]),
    ...peers.filter(p=>p.sceneId==='camp')];
   if(w.patchQuest)moving.push(w.patchQuest.position);
-  occupants=[...propsAtWalls(w.layout),...moving.map(p=>({x:p.x-160,y:p.y-300,width:320,height:340}))];
+  occupants=[...propsAtWalls(w.layout),...visibleResidents.map(r=>r.bounds),...moving.map(p=>({x:p.x-160,y:p.y-300,width:320,height:340}))];
  }
  for(const face of yardWallFaces){
   if(!yardOverlaps(view,face.bounds))continue;

@@ -18,7 +18,7 @@ const decoded=new Map();
 let adapter,font,typeface,stream;
 try{
  const file=join(temp,'game.cjs');
- const modules=['terrain-art-streams','world-master-plan','authored-world','imported-art','studio-play','camp-lighting','depot-space','survival-engine','world-assets','world-ground','world-road-pilot','outdoor-terrain','editor-image-sources','depot-art-stream','world-layout','gameplay-artwork','weather-model','placed-world-renderer','skia-adapter','yard-shell-art','robot-yard-fixtures','robot-yard-track'];
+ const modules=['terrain-art-streams','world-master-plan','authored-world','imported-art','studio-play','camp-lighting','depot-space','survival-engine','world-assets','world-ground','world-road-pilot','outdoor-terrain','editor-image-sources','depot-art-stream','world-layout','gameplay-artwork','weather-model','placed-world-renderer','skia-adapter','yard-shell-art','robot-yard-fixtures','robot-yard-track','yard-residents','world-scenes'];
  await build({stdin:{contents:modules.map(id=>"export * from './src/"+id+"';").join('\n')+
   "\nexport {JsiSkApi} from '@shopify/react-native-skia/lib/module/skia/web/JsiSkia';",resolveDir:process.cwd()},bundle:true,outfile:file,platform:'node',format:'cjs',logLevel:'error'});
  const game=require(file);
@@ -60,12 +60,12 @@ try{
   stream=game.createDepotArtStream(async batch=>Object.assign(sources,batch),keys=>{for(const key of keys)delete sources[key]});
   const isYardFloor=key=>typeof key==='string'&&key.startsWith('yard-floor-');
   const withoutFloor=new Proxy(images,{get:(target,key)=>isYardFloor(key)?undefined:target[key]});
-  function capture(id,width,height,focus,zoom,{groundOnly=false,playing=false,imageSet=images}={}){
+  function capture(id,width,height,focus,zoom,{groundOnly=false,playing=false,imageSet=images,frameWorld=world}={}){
    const view={...focus,zoom,playing,fullZoom:true,follow:false,grid:false,collision:false,selected:null,ghost:null,placingSpawn:false};
    const surface=skia.Surface.Make(width,height),ctx=new adapter.SkiaContext(surface.getCanvas(),width,height,font);
    const draws=new Set(),fixtureFrames=new Set(),start=performance.now();
    try{
-    ctx.requestDepotArtwork=(visible,camera)=>{if(!groundOnly)stream.request(visible,camera)};
+    ctx.requestDepotArtwork=(...args)=>{if(!groundOnly)stream.request(...args)};
     for(const method of ['drawImage','drawTexturedMesh','drawDepotMaterial','drawRockSurface']){
      const draw=ctx[method].bind(ctx);
      ctx[method]=(image,...args)=>{
@@ -75,7 +75,7 @@ try{
       return draw(image,...args);
      };
     }
-    game.drawWorldEditor(ctx,{},imageSet,world,view);surface.flush();
+    game.drawWorldEditor(ctx,{},imageSet,frameWorld,view);surface.flush();
     const shot=surface.makeImageSnapshot();
     try{writeFileSync(join(output,id+'.png'),shot.encodeToBytes())}finally{shot.dispose()}
    }finally{ctx.dispose();surface.dispose()}
@@ -94,6 +94,7 @@ try{
   for(const key of [game.yardOverview.key,game.robotYardOverview.key,'robotYardRailsSurvey','spurBuffer','yard-floor-paving','yard-floor-earth']){
    assert(overview.has(key),'The full district draws '+key);
   }
+  assert(overview.has('yardResidentWalker')&&overview.has('yardResidentSkitter'),'The outdoor survey streams both resident models');
   assert(!game.robotYardFixtures.some(fixture=>overview.has(fixture.key)),'The distant district uses the compact fixture atlas');
   await stream.prepareVisible();
   const bare=capture('yard-without-floor',1536,1024,focus,zoom,{imageSet:withoutFloor});
@@ -122,6 +123,10 @@ try{
   assert(!exterior.has('yard-r2c4'),'The exterior camera lies beyond the wall tiles');
   const tracks=capture('yard-track-switch',1100,520,game.yardPoint(1130,815),1,{playing:true});
   assert(tracks.has('robotYardRails'),'The walking camera draws the track switch');
+  const fitter=game.yardResidentsForWorld(world).find(r=>r.id==='bay-fitter');
+  assert(fitter,'The mechanical bay has a resident fitter');
+  const crewView=capture('yard-fitter',850,550,{x:fitter.x,y:fitter.y-90},1,{playing:true});
+  assert(crewView.has('yardResidentWalker')&&crewView.has('repairHammer'),'The fitter works with the equipped repair hammer at playing scale');
   const apronFeet=game.yardPoint(720,750);
   Object.assign(world.player,apronFeet);
   assert(!game.worldBlocked(world,apronFeet.x,apronFeet.y,19),'The survivor can stand on the lower yard floor');
@@ -151,6 +156,17 @@ try{
   if(argv.includes('--phone')&&!argv.includes('--landscape-only')){
    capture('east-opening-portrait',710,1140,game.yardPoint(1358,857),1,{playing:true});
   }
+  const hall=game.SCENES.get('robot-yard-restoration-hall');
+  const indoor=game.createWorld({...game.emptyLayout(),name:hall.name,spawn:hall.spawns.door});
+  indoor.scene=hall;
+  Object.assign(indoor.player,hall.spawns.door);
+  Object.assign(sources,game.sceneImages(hall));
+  for(let i=0;i<46;i++){indoor.tick++;game.stepYardResidents(indoor)}
+  const [machinist]=game.yardResidentsForWorld(indoor);
+  assert.equal(machinist.id,'hall-machinist');
+  const inside=capture('restoration-hall-machinist',1100,650,{x:machinist.x,y:machinist.y-80},.93,{playing:true,frameWorld:indoor});
+  for(const key of [hall.terrain.key,'yardResidentWalker','repairHammer'])assert(inside.has(key),'Restoration Hall draws '+key);
+  assert(!inside.has(game.yardOverview.key)&&!inside.has('yardResidentSkitter'),'The hall shows only its own crew and terrain');
   await checkDepotReferenceViews(output);
  }
 }finally{

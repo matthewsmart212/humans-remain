@@ -1,3 +1,5 @@
+import {residentImageSources,visibleResidentImages} from './yard-resident-art';
+import type {YardResident} from './yard-residents';
 import {yardUnit} from './depot-space';
 import type {ArtworkPriority} from './artwork-loading';
 import type {FoliageViewport} from './foliage-renderer';
@@ -20,6 +22,7 @@ export const depotImageSources={
  ...yardImageSources,
  ...robotYardImageSources,
  ...robotYardGroundSources,
+ ...residentImageSources,
  [robotYardOverview.key]:robotYardOverview.url,
 };
 
@@ -27,9 +30,9 @@ export function createDepotArtStream(warm:(images:Record<string,string>,priority
  const overview=new GameplayArtwork(sources=>warm(sources,'foreground'),release);
  const details=new GameplayArtwork(sources=>warm(sources,'background'),release,new Set(),1800);
  let base:Record<string,string>={},nearby:Record<string,string>={};
- let lastVisible=false,lastView:FoliageViewport|undefined,lastRefresh=-Infinity;
+ let lastVisible=false,lastCrewSize=0,lastView:FoliageViewport|undefined,lastRefresh=-Infinity;
  return {
-  request(visible:boolean,view?:FoliageViewport){
+  request(visible:boolean,view?:FoliageViewport,residents:readonly YardResident[]=[]){
    const now=performance.now();
    const detailed=!!view&&yardDetailVisible(view);
    // The 150-unit lookahead covers these small camera changes between refreshes.
@@ -38,10 +41,11 @@ export function createDepotArtStream(warm:(images:Record<string,string>,priority
      &&Math.abs(view.y-lastView.y)+Math.abs(view.height-lastView.height)<64
      &&detailed===yardDetailVisible(lastView)&&robotYardDetailVisible(view)===robotYardDetailVisible(lastView)
     :view===lastView;
-   if(visible===lastVisible&&(!visible||sameView)&&now-lastRefresh<750)return;
+   if(visible===lastVisible&&residents.length===lastCrewSize&&(!visible&&!residents.length||sameView)&&now-lastRefresh<750)return;
    const shellVisible=visible&&(!view||yardOverlaps(view,yardBounds,150));
    base=shellVisible?{[yardOverview.key]:yardOverview.url,[robotYardOverview.key]:robotYardOverview.url}:{};
    nearby={};
+   if(view&&residents.length)Object.assign(base,visibleResidentImages(residents,view));
    if(visible&&view){
     Object.assign(base,robotYardGroundVisible(view));
     if(detailed){
@@ -52,7 +56,7 @@ export function createDepotArtStream(warm:(images:Record<string,string>,priority
      for(const fixture of robotYardFixtures)if(yardOverlaps(view,fixture.bounds,150))nearby[fixture.key]=fixture.url;
     }
    }
-   lastVisible=visible;lastView=view?{...view}:undefined;lastRefresh=now;
+   lastVisible=visible;lastCrewSize=residents.length;lastView=view?{...view}:undefined;lastRefresh=now;
    void overview.update(base,now).catch(()=>{/* Retry when the camera refreshes. */});
    void details.update(nearby,now).catch(()=>{/* The overview covers missing details. */});
   },
