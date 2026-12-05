@@ -9,7 +9,7 @@ import {releaseBruteGrab} from './brute-control';
 import {DIRECTION_ANGLES,STEP,timeOf,worldBlocked,moveBody,lineClear,pathTo,damagePlayer,distance,facing,type World,type Vec} from './survival-engine';
 import {COMBAT_ENEMY_LIMIT,ENEMY_TYPES,combatEnemyBody,type EnemyKind} from './enemy-types';
 import {WALKER_ATTACK,COMBAT_DODGE,angleDelta} from './combat-model';
-import {walkerFistOffset} from './walker-sprites';
+import {walkerAttackFistOffset,WALKER_ATTACK_CONTACT_FRAME} from './walker-sprites';
 export type SpawnView={x:number;y:number;width:number;height:number};
 const BODY=18;
 const clearRoute=(w:World,a:Vec,b:Vec,r=BODY)=>{const steps=Math.ceil(distance(a,b)/12);for(let i=1;i<=steps;i++)if(worldBlocked(w,a.x+(b.x-a.x)*i/steps,a.y+(b.y-a.y)*i/steps,r))return false;return true};
@@ -89,7 +89,7 @@ export function stepCombatEnemies(w:World){
      if(w.dodge&&t-w.dodge.started<COMBAT_DODGE.invulnerable){if(w.combatStats)w.combatStats.evades++;w.effects.push({x:p.x,y:p.y,id:w.serial++,born:t,type:'evade',label:'EVADE'})}
      else if(damagePlayer(w,spec.damage,false,e)){landed=true;moveBody(w,p,Math.cos(motion.angle)*16,Math.sin(motion.angle)*16)}
     }
-    const fist=walkerFistOffset(motion.direction,5);
+    const fist=walkerAttackFistOffset(motion.direction,WALKER_ATTACK_CONTACT_FRAME);
     w.effects.push({x:e.x+fist.x,y:e.y+fist.y,type:'enemy-strike',label:'',id:w.serial++,born:t,angle:motion.angle,enemyKind:e.kind,direction:motion.direction,amount:landed?spec.damage:0});
    }
    if(t-motion.since>=WALKER_ATTACK.strike){motion.phase='recover';motion.since+=WALKER_ATTACK.strike;committed--}

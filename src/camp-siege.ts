@@ -1,6 +1,6 @@
 import {campBuildingPlacements} from './camp-restoration';
 import {buildingAttackSite} from './building-attack-site';
-import {walkerFistOffset} from './walker-sprites';
+import {walkerAttackFistOffset,WALKER_ATTACK_CONTACT_FRAME} from './walker-sprites';
 import {damageBuilding} from './building-damage';
 import {stepScrapBomber} from './scrap-bomber';
 import {initHound,resetHound} from './hound-ai';
@@ -72,7 +72,7 @@ export function stepSiegeWalker(w:World,e:Enemy,away=false){
   }
   if(e.motion.phase==='windup'&&t-e.motion.since>=.4){
    siegePose(e,'strike',t);const amount=e.kind==='scrap-hound'?18:14;damageBuilding(w,e.siegeBuilding!,amount);e.attackAt=t+(e.kind==='scrap-hound'?2:1.7);
-   const fist=walkerFistOffset(e.motion.direction,5),impact=e.kind==='scrap-walker'?{x:e.x+fist.x,y:e.y+fist.y}:{x:site.impact.x,y:site.impact.y+50};
+   const fist=walkerAttackFistOffset(e.motion.direction,WALKER_ATTACK_CONTACT_FRAME),impact=e.kind==='scrap-walker'?{x:e.x+fist.x,y:e.y+fist.y}:{x:site.impact.x,y:site.impact.y+50};
    w.effects.push({...impact,id:w.serial++,born:t,type:e.kind==='scrap-hound'?'hound-contact':'enemy-strike',label:'',direction:e.motion.direction,angle:e.motion.angle,enemyKind:e.kind,amount});
   }else if(e.motion.phase==='strike'&&t-e.motion.since>.3)siegePose(e,'recover',t);
   else if(e.motion.phase!=='windup'&&t>=e.attackAt)siegePose(e,'windup',t);

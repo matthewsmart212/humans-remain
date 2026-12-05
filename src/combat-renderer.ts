@@ -4,9 +4,16 @@ import {skitterDrawables,drawSkitterEffects} from './skitter-renderer';
 import {bruteDrawables,drawBruteGround,drawBruteEffects} from './brute-renderer';
 import {timeOf,type World,type Enemy,type Direction} from './survival-engine';
 import {WALKER_ATTACK} from './combat-model';
-import {walkerFrame,walkerView,walkerEyes,walkerRecoil,walkerFistOffset,WALKER_CELL,WALKER_ANCHOR,WALKER_DISPLAY} from './walker-sprites';
+import {walkerPose,walkerView,walkerEyes,walkerRecoil,walkerAttackFistOffset,WALKER_ATTACK_WINDUP_END,WALKER_CELL,WALKER_ANCHOR,WALKER_DISPLAY,type WalkerPose} from './walker-sprites';
 
 const SIZE=WALKER_DISPLAY,TAU=Math.PI*2,clamp=(n:number)=>Math.max(0,Math.min(1,n));
+function drawPose(ctx:CanvasRenderingContext2D,imgs:Record<string,HTMLImageElement>,pose:WalkerPose){
+ const sheet=imgs[pose.key];if(!sheet)return;
+ ctx.save();if(pose.mirror)ctx.scale(-1,1);
+ const k=SIZE/pose.cell;
+ ctx.drawImage(sheet,(pose.frame%pose.cols)*pose.cell,Math.floor(pose.frame/pose.cols)*pose.cell,pose.cell,pose.cell,-pose.anchor[0]*k,-pose.anchor[1]*k,SIZE,SIZE);
+ ctx.restore();
+}
 function drawSprite(ctx:CanvasRenderingContext2D,imgs:Record<string,HTMLImageElement>,direction:Direction,frame:number){
  const view=walkerView(direction),sheet=imgs[view.key];if(!sheet)return;
  ctx.save();if(view.mirror)ctx.scale(-1,1);
@@ -69,7 +76,7 @@ export function combatDrawables(ctx:CanvasRenderingContext2D,imgs:Record<string,
   if(e.flashUntil>t)ctx.filter='brightness(2)';
   const row=gateGuardRow(e),guard=row!==undefined&&imgs.depotGuardFaces;
   if(guard&&row!==undefined)drawGateGuard(ctx,guard,e,row,direction,t,!!w.weather?.reducedMotion,w.layout?.railworksVersion===4,w.layout?.railworksVersion===4?imgs.depotWatchmen:undefined);
-  else drawSprite(ctx,imgs,direction,walkerFrame(e,t));
+  else drawPose(ctx,imgs,walkerPose(e,t,imgs));
   ctx.restore();
   const barY=e.y-(row!==undefined&&guard&&w.layout?.railworksVersion===4?(row===1?234:181):row===1&&guard?200:153);
   if(e.hp<e.maxHp||m?.phase==='windup'){
@@ -88,12 +95,12 @@ export function combatDrawables(ctx:CanvasRenderingContext2D,imgs:Record<string,
 
 /** Self-lit visor lenses keep the same registration as the painted pose. */
 export function drawWalkerEmissives(ctx:CanvasRenderingContext2D,w:World){
- const t=timeOf(w),k=SIZE/WALKER_CELL;
+ const t=timeOf(w);
  for(const e of w.enemies){if(e.hp<=0||e.kind!=='scrap-walker'||gateGuardRow(e)!==undefined)continue;
-  const direction=e.motion?.direction??'down',view=walkerView(direction),frame=walkerFrame(e,t),recoil=walkerRecoil(e,t,!!w.weather?.reducedMotion);
-  ctx.save();ctx.translate(e.x+recoil.x,e.y+recoil.y);if(view.mirror)ctx.scale(-1,1);ctx.globalAlpha=clamp((t-(e.spawnedAt??-1))/.2);
-  for(const [ex,ey,radius] of walkerEyes(direction,frame)){
-   const x=(ex-WALKER_ANCHOR[0])*k,y=(ey-WALKER_ANCHOR[1])*k,r=radius*k;
+  const pose=walkerPose(e,t),k=SIZE/pose.cell,recoil=walkerRecoil(e,t,!!w.weather?.reducedMotion);
+  ctx.save();ctx.translate(e.x+recoil.x,e.y+recoil.y);if(pose.mirror)ctx.scale(-1,1);ctx.globalAlpha=clamp((t-(e.spawnedAt??-1))/.2);
+  for(const [ex,ey,radius] of pose.eyes){
+   const x=(ex-pose.anchor[0])*k,y=(ey-pose.anchor[1])*k,r=radius*k;
    ctx.save();ctx.translate(x,y);ctx.scale(r*3,r*3);
    const halo=ctx.createRadialGradient(0,0,0,0,0,1);halo.addColorStop(0,'#ff271aa6');halo.addColorStop(1,'#ff271a00');ctx.fillStyle=halo;ctx.fillRect(-1,-1,2,2);
    ctx.scale(1/3,1/3);
@@ -110,7 +117,8 @@ function drawWalkerPunch(ctx:CanvasRenderingContext2D,w:World,t:number){
  const reduced=!!w.weather?.reducedMotion;
  for(const e of w.enemies){const m=e.motion;if(e.hp<=0||e.kind!=='scrap-walker'||!m||!['windup','strike'].includes(m.phase))continue;
   const age=t-m.since,charging=m.phase==='windup',progress=charging?clamp(age/WALKER_ATTACK.windup):clamp(age/WALKER_ATTACK.strike);
-  const fist=walkerFistOffset(m.direction,walkerFrame(e,t)),x=e.x+fist.x,y=e.y+fist.y,r=charging?13+progress*10:23-progress*8;
+  const pose=walkerPose(e,t);
+  const fist=walkerAttackFistOffset(m.direction,pose.mode==='attack'?pose.frame:WALKER_ATTACK_WINDUP_END),x=e.x+fist.x,y=e.y+fist.y,r=charging?13+progress*10:23-progress*8;
   ctx.save();ctx.globalAlpha=charging?.35+progress*.55:1-progress*.8;
   const halo=ctx.createRadialGradient(x,y,3,x,y,r*1.8);halo.addColorStop(0,'#ffca6840');halo.addColorStop(.45,'#ff641c70');halo.addColorStop(1,'#ff361000');
   ctx.fillStyle=halo;ctx.beginPath();ctx.ellipse(x,y,r*1.8,r*1.8,0,0,TAU);ctx.fill();
@@ -122,8 +130,8 @@ function drawWalkerPunch(ctx:CanvasRenderingContext2D,w:World,t:number){
    }
    if(!reduced){ctx.strokeStyle='#ffe6a5';ctx.lineWidth=1.4;ctx.beginPath();for(let i=0;i<5;i++){const a=i*TAU/5+e.id*.7,near=r+4,far=near+(1-progress)*15;ctx.moveTo(x+Math.cos(a)*near,y+Math.sin(a)*near);ctx.lineTo(x+Math.cos(a)*far,y+Math.sin(a)*far)}ctx.stroke()}
   }else if(!reduced){
-   const from=walkerFistOffset(m.direction,4),sx=e.x+from.x,sy=e.y+from.y;
-   // Curved streaks connect the actual raised and extended fist in each view.
+   const from=walkerAttackFistOffset(m.direction,WALKER_ATTACK_WINDUP_END),sx=e.x+from.x,sy=e.y+from.y;
+   // Curved streaks connect the actual coiled windup fist to the extended striking fist in each view.
    for(let strand=-1;strand<=1;strand++){
     const dx=x-sx,dy=y-sy,len=Math.max(1,Math.hypot(dx,dy)),bend=12+strand*6;
     for(const [width,color] of [[8,'#ff531630'],[3,'#ff861caa'],[1,'#fff0b9']] as const){

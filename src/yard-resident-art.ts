@@ -1,7 +1,7 @@
 import {drawRepairHammer} from './repair-hammer';
 import {drawActorGroundShadow} from './actor-ground-shadow';
 import {SKITTER_ANCHOR,SKITTER_CELL,SKITTER_DISPLAY,SKITTER_STRIDE,skitterView} from './skitter-sprites';
-import {WALKER_ANCHOR,WALKER_CELL,WALKER_DISPLAY,WALKER_STRIDE,walkerFistOffset,walkerView} from './walker-sprites';
+import {WALKER_ANCHOR,WALKER_CELL,WALKER_DISPLAY,WALKER_STRIDE,WALKER_V4_ANCHOR,WALKER_V4_CELL,WALKER_V4_COLS,walkerFistOffset,walkerView,walkerWalkFrame,walkerWalkView} from './walker-sprites';
 import type {Direction} from './survival-engine';
 import type {YardResident} from './yard-residents';
 import {yardOverlaps,type YardBox} from './yard-shell-art';
@@ -145,10 +145,16 @@ export function residentDrawables(ctx:CanvasRenderingContext2D,imgs:Record<strin
   const bounds=residentBounds(r);
   if(!yardOverlaps(view,bounds))continue;
   const a=artwork[r.kind],facing=a.view(r.direction),originalSheet=imgs[facing.key];
-  const image=originalSheet??imgs[a.key];
+  const walkV4Sheet=r.kind==='scrap-walker'&&r.moving&&!reduced?imgs[walkerWalkView(r.direction).key]:undefined;
+  const image=walkV4Sheet??originalSheet??imgs[a.key];
   if(!image)continue;
-  const frame=residentFrame(r,reduced),cell=originalSheet?a.sourceCell:a.cell;
-  const sx=originalSheet?frame%4*cell:frame*cell,sy=(originalSheet?Math.floor(frame/4):headingRow[r.direction])*cell;
+  const frame=walkV4Sheet?walkerWalkFrame(r.walkDistance):residentFrame(r,reduced);
+  const cell=walkV4Sheet?WALKER_V4_CELL:originalSheet?a.sourceCell:a.cell;
+  const cols=walkV4Sheet?WALKER_V4_COLS:4;
+  const sx=walkV4Sheet||originalSheet?frame%cols*cell:frame*cell;
+  const sy=(walkV4Sheet||originalSheet?Math.floor(frame/cols):headingRow[r.direction])*cell;
+  const drawAnc=walkV4Sheet?WALKER_V4_ANCHOR:a.anchor;
+  const drawScaleCell=walkV4Sheet?WALKER_V4_CELL:a.sourceCell;
   draws.push({y:r.y,bounds,draw:()=>{
    ctx.save();
    ctx.translate(r.x,r.y);
@@ -162,7 +168,7 @@ export function residentDrawables(ctx:CanvasRenderingContext2D,imgs:Record<strin
     drawRepairHammer(ctx,imgs.repairHammer,{hand:[fist.x,fist.y],angle,flip:side,behind:true,elapsed:-1});
    }
    if(facing.mirror)ctx.scale(-1,1);
-   ctx.drawImage(image,sx,sy,cell,cell,-a.anchor[0]*a.display/a.sourceCell,-a.anchor[1]*a.display/a.sourceCell,a.display,a.display);
+   ctx.drawImage(image,sx,sy,cell,cell,-drawAnc[0]*a.display/drawScaleCell,-drawAnc[1]*a.display/drawScaleCell,a.display,a.display);
    ctx.restore();
   }});
  }

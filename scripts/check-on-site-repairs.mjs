@@ -185,7 +185,7 @@ try{
   for(let tick=0;tick<1800&&raid.progression.hqHp===hp;tick++){raid.tick++;m.stepSiegeWalker(raid,e,true)}
   assert(raid.progression.hqHp<hp,kind+' reaches and attacks the table');assert(m.distance(e,site)<site.reach,kind+' gets close to the table');
   if(kind!=='scrap-bomber')assert(m.headquartersRaidVisible(roof,raid),'Raid reveals the HQ interior from outside');
-  if(kind==='scrap-walker'){const impact=raid.effects.find(f=>f.type==='enemy-strike');const fist=m.walkerFistOffset(e.motion.direction,5);assert.deepEqual([impact?.x,impact?.y],[e.x+fist.x,e.y+fist.y],'Punch impact follows the painted striking hand at the planning table');assert.equal(e.motion.direction,m.facing(site.impact.x-e.x,site.impact.y-e.y),'Walker faces the resized planning table')}
+  if(kind==='scrap-walker'){const impact=raid.effects.find(f=>f.type==='enemy-strike');const fist=m.walkerAttackFistOffset(e.motion.direction,m.WALKER_ATTACK_CONTACT_FRAME);assert.deepEqual([impact?.x,impact?.y],[e.x+fist.x,e.y+fist.y],'Punch impact follows the painted striking hand at the planning table');assert.equal(e.motion.direction,m.facing(site.impact.x-e.x,site.impact.y-e.y),'Walker faces the resized planning table')}
  }
  // The south-facing facade disappears on the stairs, including rotated halls.
  const hqPlacement=layout.items.find(p=>p.assetId==='base_shelter_t1');
