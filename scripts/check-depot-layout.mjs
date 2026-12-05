@@ -108,14 +108,13 @@ try {
   assert(footprints.some(foot=>depth>=foot.y-foot.hh&&depth<=foot.y+foot.hh),
    id+' sorts the survivor at its painted foundation');
  }
- // The wheel soles are traced on the 1536 × 991 shunter painting.
- const leftWheel=artPoint('engine-house',956/1536,941/991);
- const rightWheel=artPoint('engine-house',1132/1536,931/991);
- const axle={x:(leftWheel.x+rightWheel.x)/2,y:(leftWheel.y+rightWheel.y)/2};
+ // The centre of the visible rail pair at the workshop sill is registered to
+ // the old axle location. Keep this anchor stable after removing the painted shunter.
+ const serviceRailSill=artPoint('engine-house',1044/1536,936/991);
  const shedRail=m.robotYardRails[0];
  assert(shedRail.some((p,i)=>i>0&&m.hitCollider(
-  {shape:'segment',...shedRail[i-1],ex:p.x,ey:p.y,r:0},axle.x,axle.y,m.yardUnit
- )), 'The shed rails run under the midpoint of the shunter wheels');
+  {shape:'segment',...shedRail[i-1],ex:p.x,ey:p.y,r:0},serviceRailSill.x,serviceRailSill.y,m.yardUnit
+ )), 'The linked yard rails reach the service shop’s sill centre');
  const covered=artPoint('engine-house',.28,.74);
  for(const [id,u,v] of [
   ['engine-house',.28,.74],['dispatch-office',.42,.84],['restoration-hall',.52,.78],
@@ -190,7 +189,7 @@ try {
  const roomSolids={
   'robot-yard-restoration-hall':[224,579],
   'robot-yard-dispatch-office':[756,466],
-  'robot-yard-engine-house':[376,612],
+  'robot-yard-engine-house':[772,427],
  };
  for(const door of yardDoors){
   const camp=m.createCampPlaySession(layout,undefined,'survival');
@@ -200,6 +199,17 @@ try {
   const inside=travel.current, scale=inside.scene.width/1536, [u,v]=roomSolids[id];
   assert(!m.worldBlocked(inside,inside.player.x,inside.player.y,19),id+' arrival floor');
   assert(m.worldBlocked(inside,u*scale,v*scale,19),id+' equipment footprint');
+  if(id==='robot-yard-engine-house'){
+   assert.equal(inside.scene.name,'Rail Service Shop');
+   const railFloor=[[376,812],[375,690],[375,455]];
+   // The former painted locomotive lane is a level, capped inspection track,
+   // so a survivor can walk the entire diagonal without an invisible blocker.
+   for(let j=1;j<railFloor.length;j++)for(let i=0;i<=20;i++){
+    const [ax,ay]=railFloor[j-1],[bx,by]=railFloor[j],t=i/20;
+    assert(!m.worldBlocked(inside,(ax+(bx-ax)*t)*scale,(ay+(by-ay)*t)*scale,19),
+     'Rail Service Shop inspection track remains walkable');
+   }
+  }
   const workingHall=id==='robot-yard-restoration-hall';
   if(workingHall){
    assert.equal(m.yardResidentsForWorld(inside)[0].id,'hall-machinist');

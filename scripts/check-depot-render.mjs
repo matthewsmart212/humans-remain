@@ -18,7 +18,7 @@ const decoded=new Map();
 let adapter,font,typeface,stream;
 try{
  const file=join(temp,'game.cjs');
- const modules=['terrain-art-streams','world-master-plan','authored-world','imported-art','studio-play','camp-lighting','depot-space','survival-engine','world-assets','world-ground','world-road-pilot','outdoor-terrain','editor-image-sources','depot-art-stream','world-layout','gameplay-artwork','weather-model','placed-world-renderer','skia-adapter','yard-shell-art','robot-yard-fixtures','robot-yard-track','robot-yard-rail-operations','yard-residents','world-scenes'];
+ const modules=['terrain-art-streams','world-master-plan','authored-world','imported-art','studio-play','camp-lighting','depot-space','survival-engine','world-assets','world-ground','world-road-pilot','outdoor-terrain','editor-image-sources','depot-art-stream','world-layout','gameplay-artwork','weather-model','placed-world-renderer','skia-adapter','yard-shell-art','robot-yard-fixtures','robot-yard-track','robot-yard-rail-operations','robot-yard-fabrication-cycle','yard-residents','world-scenes'];
  await build({stdin:{contents:modules.map(id=>"export * from './src/"+id+"';").join('\n')+
   "\nexport {JsiSkApi} from '@shopify/react-native-skia/lib/module/skia/web/JsiSkia';",resolveDir:process.cwd()},bundle:true,outfile:file,platform:'node',format:'cjs',logLevel:'error'});
  const game=require(file);
@@ -88,6 +88,36 @@ try{
    console.log(id+' captured in '+Math.round(performance.now()-start)+' ms');
    return draws;
   }
+  if(argv.includes('--factory-only')){
+   Object.assign(sources,game.depotImageSources);
+   const views=[
+    ['01-welding',792,702,780,771,42.25],
+    ['02-handcart-delivery',850,727,828,779,48.2],
+    ['03-hoist-grip',923,671,946,747,4.9],
+    ['04-loaded-outbound',1353,850,1332,906,21],
+    ['05-empty-return',1353,850,1368,905,49],
+    ['06-rail-service-shop',344,633,345,714,19],
+   ];
+   for(const [name,u,v,pu,pv,seconds] of views){
+    world.tick=0;world.yardResidents=undefined;
+    Object.assign(world.player,game.yardPoint(pu,pv));
+    for(let i=0;i<Math.floor(seconds*60);i++){world.tick++;game.stepYardResidents(world)}
+    const frame=capture(name,1280,720,game.yardPoint(u,v),.79,{playing:true});
+    if(name==='01-welding')assert(frame.has('robot-yard:fabrication-shed')&&frame.has('robot-yard:fabrication-jig'),'Factory draws the painted production building and jig');
+    if(name==='02-handcart-delivery')assert(frame.has('robot-yard:factory-handcart'),'The delivery uses the painted handcart');
+    if(name==='03-hoist-grip')for(const k of ['gantry-runner','gantry-block','gantry-jaw-left','gantry-jaw-right'])
+     assert(frame.has('robot-yard:'+k),'The final game renders painted '+k);
+    if(name==='04-loaded-outbound'||name==='05-empty-return')assert(frame.has('robot-yard:rail-flatbed'),'The shuttle travels the east gate both ways');
+    if(name==='04-loaded-outbound')assert(frame.has('robot-yard:engine-bogie'),'The wagon is laden on exit');
+    if(name==='05-empty-return')assert(!frame.has('robot-yard:engine-bogie'),'The return is visibly empty');
+   }
+   const shop=game.SCENES.get('robot-yard-engine-house');
+   const shopWorld=game.createWorld({...game.emptyLayout(),name:shop.name,spawn:shop.spawns.door});
+   shopWorld.scene=shop;Object.assign(shopWorld.player,shop.spawns.door);
+   Object.assign(sources,game.sceneImages(shop));
+   const interior=capture('07-rail-service-interior',1200,720,{x:766,y:600},.65,{playing:true,frameWorld:shopWorld});
+   assert(interior.has(shop.terrain.key),'The walkable service shop uses the interior artwork');
+  }else{
   const focus=game.yardPoint(768,512),zoom=900/(1024*game.yardUnit);
   capture('world-ground',1536,1024,focus,zoom,{groundOnly:true,imageSet:withoutFloor});
   const overview=capture('district-overview',1536,1024,focus,zoom);
@@ -203,6 +233,7 @@ try{
   for(const key of [hall.terrain.key,'yardResidentWalker','repairHammer'])assert(inside.has(key),'Restoration Hall draws '+key);
   assert(!inside.has(game.yardOverview.key)&&!inside.has('yardResidentSkitter'),'The hall shows only its own crew and terrain');
   await checkDepotReferenceViews(output);
+  }
  }
 }finally{
  stream?.dispose();for(const image of decoded.values())image.dispose();

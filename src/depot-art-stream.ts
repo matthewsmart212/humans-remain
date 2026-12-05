@@ -1,3 +1,4 @@
+import {factoryYardImageSources,visibleFactoryYardImageSources} from './robot-yard-fabrication-art';
 import {yardGantryImageSources} from './robot-yard-gantry-operations';
 import {visibleYardRailOperationSources,yardRailOperationSources} from './robot-yard-rail-operations';
 import {residentImageSources,visibleResidentImages} from './yard-resident-art';
@@ -26,6 +27,7 @@ export const depotImageSources={
  ...robotYardGroundSources,
  ...yardRailOperationSources,
  ...yardGantryImageSources,
+ ...factoryYardImageSources,
  ...residentImageSources,
  [robotYardOverview.key]:robotYardOverview.url,
 };
@@ -54,6 +56,7 @@ export function createDepotArtStream(warm:(images:Record<string,string>,priority
     const railOperationImages=visibleYardRailOperationSources(view);
     Object.assign(base,robotYardGroundVisible(view),railOperationImages);
     if(shellVisible||Object.keys(railOperationImages).length)Object.assign(base,yardGantryImageSources);
+    if(shellVisible)Object.assign(base,visibleFactoryYardImageSources(view));
     if(detailed){
      Object.assign(nearby,visibleYardFloorSources(view,160),visibleYardTrackDetails(view));
      for(const tile of yardTiles)if(yardOverlaps(view,tile.bounds,150))nearby[tile.key]=tile.url;

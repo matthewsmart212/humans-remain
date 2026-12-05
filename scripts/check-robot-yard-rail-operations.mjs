@@ -11,7 +11,7 @@ try{
  await build({stdin:{contents:`export * from './src/robot-yard-rail-operations';
  export {yardRailSurvey} from './src/robot-yard-track';
  export {yardPoint,yardUnit} from './src/depot-space';`,resolveDir:process.cwd()},bundle:true,outfile,platform:'node',format:'cjs',logLevel:'error'});
- const {yardRailOperationAt:at,visibleYardRailOperationSources:sources,yardRailOperationDrawables:draws,
+ const {yardRailOperationAt:at,visibleYardRailOperationSources:sources,yardRailOperationDrawables:draws,yardRailMarkersAt:markers,
   yardRailSurvey:survey,yardPoint,yardUnit,yardRailCycleSeconds:cycle}=createRequire(import.meta.url)(outfile);
  const near=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y);
  const approx=(a,b,tolerance)=>assert(Math.abs(a-b)<tolerance,`${a} vs ${b}`);
@@ -36,7 +36,11 @@ try{
   assert(near(at(edge-.01).wagon,at(edge+.01).wagon)<.05,'No visible jumps at phase boundaries');
   assert(near(at(edge-.01).tractor,at(edge+.01).tractor)<.05,'Tug remains coupled through stops');
  }
- let reachedEastGate=false;
+ assert.deepEqual(markers(21),{tractor:{end:-1,head:false,parked:false},wagon:{end:1,head:true,parked:false}});
+ assert.deepEqual(markers(49),{tractor:{end:-1,head:true,parked:false},wagon:{end:1,head:false,parked:false}});
+ assert(markers(35).tractor.parked,'Dwell lights indicate the exterior unloading wait');
+ assert(markers(39).tractor.head,'The return lead lights change before the departure from the exterior dock');
+ const gateDirections=new Set();
  for(let i=0;i<cycle*30;i++){
   const time=i/30,state=at(time),next=at(time+1/30);
   assert(near(state.wagon,next.wagon)<3.5,'No runaway speed or frame jumps');
@@ -44,10 +48,10 @@ try{
    assert(railDistance(stock)<4,'Vehicle wheelbase chord stays registered to the surveyed rails');
    assert(near(stock,state.wagon)<65,'The two vehicles stay coupled around the switch');
   }
-  if(state.wagon.x>1344&&state.wagon.x<1380&&state.wagon.y>817&&state.wagon.y<881)reachedEastGate=true;
+  if(state.wagon.x>1344&&state.wagon.x<1380&&state.wagon.y>817&&state.wagon.y<881)gateDirections.add(state.phase);
   assert(state.cargoDepth>state.cargoAnchor.y,'Cargo has contact depth distinct from its raised deck');
  }
- assert(reachedEastGate,'Train crosses the actual east opening');
+ assert.deepEqual([...gateDirections].sort(),['depart','return'],'Train crosses the actual east opening in both directions');
  assert.deepEqual(sources(inView(230,130)),{},'Does not stream rail stock in a distant corner');
  assert.deepEqual(sources(inView(5000,1000)),{},'Does not stream stock off site');
  const art=sources(inView(920,696));assert.equal(Object.keys(art).length,2);
@@ -64,5 +68,5 @@ try{
  }
  const outside=draws(ctx,{[imageKey]:{}},inView(1500,1150,220,240),30);
  assert.equal(outside.length,2,'Track outside the shell still shows both vehicles');
- console.log('yard rail: surveyed turnout/east gate, steady coupled travel, stationary transfer, wrap, sprite culling and render calls passed');
+ console.log('yard rail: surveyed turnout/east gate, steady coupled travel, reversible markers, stationary transfer, wrap and rendering passed');
 }finally{fs.rmSync(temporary,{recursive:true,force:true})}

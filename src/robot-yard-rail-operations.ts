@@ -81,7 +81,41 @@ function local(ctx:CanvasRenderingContext2D,x:number,y:number,r:number,s:string)
 }
 const body=(p:Sample)=>({ground:worldAt(p),tangent:{x:p.tx,y:p.ty},
  normal:{x:-p.ty/perspective,y:p.tx*perspective}});
-function trackFlatbed(ctx:CanvasRenderingContext2D,image:HTMLImageElement,p:Sample,length:number,motor:HTMLImageElement|undefined,tract:boolean,reverse:boolean,reduced:boolean){
+type Marker = {end:-1|1;head:boolean;parked:boolean};
+function railMarkersFor({phase,phaseTime}:ReturnType<typeof yardRailOperationAt>):{tractor:Marker;wagon:Marker}{
+ const inbound=phase==='return'||phase==='outside'&&phaseTime>=9.5;
+ const parked=phase==='load'||phase==='outside'&&phaseTime<9.5;
+ return {tractor:{end:-1,head:inbound,parked},wagon:{end:1,head:!inbound,parked}};
+}
+export const yardRailMarkersAt=(seconds:number)=>railMarkersFor(yardRailOperationAt(seconds));
+function plotInTrack(p:Sample,along:number,across:number,height:number){
+ const {ground,tangent,normal}=body(p);
+ return {x:ground.x+(along*tangent.x+across*normal.x)*yardUnit,
+  y:ground.y+(along*tangent.y+across*normal.y-height)*yardUnit};
+}
+function railMarkers(ctx:CanvasRenderingContext2D,p:Sample,marker:Marker,length:number,reduced:boolean){
+ const lamp=length*.4085;
+ const lampHeight=8.35;
+ const beam=(across:number,height:number)=>plotInTrack(p,marker.end*lamp,across,height);
+ const corners=[beam(-12,10.3),beam(12,10.3),beam(12,6.4),beam(-12,6.4)];
+ ctx.fillStyle='#423b32';ctx.beginPath();corners.forEach(({x,y},i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill();
+ ctx.strokeStyle='#776456';ctx.lineWidth=.38*yardUnit;ctx.beginPath();
+ ctx.moveTo(corners[0].x,corners[0].y);ctx.lineTo(corners[1].x,corners[1].y);ctx.stroke();
+ for(const across of [-11,11]){
+  const bolt=beam(across,8.3);local(ctx,bolt.x,bolt.y,.5*yardUnit,'#988372');
+ }
+ const tint=marker.parked?['#291b0f','#f1bb69','#ffc26038']:marker.head?['#202c2c','#effbff','#c6ecff55']:['#36140d','#fa6248','#eb422c44'];
+ // End-of-consist lights are present on both ends, but the white pair is
+ // always on the actual leading unit. The now empty flatbed carries red out
+ // of the dock while the power trolley pulls it back towards the gantry.
+ for(const across of [-8,8]){
+  const edge=plotInTrack(p,marker.end*lamp,across,lampHeight);
+  local(ctx,edge.x,edge.y,2.0*yardUnit,tint[0]);
+  if(!reduced)local(ctx,edge.x,edge.y,3.0*yardUnit,tint[2]);
+  local(ctx,edge.x,edge.y,1.12*yardUnit,tint[1]);
+ }
+}
+function trackFlatbed(ctx:CanvasRenderingContext2D,image:HTMLImageElement,p:Sample,length:number,motor:HTMLImageElement|undefined,tract:boolean){
  const {ground,tangent,normal}=body(p);
  const u=yardUnit;
  ctx.save();
@@ -134,13 +168,11 @@ function trackFlatbed(ctx:CanvasRenderingContext2D,image:HTMLImageElement,p:Samp
  // A squat motor and protected marker lights distinguish the powered
  // inspection carrier from the open payload deck. Draw as an object in the
  // rail plane, so its vertical faces remain upright around the curve.
- const project=(along:number,across:number,height:number):Point=>({
-  x:ground.x+(along*tangent.x+across*normal.x)*u,
-  y:ground.y+(along*tangent.y+across*normal.y-height)*u,
- });
+ const project=(along:number,across:number,height:number)=>plotInTrack(p,along,across,height);
  const poly=(points:Point[],color:string)=>{ctx.fillStyle=color;ctx.beginPath();points.forEach(({x,y},i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill()};
  const a=project(-9,-7,10),b=project(9,-7,10),c=project(9,7,10),d=project(-9,7,10);
- const f=project(9,7,23),g=project(-9,7,23),h=project(-9,-7,23),j=project(9,-7,23);
+ const f=project(9,7,19),g=project(-9,7,19),h=project(-9,-7,19),j=project(9,-7,19);
+ const roofA=project(-8,-5,23),roofB=project(8,-5,23),roofC=project(8,5,23),roofD=project(-8,5,23);
  const patch=(ul:Point,ur:Point,ll:Point,crop:readonly [number,number,number,number],grade:string)=>{
   if(!motor)return;
   ctx.save();
@@ -151,16 +183,21 @@ function trackFlatbed(ctx:CanvasRenderingContext2D,image:HTMLImageElement,p:Samp
   ctx.restore();
  };
  const grill=[151,513,254,186] as const;
- if(tangent.y>=0){poly([b,c,f,j],'#524137');patch(j,f,b,grill,'#120e1335')}
- else{poly([a,d,g,h],'#524137');patch(h,g,a,grill,'#120e1335')}
- poly([d,c,f,g],'#675440');patch(g,f,d,[541,516,114,105],'#38251b36');
- poly([g,f,j,h],'#89754f');patch(h,j,g,[265,402,218,56],'#4a301018');
- const nose=tangent.y>=0?10:-10;
- for(const across of [-4.6,4.6]){
-  const edge=project(nose,across,16.2);
-  const head=(nose<0)===reverse;
-  if(!reduced)local(ctx,edge.x,edge.y,2.5*u,head?'#ffd2703a':'#ce542433');
-  local(ctx,edge.x,edge.y,1.15*u,head?'#ffd297':'#da6d45');
+ if(tangent.y>=0){poly([b,c,f,j],'#524137');patch(j,f,b,grill,'#171b1b52');poly([j,f,roofC,roofB],'#63513c')}
+ else{poly([a,d,g,h],'#524137');patch(h,g,a,grill,'#171b1b52');poly([h,g,roofD,roofA],'#62533a')}
+ poly([d,c,f,g],'#675440');patch(g,f,d,[541,516,114,105],'#252d2a54');
+ poly([g,f,roofC,roofD],'#766747');
+ poly([roofD,roofC,roofB,roofA],'#89754f');patch(roofA,roofB,roofD,[265,402,218,56],'#283c392e');
+ // Worn exhaust collar and grab rails break the silhouette of the traction
+ // hood, rather than making the trolley look like a box on a plank.
+ const stack=project(4,-2.5,26),stackBase=project(4,-2.5,23);
+ ctx.beginPath();ctx.moveTo(stackBase.x,stackBase.y);ctx.lineTo(stack.x,stack.y);
+ ctx.lineWidth=2.2*u;ctx.lineCap='round';ctx.strokeStyle='#4a3f33';ctx.stroke();
+ local(ctx,stack.x,stack.y,1.3*u,'#211b18');
+ for(const sign of [-1,1]){
+  const aa=project(sign*13,10,10),bb=project(sign*13,10,13),cc=project(sign*6.5,10,13),dd=project(sign*6.5,10,10);
+  ctx.beginPath();ctx.moveTo(aa.x,aa.y);ctx.lineTo(bb.x,bb.y);ctx.lineTo(cc.x,cc.y);ctx.lineTo(dd.x,dd.y);
+  ctx.lineWidth=.7*u;ctx.strokeStyle='#7e7055';ctx.stroke();
  }
  ctx.restore();
 }
@@ -172,7 +209,7 @@ export function yardRailOperationDrawables(ctx:CanvasRenderingContext2D,images:R
  const art=images[flatbedKey];
  if(!art||!yardOverlaps(view,railOperationsBounds,100))return [];
  const state=yardRailOperationAt(timeSeconds);
- const reverse=state.phase==='return';
+ const markers=railMarkersFor(state);
  const coupler=(p:Sample,offset:number)=>yardPoint(p.x+p.tx*offset,p.y+p.ty*offset-6);
  return ([[state.wagon,72,false],[state.tractor,45,true]] as const).flatMap(([p,length,isTractor])=>{
   const bounds=vehicleBounds(p,length);
@@ -184,7 +221,8 @@ export function yardRailOperationDrawables(ctx:CanvasRenderingContext2D,images:R
     ctx.lineCap='round';ctx.lineWidth=2.3*yardUnit;ctx.strokeStyle='#3c3429';ctx.stroke();
     ctx.restore();
    }
-   trackFlatbed(ctx,art,p,length,images[motorKey],isTractor,reverse,reducedMotion);
+   trackFlatbed(ctx,art,p,length,images[motorKey],isTractor);
+   ctx.save();railMarkers(ctx,p,isTractor?markers.tractor:markers.wagon,length,reducedMotion);ctx.restore();
   }}];
  });
 }

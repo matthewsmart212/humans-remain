@@ -5,7 +5,7 @@ import type {SceneDefinition, ScenePortal} from './scene-model';
 type YardBuilding = 'restoration-hall' | 'dispatch-office' | 'engine-house';
 const sceneId = (building:YardBuilding) => 'robot-yard-' + building;
 const names:Record<YardBuilding,string>={
-  'restoration-hall':'Restoration Hall', 'dispatch-office':'Signal Office', 'engine-house':'Engine Shed',
+  'restoration-hall':'Restoration Hall', 'dispatch-office':'Signal Office', 'engine-house':'Rail Service Shop',
 };
 
 // Register a door by its façade, so moving or resizing the fixture carries the
@@ -34,7 +34,7 @@ type RoomSurvey = {
 };
 
 // Survey points are source pixels in each 1536 × 1024 interior. The desk, work
-// counters and locomotive use the same registration as the visible background.
+// counters and rail floors use the same registration as the visible background.
 function room(survey:RoomSurvey):SceneDefinition {
   const scale=survey.worldWidth/1536;
   const project=(points:CollisionPoint[]):CollisionPoint[]=>points.map(([x,y])=>[x*scale,y*scale]);
@@ -82,7 +82,7 @@ export const robotYardRooms:SceneDefinition[]=[
     building:'engine-house',art:'engine-house',worldWidth:1536,
     floor:[[209,418],[1324,418],[1470,956],[64,956]],
     blockers:[
-      [[280,380],[468,381],[492,468],[470,632],[454,804],[220,811],[208,706],[228,533]],
+      // The capped inspection rails are level with the floor and stay walkable.
       [[616,393],[931,393],[931,434],[615,434]],
       [[977,393],[1248,393],[1248,435],[1162,435],[1162,452],[1124,452],[1124,435],[977,435]],
     ],

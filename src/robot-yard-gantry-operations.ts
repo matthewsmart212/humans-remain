@@ -1,19 +1,28 @@
 import {yardPoint, yardUnit} from './depot-space';
 import type {FoliageViewport} from './foliage-renderer';
 import {yardRailOperationAt} from './robot-yard-rail-operations';
+import {factoryShiftAt} from './robot-yard-fabrication-cycle';
 import {yardOverlaps,type YardBox} from './yard-shell-art';
 
 type Point={x:number;y:number};
 type Draw={y:number;draw:()=>void;bounds:YardBox};
 type GantryPose={
  trolley:Point;hook:Point;freight?:Point;freightDepth:number;
- floor:Point;lift:number;grip:number;engaged:boolean;stationActive:boolean;rollerTravel:number;freightOpacity:number;offloadTravel:number;externalDischarge:boolean;
+ floor:Point;lift:number;grip:number;engaged:boolean;stationActive:boolean;rollerTravel:number;freightOpacity:number;offloadTravel:number;externalDischarge:boolean;freightClipX?:number;
 };
 const artKey='robot-yard:engine-bogie';
-export const yardGantryImageSources={[artKey]:'/survival/reclamation-robot-yard/engine-bogie.webp'};
+const runnerKey='robot-yard:gantry-runner',blockKey='robot-yard:gantry-block';
+const jawLKey='robot-yard:gantry-jaw-left',jawRKey='robot-yard:gantry-jaw-right';
+const assets='/survival/reclamation-robot-yard/';
+export const yardGantryImageSources={
+ [artKey]:assets+'engine-bogie.webp',
+ [runnerKey]:assets+'gantry-runner.webp',[blockKey]:assets+'gantry-block.webp',
+ [jawLKey]:assets+'gantry-jaw-left.webp',[jawRKey]:assets+'gantry-jaw-right.webp',
+};
 const cargoW=31*yardUnit,cargoH=28*yardUnit;
-const pad=yardPoint(889,718),supply=yardPoint(875,736),machine=yardPoint(968,723);
+const pad=yardPoint(889,718),machine=yardPoint(968,723);
 const transferBounds={...yardPoint(843,571),width:144*yardUnit,height:183*yardUnit};
+const workBounds={...yardPoint(767,571),width:225*yardUnit,height:206*yardUnit};
 const trolleyHeight=(x:number)=>yardPoint(885,601).y+(x-pad.x)*.096;
 const gripRise=22*yardUnit;
 const on=(lo:number,hi:number,t:number)=>t>=lo&&t<hi;
@@ -59,6 +68,7 @@ export function yardGantryPoseAt(seconds:number,reducedMotion=false):GantryPose{
  const staged={x:pad.x,y:pad.y-4*yardUnit};
  let floor=pad,freight:Point|undefined=staged,freightDepth=pad.y+3*yardUnit;
  let rollerTravel=0,freightOpacity=1,offloadTravel=0,externalDischarge=false;
+ let freightClipX:number|undefined;
  let lift=0,grip=0,x=pad.x,drop=13*yardUnit,engaged=false;
  if(rail.phase==='load'){
   const transfer=ramp(t,4.7,7.3),returnLeg=ramp(t,10.8,12.6);
@@ -86,20 +96,21 @@ export function yardGantryPoseAt(seconds:number,reducedMotion=false):GantryPose{
   freight=t<8.4?offload:undefined;
   floor=offload;
   freightDepth=Math.max(rail.cargoDepth,offload.y+2*yardUnit);
- }else if(rail.phase==='return'){
-  rollerTravel=ramp(t,2.4,7);
-  floor=at(supply,pad,rollerTravel);
-  freight={x:floor.x,y:floor.y-4*yardUnit};
-  freightDepth=floor.y+3*yardUnit;
-  // The cassette passes the hood before emerging onto the exposed rollers.
-  freightOpacity=ramp(t,2.4,3.25);
-  if(t<2.4)freight=undefined;
  }else{
   freight=undefined;
  }
+ if(!freight&&(rail.phase==='outside'||rail.phase==='return')){
+  const cargo=factoryShiftAt(seconds,reducedMotion).cargo;
+  if(cargo){
+   freight={x:cargo.x,y:cargo.y};floor=cargo.floor;
+   freightDepth=cargo.depth;lift=cargo.lift;
+   freightClipX=cargo.clipX;
+   rollerTravel=cargo.owner==='cradle'?ramp(t,11.0,13.3):0;
+  }
+ }
  const trolley={x,y:trolleyHeight(x)};
  return {trolley,hook:{x,y:trolley.y+drop},freight,freightDepth,floor,lift,grip,engaged,
-  stationActive:rail.phase==='load'&&!reducedMotion,rollerTravel,freightOpacity,offloadTravel,externalDischarge};
+  stationActive:rail.phase==='load'&&!reducedMotion,rollerTravel,freightOpacity,offloadTravel,externalDischarge,freightClipX};
 }
 
 function stroke(ctx:CanvasRenderingContext2D,points:readonly (readonly [number,number])[],color:string,width:number){
@@ -134,13 +145,20 @@ function local(ctx:CanvasRenderingContext2D,at:Point,draw:()=>void){
  ctx.save();ctx.translate(at.x,at.y);ctx.scale(yardUnit,yardUnit);draw();ctx.restore();
 }
 
+function clipRightOf(ctx:CanvasRenderingContext2D,b:YardBox,x:number){
+ ctx.beginPath();ctx.moveTo(x,b.y);ctx.lineTo(b.x+b.width,b.y);ctx.lineTo(b.x+b.width,b.y+b.height);
+ ctx.lineTo(x,b.y+b.height);ctx.closePath();ctx.clip();
+}
 export function drawYardGantryContacts(ctx:CanvasRenderingContext2D,view:FoliageViewport,seconds:number,reducedMotion=false){
- if(!yardOverlaps(view,transferBounds))return;
+ if(!yardOverlaps(view,workBounds))return;
  const pose=yardGantryPoseAt(seconds,reducedMotion);
- if(!pose.freight||Math.abs(pose.floor.x-pad.x)>65*yardUnit)return;
+ if(!pose.freight||!yardOverlaps(workBounds,box(pose.floor.x-1,pose.floor.y-1,2,2)))return;
  const drift=pose.lift*.14;
  const opacity=Math.round(99-56*unit(pose.lift/(44*yardUnit))).toString(16).padStart(2,'0');
+ const contactBounds=box(pose.floor.x-28*yardUnit,pose.floor.y-9*yardUnit,56*yardUnit,18*yardUnit);
+ if(pose.freightClipX!==undefined&&pose.freight.x+cargoW*.5<=pose.freightClipX)return;
  ctx.save();
+ if(pose.freightClipX!==undefined&&pose.freightClipX>contactBounds.x)clipRightOf(ctx,contactBounds,pose.freightClipX);
  ctx.translate(pose.floor.x+drift,pose.floor.y+drift*.20);ctx.scale(19*yardUnit+drift,6.2*yardUnit+drift*.38);
  const shade=ctx.createRadialGradient(0,0,0,0,0,1);
  shade.addColorStop(0,'#211810'+opacity);shade.addColorStop(1,'#21181000');
@@ -179,19 +197,6 @@ function drawSaddle(ctx:CanvasRenderingContext2D,p:GantryPose,steel?:HTMLImageEl
   }
   stroke(ctx,[pt(-1,-.15,3),pt(1,-.15,3)],'#463325',3.2);
   for(const u of [-.7,.04,.78])stroke(ctx,[pt(u,-.17,2.9),pt(u+.14,-.15,4.5)],'#b18a45',1.1);
- });
-}
-function drawSupplyHood(ctx:CanvasRenderingContext2D,p:GantryPose,steel?:HTMLImageElement){
- local(ctx,supply,()=>{
-  polygon(ctx,[[-15,-1],[-10,-10],[18,-5],[14,4]],'#27231c');
-  polygon(ctx,[[-14,-5],[-11,-13],[17,-8],[13,-2]],'#4b4b3f');
-  material(ctx,steel,[648,226,240,30],[[-11,-13],[17,-8],[13,-2],[-14,-5]],.93);
-  polygon(ctx,[[-14,-5],[13,-2],[13,1],[-14,-2]],'#34312a');
-  material(ctx,steel,darkSteel,[[-14,-5],[13,-2],[13,1],[-14,-2]],.78);
-  stroke(ctx,[[-13,-5],[12,-1]],'#7d7054',1.1);
-  ctx.fillStyle=p.rollerTravel>0&&p.rollerTravel<1?'#e3c375':'#626752';
-  ctx.fillRect(-11,-5.2,2.2,1.3);
-  for(const x of [-7,0,7])stroke(ctx,[[x,-5],[x+1.5,-8]],'#2d2b26',.7);
  });
 }
 function drawExteriorRollers(ctx:CanvasRenderingContext2D,p:GantryPose,steel?:HTMLImageElement){
@@ -258,30 +263,65 @@ function drawPendant(ctx:CanvasRenderingContext2D,p:GantryPose,steel?:HTMLImageE
   ctx.fillStyle='#986738';ctx.fillRect(2.4,-14.8,1.1,1.1);
  });
 }
-function drawHoist(ctx:CanvasRenderingContext2D,p:GantryPose,steel?:HTMLImageElement){
- const a=p.trolley,b=p.hook,s=yardUnit;
- // Two loaded wire ropes stay taut; their tips share the grab frame, so the hook never floats.
- stroke(ctx,[[a.x-2.5*s,a.y+1*s],[b.x-2.1*s,b.y]],'#201a14',1.65*s);
- stroke(ctx,[[a.x+2.5*s,a.y+1*s],[b.x+2.1*s,b.y]],'#201a14',1.65*s);
- stroke(ctx,[[a.x-2.8*s,a.y+1*s],[b.x-2.4*s,b.y]],'#8b7650',.48*s);
- stroke(ctx,[[a.x+2.25*s,a.y+1*s],[b.x+1.85*s,b.y]],'#8b7650',.48*s);
+// The strip is a straight, braided section of the original gantry cable.
+const ropeStrip:MatCrop=[617,188,8,43];
+function rope(ctx:CanvasRenderingContext2D,a:Point,b:Point,gantry:HTMLImageElement|undefined){
+ const s=yardUnit,run=Math.hypot(b.x-a.x,b.y-a.y);
+ if(run<.18*s)return;
+ const nx=(b.y-a.y)/run*s,ny=(a.x-b.x)/run*s;
+ const edge=(p:Point,d:number):Pixel=>[p.x+nx*d,p.y+ny*d];
+ const segment=(fraction:number)=>at(a,b,fraction);
+ stroke(ctx,[[a.x+nx*.32,a.y+ny*.32],[b.x+nx*.32,b.y+ny*.32]],'#1d1510bd',2.35*s);
+ stroke(ctx,[[a.x,a.y],[b.x,b.y]],'#423227',1.85*s);
+ // Repeat the weave instead of stretching it with cable length. The last
+ // repeat terminates exactly at the socket so tension never opens a gap.
+ const tiles=Math.ceil(run/(16*s));
+ for(let i=0;i<tiles;i++){
+  const frac=16*s/run,start=segment(i*frac),end=segment(Math.min(1,(i+1)*frac));
+  const tail=Math.min(1,1/frac-i);
+  material(ctx,gantry,[ropeStrip[0],ropeStrip[1],ropeStrip[2],ropeStrip[3]*tail],
+   [edge(start,-.69),edge(start,.69),edge(end,.69),edge(end,-.69)],.95);
+ }
+ stroke(ctx,[edge(a,-.68),edge(b,-.68)],'#bfad8770',.34*s);
+}
+function drawRunner(ctx:CanvasRenderingContext2D,a:Point,images:Record<string,HTMLImageElement>){
+ const runner=images[runnerKey],gantry=images['robot-yard:gantry'];
  local(ctx,a,()=>{
-  polygon(ctx,[[-8,-3],[-5,-6],[8,-5],[11,-1],[9,3],[-8,3]],'#392719');
-  polygon(ctx,[[-7,-3],[-4,-5],[8,-4],[9,-1],[-7,-1]],'#a67a33');
-  ctx.fillStyle='#272520';ctx.fillRect(-6,-.7,13,3.8);
-  ctx.fillStyle='#766242';ctx.fillRect(-4,0,8,1.1);
-  ctx.fillStyle='#b08c49';ctx.fillRect(-5,2,1,1);ctx.fillRect(4,2,1,1);
+  if(runner){
+   // The bearing/roller centre sits over the lower beam flange.
+   ctx.drawImage(runner,-9.7,-11.6,19.4,17.3);
+  }else if(gantry){
+   // When walking art is paging in, use the existing painted motor.
+   ctx.drawImage(gantry,650,41,203,93,-10,-6,20,11);
+  }else{
+   polygon(ctx,[[-8,-3],[-5,-6],[8,-5],[11,-1],[9,3],[-8,3]],'#352b20');
+   stroke(ctx,[[-6,-2],[7,-1]],'#84714c',.5);
+  }
  });
+}
+function drawHoist(ctx:CanvasRenderingContext2D,p:GantryPose,images:Record<string,HTMLImageElement>){
+ const a=p.trolley,b=p.hook,s=yardUnit;
+ const block=images[blockKey],gantry=images['robot-yard:gantry'];
+ const left=images[jawLKey],right=images[jawRKey],steel=images['robot-yard:rail-flatbed'];
+ const leadX=2.65*s;const reeveX=2.25*s;
+ rope(ctx,{x:a.x-leadX,y:a.y+5.0*s},{x:b.x-reeveX,y:b.y-4.6*s},gantry);
+ rope(ctx,{x:a.x+leadX,y:a.y+5.0*s},{x:b.x+reeveX,y:b.y-4.6*s},gantry);
  local(ctx,b,()=>{
-  const spread=lerp(8,5.1,p.grip),tip=lerp(5.8,8.3,p.grip);
-  polygon(ctx,[[-5,-2],[4,-2],[6,1],[4,4],[-5,4],[-6,1]],'#332b23');
-  polygon(ctx,[[-4,-2],[4,-2],[5,0],[-4,0]],'#8c6940');
-  material(ctx,steel,darkSteel,[[-4.8,-1.8],[4.7,-1.8],[4.1,3.9],[-4.8,3.7]],.88);
-  ctx.fillStyle='#a68c67';ctx.fillRect(-3.4,1.5,1.2,.85);ctx.fillRect(2.2,1.5,1.2,.85);
-  for(const sign of [-1,1]){
-   const link=[[sign*3,2],[sign*spread,5],[sign*(spread-1.7),tip],[sign*(spread-3),tip+.5]] as const;
-   stroke(ctx,link,'#241c15',2.25);
-   stroke(ctx,link,'#976d39',.75);
+  if(block)ctx.drawImage(block,-5.3,-7.0,10.6,14.3);
+  else{
+   polygon(ctx,[[-5,-2],[4,-2],[6,1],[4,4],[-5,4],[-6,1]],'#332b23');
+   material(ctx,steel,darkSteel,[[-4.8,-1.8],[4.7,-1.8],[4.1,3.9],[-4.8,3.7]],.88);
+  }
+  for(const [sign,image] of [[-1,left],[1,right]] as const){
+   const angle=lerp(.54,.04,p.grip)*sign*-1;
+   ctx.save();ctx.translate(sign*2.45,4.25);ctx.rotate(angle);
+   if(image)ctx.drawImage(image,sign<0?-6.15:-1.20,-1.15,7.35,10.3);
+   else{
+    const link=[[0,0],[sign*3.4,2.4],[sign*2.0,5.7],[sign*.75,6]] as const;
+    stroke(ctx,link,'#211913',2.05);
+    stroke(ctx,link,'#8f6840',.68);
+   }
+   ctx.restore();
   }
  });
 }
@@ -298,8 +338,6 @@ export function yardGantryDrawables(ctx:CanvasRenderingContext2D,images:Record<s
  if(yardOverlaps(view,transferBounds)){
   const cradleBounds=box(pad.x-36*yardUnit,pad.y-13*yardUnit,61*yardUnit,39*yardUnit);
   result.push({y:pad.y+2*yardUnit,bounds:cradleBounds,draw:()=>drawSaddle(ctx,p,steel)});
-  const hoodBounds=box(supply.x-15*yardUnit,supply.y-13*yardUnit,34*yardUnit,20*yardUnit);
-  result.push({y:supply.y+3.5*yardUnit,bounds:hoodBounds,draw:()=>drawSupplyHood(ctx,p,steel)});
   const machineBounds=box(machine.x-7*yardUnit,machine.y-17*yardUnit,15*yardUnit,20*yardUnit);
   result.push({y:machine.y,bounds:machineBounds,draw:()=>drawPendant(ctx,p,steel,gantry)});
  }
@@ -307,8 +345,10 @@ export function yardGantryDrawables(ctx:CanvasRenderingContext2D,images:Record<s
   const f=p.freight;
   const bounds=box(f.x-cargoW/2,f.y-cargoH,cargoW,cargoH);
   const image=images[artKey];
-  if(yardOverlaps(view,bounds))result.push({y:p.freightDepth+.05*yardUnit,bounds,draw:()=>{
+  const clipX=p.freightClipX;
+  if((clipX===undefined||clipX<bounds.x+bounds.width)&&yardOverlaps(view,bounds))result.push({y:p.freightDepth+.05*yardUnit,bounds,draw:()=>{
    ctx.save();ctx.globalAlpha*=p.freightOpacity;
+   if(clipX!==undefined&&clipX>bounds.x)clipRightOf(ctx,bounds,clipX);
    // The final section passes beneath a metal casing. Clip at the surveyed
    // mouth instead of fading independent of location or vanishing on the deck.
    if(p.externalDischarge){
@@ -328,9 +368,15 @@ export function yardGantryDrawables(ctx:CanvasRenderingContext2D,images:Record<s
  }
  if(yardOverlaps(view,transferBounds)){
   const a=p.trolley,b=p.hook;
-  const bounds=box(a.x-13*yardUnit,a.y-7*yardUnit,26*yardUnit,Math.max(18*yardUnit,b.y-a.y+18*yardUnit));
-  if(yardOverlaps(view,bounds))result.push({y:p.engaged?p.freightDepth+.12*yardUnit:pad.y+2.5*yardUnit,
-   bounds,draw:()=>drawHoist(ctx,p,steel)});
+  const bounds=box(a.x-15*yardUnit,a.y-12*yardUnit,30*yardUnit,Math.max(24*yardUnit,b.y-a.y+30*yardUnit));
+  if(yardOverlaps(view,bounds)){
+   result.push({y:p.engaged?p.freightDepth+.12*yardUnit:pad.y+2.5*yardUnit,
+    bounds,draw:()=>drawHoist(ctx,p,images)});
+   // The trolley's wheels ride the rail on the foreground flange. Draw its
+   // body just ahead of the stationary beam rather than hiding the motor.
+   const mounted=box(a.x-10*yardUnit,a.y-12*yardUnit,20*yardUnit,20*yardUnit);
+   result.push({y:yardPoint(0,731).y,bounds:mounted,draw:()=>drawRunner(ctx,a,images)});
+  }
  }
  return result;
 }

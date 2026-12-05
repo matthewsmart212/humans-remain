@@ -88,6 +88,16 @@ export const robotYardFixtures:RobotYardFixture[] = [
      [.901,.91],[.845,.981],[.795,.979],[.768,.92],[.622,.948],[.596,.902],[.574,.859],
      [.534,.86],[.534,.939],[.486,.99],[.339,.964],[.112,.927],[.022,.858]],
   ],.934),
+  // Former human metal shop with an open mouth onto the service apron.
+  // Keep the two jambs and workshop equipment solid independently; neither
+  // reaches into the trolley lane or the north-south pedestrian bypass.
+  fixture('fabrication-shed','fabrication-shed',694,649,112,91,[
+    [[.09,.685],[.33,.688],[.57,.713],[.97,.785],[.972,.868],[.841,.946],[.780,.985],[.766,.856],[.539,.834],[.38,.771],[.175,.801],[.125,.89],[.061,.892]],
+    [[.07,.804],[.133,.801],[.13,.888],[.105,.901],[.066,.890]],
+  ],.85),
+  fixture('fabrication-jig','fabrication-jig',787,727,35,24,[
+    [[.018,.693],[.436,.592],[.944,.668],[.991,.87],[.737,.982],[.058,.842]],
+  ],.87),
   // The hanging load stays above the siding. Both concrete feet have their own contacts.
   fixture('overhead-gantry','gantry',822.069,556.2444,228.9,187.6,[
     [[.003,.819],[.162,.712],[.25,.72],[.25,.83],[.11,.947],[.006,.929]],

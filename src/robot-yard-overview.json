@@ -35,8 +35,14 @@
   21,
   166
  ],
- "robot-yard:pivot-machine": [
+ "robot-yard:fabrication-shed": [
   1125,
+  347,
+  202,
+  164
+ ],
+ "robot-yard:pivot-machine": [
+  1333,
   347,
   139,
   153
@@ -64,5 +70,11 @@
   647,
   130,
   72
+ ],
+ "robot-yard:fabrication-jig": [
+  724,
+  647,
+  63,
+  44
  ]
 }

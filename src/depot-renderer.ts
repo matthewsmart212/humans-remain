@@ -1,3 +1,4 @@
+import {factoryYardDrawables} from './robot-yard-fabrication-art';
 import {yardResidentsForWorld} from './yard-residents';
 import {drawYardPivotArm} from './robot-yard-pivot-arm';
 import {yardRailOperationDrawables} from './robot-yard-rail-operations';
@@ -116,6 +117,7 @@ export function addDepotDrawables(ctx:CanvasRenderingContext2D,images:Images,w:W
   if(!depotEnabled(w.layout)||(!shellVisible&&!yardTrackVisible(view)))return;
   machinery.push(...yardRailOperationDrawables(ctx,images,view,reducedMotion?0:clock,reducedMotion));
   machinery.push(...yardGantryDrawables(ctx,images,view,clock,reducedMotion));
+  if(shellVisible)machinery.push(...factoryYardDrawables(ctx,images,view,clock,reducedMotion));
   draws.push(...machinery);
   for(const operation of machinery)cover?.(operation,operation.bounds);
   if(!shellVisible)return;
