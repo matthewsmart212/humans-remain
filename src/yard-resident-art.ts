@@ -35,12 +35,36 @@ export function visibleResidentImages(residents:readonly YardResident[],view:Yar
 // and lift their optical assembly to inspect the ground.
 function residentFrame(r:YardResident,reduced:boolean){
  if(r.moving)return Math.floor(r.walkDistance/artwork[r.kind].stride)%4;
+ if(r.duty==='lookout')return 0;
  if(r.activity!=='work'&&r.activity!=='inspect')return 0;
  if(reduced)return 4;
+ if(r.duty==='release'&&r.activity==='inspect')return 0;
  const phase=r.activityTime%(r.kind==='skitter'?2.8:2.2);
  if(r.kind==='skitter')return phase<.6?0:phase<1.4?4:phase<2.2?6:7;
  if(r.activity==='inspect')return phase<.45||phase>1.7?0:4;
  return phase<.6||phase>=1.6?4:phase<1.04?5:6;
+}
+
+const dutyHeading:Record<Direction,number>={
+ 'right':0,'down-right':Math.PI/4,'down':Math.PI/2,'down-left':3*Math.PI/4,'left':Math.PI,
+ 'up-left':-3*Math.PI/4,'up':-Math.PI/2,'up-right':-Math.PI/4,
+};
+
+// A small optical pool touches the floor at the Skitter's assigned worksite;
+// lookout stops and idle machines don't emit a fake pulse.
+function drawSkitterInspection(ctx:CanvasRenderingContext2D,r:YardResident,display:number,reduced:boolean){
+ if(r.kind!=='skitter'||r.moving||!(r.duty==='diagnose'||r.duty==='verify'||r.duty==='controls'||r.duty==='release'&&r.activity==='work'))return;
+ const phase=r.activityTime%2.8;
+ if(!reduced&&(phase<.6||phase>2.3))return;
+ const a=dutyHeading[r.direction]+(reduced?0:Math.sin(phase*3.2)*.11);
+ const dx=Math.cos(a),dy=Math.sin(a),length=display*.23;
+ ctx.fillStyle=reduced?'rgba(255,193,109,.12)':'rgba(255,193,109,.18)';
+ ctx.beginPath();
+ ctx.moveTo(dx*display*.10,dy*display*.08);
+ ctx.lineTo(dx*length-dy*length*.36,dy*length*.72+dx*length*.26);
+ ctx.lineTo(dx*length+dy*length*.36,dy*length*.72-dx*length*.26);
+ ctx.closePath();
+ ctx.fill();
 }
 
 export function residentDrawables(ctx:CanvasRenderingContext2D,imgs:Record<string,HTMLImageElement>,
@@ -58,7 +82,9 @@ export function residentDrawables(ctx:CanvasRenderingContext2D,imgs:Record<strin
    ctx.save();
    ctx.translate(r.x,r.y);
    drawActorGroundShadow(ctx,0,1,a.display*.17,a.display*.035);
-   if(r.kind==='scrap-walker'&&r.activity==='work'&&!r.moving&&imgs.repairHammer){
+   drawSkitterInspection(ctx,r,a.display,reduced);
+   if(r.kind==='scrap-walker'&&r.activity==='work'&&!r.moving&&
+      (r.duty===undefined||r.duty==='hammer')&&imgs.repairHammer){
     const fist=walkerFistOffset(r.direction,frame),side=r.direction.includes('left')?-1:1;
     const angle=side*(frame===4?-.55:frame===5?.68:1.03);
     // Paint the haft first so the same gauntlet that drives the stroke grips it.

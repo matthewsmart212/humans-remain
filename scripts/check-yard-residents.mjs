@@ -8,7 +8,7 @@ import {build} from 'esbuild';
 
 const temp=mkdtempSync(join(tmpdir(),'yard-residents-'));
 try {
- const modules=['yard-residents','depot-space','survival-engine','studio-play','authored-world',
+ const modules=['yard-residents','robot-yard-rail-operations','depot-space','survival-engine','studio-play','authored-world',
   'imported-art','run-save','scene-travel','world-scenes','world-layout'];
  const gameFile=join(temp,'game.cjs');
  await build({stdin:{contents:modules.map(id=>"export * from './src/"+id+"';").join('\n'),
@@ -21,6 +21,9 @@ try {
  assert.equal(crew.length,6);
  assert.equal(new Set(crew.map(r=>r.id)).size,crew.length);
  const oldHostiles=world.enemies.length;
+ const tender=crew.find(r=>r.id==='gantry-tender');
+ const tenderAt={atControlsInWork:0,atControlsWaiting:0,inspectingAfterDeparture:0,unexpectedWork:0};
+ const fitterDuties=new Set();
  const results=new Map(crew.map(r=>[r.id,{legs:new Set(),headings:new Set(),working:false,wrapped:false}]));
  // The playing session's normal entry point starts footsteps on the first tick.
  game.stepCampPlaySession(world,{x:0,y:0},false,false);
@@ -34,7 +37,22 @@ try {
    if(r.activity==='work'&&r.activityTime>1&&!r.moving)seen.working=true;
    if(i%8===0)assert(!game.worldBlocked(world,r.x,r.y,r.kind==='skitter'?15:22),r.id+' feet remain on open ground');
   }
+  const train=game.yardRailOperationAt(world.tick*game.STEP);
+  if(tender.duty==='release'){
+    if(tender.activity==='work'&&!tender.moving){
+      tenderAt.atControlsInWork++;
+      if(train.phase!=='load'||train.phaseTime<.65||train.phaseTime>=10.8)tenderAt.unexpectedWork++;
+    }else if(tender.activity==='inspect')tenderAt.atControlsWaiting++;
+  }
+  if(tender.duty==='verify'&&tender.activity==='inspect'&&train.phase==='depart')tenderAt.inspectingAfterDeparture++;
+  const fitter=crew.find(r=>r.id==='bay-fitter');
+  if(!fitter.moving&&fitter.duty)fitterDuties.add(fitter.duty);
  }
+ assert(tenderAt.atControlsInWork>=250,'Tender works under the control-pedestal heading during the transfer');
+ assert(tenderAt.atControlsWaiting>=60,'Tender waits without operating the controls before or after a transfer');
+ assert(tenderAt.inspectingAfterDeparture>=100,'Tender walks to the cradle-side inspection point after sending the wagon out');
+ assert.equal(tenderAt.unexpectedWork,0,'The gantry tender does not repeat unrelated work while a wagon is away');
+ assert(fitterDuties.has('hammer')&&fitterDuties.has('diagnose'),'The same fitter switches from repair to inspection');
  for(const r of crew){
   const seen=results.get(r.id);
   assert(seen.wrapped&&seen.legs.size>=5&&seen.headings.size>=3&&r.walkDistance>900,r.id+' completes its route');

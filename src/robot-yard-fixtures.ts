@@ -69,12 +69,17 @@ export const robotYardFixtures:RobotYardFixture[] = [
   ],.949),
 
   fixture('mechanical-bay','mechanical-bay',300,274,378,109,repairBayContacts,.797),
+  // A deliberately side-loaded lean-to: its big south elevation is brick,
+  // while the control bench opens east to the service aisle. Leave the small
+  // diagonal apron between transformer and end post clear for access.
   fixture('electrical-bay','electrical-bay',982,307.016,168,72.8,[
-    [[.006,.696],[.192,.602],[.456,.639],[.47,.735],[.452,.944],
-     [.311,.98],[.058,.973],[.006,.926]],
-    [[.466,.709],[.694,.59],[.938,.659],[.995,.801],[.992,.931],
-     [.82,.97],[.51,.965],[.461,.90]],
-  ],.93),
+    [[.032,.693],[.644,.697],[.676,.83],[.684,.958],[.623,.979],
+     [.087,.978],[.027,.969],[.022,.845]],
+    [[.670,.774],[.742,.739],[.810,.766],[.819,.825],
+     [.774,.891],[.718,.908],[.671,.881]],
+    [[.910,.733],[.963,.659],[.974,.652],[.978,.729],
+     [.957,.768],[.926,.791],[.899,.786]],
+  ],.836),
   lamp('workshop-lamp',1216,389,92),
 
   // The shunter's front axle sits at survey (374.1,682.6) between the open doors.

@@ -1,0 +1,68 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {createRequire} from 'node:module';
+import {build} from 'esbuild';
+
+const temporary=fs.mkdtempSync(path.join(os.tmpdir(),'yard-rail-'));
+try{
+ const outfile=path.join(temporary,'yard.cjs');
+ await build({stdin:{contents:`export * from './src/robot-yard-rail-operations';
+ export {yardRailSurvey} from './src/robot-yard-track';
+ export {yardPoint,yardUnit} from './src/depot-space';`,resolveDir:process.cwd()},bundle:true,outfile,platform:'node',format:'cjs',logLevel:'error'});
+ const {yardRailOperationAt:at,visibleYardRailOperationSources:sources,yardRailOperationDrawables:draws,
+  yardRailSurvey:survey,yardPoint,yardUnit,yardRailCycleSeconds:cycle}=createRequire(import.meta.url)(outfile);
+ const near=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y);
+ const approx=(a,b,tolerance)=>assert(Math.abs(a-b)<tolerance,`${a} vs ${b}`);
+ const inView=(u,v,w=120,h=120)=>{
+  const p=yardPoint(u-w/2,v-h/2);return {...p,width:w*yardUnit,height:h*yardUnit};
+ };
+ const polygons=survey.map(line=>line.slice(1).map(([x,y],i)=>({x,y,a:line[i][0],b:line[i][1]}))).flat();
+ const railDistance=({x,y})=>Math.min(...polygons.map(s=>{
+  const dx=s.x-s.a,dy=s.y-s.b,t=Math.min(1,Math.max(0,((x-s.a)*dx+(y-s.b)*dy)/(dx*dx+dy*dy||1)));
+  return Math.hypot(x-s.a-dx*t,y-s.b-dy*t);
+ }));
+ assert.equal(cycle,58);
+ for(const [time,phase] of [[0,'load'],[12.99,'load'],[13,'depart'],[29,'outside'],[40,'return'],[58,'load']]){
+  assert.equal(at(time).phase,phase);
+ }
+ assert.deepEqual(at(0),at(cycle));assert.deepEqual(at(0),at(Number.NaN));assert.deepEqual(at(-2),at(56));
+ approx(at(0).wagon.x,920,1);
+ assert(at(29).wagon.y>1100,'Freight reaches the track outside the compound');
+ assert(near(at(0).wagon,at(12).wagon)<1e-8,'The crane has a stationary loading window');
+ assert(near(at(29).wagon,at(39).wagon)<1e-8,'The freight dwells at the outside transfer point');
+ for(const edge of [13,29,40,58]){
+  assert(near(at(edge-.01).wagon,at(edge+.01).wagon)<.05,'No visible jumps at phase boundaries');
+  assert(near(at(edge-.01).tractor,at(edge+.01).tractor)<.05,'Tug remains coupled through stops');
+ }
+ let reachedEastGate=false;
+ for(let i=0;i<cycle*30;i++){
+  const time=i/30,state=at(time),next=at(time+1/30);
+  assert(near(state.wagon,next.wagon)<3.5,'No runaway speed or frame jumps');
+  for(const stock of [state.wagon,state.tractor]){
+   assert(railDistance(stock)<4,'Vehicle wheelbase chord stays registered to the surveyed rails');
+   assert(near(stock,state.wagon)<65,'The two vehicles stay coupled around the switch');
+  }
+  if(state.wagon.x>1344&&state.wagon.x<1380&&state.wagon.y>817&&state.wagon.y<881)reachedEastGate=true;
+  assert(state.cargoDepth>state.cargoAnchor.y,'Cargo has contact depth distinct from its raised deck');
+ }
+ assert(reachedEastGate,'Train crosses the actual east opening');
+ assert.deepEqual(sources(inView(230,130)),{},'Does not stream rail stock in a distant corner');
+ assert.deepEqual(sources(inView(5000,1000)),{},'Does not stream stock off site');
+ const art=sources(inView(920,696));assert.equal(Object.keys(art).length,2);
+ const [imageKey,motorKey]=Object.keys(art);
+ const commands=[];
+ const ctx=new Proxy({},{get:(_,method)=>(...args)=>commands.push([method,...args]),set:()=>true});
+ assert.equal(draws(ctx,{},inView(920,696),0).length,0,'Wait for artwork instead of a missing sprite');
+ assert.equal(draws(ctx,{[imageKey]:{}},inView(5000,1000),0).length,0);
+ const yard=draws(ctx,{[imageKey]:{},[motorKey]:{}},inView(920,696,240,240),0);assert.equal(yard.length,2);
+ for(const render of yard)render.draw();
+ assert.equal(commands.filter(([m])=>m==='drawImage').length,9);
+ for(const [,a,b,c,d,e,f] of commands.filter(([m])=>m==='transform')){
+  assert([a,b,c,d,e,f].every(Number.isFinite));assert(Math.abs(a*d-b*c)>1e-7,'No projected surface collapses at the transfer pose');
+ }
+ const outside=draws(ctx,{[imageKey]:{}},inView(1500,1150,220,240),30);
+ assert.equal(outside.length,2,'Track outside the shell still shows both vehicles');
+ console.log('yard rail: surveyed turnout/east gate, steady coupled travel, stationary transfer, wrap, sprite culling and render calls passed');
+}finally{fs.rmSync(temporary,{recursive:true,force:true})}

@@ -1,64 +1,68 @@
 import {depotEnabled} from './depot-layout';
 import {yardPoint} from './depot-space';
 import {robotYardRooms} from './robot-yard-rooms';
+import {yardRailOperationAt} from './robot-yard-rail-operations';
 import {outdoorTerrainReadyAt} from './outdoor-terrain';
 import {distance, facing, moveBody, pathTo, STEP, worldBlocked, type Direction, type Vec, type World} from './survival-engine';
 import {yardBounds} from './yard-shell-art';
 
 type Job = 'scrap-walker'|'skitter';
 type Activity = 'patrol'|'walk'|'inspect'|'work';
-type Station = Vec & {direction:Direction; activity:'inspect'|'work'; seconds:number};
+type Duty = 'lookout'|'diagnose'|'hammer'|'controls'|'release'|'verify';
+type Station = Vec & {direction:Direction; activity:'inspect'|'work'; seconds:number; duty?:Duty};
 type Shift = {id:string; kind:Job; speed:number; patrolling:boolean; route:Station[]};
 export type YardResident = Vec & {
   id:string; kind:Job; direction:Direction; moving:boolean; walkDistance:number;
   next:number; activity:Activity; activityTime:number; remaining:number;
+  duty?:Duty;
 };
 
-const post=(u:number,v:number,direction:Direction='down',seconds=0,activity:Station['activity']='inspect'):Station=>
-  ({...yardPoint(u,v),direction,activity,seconds});
+const post=(u:number,v:number,direction:Direction='down',seconds=0,activity:Station['activity']='inspect',duty?:Duty):Station=>
+  ({...yardPoint(u,v),direction,activity,seconds,duty});
 
 // Each circuit has a clear apron beside the doorway, staircase or railway it
 // serves. Only the service stops use the raised tool / inspection animations.
 const shifts:Shift[]=[
   {id:'dispatch-patrol',kind:'scrap-walker',speed:78,patrolling:true,route:[
-    post(633,224,'right'),post(770,218,'down',2.6),post(812,181,'up-right',1.7),
-    post(765,179),post(684,183,'left',2.2),post(665,218),
+    post(633,224,'right'),post(770,218,'down',2.6,'inspect','lookout'),post(812,181,'up-right',1.7,'inspect','lookout'),
+    post(765,179),post(684,183,'left',2.2,'inspect','lookout'),post(665,218),
   ]},
   {id:'gate-patrol',kind:'scrap-walker',speed:84,patrolling:true,route:[
-    post(1298,818,'down-left'),post(1243,858,'down-right',2.4),post(1122,850,'left',3.4),
-    post(1167,831),post(1249,829),post(1321,824,'up-right',2.0),
+    post(1298,818,'down-left'),post(1243,858,'down-right',2.4,'inspect','lookout'),post(1122,850,'left',3.4,'inspect','lookout'),
+    post(1167,831),post(1249,829),post(1321,824,'down-right',2.0,'inspect','lookout'),
   ]},
   {id:'bay-fitter',kind:'scrap-walker',speed:63,patrolling:false,route:[
-    post(454,372,'up',5.2,'work'),post(454,392),post(545,392),
-    post(545,371,'up',4.4,'work'),post(545,395),post(454,395,'left',1.4),
+    post(454,372,'up',5.2,'work','hammer'),post(454,392),post(545,392),
+    post(545,371,'up',4.4,'inspect','diagnose'),post(545,395),post(454,395,'up',1.4,'inspect','verify'),
   ]},
   {id:'switchboard-inspector',kind:'skitter',speed:81,patrolling:false,route:[
-    post(1115,386,'up',4.3,'work'),post(1080,392),post(1022,389,'up',3.2),
-    post(983,380,'up-right',3.8,'work'),post(1012,389),post(1090,390),
+    post(1125,371,'up-left',4.3,'work','controls'),post(1137,378,'up-left',2.5,'inspect','diagnose'),post(1128,394),
+    post(1022,389,'up',3.2,'inspect','diagnose'),post(1056,397),post(1137,393),
   ]},
   {id:'shed-mechanic',kind:'scrap-walker',speed:61,patrolling:false,route:[
-    post(406,707,'up-left',4.8,'work'),post(450,712),post(477,691,'up-left',3.1),
-    post(479,652,'left',5.1,'work'),post(481,690),post(461,704),
+    post(406,707,'up-left',4.8,'work','hammer'),post(450,712),post(477,691,'up-left',3.1,'inspect','diagnose'),
+    post(479,652,'left',5.1,'work','hammer'),post(481,690),post(461,704),
   ]},
   {id:'gantry-tender',kind:'skitter',speed:85,patrolling:false,route:[
-    post(1145,752,'up',3.8,'work'),post(1179,752),post(1181,729,'left',3.5,'work'),
-    post(1181,755),post(1220,751,'up',4.4),post(1180,759),
+    // South of the right shoe and below the siding, never in a moving wagon's lane.
+    post(963,730,'up-right',1.8,'inspect','release'),post(953,744),post(923,729,'up-left',3.1,'inspect','verify'),
+    post(916,758),post(962,759,'down-right',5,'inspect','lookout'),post(983,754),
   ]},
 ];
 const hall=robotYardRooms.find(room=>room.id==='robot-yard-restoration-hall')!;
 const hallScale=hall.width/1536;
-const bench=(x:number,y:number,direction:Direction='up',seconds=0):Station=>
-  ({x:x*hallScale,y:y*hallScale,direction,seconds,activity:'work'});
+const bench=(x:number,y:number,direction:Direction='up',seconds=0,duty:Duty='hammer'):Station=>
+  ({x:x*hallScale,y:y*hallScale,direction,seconds,activity:'work',duty});
 const hallShifts:Shift[]=[{id:'hall-machinist',kind:'scrap-walker',speed:56,patrolling:false,route:[
   bench(666,538,'up',6.8),bench(741,565),bench(875,538,'up',5.4),
-  bench(807,577),bench(280,599,'up-left',4.1),bench(352,570),
+  bench(807,577),bench(280,599,'up-left',4.1,'controls'),bench(352,570),
 ]}];
 const shiftById=new Map([...shifts,...hallShifts].map(shift=>[shift.id,shift]));
 function initial(shift:Shift,index=0):YardResident {
   const home=shift.route[index];
   return {id:shift.id,kind:shift.kind,x:home.x,y:home.y,direction:home.direction,
     moving:false,walkDistance:0,next:(index+1)%shift.route.length,activity:home.seconds?home.activity:shift.patrolling?'patrol':'walk',
-    activityTime:0,remaining:home.seconds};
+    activityTime:0,remaining:home.seconds,...(home.seconds&&home.duty?{duty:home.duty}:{})};
 }
 const initialCrew=shifts.map(shift=>initial(shift));
 const initialHallCrew=hallShifts.map(shift=>initial(shift));
@@ -72,6 +76,7 @@ export function yardResidentsForWorld(w:World):readonly YardResident[] {
 }
 
 const headings=new Set<Direction>(['down','down-left','left','up-left','up','up-right','right','down-right']);
+const duties=new Set<Duty>(['lookout','diagnose','hammer','controls','release','verify']);
 // Preserve residents individually across saved expeditions, including an older
 // save without any crew. Authored jobs are identified by name, never array order.
 export function restoreYardResidents(w:World) {
@@ -85,6 +90,7 @@ export function restoreYardResidents(w:World) {
       [r.x,r.y,r.walkDistance,r.activityTime,r.remaining].every(Number.isFinite)&&
       (w.scene||closeToYard(r))&&r.remaining>=0&&r.walkDistance>=0&&r.activityTime>=0&&
       ['patrol','walk','inspect','work'].includes(r.activity)&&
+      (r.duty===undefined||duties.has(r.duty))&&
       !worldBlocked(w,r.x,r.y,bodyRadius(r.kind)))return r;
     // Owner-placed scenery can cover a station. Only place a new resident on
     // clear ground, including enough space for a survivor resuming at that spot.
@@ -111,18 +117,35 @@ function nextStop(r:YardResident,shift:Shift){
   detours.delete(r);
 }
 
+function stationWork(w:World,r:YardResident,shift:Shift){
+  const stop=shift.route[(r.next+shift.route.length-1)%shift.route.length];
+  if(stop.duty!=='release'||distance(r,stop)>=3||!r.duty)return false;
+  const train=yardRailOperationAt(w.tick*STEP);
+  // A Skitter at the controls watches for an arriving train, works only during
+  // the transfer, then walks to inspect the cradle before resetting its shift.
+  // Do not extend the hold into another cycle after the departure.
+  if(train.phase==='depart'&&train.phaseTime>2)return false;
+  const action=train.phase==='load'&&train.phaseTime>=.65&&train.phaseTime<10.8?'work':'inspect';
+  if(r.activity!==action){r.activity=action;r.activityTime=0}
+  if(train.phase==='depart')return false;
+  return true;
+}
+
 function stepResident(w:World,r:YardResident,shift:Shift) {
   const radius=bodyRadius(r.kind);
   r.moving=false;
   if(!w.scene&&!outdoorTerrainReadyAt(w.outdoorReady,r.x,r.y,radius))return;
   r.activityTime+=STEP;
+  if(stationWork(w,r,shift))return;
   if(r.remaining>0){r.remaining=Math.max(0,r.remaining-STEP);return}
   const goal=shift.route[r.next],gap=distance(r,goal);
   if(gap<3){
     r.activity=goal.activity;r.activityTime=0;r.remaining=goal.seconds;r.direction=goal.direction;
+    if(goal.duty)r.duty=goal.duty;else delete r.duty;
     nextStop(r,shift);return;
   }
   r.activity=shift.patrolling?'patrol':'walk';
+  delete r.duty;
   const detour=detours.get(r);
   if(detour?.path[0]&&distance(r,detour.path[0])<5)detour.path.shift();
   const target=detour?.path[0]??goal;

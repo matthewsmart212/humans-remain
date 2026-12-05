@@ -18,7 +18,7 @@ const decoded=new Map();
 let adapter,font,typeface,stream;
 try{
  const file=join(temp,'game.cjs');
- const modules=['terrain-art-streams','world-master-plan','authored-world','imported-art','studio-play','camp-lighting','depot-space','survival-engine','world-assets','world-ground','world-road-pilot','outdoor-terrain','editor-image-sources','depot-art-stream','world-layout','gameplay-artwork','weather-model','placed-world-renderer','skia-adapter','yard-shell-art','robot-yard-fixtures','robot-yard-track','yard-residents','world-scenes'];
+ const modules=['terrain-art-streams','world-master-plan','authored-world','imported-art','studio-play','camp-lighting','depot-space','survival-engine','world-assets','world-ground','world-road-pilot','outdoor-terrain','editor-image-sources','depot-art-stream','world-layout','gameplay-artwork','weather-model','placed-world-renderer','skia-adapter','yard-shell-art','robot-yard-fixtures','robot-yard-track','robot-yard-rail-operations','yard-residents','world-scenes'];
  await build({stdin:{contents:modules.map(id=>"export * from './src/"+id+"';").join('\n')+
   "\nexport {JsiSkApi} from '@shopify/react-native-skia/lib/module/skia/web/JsiSkia';",resolveDir:process.cwd()},bundle:true,outfile:file,platform:'node',format:'cjs',logLevel:'error'});
  const game=require(file);
@@ -123,6 +123,41 @@ try{
   assert(!exterior.has('yard-r2c4'),'The exterior camera lies beyond the wall tiles');
   const tracks=capture('yard-track-switch',1100,520,game.yardPoint(1130,815),1,{playing:true});
   assert(tracks.has('robotYardRails'),'The walking camera draws the track switch');
+  if(argv.includes('--working-shift')){
+   const imagesToLoad=game.depotImageSources;
+   Object.assign(sources,imagesToLoad);
+   const stations=[
+    ['gantry',929,700,[[3,'waiting'],[6,'handling'],[10,'placed']]],
+    ['east-gate',1354,852,[[21,'outbound'],[49,'return']]],
+    ['service-annex',1080,352,[[9,'at-work']]],
+   ];
+   for(const [area,u,v,beats] of stations)for(const [seconds,beat] of beats){
+    const oldTick=world.tick;world.tick=seconds*60;
+    const camera=game.yardPoint(u,v);
+    Object.assign(world.player,game.yardPoint(u+24,v+56));
+    try{
+     const drawn=capture('shift-'+area+'-'+beat,1280,720,camera,.88,{playing:true});
+     if(area!=='service-annex')assert(drawn.has('robot-yard:rail-flatbed'),area+' renders a moving vehicle from the shared game renderer');
+    }finally{world.tick=oldTick;}
+   }
+   if(argv.includes('--shift-frames')){
+    const oldTick=world.tick,oldCrew=world.yardResidents;
+    try{
+     world.yardResidents=oldCrew?.map(resident=>({...resident}));
+     world.tick=0;
+     let frame=0;
+     for(const [u,v,pU,pV,from,to] of [[936,705,965,756,1,12.75],[1357,865,1360,905,19,24]]){
+      const focus=game.yardPoint(u,v);
+      Object.assign(world.player,game.yardPoint(pU,pV));
+      const start=Math.round(from*60),end=Math.round(to*60);
+      for(let tick=start;tick<=end;tick+=8){
+       while(world.tick<tick){world.tick++;game.stepYardResidents(world)}
+       capture('shift-clip-'+String(frame++).padStart(3,'0'),900,508,focus,.90,{playing:true});
+      }
+     }
+    }finally{world.tick=oldTick;world.yardResidents=oldCrew;}
+   }
+  }
   const fitter=game.yardResidentsForWorld(world).find(r=>r.id==='bay-fitter');
   assert(fitter,'The mechanical bay has a resident fitter');
   const crewView=capture('yard-fitter',850,550,{x:fitter.x,y:fitter.y-90},1,{playing:true});

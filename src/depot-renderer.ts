@@ -1,4 +1,7 @@
 import {yardResidentsForWorld} from './yard-residents';
+import {drawYardPivotArm} from './robot-yard-pivot-arm';
+import {yardRailOperationDrawables} from './robot-yard-rail-operations';
+import {clipYardGantryStructure,drawYardGantryContacts,yardGantryDrawables} from './robot-yard-gantry-operations';
 import {residentDrawables} from './yard-resident-art';
 import {robotYardDetailVisible,robotYardOverview,type DepotArtworkRequest} from './depot-art-stream';
 import {repairBayPosts,robotYardFixtures} from './robot-yard-fixtures';
@@ -9,7 +12,7 @@ import {depotEnabled} from './depot-layout';
 import {yardUnit} from './depot-space';
 import type {FoliageViewport} from './foliage-renderer';
 import type {YardCover} from './railworks-cover';
-import type {World} from './survival-engine';
+import {STEP,type World} from './survival-engine';
 import type {CoopPeer} from './coop-protocol';
 import {layoutViews,visiblePlacements} from './layout-views';
 import {placementBounds,type WorldLayout} from './world-layout';
@@ -64,17 +67,7 @@ function drawFixtureContacts(ctx:CanvasRenderingContext2D,images:Images,view:Fol
    ctx.lineWidth=offset*1.1;ctx.stroke();
    ctx.fill();
   }
-  if(f.id==='overhead-gantry'){
-   // The suspended load casts a shadow between the two crane legs.
-   const b=f.bounds;
-   ctx.save();
-   ctx.translate(b.x+b.width*.49,b.y+b.height*.911);
-   ctx.scale(b.width*.21,b.height*.055);
-   const shade=ctx.createRadialGradient(0,0,0,0,0,1);
-   shade.addColorStop(0,'#21181069');shade.addColorStop(1,'#21181000');
-   ctx.fillStyle=shade;ctx.fillRect(-1,-1,2,2);
-   ctx.restore();
-  }
+
  }
  ctx.restore();
 }
@@ -86,7 +79,7 @@ export function drawDepotGround(ctx:CanvasRenderingContext2D,images:Images,w:Wor
  (ctx as CanvasRenderingContext2D&{requestDepotArtwork?:DepotArtworkRequest}).requestDepotArtwork?.(visible,view,residents);
  if(!visible)return;
  drawRobotYardGround(ctx,images,view);
- if(!shellVisible)return;
+ if(!shellVisible){drawYardGantryContacts(ctx,view,w.tick*STEP,!!w.weather?.reducedMotion);return}
  ctx.save();
  ctx.filter=yardStoneFilter;
  drawWalls(ctx,images,view,view);
@@ -94,6 +87,7 @@ export function drawDepotGround(ctx:CanvasRenderingContext2D,images:Images,w:Wor
  // The shell includes both decks. Replace their masked walking surfaces above its ground pass.
  drawYardFloor(ctx,images,view,'paving');
  drawFixtureContacts(ctx,images,view);
+ drawYardGantryContacts(ctx,view,w.tick*STEP,!!w.weather?.reducedMotion);
 }
 
 const placedBounds=new WeakMap<ReturnType<typeof layoutViews>,YardBox[]>();
@@ -114,7 +108,18 @@ function propsAtWalls(layout:WorldLayout){
 }
 
 export function addDepotDrawables(ctx:CanvasRenderingContext2D,images:Images,w:World,view:FoliageViewport,draws:Draw[],cover?:YardCover,peers:readonly CoopPeer[]=[]){
- if(!w.scene&&(!depotEnabled(w.layout)||!yardOverlaps(view,yardBounds)))return;
+ const shellVisible=yardOverlaps(view,yardBounds);
+ const reducedMotion=!!w.weather?.reducedMotion;
+ const clock=w.tick*STEP;
+ const machinery: (Draw&{bounds:YardBox})[]=[];
+ if(!w.scene){
+  if(!depotEnabled(w.layout)||(!shellVisible&&!yardTrackVisible(view)))return;
+  machinery.push(...yardRailOperationDrawables(ctx,images,view,reducedMotion?0:clock,reducedMotion));
+  machinery.push(...yardGantryDrawables(ctx,images,view,clock,reducedMotion));
+  draws.push(...machinery);
+  for(const operation of machinery)cover?.(operation,operation.bounds);
+  if(!shellVisible)return;
+ }
  const residents=yardResidentsForWorld(w);
  const visibleResidents=residentDrawables(ctx,images,residents,view,!!w.weather?.reducedMotion);
  draws.push(...visibleResidents);
@@ -130,10 +135,13 @@ export function addDepotDrawables(ctx:CanvasRenderingContext2D,images:Images,w:W
   const image=fixtureDetail||!overview?images[fixture.key]:undefined;
   const frame=overviewFrames[fixture.key];
   if(!image&&(!overview||!frame))continue;
-  const drawFixture=()=>{
+  const drawOriginalFixture=()=>{
    if(image)ctx.drawImage(image,b.x,b.y,b.width,b.height);
    else ctx.drawImage(overview,frame[0],frame[1],frame[2],frame[3],b.x,b.y,b.width,b.height);
   };
+  const drawFixture=fixture.id==='overhead-gantry'?()=>clipYardGantryStructure(ctx,b,drawOriginalFixture)
+   :fixture.id==='crane-service-arm'?()=>drawYardPivotArm(ctx,b,clock,reducedMotion,drawOriginalFixture)
+   :drawOriginalFixture;
   const drawable={y:fixture.depth,draw:drawFixture};
   draws.push(drawable);
   cover?.(drawable,b);
@@ -165,7 +173,7 @@ export function addDepotDrawables(ctx:CanvasRenderingContext2D,images:Images,w:W
   const moving:{x:number;y:number}[]=[w.player,...w.enemies,...w.animals,...w.loot,...w.effects,...(w.bowArrows??[]),
    ...peers.filter(p=>p.sceneId==='camp')];
   if(w.patchQuest)moving.push(w.patchQuest.position);
-  occupants=[...propsAtWalls(w.layout),...visibleResidents.map(r=>r.bounds),...moving.map(p=>({x:p.x-160,y:p.y-300,width:320,height:340}))];
+  occupants=[...propsAtWalls(w.layout),...visibleResidents.map(r=>r.bounds),...machinery.map(r=>r.bounds),...moving.map(p=>({x:p.x-160,y:p.y-300,width:320,height:340}))];
  }
  for(const face of yardWallFaces){
   if(!yardOverlaps(view,face.bounds))continue;

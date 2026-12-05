@@ -126,6 +126,17 @@ try {
   const p=artPoint(id,u,v);
   assert(m.worldBlocked(world,p.x,p.y,19),id+' blocks the player at its ground contact');
  }
+ // The electrical lean-to now opens toward the east aisle rather than
+ // impersonating another south-facing workshop. The south wall and the
+ // angled transformer are solid; the east apron is reachable from the stairs.
+ const electricalSouthWall=artPoint('electrical-bay',.35,.96);
+ assert(m.worldBlocked(world,electricalSouthWall.x,electricalSouthWall.y,19),
+  'Electrical annex south brick closes the old frontage');
+ for(const [a,b] of [[[1070,385],[1137,385]],[[1137,385],[1137,371]],[[1137,371],[1125,371]]]){
+  walkLine(point(a),point(b),'East-facing electrical service apron');
+ }
+ assert(fixture('electrical-bay').depth<point([1125,371]).y,
+  'Worker on the east apron sorts in front of its floor');
  const approach=artPoint('mechanical-bay',.54,1.06);
  assert(!m.worldBlocked(world,approach.x,approach.y,19),'Walk along the open repair-bay frontage');
  // Walk from the public apron onto each stall floor at the survivor's real
