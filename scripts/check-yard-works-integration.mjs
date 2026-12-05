@@ -29,7 +29,7 @@ try{
   assert.equal(new Set(payloads.map(item=>item.kind)).size,payloads.length,'One visible world object per material state');
   for(const cargo of payloads){
    assert(cargo.pin.every(Number.isFinite));
-   encountered[cargo.kind].add(cargo.mount??'loose');
+   encountered[cargo.kind].add(cargo.haul?.mode??cargo.mount??'loose');
    if(cargo.mount==='cage'){
     assert(cargo.clip&&cargo.depth>=309,'Carrier and part are clipped in front of the back of the lift');
     assert(cargo.pin[0]>835&&cargo.pin[0]<848);
@@ -37,7 +37,7 @@ try{
   }
   if(p.products[0].station==='external')assert(!payloads.some(o=>o.kind==='plates'),'The plate token has transferred to rail');
  }
- assert(encountered.ore.has('loose')&&encountered.plates.has('cage')&&encountered.housing.has('cart'));
+ assert(encountered.ore.has('loose')&&encountered.plates.has('cage')&&encountered.housing.has('carry')&&encountered.plates.has('cart'));
  const freightTimes={handoff:0,wagon:0,unload:0,none:0};
  const departureCount=35;let consumed=0;
  for(let cycle=0;cycle<departureCount;cycle++){

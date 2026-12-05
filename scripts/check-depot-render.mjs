@@ -18,7 +18,7 @@ const decoded=new Map();
 let adapter,font,typeface,stream;
 try{
  const file=join(temp,'game.cjs');
- const modules=['terrain-art-streams','world-master-plan','authored-world','imported-art','studio-play','camp-lighting','depot-space','survival-engine','world-assets','world-ground','world-road-pilot','outdoor-terrain','editor-image-sources','depot-art-stream','world-layout','gameplay-artwork','weather-model','placed-world-renderer','skia-adapter','yard-shell-art','robot-yard-fixtures','robot-yard-track','robot-yard-rail-operations','robot-yard-fabrication-cycle','robot-yard-works-cycle','robot-yard-works-art','robot-yard-works-freight','yard-residents','world-scenes'];
+ const modules=['terrain-art-streams','world-master-plan','authored-world','imported-art','studio-play','camp-lighting','depot-space','survival-engine','world-assets','world-ground','world-road-pilot','outdoor-terrain','editor-image-sources','depot-art-stream','world-layout','gameplay-artwork','weather-model','placed-world-renderer','skia-adapter','yard-shell-art','robot-yard-fixtures','robot-yard-track','robot-yard-rail-operations','robot-yard-fabrication-cycle','robot-yard-works-cycle','robot-yard-mine-lift','robot-yard-works-art','robot-yard-works-freight','yard-residents','world-scenes'];
  await build({stdin:{contents:modules.map(id=>"export * from './src/"+id+"';").join('\n')+
   "\nexport {JsiSkApi} from '@shopify/react-native-skia/lib/module/skia/web/JsiSkia';",resolveDir:process.cwd()},bundle:true,outfile:file,platform:'node',format:'cjs',logLevel:'error'});
  const game=require(file);
@@ -90,7 +90,63 @@ try{
    console.log(id+' captured in '+Math.round(performance.now()-start)+' ms');
    return draws;
   }
-  if(argv.includes('--reference-brief')){
+  if(argv.includes('--polish-rails')){
+   Object.assign(sources,game.depotImageSources);
+   for(const [name,u,v,pu,pv,t] of [
+    ['shed-rail-sill',375,680,343,728,17],['siding-buffer-rails',704,586,742,615,22],
+    ['turnout-rails',1135,782,1182,753,7],['east-gate-rails',1353,854,1368,905,21.2]
+   ]){
+    Object.assign(world.player,game.yardPoint(pu,pv));world.tick=Math.round(t*60);
+    assert(!game.worldBlocked(world,world.player.x,world.player.y,19),name+' clear footing');
+    const keys=capture(name,920,600,game.yardPoint(u,v),.83,{playing:true});
+    assert(keys.has('robotYardRails'),name+' draws the registered high-resolution track');
+   }
+  }else if(argv.includes('--polish-cargo')){
+   Object.assign(sources,game.depotImageSources);
+   for(const [name,u,v,pu,pv,t,key] of [
+    ['carry-to-calibration',1037,226,1080,240,54,'robot-yard:works-plates'],
+    ['casting-hauler',714,398,752,403,26.3,'robot-yard:works-plates'],
+    ['cart-at-packing-apron',1075,600,1108,612,10.5,'robot-yard:factory-handcart'],
+    ['housing-to-rack',1173,228,1156,239,3.8,'robot-yard:works-housing']
+   ]){
+    Object.assign(world.player,game.yardPoint(pu,pv));
+    assert(!game.worldBlocked(world,world.player.x,world.player.y,19),name+' clear footing');
+    world.tick=Math.round(t*60);
+    const frame=capture(name,890,540,game.yardPoint(u,v),.82,{playing:true});
+    assert(frame.has(key)&&frame.has('yardResidentWalker'),name+' visibly renders worker with load');
+   }
+   if(argv.includes('--polish-cargo-motion')){
+    Object.assign(world.player,game.yardPoint(1108,612));
+    for(let n=0;n<24;n++){
+     world.tick=Math.round((8.85+n*.17)*60);
+     capture('cart-motion-'+String(n).padStart(3,'0'),890,540,game.yardPoint(1076,601),.85,{playing:true});
+    }
+   }
+  }else if(argv.includes('--polish-mine')){
+   Object.assign(sources,game.depotImageSources);
+   Object.assign(world.player,game.yardPoint(769,589));
+   assert(!game.worldBlocked(world,world.player.x,world.player.y,19),'Mine apron clear footing');
+   const frameAt=(name,t)=>{
+    world.tick=Math.round((70+t)*60);
+    return capture(name,680,620,game.yardPoint(707,498),.59,{playing:true});
+   };
+   for(const [name,t,loaded] of [['01-loaded-bottom',-5,true],['02-loaded-rising',-3,true],['03-docked-top',2.1,true],
+    ['04-lowered-empty',10.7,false],['05-reserve-trip',21,true]]){
+    const keys=frameAt(name,t);
+    assert(keys.has('robot-yard:works-skip')&&keys.has('robot-yard:works-ref-wheel'),'Mine uses its painted mechanical parts at '+name);
+    const pose=game.yardMineLiftAt(game.yardWorksAt(70+t));
+    assert.equal(pose.loaded,loaded,'Correct loaded/empty skip at '+name);
+    if(loaded)assert(keys.has('robot-yard:works-ore'),'The renderer draws the loaded ore at '+name);
+   }
+   const transfer=frameAt('06-tip-into-transfer',3.4);
+   assert(transfer.has('robot-yard:works-conveyor')&&transfer.has('robot-yard:works-ore'),'Ore and its receiving throat render together at the tipping stop');
+   if(argv.includes('--polish-mine-motion')){
+    let n=0;
+    for(const range of [[-5.7,3.25],[6.5,13.75]]){
+     for(let time=range[0];time<range[1];time+=.37)frameAt('mine-motion-'+String(n++).padStart(3,'0'),time);
+    }
+   }
+  }else if(argv.includes('--reference-brief')){
    Object.assign(sources,game.depotImageSources);
    for(const [id,u,v,pu,pv,t,key,z,width,height] of [
     ['01-reference-match',768,512,715,635,90.9,'robotYardOverview',900/(1024*game.yardUnit),1536,1024],
@@ -158,11 +214,11 @@ try{
     ['14-factory-control',466,141,478,227,54,'signal-box'],
     ['15-electrical-annex',1088,347,1139,390,16,'ref-electrical'],
     ['18-freight-sorter',995,520,1033,566,6,'ref-covered-chute'],
-    ['19-powered-tray',1101,624,1101,651,13.6,'works-motorcart'],
+    ['19-packing-handcart',1075,600,1108,612,10.5,'factory-handcart'],
     ['20-foundry-heat',842,384,883,411,20.5,'works-ladle'],
    ];
    if(argv.includes('--works-portrait'))samples.push(
-    ['16-upper-portrait',1164,217,1171,238,67,'works-inspection',.79,600,920],
+    ['16-upper-portrait',1164,217,1171,238,67,'ref-qc-frame',.79,600,920],
     ['17-mine-portrait',705,491,769,589,1,'ref-mine',.79,600,920],
    );
    const frameAt=(name,u,v,pu,pv,time,zoom=.79,width=1100,height=650)=>{

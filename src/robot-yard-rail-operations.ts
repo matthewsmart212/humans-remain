@@ -1,6 +1,6 @@
 import {drawActorGroundShadow} from './actor-ground-shadow';
 import {yardPoint, yardUnit} from './depot-space';
-import {yardRailSurvey} from './robot-yard-track';
+import {yardRailPerspective,yardRailSurvey} from './robot-yard-track';
 import {yardOverlaps, type YardBox} from './yard-shell-art';
 
 type Point = {x:number;y:number};
@@ -11,7 +11,7 @@ const transferU = 920;
 const outerDockU = 1498;
 // Matches the projected gauge used by the ballast/rail mesh. Curves are
 // sampled in track-plane distance, so speed does not change with screen angle.
-const perspective = .60;
+const perspective = yardRailPerspective;
 const flatbedKey = 'robot-yard:rail-flatbed';
 const motorKey = 'robot-yard:traction-hood';
 const paintedHoods={

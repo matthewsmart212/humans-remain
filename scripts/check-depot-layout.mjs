@@ -108,13 +108,17 @@ try {
   assert(footprints.some(foot=>depth>=foot.y-foot.hh&&depth<=foot.y+foot.hh),
    id+' sorts the survivor at its painted foundation');
  }
- // The centre of the visible rail pair at the workshop sill is registered to
- // the old axle location. Keep this anchor stable after removing the painted shunter.
- const serviceRailSill=artPoint('engine-house',1044/1536,936/991);
- const shedRail=m.robotYardRails[0];
- assert(shedRail.some((p,i)=>i>0&&m.hitCollider(
-  {shape:'segment',...shedRail[i-1],ex:p.x,ey:p.y,r:0},serviceRailSill.x,serviceRailSill.y,m.yardUnit
- )), 'The linked yard rails reach the service shop’s sill centre');
+ // Match both painted railhead tips on the shop sprite, not the old
+ // shunter axle in the middle of the doorway.
+ const railHeads=[[965/1536,917/991],[1133/1536,915/991]];
+ const shedStart=m.yardRailSurvey[0][0],shedNext=m.yardRailSurvey[0][1];
+ const normal=m.yardRailNormal(shedNext[0]-shedStart[0],shedNext[1]-shedStart[1],0,0);
+ for(const [i,[u,v]] of railHeads.entries()){
+  const painted=artPoint('engine-house',u,v),side=i?1:-1;
+  const head=m.yardPoint(shedStart[0]+normal.nx*m.yardRailGauge*.5*side,shedStart[1]+normal.ny*m.yardRailGauge*.5*side);
+  assert(Math.hypot(head.x-painted.x,head.y-painted.y)<m.yardUnit*.65,
+   'The external running head meets the corresponding painted rail at the service shop');
+ }
  const covered=artPoint('engine-house',.28,.74);
  for(const [id,u,v] of [
   ['engine-house',.28,.74],['dispatch-office',.42,.84],['restoration-hall',.52,.78],

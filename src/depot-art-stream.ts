@@ -1,4 +1,4 @@
-import {yardWorksFreightVisible,yardWorksPlateFreightKey} from './robot-yard-works-freight';
+import {yardWorksFreightVisible,yardWorksLoaderSources,yardWorksLoaderVisible,yardWorksPlateFreightKey} from './robot-yard-works-freight';
 import {yardWorksImageSources,visibleYardWorksSources} from './robot-yard-works-art';
 import {factoryYardImageSources,visibleFactoryYardImageSources} from './robot-yard-fabrication-art';
 import {yardGantryImageSources} from './robot-yard-gantry-operations';
@@ -61,6 +61,7 @@ export function createDepotArtStream(warm:(images:Record<string,string>,priority
     if(shellVisible||Object.keys(railOperationImages).length)Object.assign(base,yardGantryImageSources);
     if(shellVisible)Object.assign(base,visibleFactoryYardImageSources(view),visibleYardWorksSources(view));
     if(yardWorksFreightVisible(view))base[yardWorksPlateFreightKey]=yardWorksImageSources[yardWorksPlateFreightKey];
+    if(yardWorksLoaderVisible(view))Object.assign(base,yardWorksLoaderSources);
     if(detailed){
      Object.assign(nearby,visibleYardFloorSources(view,160),visibleYardTrackDetails(view));
      for(const tile of yardTiles)if(yardOverlaps(view,tile.bounds,150))nearby[tile.key]=tile.url;

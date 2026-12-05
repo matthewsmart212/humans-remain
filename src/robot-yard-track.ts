@@ -2,6 +2,26 @@ import {yardPoint} from './depot-space';
 
 type Pin = [number, number];
 type Curve = [Pin, Pin, Pin];
+export const yardRailPerspective=.60;
+export const yardRailGauge=22;
+export const yardShedRailHeads=[[360.1,679.15],[389.7,678.85]] as const;
+export const yardBufferRailHeads=[[709.3,594.9],[719.3,589.7]] as const;
+
+// Register both painted ends, not just the middle of a doorway. Their gauge
+// and tangent gradually return to the external track's projected dimensions.
+export function yardRailNormal(du:number,dv:number,station:number,branch:number) {
+ const lengths=Math.hypot(du,dv/yardRailPerspective)||1;
+ const from=branch===0?yardShedRailHeads:yardBufferRailHeads;
+ const q=Math.max(0,Math.min(1,(station-5)/(branch===0?60:46)));
+ const joint=1-q*q*(3-2*q);
+ return {
+  nx:(1-joint)*dv/yardRailPerspective/lengths+joint*(from[1][0]-from[0][0])/yardRailGauge,
+  ny:(1-joint)*-du*yardRailPerspective/lengths+joint*(from[1][1]-from[0][1])/yardRailGauge,
+ };
+}
+const railCentre=(heads:typeof yardShedRailHeads|typeof yardBufferRailHeads):Pin=>[
+ (heads[0][0]+heads[1][0])*.5,(heads[0][1]+heads[1][1])*.5,
+];
 
 function rail(start: Pin, curves: Curve[]) {
   const points = [start];
@@ -24,9 +44,9 @@ function rail(start: Pin, curves: Curve[]) {
 // the red buffer and shares the eastbound tangent at the toe of the turnout.
 const switchToe: Pin = [1179, 785];
 export const yardRailSurvey = [
-  // The throat starts just underneath the shunter axle, following its wheelbase.
-  rail([371.4, 679.6], [
-    [[394, 705], [408, 729], [420, 753]],
+  // Rails meet the two painted railheads just inside the workshop sill.
+  rail(railCentre(yardShedRailHeads), [
+    [[394.8, 704.8], [408, 729], [420, 753]],
     [[438, 789], [466, 803], [528, 803]],
     [[672, 803], [896, 804], [1043, 792]],
     [[1098, 788], [1141, 785], switchToe],
@@ -38,9 +58,11 @@ export const yardRailSurvey = [
     [[1500, 1158], [1505, 1158], [1512, 1158]],
     [[1520, 1158], [1527, 1158], [1535.83, 1158]],
   ]),
-  rail([687, 593], [
-    // The steeper middle tangent threads both sleeper ends between the crane shoes.
-    [[763, 606], [871, 627], [922, 699]],
+  rail(railCentre(yardBufferRailHeads), [
+    // Short approach lines the ballast up with the real rails on the red stop.
+    [[735,605],[797,616],[832,632]],
+    // Preserve the surveyed siding beneath the loading gantry.
+    [[856,643],[891,653],[922,699]],
     [[973, 771], [1043, 780], [1101, 783]],
     [[1129, 785], [1151, 785], switchToe],
   ]),

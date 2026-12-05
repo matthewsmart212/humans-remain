@@ -118,3 +118,31 @@ node scripts/check-yard-works-walkthrough.mjs
 node scripts/check-depot-render.mjs .qa/reference --reference-brief
 node scripts/check-depot-render.mjs .qa/reference-night --works-night-only
 ```
+
+
+## Walking-zoom polish
+
+- The mine skip stays in the shaft opening. Its spokes and two cables follow
+  the same drive, the ore sits inside the tilting skip, and an empty skip returns.
+  Two separate stockpile trips fill the gaps between furnace charges so the
+  shaft doesn't appear abandoned. Reduced Motion keeps a readable still.
+- Walkers carry the same part in their painted grip or push the actual
+  handcart. The staging loader sets the plates down on the surveyed wagon
+  deck while stopped, so the freight has only one visible owner.
+- The shed and buffer rails register to both painted railheads. Turnout
+  hardware follows their geometry; the east gate and foot crossing stay open.
+- The muddy lower apron recovers actual pre-reference texture detail in
+  existing high-resolution pages. Bounds, original alpha masks and streaming
+  memory are unchanged; the distant fallback stays compact.
+
+```sh
+node scripts/check-yard-mine-lift.mjs
+node scripts/check-yard-works-haul.mjs
+node scripts/check-yard-works-freight-loader.mjs
+node scripts/check-robot-yard-rail-operations.mjs
+node scripts/check-yard-earth-detail.mjs
+node scripts/check-depot-layout.mjs
+node scripts/check-depot-render.mjs .qa/polish-mine --polish-mine
+node scripts/check-depot-render.mjs .qa/polish-cargo --polish-cargo
+node scripts/check-depot-render.mjs .qa/polish-rails --polish-rails
+```

@@ -9,10 +9,12 @@ const temporary=fs.mkdtempSync(path.join(os.tmpdir(),'yard-rail-'));
 try{
  const outfile=path.join(temporary,'yard.cjs');
  await build({stdin:{contents:`export * from './src/robot-yard-rail-operations';
- export {yardRailSurvey} from './src/robot-yard-track';
+ export {yardRailSurvey,yardRailNormal,yardRailGauge} from './src/robot-yard-track';
+ export {yardRailTurnoutFrog} from './src/robot-yard-ground';
+ export {referenceServiceShuntAt} from './src/robot-yard-service-shunt';
  export {yardPoint,yardUnit} from './src/depot-space';`,resolveDir:process.cwd()},bundle:true,outfile,platform:'node',format:'cjs',logLevel:'error'});
  const {yardRailOperationAt:at,visibleYardRailOperationSources:sources,yardRailOperationDrawables:draws,yardRailMarkersAt:markers,
-  yardRailSurvey:survey,yardPoint,yardUnit,yardRailCycleSeconds:cycle}=createRequire(import.meta.url)(outfile);
+  yardRailSurvey:survey,yardRailNormal:normalAt,yardRailGauge:gauge,yardRailTurnoutFrog:frog,referenceServiceShuntAt:shunter,yardPoint,yardUnit,yardRailCycleSeconds:cycle}=createRequire(import.meta.url)(outfile);
  const near=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y);
  const approx=(a,b,tolerance)=>assert(Math.abs(a-b)<tolerance,`${a} vs ${b}`);
  const inView=(u,v,w=120,h=120)=>{
@@ -23,6 +25,25 @@ try{
   const dx=s.x-s.a,dy=s.y-s.b,t=Math.min(1,Math.max(0,((x-s.a)*dx+(y-s.b)*dy)/(dx*dx+dy*dy||1)));
   return Math.hypot(x-s.a-dx*t,y-s.b-dy*t);
  }));
+ // Both measured red-stop railhead ends and the old shed threshold are
+ // checked independently from the path's nominal centreline.
+ for(const [index,expected] of [[0,[[360.1,679.15],[389.7,678.85]]],[1,[[709.3,594.9],[719.3,589.7]]]]){
+  const [a,b]=survey[index],n=normalAt(b[0]-a[0],b[1]-a[1],0,index);
+  for(const [i,[x,y]] of expected.entries()){
+   const sign=i?1:-1;
+   assert(near({x:a[0]+n.nx*gauge*.5*sign,y:a[1]+n.ny*gauge*.5*sign},{x,y})<.1);
+  }
+ }
+ const last=survey[0].at(-1),previous=survey[0].at(-2);
+ assert(last[0]>=1535&&last[1]===previous[1],'East approach reaches its surveyed map seam with a level tangent');
+ assert(frog&&frog.x>990&&frog.x<1120&&frog.y>760&&frog.y<798,'The frog is at the crossing of the real main and siding heads');
+ assert(Math.sign(frog.main.y)!==Math.sign(frog.side.y),'Distinct crossing steel directions');
+ for(let i=0;i<51;i+=.125){
+  const frame=shunter(i);
+  assert(frame.frontAxle.u>frame.rearAxle.u&&frame.frontAxle.v>frame.rearAxle.v,'Near axle contacts run forward along the head');
+  assert(near({x:frame.u,y:frame.v},{x:frame.frontAxle.u,y:frame.frontAxle.v})<23&&
+   near({x:frame.u,y:frame.v},{x:frame.rearAxle.u,y:frame.rearAxle.v})<23,'Engine remains astride both measured near wheels');
+ }
  assert.equal(cycle,58);
  for(const [time,phase] of [[0,'load'],[12.99,'load'],[13,'depart'],[29,'outside'],[40,'return'],[58,'load']]){
   assert.equal(at(time).phase,phase);

@@ -1,7 +1,7 @@
 import {yardPoint, yardUnit} from './depot-space';
 import type {DepotGroundMesh} from './depot-ground';
 import type {FoliageViewport} from './foliage-renderer';
-import {yardRailSurvey} from './robot-yard-track';
+import {yardRailGauge,yardRailNormal,yardRailPerspective,yardRailSurvey} from './robot-yard-track';
 import {yardDetailVisible,yardOverlaps, type YardBox} from './yard-shell-art';
 import {drawYardFloor,visibleYardFloorOverviews,yardFloorSources} from './robot-yard-floors';
 
@@ -50,8 +50,8 @@ function distanceToLine(x:number,y:number,a:Point,b:Point) {
 
 // The six-sleeper repeat is scanned front-to-back in the track plane. The
 // running heads are 398 source pixels apart, corresponding to 22 survey units.
-const perspective=.60, textureWidth=890, textureHeight=1504;
-const trackWidth=22*textureWidth/398, sleeperCycle=63;
+const perspective=yardRailPerspective, textureWidth=890, textureHeight=1504;
+const trackWidth=yardRailGauge*textureWidth/398, sleeperCycle=63;
 // The atlas carries loose aggregate on both sides of the original tie bed.
 const shoulderPadding=352/textureWidth;
 const railU=(across:number)=>(across+shoulderPadding)/(1+shoulderPadding*2);
@@ -66,7 +66,7 @@ function makeRows(line:typeof yardRailSurvey[number],isSiding:boolean):Row[] {
   let station=0;
   return line.map(([u,v],i)=>{
     const a=line[Math.max(i-1,0)], b=line[Math.min(i+1,line.length-1)];
-    const dx=b[0]-a[0],dy=(b[1]-a[1])/perspective,length=Math.hypot(dx,dy);
+    const dx=b[0]-a[0],dy=b[1]-a[1];
     station+=Math.hypot(u-a[0],(v-a[1])/perspective);
     let ties=1;
     if(isSiding && u>974){
@@ -79,11 +79,7 @@ function makeRows(line:typeof yardRailSurvey[number],isSiding:boolean):Row[] {
       }
       ties=smooth((separation/trackWidth-.37)/.23);
     }
-    // The axle is painted nearly horizontal at the engine-house sill. Blend
-    // its measured wheel spacing into the projected gauge along the throat.
-    const throat=isSiding?0:1-smooth((station-8)/52);
-    const nx=(1-throat)*dy/length+throat*30.85/22;
-    const ny=(1-throat)*-dx*perspective/length-throat*1.64/22;
+    const {nx,ny}=yardRailNormal(dx,dy,station,isSiding?1:0);
     // The last row reaches the edge of the painted exterior's 100-source-pixel fade.
     const endFade=isSiding?smooth(Math.hypot(u-end[0],v-end[1])/10):smooth((end[0]-u)/15.67);
     return {u,v,nx,ny,station,ties,endFade};
@@ -143,6 +139,65 @@ function drawSwitchTimber(ctx:SurfaceContext,image:HTMLImageElement,timber:Switc
 
 const trackSections:TrackSection[]=[];
 const rails=yardRailSurvey.map((line,index)=>makeRows(line,index===1));
+// Fit the crossing frog to the actual converging running heads, rather
+// than dropping decoration on a hard-coded spot in the ballast. The north
+// head of the main crosses the south head of the siding before both lines
+// merge at the toe; opposed check rails keep the flange passage readable.
+const head=(row:Row,sign:number)=>({x:row.u+row.nx*yardRailGauge*.5*sign,
+ y:row.v+row.ny*yardRailGauge*.5*sign});
+const cross=(a:Point,b:Point)=>a.x*b.y-a.y*b.x;
+const delta=(a:Point,b:Point)=>({x:a.x-b.x,y:a.y-b.y});
+function locateFrog(){
+ for(let i=1;i<rails[0].length;i++){
+  const main=rails[0];
+  if(main[i].u<980||main[i].u>1140)continue;
+  const a=head(main[i-1],1),b=head(main[i],1),r=delta(b,a);
+  for(let j=1;j<rails[1].length;j++){
+   const side=rails[1];
+   if(Math.abs(main[i].u-side[j].u)>14)continue;
+   const c=head(side[j-1],-1),d=head(side[j],-1),q=delta(d,c);
+   const det=cross(r,q);if(Math.abs(det)<1e-7)continue;
+   const ca=delta(c,a),u=cross(ca,q)/det,v=cross(ca,r)/det;
+   if(u<0||u>1||v<0||v>1)continue;
+   return {x:a.x+r.x*u,y:a.y+r.y*u,main:{x:1,y:r.y/r.x},side:{x:1,y:q.y/q.x}};
+  }
+ }
+}
+export const yardRailTurnoutFrog=locateFrog();
+function drawTurnoutFrog(ctx:SurfaceContext,image:HTMLImageElement,width:number,height:number,view:FoliageViewport){
+ const f=yardRailTurnoutFrog;
+ if(!f||!yardOverlaps(view,box(f.x-24,f.y-17,48,34)))return;
+ const p=(x:number,y:number)=>yardPoint(f.x+x,f.y+y);
+ const trackStroke=(a:Point,b:Point,offset:number,length:number,guard=false)=>{
+  // Sample the shoulder's darkest weathered metal and its polished
+  // running face; a narrow shadow sits beneath the cast fittings.
+  const d=delta(b,a),normal={x:-d.y/length,y:d.x/length};
+  const point=(t:number,side:number)=>({x:a.x+d.x*t+normal.x*side*yardUnit,
+   y:a.y+d.y*t+offset+normal.y*side*yardUnit});
+  const sx=railU(220/textureWidth)*width,sw=(railU(284/textureWidth)-railU(220/textureWidth))*width;
+  const checks=[0,.11,.23,.77,.89,1],sizes=guard?[.22,.48,.72,.72,.48,.22]:[.19,.38,.53,.53,.38,.19];
+  for(let i=1;i<checks.length;i++){
+   // Worn tapered ends read as fitting/blade rails, not unattached straight track.
+   const start=checks[i-1],stop=checks[i],half=(sizes[i-1]+sizes[i])*.5;
+   const a1=point(start,half),a2=point(start,-half),b1=point(stop,half);
+   ctx.save();ctx.globalAlpha*=guard?.78:.88;
+   ctx.transform(a2.x-a1.x,a2.y-a1.y,b1.x-a1.x,b1.y-a1.y,a1.x,a1.y);
+   ctx.drawImage(image,sx,height*.31*start,sw,height*.31*(stop-start),0,0,1,1);
+   ctx.restore();
+  }
+ };
+ for(const [direction,offset] of [[f.main,.60*yardRailGauge-2.35],[f.side,-.60*yardRailGauge+2.35]] as const){
+  const len=16,a=p(-len,-len*direction.y),b=p(len,len*direction.y);
+  trackStroke(a,b,offset*yardUnit,Math.hypot(b.x-a.x,b.y-a.y),true);
+ }
+ // Two short textured wing inserts touch the heart without covering the
+ // whole track. This leaves the slit right beside the original steel head.
+ const wing=(direction:Point,offset:number)=>{
+  const a=p(-6,-6*direction.y),b=p(9,9*direction.y);
+  trackStroke(a,b,offset*yardUnit,Math.hypot(b.x-a.x,b.y-a.y));
+ };
+ wing(f.main,2.05);wing(f.side,-2.05);
+}
 addSwitchTimbers(rails[0],rails[1]);
 for(const all of rails){
   for(let first=0;first<all.length-1;first+=18){
@@ -219,6 +274,7 @@ export function drawRobotYardGround(ctx:SurfaceContext, images:Images, view:Foli
       else drawFlatRail(ctx,track,part.mesh,part.stride,width,height);
     }
   }
+  drawTurnoutFrog(ctx,track,width,height,view);
   const buffer=images.spurBuffer;
   if(buffer&&yardOverlaps(view,bufferBounds))ctx.drawImage(buffer,bufferBounds.x,bufferBounds.y,bufferBounds.width,bufferBounds.height);
   const crossing=(detailed?images.yardCrossing:undefined)??images.yardCrossingSurvey;
