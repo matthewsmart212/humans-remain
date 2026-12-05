@@ -64,13 +64,14 @@ const lerp=(a:number,b:number,t:number)=>a+(b-a)*t;
 const eased=(x:number)=>1-(1-x)*(1-x);
 
 function soft(ctx:CanvasRenderingContext2D,x:number,y:number,r:number,aspect:number,color:string,alpha:number){
- if(alpha<=.006)return;
- ctx.save();ctx.translate(x,y);ctx.scale(1,aspect);
- const light=ctx.createRadialGradient(0,0,0,0,0,r);
- light.addColorStop(0,`rgba(${color},${alpha})`);
- light.addColorStop(.42,`rgba(${color},${alpha*.55})`);
+ if(alpha<=.006||r<=0)return;
+ ctx.save();ctx.translate(x,y);ctx.scale(r,r*aspect);
+ ctx.globalAlpha*=alpha;
+ const light=ctx.createRadialGradient(0,0,0,0,0,1);
+ light.addColorStop(0,`rgba(${color},1)`);
+ light.addColorStop(.42,`rgba(${color},.55)`);
  light.addColorStop(1,`rgba(${color},0)`);
- ctx.fillStyle=light;ctx.fillRect(-r,-r,2*r,2*r);ctx.restore();
+ ctx.fillStyle=light;ctx.fillRect(-1,-1,2,2);ctx.restore();
 }
 function chips(ctx:CanvasRenderingContext2D,x:number,y:number,p:Pulse){
  const cut=p.kind==='lathe-cut',life=specs[p.kind].life,time=p.age;

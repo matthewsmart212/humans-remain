@@ -56,44 +56,68 @@ export function yardWorksDispatchAt(seconds:number,reducedMotion=false){
  return {aspect,open,angle,office};
 }
 
-function trace(ctx:CanvasRenderingContext2D,b:YardBox,points:readonly Pin[],reverse=false){
+const dispatchPolys=new WeakMap<YardBox,{cutout:readonly (readonly {x:number;y:number}[])[];mast:readonly {x:number;y:number}[];blade:readonly {x:number;y:number}[]}>();
+function dispatchShapes(b:YardBox){
+ let cached=dispatchPolys.get(b);
+ if(cached)return cached;
+ const map=(pts:readonly Pin[],reverse=false)=>pts.map((_,i)=>{
+  const [u,v]=pts[reverse?pts.length-i-1:i];
+  return {x:b.x+u/W*b.width,y:b.y+v/H*b.height};
+ });
+ cached={
+  cutout:[map([[0,0],[W,0],[W,H],[0,H]]),map(opening,true)],
+  mast:map(mastFill),
+  blade:map(blade),
+ };
+ dispatchPolys.set(b,cached);
+ return cached;
+}
+function trace(ctx:CanvasRenderingContext2D,points:readonly {x:number;y:number}[]){
  for(let i=0;i<points.length;i++){
-  const [u,v]=points[reverse?points.length-i-1:i];
-  const x=b.x+u/W*b.width,y=b.y+v/H*b.height;
-  if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+  const p=points[i];
+  if(i===0)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y);
  }
  ctx.closePath();
 }
-function clip(ctx:CanvasRenderingContext2D,b:YardBox,points:readonly Pin[],draw:()=>void){
- ctx.save();ctx.beginPath();trace(ctx,b,points);ctx.clip();draw();ctx.restore();
+function clipPoly(ctx:CanvasRenderingContext2D,points:readonly {x:number;y:number}[],draw:()=>void){
+ const native=ctx as CanvasRenderingContext2D&{clipStaticPolygon?:(pts:readonly {x:number;y:number}[])=>void};
+ ctx.save();
+ if(native.clipStaticPolygon)native.clipStaticPolygon(points);
+ else{ctx.beginPath();trace(ctx,points);ctx.clip()}
+ draw();ctx.restore();
 }
 
-const hex=(n:number)=>Math.round(Math.max(0,Math.min(1,n))*255).toString(16).padStart(2,'0');
 function lens(ctx:CanvasRenderingContext2D,x:number,y:number,rx:number,ry:number,color:string,level:number){
+ if(level<=.002)return;
  ctx.save();ctx.translate(x,y);ctx.scale(rx,ry);
+ ctx.globalAlpha*=level;
  const bloom=ctx.createRadialGradient(0,0,0,0,0,2.35);
- bloom.addColorStop(0,color+hex(level));bloom.addColorStop(.35,color+hex(level*.27));
+ bloom.addColorStop(0,color);bloom.addColorStop(.35,color+'45');
  bloom.addColorStop(1,color+'00');ctx.fillStyle=bloom;ctx.fillRect(-2.4,-2.4,4.8,4.8);
- ctx.fillStyle=color+hex(level*.9);ctx.beginPath();ctx.ellipse(0,0,1,.85,0,0,Math.PI*2);ctx.fill();
+ ctx.globalAlpha*=.9;
+ ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(0,0,1,.85,0,0,Math.PI*2);ctx.fill();
  ctx.restore();
 }
 
 export function drawYardWorksDispatch(ctx:CanvasRenderingContext2D,b:YardBox,seconds:number,reducedMotion:boolean,drawOriginalFixture:()=>void){
  const mode=yardWorksDispatchAt(seconds,reducedMotion);
+ const shapes=dispatchShapes(b);
  const point=([u,v]:Pin)=>[b.x+u/W*b.width,b.y+v/H*b.height] as const;
  // Start with the unmodified painted tower minus only the arm silhouette.
- ctx.save();ctx.beginPath();
- trace(ctx,b,[[0,0],[W,0],[W,H],[0,H]]);trace(ctx,b,opening,true);ctx.clip();
+ const native=ctx as CanvasRenderingContext2D&{clipStaticCompoundPath?:(rings:readonly (readonly {x:number;y:number}[])[])=>void};
+ ctx.save();
+ if(native.clipStaticCompoundPath)native.clipStaticCompoundPath(shapes.cutout);
+ else{ctx.beginPath();trace(ctx,shapes.cutout[0]);trace(ctx,shapes.cutout[1]);ctx.clip()}
  drawOriginalFixture();ctx.restore();
  // Fill the narrow hidden part of the mast from its own undamaged lower
  // ironwork. The bracket and the painted red hinge cover the splice.
- clip(ctx,b,mastFill,()=>{
+ clipPoly(ctx,shapes.mast,()=>{
   ctx.translate(0,-34/H*b.height);drawOriginalFixture();
  });
  const [px,py]=point(pin);
  ctx.save();
  ctx.translate(px,py);ctx.rotate(mode.angle);ctx.translate(-px,-py);
- clip(ctx,b,blade,drawOriginalFixture);
+ clipPoly(ctx,shapes.blade,drawOriginalFixture);
  ctx.restore();
  // The old circular pin remains over travelling steel at the exact pivot.
  const [capx,capy]=point([450,95]),rx=7/W*b.width,ry=6/H*b.height;

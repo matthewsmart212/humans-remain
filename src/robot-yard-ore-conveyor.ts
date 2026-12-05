@@ -7,7 +7,7 @@ import {yardOverlaps,type YardBox} from './yard-shell-art';
 
 type Pin=readonly [number,number];
 type Quad=readonly [Pin,Pin,Pin,Pin];
-type Draw={y:number;bounds:YardBox;draw:()=>void};
+type Draw={y:number;bounds:YardBox;draw:()=>void;occludes?:(bounds:YardBox)=>boolean};
 const names=['ore','belt-intake','belt-trestle','belt-slats','belt-pan-a','belt-pan-b','belt-pan-c'] as const;
 const key=(name:string)=>'robot-yard:works-'+name;
 export const yardOreConveyorImageSources=Object.fromEntries(names.map(k=>[key(k),'/survival/reclamation-robot-yard/works-'+k+'.webp']));
@@ -66,7 +66,22 @@ function span(a:number,b:number):Quad{
 }
 type DeckPoint=ReturnType<typeof yardPoint>;
 type Slat={corners:DeckPoint[];sourceX:number;sourceWidth:number};
+type BeltMesh={positions:DeckPoint[];uv:DeckPoint[];indices:number[];readonly immutable?:boolean};
+type MeshSurface=CanvasRenderingContext2D&{
+ drawTexturedMesh?(image:HTMLImageElement,mesh:BeltMesh):void;
+ clipStaticPolygon?(points:readonly DeckPoint[]):void;
+};
 const beltOutline=span(0,oreConveyorLength).map(pin=>yardPoint(...pin));
+const hoodClip=([refPin(490,108),refPin(841,108),refPin(883,168),refPin(832,319),refPin(485,418)] as const).map(pin=>yardPoint(...pin));
+const fallClip=([[refU(290),refV(220)],[refU(558),refV(225)],[refU(562),refV(305)],[refU(290),refV(352)]] as const).map(pin=>yardPoint(...pin));
+function clipPoly(ctx:MeshSurface,points:readonly DeckPoint[]){
+ if(ctx.clipStaticPolygon)ctx.clipStaticPolygon(points);
+ else{
+  ctx.beginPath();ctx.moveTo(points[0].x,points[0].y);
+  for(let i=1;i<points.length;i++)ctx.lineTo(points[i].x,points[i].y);
+  ctx.closePath();ctx.clip();
+ }
+}
 function deckPath(ctx:CanvasRenderingContext2D,[a,b,c,d]:readonly DeckPoint[]){
  ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineTo(c.x,c.y);ctx.lineTo(d.x,d.y);ctx.closePath();
 }
@@ -74,6 +89,8 @@ function deckPath(ctx:CanvasRenderingContext2D,[a,b,c,d]:readonly DeckPoint[]){
 // carries across batches, so key these world coordinates by the exact phase.
 let previousShift=NaN;
 let previousSlats:Slat[];
+let previousMeshShift=NaN;
+let previousMesh:BeltMesh;
 function deckSlats(motion:number){
  const pitch=13,shift=((motion%pitch)+pitch)%pitch;
  if(shift===previousShift)return previousSlats;
@@ -87,9 +104,24 @@ function deckSlats(motion:number){
  previousSlats=slats;
  return slats;
 }
-function deck(ctx:CanvasRenderingContext2D,im:HTMLImageElement|undefined,motion:number){
+function deckMesh(motion:number,parked:boolean){
+ const pitch=13,shift=((motion%pitch)+pitch)%pitch;
+ if(shift===previousMeshShift&&(!parked||previousMesh.immutable))return previousMesh;
+ const positions:DeckPoint[]=[],uv:DeckPoint[]=[],indices:number[]=[];
+ for(const {corners,sourceX,sourceWidth} of deckSlats(motion)){
+  const j=positions.length;
+  const [a,b,c,d]=corners;
+  positions.push(a,b,c,d);
+  uv.push({x:sourceX,y:0},{x:sourceX+sourceWidth,y:0},{x:sourceX+sourceWidth,y:73},{x:sourceX,y:73});
+  indices.push(j,j+1,j+2,j,j+2,j+3);
+ }
+ previousMeshShift=shift;
+ return previousMesh={positions,uv,indices,immutable:parked};
+}
+function deck(ctx:MeshSurface,im:HTMLImageElement|undefined,motion:number,parked:boolean){
  deckPath(ctx,beltOutline);ctx.fillStyle='#25201b';ctx.fill();
  if(!im)return;
+ if(ctx.drawTexturedMesh){ctx.drawTexturedMesh(im,deckMesh(motion,parked));return}
  for(const {corners,sourceX,sourceWidth} of deckSlats(motion)){
   const [a,b,,d]=corners;
   ctx.save();deckPath(ctx,corners);ctx.clip();ctx.transform(b.x-a.x,b.y-a.y,d.x-a.x,d.y-a.y,a.x,a.y);
@@ -97,6 +129,14 @@ function deck(ctx:CanvasRenderingContext2D,im:HTMLImageElement|undefined,motion:
  }
 }
 const panMetrics=[[68.78,46.75,32,42],[64.65,46.06,30,41],[68.09,46.76,31,42]] as const;
+const oreStart=yardPoint(...oreConveyorIntake),oreEnd=yardPoint(...oreConveyorDischarge);
+function occludesOreBelt(b:YardBox){
+ const lo=Math.min(oreStart.x,oreEnd.x),hi=Math.max(oreStart.x,oreEnd.x),dx=oreEnd.x-oreStart.x||1;
+ const x0=Math.max(lo,Math.min(hi,b.x)),x1=Math.max(lo,Math.min(hi,b.x+b.width));
+ const y0=oreStart.y+(oreEnd.y-oreStart.y)*(x0-oreStart.x)/dx;
+ const y1=oreStart.y+(oreEnd.y-oreStart.y)*(x1-oreStart.x)/dx;
+ return b.y+b.height>=Math.min(y0,y1)-26*U&&b.y<=Math.max(y0,y1)+48*U;
+}
 export function yardOreConveyorDrawables(ctx:CanvasRenderingContext2D,images:Record<string,HTMLImageElement>,view:YardBox,
  shift:YardWorksPose,seconds:number,reduced=false):Draw[]{
  if(!yardOverlaps(view,full))return [];
@@ -104,16 +144,17 @@ export function yardOreConveyorDrawables(ctx:CanvasRenderingContext2D,images:Rec
  const rounds=reduced?0:Math.floor(((Number.isFinite(seconds)?seconds:0)+yardWorksPhaseOffsetSeconds)/yardWorksCadenceSeconds);
  const speed=(oreConveyorLength+2*panPitch+12)/8.78;
  const movement=reduced?0:clamp((shift.time-13.18)/8.78)*8.78*speed+rounds*(oreConveyorLength+2*panPitch+12);
+ const parked=reduced||shift.time<13.18||shift.time>=21.96;
  const drawings:Draw[]=[];
- const add=(bounds:YardBox,y:number,draw:()=>void)=>{
-  if(yardOverlaps(view,bounds))drawings.push({bounds,y:yardPoint(0,y).y,draw});
+ const add=(bounds:YardBox,y:number,draw:()=>void,occludes?:(bounds:YardBox)=>boolean)=>{
+  if(yardOverlaps(view,bounds))drawings.push({bounds,y:yardPoint(0,y).y,draw,occludes});
  };
- const paint=(name:string,b:YardBox,y:number)=>{
-  const im=get(name);if(im)add(b,y,()=>ctx.drawImage(im,b.x,b.y,b.width,b.height));
+ const paint=(name:string,b:YardBox,y:number,occludes?:(bounds:YardBox)=>boolean)=>{
+  const im=get(name);if(im)add(b,y,()=>ctx.drawImage(im,b.x,b.y,b.width,b.height),occludes);
  };
  const depth=refV(523);
- add(frame,depth-.2,()=>deck(ctx,get('belt-slats'),movement));
- paint('belt-trestle',frame,depth);
+ add(frame,depth-.2,()=>deck(ctx,get('belt-slats'),movement,parked),occludesOreBelt);
+ paint('belt-trestle',frame,depth,occludesOreBelt);
  paint('belt-intake',hopper,depth-.05);
  if(!reduced&&shift.time>=13.18&&shift.time<22)for(const pan of yardOrePansAt(shift.time)){
   const asset=2-pan.index,[w,h,ox,oy]=panMetrics[asset], i=['belt-pan-a','belt-pan-b','belt-pan-c'][asset],im=get(i);
@@ -122,16 +163,14 @@ export function yardOreConveyorDrawables(ctx:CanvasRenderingContext2D,images:Rec
   add(b,depth+.02,()=>{
    ctx.save();
    // The far edge of the steel intake hood is in front of the pans.
-   trace(ctx,[refPin(490,108),refPin(841,108),refPin(883,168),refPin(832,319),refPin(485,418)]);
-   ctx.clip();ctx.drawImage(im,b.x,b.y,b.width,b.height);ctx.restore();
+   clipPoly(ctx,hoodClip);ctx.drawImage(im,b.x,b.y,b.width,b.height);ctx.restore();
   });
  }
  if(p.ore?.stage==='fall'){
   const [u,v]=p.ore.pin,im=get('ore'),b=box(u-7,v-9,14,9);
   if(im)add(b,mineLiftDepth+.1,()=>{
    ctx.save();
-   trace(ctx,[[refU(290),refV(220)],[refU(558),refV(225)],[refU(562),refV(305)],[refU(290),refV(352)]]);
-   ctx.clip();ctx.drawImage(im,b.x,b.y,b.width,b.height);ctx.restore();
+   clipPoly(ctx,fallClip);ctx.drawImage(im,b.x,b.y,b.width,b.height);ctx.restore();
   });
  }
  return drawings;

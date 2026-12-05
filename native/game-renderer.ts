@@ -121,7 +121,8 @@ export async function createNativeRenderer(view:EditorView={...PLAY_VIEW},diagno
   revision++;
  };
  const depotGround=createDepotGroundPicture(Skia,(canvas,area,images,draw)=>{
-  const ctx=new adapter.SkiaContext(canvas,area.width,area.height,font);
+  const ctx=new adapter.SkiaContext(canvas,area.width,area.height,font,false,area.scale??1);
+  (ctx as unknown as {pixelRatio:number}).pixelRatio=Math.min(2,PixelRatio.get());
   try{draw(ctx as unknown as CanvasRenderingContext2D,images,area)}finally{ctx.dispose()}
  });
  const unusedResidentFallbacks=new Set<string>();

@@ -33,13 +33,28 @@ export function yardPivotAngleAt(seconds:number,reducedMotion=false){
  return (11*align-4*check)*Math.PI/180;
 }
 
-function slice(ctx:CanvasRenderingContext2D,b:YardBox,points:readonly Pin[],draw:()=>void){
- ctx.save();ctx.beginPath();
- for(const [i,[u,v]] of points.entries()){
-  const x=b.x+u/W*b.width,y=b.y+v/H*b.height;
-  if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+const pivotPolys=new WeakMap<YardBox,{piston:readonly {x:number;y:number}[];arm:readonly {x:number;y:number}[];plinth:readonly {x:number;y:number}[]}>();
+function pivotShapes(b:YardBox){
+ let cached=pivotPolys.get(b);
+ if(cached)return cached;
+ const map=(pts:readonly Pin[])=>pts.map(([u,v])=>({x:b.x+u/W*b.width,y:b.y+v/H*b.height}));
+ cached={piston:map(piston),arm:map(arm),plinth:map(plinth)};
+ pivotPolys.set(b,cached);
+ return cached;
+}
+function slice(ctx:CanvasRenderingContext2D,points:readonly {x:number;y:number}[],draw:()=>void){
+ const native=ctx as CanvasRenderingContext2D&{clipStaticPolygon?:(pts:readonly {x:number;y:number}[])=>void};
+ ctx.save();
+ if(native.clipStaticPolygon)native.clipStaticPolygon(points);
+ else{
+  ctx.beginPath();
+  for(let i=0;i<points.length;i++){
+   const p=points[i];
+   if(i===0)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y);
+  }
+  ctx.closePath();ctx.clip();
  }
- ctx.closePath();ctx.clip();draw();ctx.restore();
+ draw();ctx.restore();
 }
 
 function pivotRig(b:YardBox,angle:number){
@@ -78,15 +93,16 @@ export function drawYardPivotArm(ctx:CanvasRenderingContext2D,b:YardBox,seconds:
  const angle=yardPivotAngleAt(seconds,reducedMotion);
  if(Math.abs(angle)<.0001){draw();return}
  const {root,lower,shaft0,shaft1,extend}=pivotRig(b,angle);
+ const shapes=pivotShapes(b);
  // First extend the ram along its own axis; its two painted ends stay pinned.
  ctx.save();
  ctx.translate(lower.x,lower.y);ctx.rotate(shaft1);ctx.scale(extend,1);ctx.rotate(-shaft0);ctx.translate(-lower.x,-lower.y);
- slice(ctx,b,piston,draw);
+ slice(ctx,shapes.piston,draw);
  ctx.restore();
  // The heavy upper arm revolves on the large pin, behind its fixed guard.
  ctx.save();
  ctx.translate(root.x,root.y);ctx.rotate(angle);ctx.translate(-root.x,-root.y);
- slice(ctx,b,arm,draw);
+ slice(ctx,shapes.arm,draw);
  ctx.restore();
- slice(ctx,b,plinth,draw);
+ slice(ctx,shapes.plinth,draw);
 }

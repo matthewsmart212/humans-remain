@@ -69,7 +69,11 @@ function freight(floor:Vec,lift:number,depth:number,owner:FactoryCargo['owner'])
  * At 58, ownership changes from this scene to the hoist, not the coordinates.
  * The empty trolley and worker are still in motion over the cycle boundary.
  */
+let cachedFactorySec=NaN,cachedFactoryReduced=false;
+let cachedFactoryShift:{phase:Phase;cycleTime:number;cargo:FactoryCargo|undefined;cart:FactoryCart;porter:YardResident;weldStrength:number};
+
 export function factoryShiftAt(seconds:number,reducedMotion=false){
+ if(seconds===cachedFactorySec&&reducedMotion===cachedFactoryReduced)return cachedFactoryShift;
  const valid=Number.isFinite(seconds)?seconds:0;
  const cycleTime=reducedMotion?0:((valid%yardRailCycleSeconds)+yardRailCycleSeconds)%yardRailCycleSeconds;
  const returnTime=cycleTime<leaveEmptyCart-yardRailCycleSeconds?cycleTime+yardRailCycleSeconds:cycleTime;
@@ -136,5 +140,6 @@ export function factoryShiftAt(seconds:number,reducedMotion=false){
  }
  const weldEnvelope=eased(cycleTime,40.12,40.58)*(1-eased(cycleTime,43.5,43.98));
  const weldStrength=reducedMotion?0:weldEnvelope*(.62+.23*Math.sin(cycleTime*39)+.15*Math.sin(cycleTime*63));
- return {phase,cycleTime,cargo,cart,porter,weldStrength};
+ cachedFactorySec=seconds;cachedFactoryReduced=reducedMotion;
+ return cachedFactoryShift={phase,cycleTime,cargo,cart,porter,weldStrength};
 }

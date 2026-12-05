@@ -135,22 +135,50 @@ const releaseImage=(image:SkImage)=>{for(const [key,item]of terrainCache)if(item
 // serve every matching draw. Allocating one per fill, stroke or sprite made
 // thousands of short-lived native objects a second for the JS collector.
 const solidPaints=new Map<string,{paint:SkPaint;colourAlpha:number;alpha:number;dash?:Resource}>();
+const parseColorAlpha=(color:string):{rgb:string;alpha?:number}=>{
+ if(color.startsWith('rgba(')&&color.endsWith(')')){
+  const parts=color.slice(5,-1).split(',');
+  if(parts.length===4){const a=Number(parts[3]);if(Number.isFinite(a))return {rgb:`rgb(${parts[0].trim()},${parts[1].trim()},${parts[2].trim()})`,alpha:Math.max(0,Math.min(1,a))}}
+ }
+ return {rgb:color};
+};
 const solidPaint=(color:string,alpha:number,stroke:boolean,width:number,erase:boolean,dash:readonly number[],rounded=false)=>{
- const dashed=stroke&&dash.length>0,key=(stroke?'s'+width:'f')+(rounded?'r':'')+(erase?'x':'')+(dashed?'d'+dash.join(','):'')+'|'+color;
+ const parsed=parseColorAlpha(color);
+ const dashed=stroke&&dash.length>0,key=(stroke?'s'+width:'f')+(rounded?'r':'')+(erase?'x':'')+(dashed?'d'+dash.join(','):'')+'|'+parsed.rgb;
  // Opacity varies continuously for fades and effects. Skia snapshots a paint
  // into each draw command, so reuse its style and update only effective alpha.
  // Keep the colour's own alpha separately; never multiply an already faded one.
  let entry=solidPaints.get(key);
  if(entry){
   solidPaints.delete(key);solidPaints.set(key,entry);
-  if(entry.alpha!==alpha){entry.paint.setAlphaf(entry.colourAlpha*alpha);entry.alpha=alpha}
+  const effective=(parsed.alpha??entry.colourAlpha)*alpha;
+  if(entry.alpha!==effective){entry.paint.setAlphaf(effective);entry.alpha=effective}
   return entry.paint;
  }
- const paint=Skia.Paint();paint.setAntiAlias(true);paint.setColor(Skia.Color(color));const colourAlpha=paint.getAlphaf();paint.setAlphaf(colourAlpha*alpha);paint.setStyle(stroke?PaintStyle.Stroke:PaintStyle.Fill);paint.setStrokeWidth(width);paint.setBlendMode(erase?BlendMode.DstOut:BlendMode.SrcOver);
+ const paint=Skia.Paint();paint.setAntiAlias(true);paint.setColor(Skia.Color(parsed.rgb));const colourAlpha=parsed.alpha??paint.getAlphaf();const effective=colourAlpha*alpha;paint.setAlphaf(effective);paint.setStyle(stroke?PaintStyle.Stroke:PaintStyle.Fill);paint.setStrokeWidth(width);paint.setBlendMode(erase?BlendMode.DstOut:BlendMode.SrcOver);
  if(rounded){paint.setStrokeCap(StrokeCap.Round);paint.setStrokeJoin(StrokeJoin.Round)}
  const effect=dashed?Skia.PathEffect.MakeDash([...dash],0)!:undefined;if(effect)paint.setPathEffect(effect);
- solidPaints.set(key,entry={paint,colourAlpha,alpha,dash:effect});
+ solidPaints.set(key,entry={paint,colourAlpha,alpha:effective,dash:effect});
  if(solidPaints.size>512){const [oldest,old]=solidPaints.entries().next().value!;solidPaints.delete(oldest);old.paint.dispose();old.dash?.dispose()}
+ return paint;
+};
+const gradientPaints=new Map<string,{paint:SkPaint;shader:SkShader;alpha:number;dash?:Resource}>();
+const gradientPaint=(grad:Gradient,alpha:number,stroke:boolean,width:number,blend:string,dash:readonly number[],rounded=false)=>{
+ const dashed=stroke&&dash.length>0,key=(stroke?'s'+width:'f')+(rounded?'r':'')+'|'+blend+(dashed?'d'+dash.join(','):'')+'|'+grad.key();
+ let entry=gradientPaints.get(key);
+ if(entry){
+  gradientPaints.delete(key);gradientPaints.set(key,entry);
+  if(entry.alpha!==alpha){entry.paint.setAlphaf(alpha);entry.alpha=alpha}
+  return entry.paint;
+ }
+ const paint=Skia.Paint();paint.setAntiAlias(true);
+ const shader=grad.shader();paint.setShader(shader);paint.setAlphaf(alpha);
+ paint.setStyle(stroke?PaintStyle.Stroke:PaintStyle.Fill);paint.setStrokeWidth(width);
+ paint.setBlendMode(blend==='destination-out'?BlendMode.DstOut:blend==='screen'?BlendMode.Screen:BlendMode.SrcOver);
+ if(rounded){paint.setStrokeCap(StrokeCap.Round);paint.setStrokeJoin(StrokeJoin.Round)}
+ const effect=dashed?Skia.PathEffect.MakeDash([...dash],0)!:undefined;if(effect)paint.setPathEffect(effect);
+ gradientPaints.set(key,entry={paint,shader,alpha,dash:effect});
+ if(gradientPaints.size>256){const [oldest,old]=gradientPaints.entries().next().value!;gradientPaints.delete(oldest);old.paint.dispose();old.shader.dispose();old.dash?.dispose()}
  return paint;
 };
 // SkImage dimensions are immutable. Whole-sprite draws can reuse the source
@@ -180,6 +208,27 @@ const polygonPath=(points:StaticPolygon)=>{
   if(polygonPaths.size>256){
    const [oldest,oldPath]=polygonPaths.entries().next().value!;
    polygonPaths.delete(oldest);oldPath.dispose();
+  }
+  return result;
+ }catch(error){path.dispose();throw error}
+};
+const compoundPolygonPaths=new Map<ReadonlyArray<StaticPolygon>,ReturnType<typeof createDrawingPath>>();
+const compoundPolygonPath=(rings:ReadonlyArray<StaticPolygon>)=>{
+ let path=compoundPolygonPaths.get(rings);
+ if(path)return path.path();
+ path=createDrawingPath(Skia);
+ try{
+  for(const points of rings){
+   if(!points.length)continue;
+   path.moveTo(points[0].x,points[0].y);
+   for(let i=1;i<points.length;i++)path.lineTo(points[i].x,points[i].y);
+   path.close();
+  }
+  const result=path.path();
+  compoundPolygonPaths.set(rings,path);
+  if(compoundPolygonPaths.size>128){
+   const [oldest,oldPath]=compoundPolygonPaths.entries().next().value!;
+   compoundPolygonPaths.delete(oldest);oldPath.dispose();
   }
   return result;
  }catch(error){path.dispose();throw error}
@@ -217,8 +266,16 @@ const riverSamplers=(image:SkImage,b:{x:number;y:number;width:number;height:numb
 
 class Gradient{
  stops:{at:number;color:string}[]=[];
+ private cachedKey?:string;
  constructor(public x:number,public y:number,public inner:number,public outer:number,private end?:{x:number;y:number}){}
- addColorStop(at:number,color:string){this.stops.push({at,color})}
+ addColorStop(at:number,color:string){this.stops.push({at,color});this.cachedKey=undefined}
+ key(){
+  if(this.cachedKey)return this.cachedKey;
+  const stops=[...this.stops].sort((a,b)=>a.at-b.at);
+  let out=this.end?`L|${this.x},${this.y},${this.end.x},${this.end.y}`:`R|${this.x},${this.y},${this.inner},${this.outer}`;
+  for(const s of stops)out+=`|${s.at}:${s.color}`;
+  return this.cachedKey=out;
+ }
  shader():SkShader{
   const stops=[...this.stops].sort((a,b)=>a.at-b.at),colors=stops.map(s=>Skia.Color(s.color)),start={x:this.x,y:this.y};
   if(this.end)return Skia.Shader.MakeLinearGradient(start,this.end,colors,stops.map(s=>s.at),TileMode.Clamp);
@@ -240,12 +297,13 @@ class NativeLayer{
 class DrawingState{
  fillStyle:string|Gradient='#000';strokeStyle:string|Gradient='#000';globalAlpha=1;lineWidth=1;
  globalCompositeOperation='source-over';filter='none';font='900 30px sans-serif';textAlign='center';
- protected dash:number[]=[];
+ protected dash:number[]=[];protected scaleX=1;protected scaleY=1;
  copyState(from:DrawingState){
   this.fillStyle=from.fillStyle;this.strokeStyle=from.strokeStyle;
   this.globalAlpha=from.globalAlpha;this.lineWidth=from.lineWidth;
   this.globalCompositeOperation=from.globalCompositeOperation;this.filter=from.filter;
   this.font=from.font;this.textAlign=from.textAlign;this.dash=from.dash;
+  this.scaleX=from.scaleX;this.scaleY=from.scaleY;
  }
 }
 class SkiaContext extends DrawingState{
@@ -255,16 +313,16 @@ class SkiaContext extends DrawingState{
  dispose(){this.trash.forEach(v=>v.dispose());this.trash=[];this.drawing?.dispose();this.drawing=undefined}
  private drawing?:ReturnType<typeof createDrawingPath>;private states:DrawingState[]=[];private depth=0;
  private get path(){return this.drawing??=createDrawingPath(Skia)}
- constructor(private c:SkCanvas,width:number,height:number,private face:SkFont,private softwareTerrain=false){super();this.canvas={width,height}}
- private paint(stroke=false,rounded=false){const color=stroke?this.strokeStyle:this.fillStyle,erase=this.globalCompositeOperation==='destination-out';if(typeof color==='string')return solidPaint(color,this.globalAlpha,stroke,this.lineWidth,erase,this.dash,rounded);const p=this.keep(Skia.Paint());p.setAntiAlias(true);p.setShader(this.keep(color.shader()));p.setAlphaf(p.getAlphaf()*this.globalAlpha);p.setStyle(stroke?PaintStyle.Stroke:PaintStyle.Fill);p.setStrokeWidth(this.lineWidth);p.setBlendMode(erase?BlendMode.DstOut:this.globalCompositeOperation==='screen'?BlendMode.Screen:BlendMode.SrcOver);if(stroke&&this.dash.length)p.setPathEffect(this.keep(Skia.PathEffect.MakeDash(this.dash,0)!));return p}
+ constructor(private c:SkCanvas,width:number,height:number,private face:SkFont,private softwareTerrain=false,initialScale=1){super();this.canvas={width,height};this.scaleX=initialScale;this.scaleY=initialScale}
+ private paint(stroke=false,rounded=false){const color=stroke?this.strokeStyle:this.fillStyle,erase=this.globalCompositeOperation==='destination-out';if(typeof color==='string')return solidPaint(color,this.globalAlpha,stroke,this.lineWidth,erase,this.dash,rounded);return gradientPaint(color,this.globalAlpha,stroke,this.lineWidth,this.globalCompositeOperation,this.dash,rounded)}
  save(){
   this.c.save();
   const state=this.states[this.depth]??(this.states[this.depth]=new DrawingState());
   state.copyState(this);this.depth++;
  }
  restore(){this.c.restore();if(this.depth)this.copyState(this.states[--this.depth])}
- transform(a:number,b:number,c:number,d:number,e:number,f:number){this.c.concat([a,c,e,b,d,f,0,0,1])}
- translate(x:number,y:number){this.c.translate(x,y)} rotate(a:number){this.c.rotate(a*180/Math.PI,0,0)} scale(x:number,y:number){this.c.scale(x,y)}
+ transform(a:number,b:number,c:number,d:number,e:number,f:number){this.c.concat([a,c,e,b,d,f,0,0,1]);this.scaleX*=Math.hypot(a,b);this.scaleY*=Math.hypot(c,d)}
+ translate(x:number,y:number){this.c.translate(x,y)} rotate(a:number){this.c.rotate(a*180/Math.PI,0,0)} scale(x:number,y:number){this.c.scale(x,y);this.scaleX*=Math.abs(x);this.scaleY*=Math.abs(y)}
  // One textured mesh draw for the moving body, avoiding dozens of clipped
  // images/paint objects per frame on iPhone. Head remains one ordinary draw.
  drawTexturedMesh(image:SkImage,mesh:SpriteMesh){
@@ -273,7 +331,7 @@ class SkiaContext extends DrawingState{
    verts=Skia.MakeVertices(VertexMode.Triangles,mesh.positions,mesh.uv,undefined,mesh.indices,true);
    if(mesh.immutable){
     staticSpriteMeshes.set(mesh,verts);
-    if(staticSpriteMeshes.size>32){
+    if(staticSpriteMeshes.size>128){
      const [oldest,oldVertices]=staticSpriteMeshes.entries().next().value!;
      staticSpriteMeshes.delete(oldest);oldVertices.dispose();
     }
@@ -492,6 +550,7 @@ class SkiaContext extends DrawingState{
  moveTo(x:number,y:number){this.path.moveTo(x,y)}lineTo(x:number,y:number){this.path.lineTo(x,y)}closePath(){this.path.close()}
  clip(){this.c.clipPath(this.path.path(),ClipOp.Intersect,true)}
  clipStaticPolygon(points:StaticPolygon){this.c.clipPath(polygonPath(points),ClipOp.Intersect,true)}
+ clipStaticCompoundPath(rings:ReadonlyArray<StaticPolygon>){this.c.clipPath(compoundPolygonPath(rings),ClipOp.Intersect,true)}
  clipOutsidePath(){this.c.clipPath(this.path.path(),ClipOp.Difference,true)}
  clipOutsideRect(x:number,y:number,width:number,height:number){this.c.clipRect({x,y,width,height},ClipOp.Difference,false)}
  arc(x:number,y:number,r:number,start:number,end:number){this.path.addArc({x:x-r,y:y-r,width:2*r,height:2*r},start*180/Math.PI,(end-start)*180/Math.PI)}
@@ -528,11 +587,12 @@ class SkiaContext extends DrawingState{
    ?{x,y,width:width??src.width,height:height??src.height}
    :{x:dx,y:dy!,width:dw!,height:dh!};
   const paint=spritePaint(this.filter,this.globalAlpha);
-  if(src.width>1000&&src.height>1000&&dst.width>src.width*1.4)this.c.drawImageRectCubic(im,src,dst,1/3,1/3,paint);
+  const logicalScale=Math.max(this.scaleX,this.scaleY)/Math.max(1,(this as {pixelRatio?:number}).pixelRatio||1);
+  if(src.width>1000&&src.height>1000&&dst.width*logicalScale>src.width*1.8)this.c.drawImageRectCubic(im,src,dst,1/3,1/3,paint);
   else this.c.drawImageRectOptions(im,src,dst,FilterMode.Linear,MipmapMode.None,paint);
   if(layer)im.dispose();
  }
 }
 
-return {SkiaContext,NativeLayer,releaseImage,shaderFieldBytes:()=>fieldSize*fieldSize*4+[...flowFields.values()].reduce((sum,f)=>sum+f.bytes,0),warmLighting:lighting.warm,disposeLighting:()=>{for(const path of polygonPaths.values())path.dispose();polygonPaths.clear();waterPaint?.dispose();waterPaint=undefined;for(const key of waterfallSamplerCache.keys())dropWaterfallSampler(key);for(const key of riverSamplerCache.keys())dropRiverSampler(key);for(const key of terrainCache.keys())drop(key);for(const entry of flowFields.values())for(const resource of [...entry.resources].reverse())resource.dispose();flowFields.clear();waterfallEffect.dispose();waterfallSectionEffect.dispose();lighting.dispose();weather.dispose();lightning.dispose();chestLight.dispose();scanLight.dispose();scanRelief?.dispose();for(const shader of colourSamplers.values())shader.dispose();colourSamplers.clear();colourImage.dispose();groundColour.dispose();rockEffect.dispose();roadSection.dispose();roadPilot.dispose();riverEffect.dispose();fishingPierEffect.dispose();for(const m of staticSpriteMeshes.values())m.dispose();staticSpriteMeshes.clear();for(const m of depotMeshes.values())m.dispose();depotMeshes.clear();for(const meshes of roadMeshes.values())for(const mesh of meshes)mesh?.dispose();roadMeshes.clear();for(const {paint,dash}of solidPaints.values()){paint.dispose();dash?.dispose()}solidPaints.clear();for(const paint of spritePaints.splice(0))paint?.dispose();for(const resource of spriteResources.splice(0))resource.dispose();clearPaint?.dispose();clearPaint=undefined}};
+return {SkiaContext,NativeLayer,releaseImage,shaderFieldBytes:()=>fieldSize*fieldSize*4+[...flowFields.values()].reduce((sum,f)=>sum+f.bytes,0),warmLighting:lighting.warm,disposeLighting:()=>{for(const path of polygonPaths.values())path.dispose();polygonPaths.clear();for(const path of compoundPolygonPaths.values())path.dispose();compoundPolygonPaths.clear();waterPaint?.dispose();waterPaint=undefined;for(const key of waterfallSamplerCache.keys())dropWaterfallSampler(key);for(const key of riverSamplerCache.keys())dropRiverSampler(key);for(const key of terrainCache.keys())drop(key);for(const entry of flowFields.values())for(const resource of [...entry.resources].reverse())resource.dispose();flowFields.clear();waterfallEffect.dispose();waterfallSectionEffect.dispose();lighting.dispose();weather.dispose();lightning.dispose();chestLight.dispose();scanLight.dispose();scanRelief?.dispose();for(const shader of colourSamplers.values())shader.dispose();colourSamplers.clear();colourImage.dispose();groundColour.dispose();rockEffect.dispose();roadSection.dispose();roadPilot.dispose();riverEffect.dispose();fishingPierEffect.dispose();for(const m of staticSpriteMeshes.values())m.dispose();staticSpriteMeshes.clear();for(const m of depotMeshes.values())m.dispose();depotMeshes.clear();for(const meshes of roadMeshes.values())for(const mesh of meshes)mesh?.dispose();roadMeshes.clear();for(const {paint,dash}of solidPaints.values()){paint.dispose();dash?.dispose()}solidPaints.clear();for(const {paint,shader,dash}of gradientPaints.values()){paint.dispose();shader.dispose();dash?.dispose()}gradientPaints.clear();for(const paint of spritePaints.splice(0))paint?.dispose();for(const resource of spriteResources.splice(0))resource.dispose();clearPaint?.dispose();clearPaint=undefined}};
 }

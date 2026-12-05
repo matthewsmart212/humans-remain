@@ -1,4 +1,7 @@
-import {createDepotArtStream,type DepotArtworkRequest} from './depot-art-stream';
+import {createDepotArtStream,depotImageSources,type DepotArtworkRequest} from './depot-art-stream';
+import {createDepotGroundPicture} from './depot-ground-picture';
+import type {DepotGroundPicture} from './depot-renderer';
+import {WALKER_IMAGE_SOURCES} from './walker-sprites';
 import {createTerrainArtStreams} from './terrain-art-streams';
 import {RIVER_DETAIL_IMAGES} from './river-art';
 // CanvasKit is bundled on our own origin; no CDN dependency during a run.
@@ -44,7 +47,7 @@ export async function createWebWorld(canvas:HTMLCanvasElement,showcase:WorldDraw
  let adapter:ReturnType<typeof createSkiaAdapter>;
  const diagnostics=options.diagnostics,keyByUrl=new Map<string,string>(),loading=new Map<string,{stage:string;since:number}>();
  const rememberSources=(sources:Record<string,string>)=>{for(const [key,url]of Object.entries(sources))if(!keyByUrl.has(url))keyByUrl.set(url,key)};
- const terrainUrls=new Set([...Object.values(RIVER_DETAIL_IMAGES),...Object.values(CAMP_CHUNK_IMAGES)]),bitmaps=new WeakMap<SkImage,ImageBitmap>();
+ const terrainUrls=new Set([...Object.values(RIVER_DETAIL_IMAGES),...Object.values(CAMP_CHUNK_IMAGES),...Object.values(depotImageSources)]),bitmaps=new WeakMap<SkImage,ImageBitmap>();
  const loader=createArtworkLoader<SkImage>(async(url,signal)=>{
   const key=(keyByUrl.get(url)||'unmapped-artwork').slice(0,96),started=performance.now(),session=diagnostics?.session;
   loading.set(key,{stage:'download',since:started});
@@ -70,7 +73,20 @@ export async function createWebWorld(canvas:HTMLCanvasElement,showcase:WorldDraw
  // In particular, streamed detail cannot bypass the one-texture-per-frame queue
  // simply because its download resolved before the next frame.
  const imgs:Record<string,SkImage>={};
- const publishImages=(sources:Record<string,string>)=>{for(const key of Object.keys(sources))if(loader.images[key])imgs[key]=loader.images[key]};
+ let depotRevision=0;
+ const unusedResidentFallbacks=new Set<string>();
+ const syncResidentFallbacks=()=>{
+  if(Object.keys(WALKER_IMAGE_SOURCES).every(key=>imgs[key]))unusedResidentFallbacks.add('yardResidentWalker');
+  else unusedResidentFallbacks.delete('yardResidentWalker');
+ };
+ const publishImages=(sources:Record<string,string>)=>{
+  for(const key of Object.keys(sources)){
+   const image=loader.images[key];if(!image)continue;
+   if(imgs[key]!==image&&key in depotImageSources)depotRevision++;
+   imgs[key]=image;
+  }
+  syncResidentFallbacks();
+ };
  const loadImages:typeof loader.load=async(sources,progress,priority)=>{rememberSources(sources);await loader.load(sources,p=>{publishImages(sources);progress?.(p)},priority);publishImages(sources)};
  const cancel=()=>loader.dispose();options.signal?.addEventListener('abort',cancel,{once:true});if(options.signal?.aborted)cancel();
  try{await loadImages({... (options.sources??EDITOR_ENTRY_IMAGES),...extraImages},progress=>options.onProgress?.('Loading your camp artwork…',progress));adapter=createSkiaAdapter(skia,diagnostics,dialogueFont)}catch(e){loader.dispose();options.signal?.removeEventListener('abort',cancel);dialogueFont?.dispose();font.dispose();face.dispose();throw e}
@@ -91,12 +107,17 @@ export async function createWebWorld(canvas:HTMLCanvasElement,showcase:WorldDraw
   publishImages(sources);
   }finally{for(const key of Object.keys(sources))urgentWarm.delete(key)}
  };
- const releaseImages=(keys:string[])=>{for(const key of keys){delete imgs[key];urgentWarm.delete(key);warmSince.delete(key);for(const waiter of warming.get(key)||[])waiter.reject(Error('Map artwork released'));warming.delete(key)}loader.release(keys)};
+ const depotGround=createDepotGroundPicture(skia,(picCanvas,area,images,draw)=>{
+  const picCtx=new SkiaContext(picCanvas,area.width,area.height,font,canvas.dataset.skiaBackend==='software',area.scale??1);
+  (picCtx as unknown as {pixelRatio:number}).pixelRatio=Math.min(2,globalThis.devicePixelRatio||1);
+  try{draw(picCtx as unknown as CanvasRenderingContext2D,images,area)}finally{picCtx.dispose()}
+ });
+ const releaseImages=(keys:string[])=>{for(const key of keys){if(imgs[key]&&key in depotImageSources){depotGround.clear();depotRevision++}delete imgs[key];urgentWarm.delete(key);warmSince.delete(key);for(const waiter of warming.get(key)||[])waiter.reject(Error('Map artwork released'));warming.delete(key)}syncResidentFallbacks();loader.release(keys)};
  const streamSources={...CAMP_CHUNK_IMAGES,...RIVER_DETAIL_IMAGES};
  const promote=(keys:string[])=>{for(const key of keys)urgentWarm.add(key);loader.promote(Object.fromEntries(keys.map(k=>[k,streamSources[k]])))};
  const streams=createTerrainArtStreams(warmImages,releaseImages,promote,diagnostics);
  const {camp,rivers}=streams;
- const depotArt=createDepotArtStream(warmImages,releaseImages);
+ const depotArt=createDepotArtStream(warmImages,releaseImages,unusedResidentFallbacks);
  const gameplay=new GameplayArtwork(sources=>warmImages(sources),releaseImages,new Set(Object.keys({...(options.sources??EDITOR_ENTRY_IMAGES),...PLAYER_MOVEMENT_IMAGES,...extraImages})));
  const stopObserving=diagnostics?observeBrowserPerformance(diagnostics,canvas):undefined;
  return {
@@ -130,7 +151,9 @@ export async function createWebWorld(canvas:HTMLCanvasElement,showcase:WorldDraw
    }
    if(tracing)stamp=performance.now();
    const c=surface.getCanvas(),ctx=new SkiaContext(c,width,height,font,canvas.dataset.skiaBackend==='software');c.save();
+   (ctx as unknown as {pixelRatio:number}).pixelRatio=Math.min(2,globalThis.devicePixelRatio||1);
    (ctx as unknown as {requestDepotArtwork:DepotArtworkRequest}).requestDepotArtwork=depotArt.request;
+   (ctx as unknown as {drawDepotGroundPicture:DepotGroundPicture}).drawDepotGroundPicture=(area,images,draw)=>depotGround.draw(c,area,depotRevision,images,draw);
    (ctx as unknown as {requestCampArtwork:(v:TerrainView)=>void}).requestCampArtwork=v=>camp.update(v,width/v.width);
    if(options.streamRivers!==false)(ctx as unknown as {requestRiverArtwork:(v:TerrainView)=>void}).requestRiverArtwork=v=>rivers.update(v,width/v.width);
    (ctx as unknown as {riverTime:number}).riverTime=performance.now()/1000;
@@ -144,6 +167,6 @@ export async function createWebWorld(canvas:HTMLCanvasElement,showcase:WorldDraw
     }else{for(const waiter of warming.get(warmKey)||[])waiter.reject(Error('Map artwork is unavailable'));warming.delete(warmKey);warmSince.delete(warmKey)}
    }
   },
-  dispose(){if(disposed)return;disposed=true;stopObserving?.();gameplay.dispose();depotArt.dispose();streams.dispose();for(const waiters of warming.values())for(const waiter of waiters)waiter.reject(Error('Renderer closed'));warming.clear();urgentWarm.clear();warmSince.clear();options.signal?.removeEventListener('abort',cancel);loader.dispose();for(const key of Object.keys(imgs))delete imgs[key];preparationPaint.dispose();disposeLighting();dialogueFont?.dispose();font.dispose();face.dispose();drawingSurface.dispose();surface=undefined;rawSurface=undefined}
+  dispose(){if(disposed)return;disposed=true;stopObserving?.();depotGround.clear();gameplay.dispose();depotArt.dispose();streams.dispose();for(const waiters of warming.values())for(const waiter of waiters)waiter.reject(Error('Renderer closed'));warming.clear();urgentWarm.clear();warmSince.clear();options.signal?.removeEventListener('abort',cancel);loader.dispose();for(const key of Object.keys(imgs))delete imgs[key];preparationPaint.dispose();disposeLighting();dialogueFont?.dispose();font.dispose();face.dispose();drawingSurface.dispose();surface=undefined;rawSurface=undefined}
  };
 }

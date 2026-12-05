@@ -92,13 +92,15 @@ function drawSkitterInspection(ctx:CanvasRenderingContext2D,r:YardResident,displ
  const a=dutyHeading[r.direction]+(reduced?0:Math.sin(phase*3.2)*.10);
  const length=display*.27;
  const power=reduced?.46:Math.min(1,(phase-.6)*5,(2.3-phase)*5);
- ctx.save();ctx.rotate(a);ctx.scale(1,.52);
- const pool=ctx.createRadialGradient(length*.90,0,0,length*.90,0,length*.54);
- pool.addColorStop(0,`rgba(255,190,110,${.34*power})`);
- pool.addColorStop(.46,`rgba(248,157,71,${.18*power})`);
+ if(power<=.002)return;
+ ctx.save();ctx.rotate(a);ctx.scale(1,.52);ctx.translate(length*.90,0);ctx.scale(length*.54,length*.54);
+ ctx.globalAlpha*=power;
+ const pool=ctx.createRadialGradient(0,0,0,0,0,1);
+ pool.addColorStop(0,'rgba(255,190,110,.34)');
+ pool.addColorStop(.46,'rgba(248,157,71,.18)');
  pool.addColorStop(1,'#f89d4700');
  ctx.fillStyle=pool;
- ctx.beginPath();ctx.ellipse(length*.90,0,length*.54,length*.54,0,0,Math.PI*2);ctx.fill();
+ ctx.fillRect(-1,-1,2,2);
  ctx.restore();
 }
 

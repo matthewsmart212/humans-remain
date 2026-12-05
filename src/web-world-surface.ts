@@ -29,16 +29,16 @@ export function createWebWorldSurface(kit:CanvasKit,canvas:HTMLCanvasElement){
    handle=kit.GetWebGLContext(canvas,{alpha:0,antialias:0,depth:0});
    if(handle>0)context=kit.MakeWebGLContext(handle);
    // Bound disposable GPU cache separately from the visible streamed artwork.
-   // Visible camp sprites, sharp terrain chunks and the shared shader fields
-   // can exceed 96 MiB together. That cap can evict still-visible textures during
-   // a frame. Keep a bounded 192 MiB working set, separate from stream budgets.
-   context?.setResourceCacheLimitBytes(active?192*1024*1024:0);
+   // Visible robot base tiles, camp sprites, terrain chunks and shader fields
+   // can exceed 192 MiB together. Keep a bounded 384 MiB working set so WebGL
+   // does not evict and re-upload visible textures mid-frame.
+   context?.setResourceCacheLimitBytes(active?384*1024*1024:0);
   }catch{const opened=handle>0;releaseContext();if(opened)throw Error('The graphics context could not open. Please retry loading.')}
   if(!context&&handle>0){releaseContext();throw Error('The graphics context could not open. Please retry loading.')}
   canvas.dataset.skiaBackend=context?'webgl':'software';
  };
  return {
-  setActive(value:boolean){if(disposed||value===active)return;active=value;context?.setResourceCacheLimitBytes(active?192*1024*1024:0)},
+  setActive(value:boolean){if(disposed||value===active)return;active=value;context?.setResourceCacheLimitBytes(active?384*1024*1024:0)},
   stats:()=>({backend:context?'webgl' as const:'software' as const,gpuCacheBytes:cacheBytes(context,'Usage'),gpuCacheLimitBytes:cacheBytes(context,'Limit'),bufferWidth:canvas.width,bufferHeight:canvas.height}),
   ensure(now=performance.now()){
    if(disposed)throw Error('Renderer closed');

@@ -84,6 +84,12 @@ export function yardWorksTime(seconds:number,reducedMotion=false){
  const sec=Number.isFinite(seconds)?seconds:0,n=yardWorksCadenceSeconds;
  return (((sec+yardWorksPhaseOffsetSeconds)%n)+n)%n;
 }
+let cachedWorksTime=NaN;
+let cachedWorksPose:YardWorksPose=settled;
 export function yardWorksAt(seconds:number,reducedMotion=false):YardWorksPose {
- return reducedMotion?settled:atLocal(yardWorksTime(seconds));
+ if(reducedMotion)return settled;
+ const t=yardWorksTime(seconds);
+ if(t===cachedWorksTime)return cachedWorksPose;
+ cachedWorksTime=t;
+ return cachedWorksPose=atLocal(t);
 }

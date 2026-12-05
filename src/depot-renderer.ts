@@ -15,7 +15,7 @@ import {drawYardFloor} from './robot-yard-floors';
 import {drawRobotYardGround,yardTrackVisible} from './robot-yard-ground';
 import fixtureFrames from './robot-yard-overview.json';
 import {depotEnabled} from './depot-layout';
-import {yardUnit} from './depot-space';
+import {yardPoint,yardUnit} from './depot-space';
 import type {FoliageViewport} from './foliage-renderer';
 import type {YardCover} from './railworks-cover';
 import {STEP,type World} from './survival-engine';
@@ -33,10 +33,39 @@ const facesOverFixtures=new Set(yardWallFaces.filter(face=>robotYardFixtures.som
  fixture=>fixture.depth<=face.depth&&yardOverlaps(face.bounds,fixture.bounds)
 )));
 
+// Survey rectangles verified 100% opaque across earth + walls + paving (both overview
+// and full-resolution tiles, eroded inward by 6 survey units for linear-filter safety).
+// Outdoor terrain inside these boxes is completely overwritten by the depot ground pass.
+const yardOpaqueRects:readonly YardBox[]=(
+ [[337,87,696,813],[1033,402,396,362],[109,414,228,355],[1033,107,218,273],[554,900,399,92]] as const
+).map(([u,v,w,h])=>({...yardPoint(u,v),width:w*yardUnit,height:h*yardUnit}));
+
+export function depotOpaqueAreas(images:Images,layout?:WorldLayout):readonly YardBox[]{
+ if(!depotEnabled(layout))return [];
+ if(!images['yard-floor-earth']||!images['yard-floor-paving']||!images[yardOverview.key])return [];
+ return yardOpaqueRects;
+}
+
+function drawCropped(ctx:CanvasRenderingContext2D,image:HTMLImageElement,sx:number,sy:number,sw:number,sh:number,b:YardBox,region:YardBox){
+ const pad=2;
+ const left=Math.max(b.x,region.x-pad),top=Math.max(b.y,region.y-pad);
+ const right=Math.min(b.x+b.width,region.x+region.width+pad),bottom=Math.min(b.y+b.height,region.y+region.height+pad);
+ const dw=right-left,dh=bottom-top;
+ if(dw<=0||dh<=0)return;
+ const kx=sw/b.width,ky=sh/b.height;
+ ctx.drawImage(image,sx+(left-b.x)*kx,sy+(top-b.y)*ky,dw*kx,dh*ky,left,top,dw,dh);
+}
+
+function imageSize(image:HTMLImageElement){
+ const raw=image as unknown as {width:number|(()=>number);height:number|(()=>number)};
+ return {w:typeof raw.width==='function'?raw.width():raw.width,h:typeof raw.height==='function'?raw.height():raw.height};
+}
+
 function drawWalls(ctx:CanvasRenderingContext2D,images:Images,view:FoliageViewport,region:YardBox){
  const overview=images[yardOverview.key];
  if(!yardDetailVisible(view)&&overview){
-  ctx.drawImage(overview,yardBounds.x,yardBounds.y,yardBounds.width,yardBounds.height);
+  const {w,h}=imageSize(overview);
+  drawCropped(ctx,overview,0,0,w,h,yardBounds,region);
   return;
  }
  for(const tile of yardTiles){
@@ -44,9 +73,9 @@ function drawWalls(ctx:CanvasRenderingContext2D,images:Images,view:FoliageViewpo
   if(!yardOverlaps(region,b))continue;
   const image=images[tile.key];
   if(image){
-   ctx.drawImage(image,tile.sourceX,tile.sourceY,tile.width,tile.height,b.x,b.y,b.width,b.height);
+   drawCropped(ctx,image,tile.sourceX,tile.sourceY,tile.width,tile.height,b,region);
   }else if(overview){
-   ctx.drawImage(overview,tile.x/5,tile.y/5,tile.width/5,tile.height/5,b.x,b.y,b.width,b.height);
+   drawCropped(ctx,overview,tile.x/5,tile.y/5,tile.width/5,tile.height/5,b,region);
   }
  }
 }
@@ -85,9 +114,10 @@ export type DepotGroundPicture=(view:FoliageViewport,images:Images,draw:DrawStat
 const drawStaticDepotGround:DrawStaticDepotGround=(ctx,images,view)=>{
  drawRobotYardGround(ctx,images,view);
  if(!yardOverlaps(view,yardBounds,150))return;
+ const wallRegion=(view as FoliageViewport&{cropBounds?:YardBox}).cropBounds??view;
  ctx.save();
  ctx.filter=yardStoneFilter;
- drawWalls(ctx,images,view,view);
+ drawWalls(ctx,images,view,wallRegion);
  ctx.restore();
  drawYardFloor(ctx,images,view,'paving');
  drawFixtureContacts(ctx,images,view);
@@ -128,7 +158,7 @@ export function addDepotDrawables(ctx:CanvasRenderingContext2D,images:Images,w:W
  const shellVisible=yardOverlaps(view,yardBounds);
  const reducedMotion=!!w.weather?.reducedMotion;
  const clock=w.tick*STEP;
- const machinery: (Draw&{bounds:YardBox})[]=[];
+ const machinery: (Draw&{bounds:YardBox;occludes?:(bounds:YardBox)=>boolean})[]=[];
  if(!w.scene){
   if(!depotEnabled(w.layout)||(!shellVisible&&!yardTrackVisible(view)))return;
   machinery.push(...yardRailOperationDrawables(ctx,images,view,reducedMotion?0:clock,reducedMotion));
@@ -137,7 +167,7 @@ export function addDepotDrawables(ctx:CanvasRenderingContext2D,images:Images,w:W
    ...yardWorksDrawables(ctx,images,view,clock,reducedMotion),
    ...yardReferenceShunterDrawables(ctx,images,view,clock,reducedMotion));
   draws.push(...machinery);
-  for(const operation of machinery)cover?.(operation,operation.bounds);
+  for(const operation of machinery)cover?.(operation,operation.bounds,operation.occludes);
   if(!shellVisible)return;
  }
  const residents=yardResidentsForWorld(w);
@@ -189,22 +219,25 @@ export function addDepotDrawables(ctx:CanvasRenderingContext2D,images:Images,w:W
    }
   }
  }
- // At overview scale an entire district can share a screen. Limit the depth
- // passes to the actual occupants and any editor props that touch a wall.
- let occupants:YardBox[]|undefined;
- if(!yardDetailVisible(view)&&w.layout){
-  const moving:{x:number;y:number}[]=[w.player,...w.enemies,...w.animals,...w.loot,...w.effects,...(w.bowArrows??[]),
-   ...peers.filter(p=>p.sceneId==='camp')];
-  if(w.patchQuest)moving.push(w.patchQuest.position);
-  occupants=[...propsAtWalls(w.layout),...visibleResidents.map(r=>r.bounds),...machinery.map(r=>r.bounds),...moving.map(p=>({x:p.x-160,y:p.y-300,width:320,height:340}))];
- }
+ // Limit wall-face replays to spans that an occupant, moving actor, or placed
+ // prop actually overlaps behind the face, at both overview and walking zoom.
+ const moving:{x:number;y:number;depth?:number}[]=[w.player,...w.enemies,...w.animals,...w.effects,...(w.bowArrows??[]),
+  ...peers.filter(p=>p.sceneId==='camp')];
+ for(const l of w.loot)moving.push({x:l.x,y:l.y,depth:l.flight?Math.min(l.y,l.flight.from.y):l.y});
+ if(w.patchQuest)moving.push(w.patchQuest.position);
+ const occupants:{bounds:YardBox;y?:number}[]=[
+  ...(w.layout?propsAtWalls(w.layout).map(bounds=>({bounds})):[]),
+  ...visibleResidents.map(r=>({bounds:r.bounds,y:r.y})),
+  ...machinery.map(r=>({bounds:r.bounds,y:r.y})),
+  ...moving.map(p=>({bounds:{x:p.x-160,y:p.y-300,width:320,height:340},y:p.depth??p.y})),
+ ];
  for(const face of yardWallFaces){
   if(!yardOverlaps(view,face.bounds))continue;
   // Empty spans are already visible in the ground pass. Replay only where a
   // depth-sorted sprite or its contact shadow could appear behind this face.
   if(!facesOverFixtures.has(face)){
    if(!depths.some(y=>y>=face.bounds.y-40&&y<=face.depth))continue;
-   if(occupants&&!occupants.some(b=>yardOverlaps(face.bounds,b)))continue;
+   if(!occupants.some(o=>(o.y===undefined||o.y<=face.depth)&&yardOverlaps(face.bounds,o.bounds)))continue;
   }
   const drawable={y:face.depth,draw:()=>{
    ctx.save();

@@ -36,8 +36,12 @@ export function drawSkitterEffects(ctx:CanvasRenderingContext2D,w:World){
   const view=skitterView(direction);
   for(const [ex,ey,radius] of skitterEyes(direction,frame)){
    const x=e.x+(ex-SKITTER_ANCHOR[0])*k*(view.mirror?-1:1),y=e.y+(ey-SKITTER_ANCHOR[1])*k,r=radius*k,glow=r*(charging?3+progress*2:2.7);
-   ctx.globalAlpha=clamp((t-(e.spawnedAt??-1))/.2);const halo=ctx.createRadialGradient(x,y,0,x,y,glow);halo.addColorStop(0,charging?'#ff9a61cf':'#ff3319aa');halo.addColorStop(.45,'#ff271a55');halo.addColorStop(1,'#ff271a00');ctx.fillStyle=halo;ctx.beginPath();ctx.ellipse(x,y,glow,glow,0,0,TAU);ctx.fill();
-   const lens=ctx.createRadialGradient(x,y,0,x,y,r);lens.addColorStop(0,charging?'#fff8d5':'#ffe0b8');lens.addColorStop(.3,'#ff8865');lens.addColorStop(1,'#e21c1b');ctx.fillStyle=lens;ctx.beginPath();ctx.ellipse(x,y,r,r,0,0,TAU);ctx.fill();
+   ctx.globalAlpha=clamp((t-(e.spawnedAt??-1))/.2);
+   ctx.save();ctx.translate(x,y);ctx.scale(glow,glow);
+   const halo=ctx.createRadialGradient(0,0,0,0,0,1);halo.addColorStop(0,charging?'#ff9a61cf':'#ff3319aa');halo.addColorStop(.45,'#ff271a55');halo.addColorStop(1,'#ff271a00');ctx.fillStyle=halo;ctx.fillRect(-1,-1,2,2);
+   ctx.scale(r/glow,r/glow);
+   const lens=ctx.createRadialGradient(0,0,0,0,0,1);lens.addColorStop(0,charging?'#fff8d5':'#ffe0b8');lens.addColorStop(.3,'#ff8865');lens.addColorStop(1,'#e21c1b');ctx.fillStyle=lens;ctx.beginPath();ctx.ellipse(0,0,1,1,0,0,TAU);ctx.fill();
+   ctx.restore();
    if(charging&&!reduced){ctx.strokeStyle='#ffad70';ctx.lineWidth=1.3;ctx.beginPath();for(let i=0;i<4;i++){const a=i*TAU/4+.5,near=glow*.65,far=near+(1-progress)*10;ctx.moveTo(x+Math.cos(a)*near,y+Math.sin(a)*near);ctx.lineTo(x+Math.cos(a)*far,y+Math.sin(a)*far)}ctx.stroke()}
   }
  }

@@ -72,12 +72,13 @@ function drawWeld(ctx:CanvasRenderingContext2D,strength:number,slag:ReturnType<t
  const u=yardUnit;
  ctx.save();ctx.translate(seam.x,seam.y);
  if(strength>0){
-  const arc=ctx.createRadialGradient(0,0,0,0,0,8*u);
-  arc.addColorStop(0,'rgba(225,240,255,'+(.86*strength)+')');
-  arc.addColorStop(.21,'rgba(131,189,227,'+(.44*strength)+')');
-  arc.addColorStop(.6,'rgba(76,126,183,'+(.10*strength)+')');
+  ctx.save();ctx.globalAlpha*=strength;ctx.scale(8*u,8*u);
+  const arc=ctx.createRadialGradient(0,0,0,0,0,1);
+  arc.addColorStop(0,'rgba(225,240,255,.86)');
+  arc.addColorStop(.21,'rgba(131,189,227,.44)');
+  arc.addColorStop(.6,'rgba(76,126,183,.1)');
   arc.addColorStop(1,'rgba(56,101,155,0)');
-  ctx.fillStyle=arc;ctx.fillRect(-8*u,-8*u,16*u,16*u);
+  ctx.fillStyle=arc;ctx.fillRect(-1,-1,2,2);ctx.restore();
   ctx.fillStyle='rgba(255,246,217,'+(.8*strength)+')';
   ctx.beginPath();ctx.ellipse(0,0,.58*u,.40*u,0,0,Math.PI*2);ctx.fill();
  }

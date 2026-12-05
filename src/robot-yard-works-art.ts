@@ -16,7 +16,7 @@ import {yardCampIngotWorldImage} from './robot-yard-ingot-art';
 import {yardPickupCrewDistance,yardPickupCrewFacing,yardPickupCrewIdleAt,yardPickupCrewIds,yardPickupCrewKinds,yardPickupCrewRoutes} from './robot-yard-pickup-crew';
 
 type Images=Record<string,HTMLImageElement>;
-type Draw={y:number;bounds:YardBox;draw:()=>void};
+type Draw={y:number;bounds:YardBox;draw:()=>void;occludes?:(bounds:YardBox)=>boolean};
 type Pin=readonly [number,number];
 const names=['press-apron','mine-cage','mine-cage-empty','mine-lamp','ref-flames','ref-wheel','skip','ore','ingot','plates','housing','cage','conveyor','wheel','ram','ladle','ruts','ash','oil','motorcart','motorcart-front','fan-blades','chuck'] as const;
 type Piece=typeof names[number];
@@ -209,14 +209,15 @@ function motorcart(ctx:CanvasRenderingContext2D,images:Images,x:number,y:number,
  ctx.restore();
 }
 function glow(ctx:CanvasRenderingContext2D,x:number,y:number,r:number,color:string,power:number,vertical=1){
- if(power<=0)return;
- ctx.save();ctx.translate(x,y);ctx.scale(1,vertical);
- const light=ctx.createRadialGradient(0,0,0,0,0,r);
- light.addColorStop(0,'rgba('+color+','+power+')');
- light.addColorStop(.26,'rgba('+color+','+(.60*power)+')');
- light.addColorStop(.68,'rgba('+color+','+(.11*power)+')');
+ if(power<=0||r<=0)return;
+ ctx.save();ctx.translate(x,y);ctx.scale(r,r*vertical);
+ ctx.globalAlpha*=power;
+ const light=ctx.createRadialGradient(0,0,0,0,0,1);
+ light.addColorStop(0,'rgba('+color+',1)');
+ light.addColorStop(.26,'rgba('+color+',.6)');
+ light.addColorStop(.68,'rgba('+color+',.11)');
  light.addColorStop(1,'rgba('+color+',0)');
- ctx.fillStyle=light;ctx.fillRect(-r,-r,2*r,2*r);ctx.restore();
+ ctx.fillStyle=light;ctx.fillRect(-1,-1,2,2);ctx.restore();
 }
 function speck(i:number){return ((Math.imul(i+4357,1597334677)>>>10)&1023)/1023}
 function soot(ctx:CanvasRenderingContext2D,x:number,y:number,clock:number,power:number){

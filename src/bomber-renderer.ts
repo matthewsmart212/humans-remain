@@ -75,11 +75,17 @@ export function drawBomberEmissives(ctx:CanvasRenderingContext2D,w:World){
   ctx.globalAlpha=clamp((t-(e.spawnedAt??-1))/.2);ctx.filter='none';
   for(const [ex,ey,radius] of bomberEyes(direction,frame)){
    const x=(ex-BOMBER_ANCHOR[0])*k,y=(ey-BOMBER_ANCHOR[1])*k,r=radius*k;
-   const halo=ctx.createRadialGradient(x,y,0,x,y,r*2.8);halo.addColorStop(0,armed?`rgba(255,22,30,${.55+.3*pulse})`:'rgba(255,158,24,.55)');halo.addColorStop(1,armed?'#ff102000':'#ff9e1800');ctx.fillStyle=halo;circle(ctx,x,y,r*2.8);ctx.fill();
-   const lens=ctx.createRadialGradient(x,y,0,x,y,r);lens.addColorStop(0,armed?'#fff0e8':'#fff3bb');lens.addColorStop(.24,armed?'#ff9a88':'#ffe36b');lens.addColorStop(.58,armed?'#ff2828':'#ffae22');lens.addColorStop(1,armed?'#a10d20':'#c25e0d');ctx.fillStyle=lens;circle(ctx,x,y,r);ctx.fill();
+   ctx.save();ctx.translate(x,y);ctx.scale(r*2.8,r*2.8);
+   ctx.save();ctx.globalAlpha*=armed?.55+.3*pulse:.55;
+   const halo=ctx.createRadialGradient(0,0,0,0,0,1);halo.addColorStop(0,armed?'#ff161e':'#ff9e18');halo.addColorStop(1,armed?'#ff102000':'#ff9e1800');ctx.fillStyle=halo;ctx.fillRect(-1,-1,2,2);
+   ctx.restore();
+   ctx.scale(1/2.8,1/2.8);
+   const lens=ctx.createRadialGradient(0,0,0,0,0,1);lens.addColorStop(0,armed?'#fff0e8':'#fff3bb');lens.addColorStop(.24,armed?'#ff9a88':'#ffe36b');lens.addColorStop(.58,armed?'#ff2828':'#ffae22');lens.addColorStop(1,armed?'#a10d20':'#c25e0d');ctx.fillStyle=lens;ctx.beginPath();ctx.ellipse(0,0,1,1,0,0,TAU);ctx.fill();
+   ctx.restore();
   }
   const [bx,by]=bomberBeacon(direction,frame),x=(bx-BOMBER_ANCHOR[0])*k,y=(by-BOMBER_ANCHOR[1])*k;
-  const glow=ctx.createRadialGradient(x,y,0,x,y,17);glow.addColorStop(0,`rgba(255,30,40,${.5+.25*pulse})`);glow.addColorStop(1,'#ff3b1700');ctx.fillStyle=glow;circle(ctx,x,y,17);ctx.fill();
+  ctx.save();ctx.translate(x,y);ctx.scale(17,17);ctx.globalAlpha*=.5+.25*pulse;
+  const glow=ctx.createRadialGradient(0,0,0,0,0,1);glow.addColorStop(0,'#ff1e28');glow.addColorStop(1,'#ff3b1700');ctx.fillStyle=glow;ctx.fillRect(-1,-1,2,2);ctx.restore();
   ctx.fillStyle='#ff4030';circle(ctx,x,y,3.2);ctx.fill();ctx.fillStyle='#ffe2a0';circle(ctx,x,y,1.3);ctx.fill();
   ctx.restore();
  }

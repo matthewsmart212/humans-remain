@@ -22,25 +22,56 @@ export function clearTerrainViewport(ctx:CanvasRenderingContext2D){
  ctx.fillRect(0,0,ctx.canvas.width,ctx.canvas.height);
 }
 
+function subtractRect(a:TerrainView,b:TerrainView):TerrainView[]{
+ const ix=Math.max(a.x,b.x),iy=Math.max(a.y,b.y);
+ const ir=Math.min(a.x+a.width,b.x+b.width),ib=Math.min(a.y+a.height,b.y+b.height);
+ if(ir<=ix||ib<=iy)return [a];
+ const out:TerrainView[]=[];
+ if(iy>a.y)out.push({x:a.x,y:a.y,width:a.width,height:iy-a.y});
+ if(ib<a.y+a.height)out.push({x:a.x,y:ib,width:a.width,height:a.y+a.height-ib});
+ if(ix>a.x)out.push({x:a.x,y:iy,width:ix-a.x,height:ib-iy});
+ if(ir<a.x+a.width)out.push({x:ir,y:iy,width:a.x+a.width-ir,height:ib-iy});
+ return out;
+}
+function rectCoveredBy(view:TerrainView,rects:readonly TerrainView[]){
+ let remaining:TerrainView[]=[view];
+ for(const r of rects){
+  if(!remaining.length)return true;
+  if(!terrainIntersects(view,r))continue;
+  const next:TerrainView[]=[];
+  for(const piece of remaining)next.push(...subtractRect(piece,r));
+  remaining=next;
+ }
+ return remaining.length===0;
+}
+
 /** Saved objects and custom terrain keep their original coordinate scale. */
-export function drawHomeTerrain(ctx:CanvasRenderingContext2D,imgs:Record<string,HTMLImageElement>,custom?:{url:string;width?:number;height?:number},border=0,view?:TerrainView){
+export function drawHomeTerrain(ctx:CanvasRenderingContext2D,imgs:Record<string,HTMLImageElement>,custom?:{url:string;width?:number;height?:number},border=0,view?:TerrainView,extraOpaque?:readonly TerrainView[]){
  const painted=usesPaintedHomeTerrain(custom);
- // The interior of the camp painting is completely opaque. Do not shade the
- // outdoor world underneath it, then immediately paint over those pixels.
+ // The interior of the camp painting and the opaque interior of the robot
+ // base completely replace the outdoor ground. Do not shade the outdoor
+ // world underneath them, then immediately paint over those pixels.
  // Keep the original feathered perimeter; it still needs the outdoor ground.
- const covered=painted&&!!imgs.homeGround&&!!view&&view.x>=opaque.x&&view.y>=opaque.y&&view.x+view.width<=opaque.x+opaque.width&&view.y+view.height<=opaque.y+opaque.height;
- const underlay=ctx as CanvasRenderingContext2D&{clipOutsideRect?:(x:number,y:number,width:number,height:number)=>void};
- ctx.save();
- if(painted&&imgs.homeGround)underlay.clipOutsideRect?.(opaque.x,opaque.y,opaque.width,opaque.height);
- if(painted&&!covered)visitOutdoorTiles(view,t=>{
-  const image=imgs[t.key];if(!image)return;
-  // Keep the ground registered while its secondary materials load.
-  const region={...terrainPaintRegion(t,key=>!!imgs[key]),groundMaterials:{brown:imgs.worldGroundBrown||image,clear:imgs.worldGroundClear||image,scale:EAST_TERRAIN_SCALE}};
-  const tileContext=ctx as CanvasRenderingContext2D&{drawTerrainTile?:(image:HTMLImageElement,tile:typeof region)=>void};
-  if(tileContext.drawTerrainTile)tileContext.drawTerrainTile(image,region);
-  else ctx.drawImage(image,t.x,t.y,t.width,t.height);
- });
- ctx.restore();
+ const opaqueRegions:TerrainView[]=[];
+ if(painted&&imgs.homeGround)opaqueRegions.push(opaque);
+ if(painted&&extraOpaque?.length)opaqueRegions.push(...extraOpaque);
+ const covered=painted&&!!view&&opaqueRegions.length>0&&rectCoveredBy(view,opaqueRegions);
+ if(painted&&!covered){
+  const underlay=ctx as CanvasRenderingContext2D&{clipOutsideRect?:(x:number,y:number,width:number,height:number)=>void};
+  ctx.save();
+  for(const r of opaqueRegions){
+   if(!view||terrainIntersects(view,r))underlay.clipOutsideRect?.(r.x,r.y,r.width,r.height);
+  }
+  visitOutdoorTiles(view,t=>{
+   const image=imgs[t.key];if(!image)return;
+   // Keep the ground registered while its secondary materials load.
+   const region={...terrainPaintRegion(t,key=>!!imgs[key]),groundMaterials:{brown:imgs.worldGroundBrown||image,clear:imgs.worldGroundClear||image,scale:EAST_TERRAIN_SCALE}};
+   const tileContext=ctx as CanvasRenderingContext2D&{drawTerrainTile?:(image:HTMLImageElement,tile:typeof region)=>void};
+   if(tileContext.drawTerrainTile)tileContext.drawTerrainTile(image,region);
+   else ctx.drawImage(image,t.x,t.y,t.width,t.height);
+  });
+  ctx.restore();
+ }
  const draw=(im:HTMLImageElement,x:number,y:number,width:number,height:number)=>{
   const r=terrainWorldRect(x,y,width,height,MAP_WIDTH,MAP_HEIGHT);
   if(view&&!terrainIntersects(r,view))return;

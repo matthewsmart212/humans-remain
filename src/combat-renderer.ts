@@ -94,8 +94,11 @@ export function drawWalkerEmissives(ctx:CanvasRenderingContext2D,w:World){
   ctx.save();ctx.translate(e.x+recoil.x,e.y+recoil.y);if(view.mirror)ctx.scale(-1,1);ctx.globalAlpha=clamp((t-(e.spawnedAt??-1))/.2);
   for(const [ex,ey,radius] of walkerEyes(direction,frame)){
    const x=(ex-WALKER_ANCHOR[0])*k,y=(ey-WALKER_ANCHOR[1])*k,r=radius*k;
-   const halo=ctx.createRadialGradient(x,y,0,x,y,r*3);halo.addColorStop(0,'#ff271aa6');halo.addColorStop(1,'#ff271a00');ctx.fillStyle=halo;ctx.beginPath();ctx.ellipse(x,y,r*3,r*3,0,0,TAU);ctx.fill();
-   const lens=ctx.createRadialGradient(x,y,0,x,y,r);lens.addColorStop(0,'#fff1d4');lens.addColorStop(.2,'#ffa28b');lens.addColorStop(.55,'#ff3026');lens.addColorStop(1,'#ab1020');ctx.fillStyle=lens;ctx.beginPath();ctx.ellipse(x,y,r,r,0,0,TAU);ctx.fill();
+   ctx.save();ctx.translate(x,y);ctx.scale(r*3,r*3);
+   const halo=ctx.createRadialGradient(0,0,0,0,0,1);halo.addColorStop(0,'#ff271aa6');halo.addColorStop(1,'#ff271a00');ctx.fillStyle=halo;ctx.fillRect(-1,-1,2,2);
+   ctx.scale(1/3,1/3);
+   const lens=ctx.createRadialGradient(0,0,0,0,0,1);lens.addColorStop(0,'#fff1d4');lens.addColorStop(.2,'#ffa28b');lens.addColorStop(.55,'#ff3026');lens.addColorStop(1,'#ab1020');ctx.fillStyle=lens;ctx.beginPath();ctx.ellipse(0,0,1,1,0,0,TAU);ctx.fill();
+   ctx.restore();
   }
   ctx.restore();
  }

@@ -1,7 +1,7 @@
 import {yardPlayerCover} from './railworks-cover';
 import {landmarkFrame} from './railworks-landmarks';
 import {railworksSprite} from './railworks-terrain';
-import {addDepotDrawables,drawDepotGround} from './depot-renderer';
+import {addDepotDrawables,depotOpaqueAreas,drawDepotGround} from './depot-renderer';
 import {patchChat} from './patch-chat';
 import {drawActorGroundShadow} from './actor-ground-shadow';
 import {patchMeetingCamera,drawPatchMeeting} from './patch-meeting';
@@ -348,7 +348,7 @@ export function drawWorldEditor(ctx:CanvasRenderingContext2D,atlas:Atlas,imgs:Re
  const density=Math.min(2,(ctx as CanvasRenderingContext2D&{pixelRatio?:number}).pixelRatio||globalThis.devicePixelRatio||1);
  const c=editorCamera(ctx.canvas.width,ctx.canvas.height,w,view,density);
  const viewport={x:c.x,y:c.y,width:ctx.canvas.width/c.scale,height:ctx.canvas.height/c.scale,scale:c.scale};
- clearTerrainViewport(ctx);if(w.scene){ctx.fillStyle=w.scene.background;ctx.fillRect(0,0,ctx.canvas.width,ctx.canvas.height)}ctx.save();ctx.scale(c.scale,c.scale);ctx.translate(-c.x,-c.y);if(w.combatTest&&!w.weather?.reducedMotion){const t=timeOf(w),amount=Math.min(1,Math.max(0,(w.shakeUntil-t)/.12));if(amount)ctx.translate(Math.sin(t*139)*2*amount/c.scale,Math.cos(t*113)*1.5*amount/c.scale)}if(w.scene)drawSceneTerrain(ctx,imgs,w.scene,viewport);else drawHomeTerrain(ctx,imgs,w.layout?.terrainImage,w.layout?.terrainBorder,viewport);
+ clearTerrainViewport(ctx);if(w.scene){ctx.fillStyle=w.scene.background;ctx.fillRect(0,0,ctx.canvas.width,ctx.canvas.height)}ctx.save();ctx.scale(c.scale,c.scale);ctx.translate(-c.x,-c.y);if(w.combatTest&&!w.weather?.reducedMotion){const t=timeOf(w),amount=Math.min(1,Math.max(0,(w.shakeUntil-t)/.12));if(amount)ctx.translate(Math.sin(t*139)*2*amount/c.scale,Math.cos(t*113)*1.5*amount/c.scale)}if(w.scene)drawSceneTerrain(ctx,imgs,w.scene,viewport);else drawHomeTerrain(ctx,imgs,w.layout?.terrainImage,w.layout?.terrainBorder,viewport,depotOpaqueAreas(imgs,w.layout));
  drawDepotGround(ctx,imgs,w,viewport);
  drawFishingSiteGround(ctx,imgs,w,viewport);
  drawPlacedGround(ctx,imgs,w.layout,view.hideFoliage,viewport);
@@ -370,10 +370,10 @@ export function drawWorldEditor(ctx:CanvasRenderingContext2D,atlas:Atlas,imgs:Re
  const chests=view.playing?lootChestDrawables(ctx,imgs,w,viewport):[];
  if(outline){
   for(const loot of groundLoot){
-   if(Math.abs(loot.x-w.player.x)<110&&Math.abs(loot.y-w.player.y)<160)outline.covers.push(loot);
+   if(Math.abs(loot.x-w.player.x)<110&&Math.abs(loot.y-w.player.y)<160)outline.addCover(loot,{x:loot.x-50,y:loot.y-70,width:100,height:80});
   }
   for(const chest of chests){
-   if(Math.abs(chest.x-w.player.x)<160&&Math.abs(chest.y-w.player.y)<250)outline.covers.push({y:chest.y,draw:chest.mask});
+   if(Math.abs(chest.x-w.player.x)<160&&Math.abs(chest.y-w.player.y)<250)outline.addCover({y:chest.y,draw:chest.mask},{x:chest.x-90,y:chest.y-150,width:180,height:170});
   }
  }
  const draws:WorldDraw[]=[...patchDrawables(ctx,imgs,w,viewport,!view.playing),...groundLoot,...predatorDrawables(ctx,imgs,w,viewport),...placed,...chests,...bonfireFoodDrawables(ctx,imgs,w),...combatDrawables(ctx,imgs,w),...chickenDrawables(ctx,imgs,w,viewport),...deerDrawables(ctx,imgs,w,viewport),...rabbitDrawables(ctx,imgs,w,viewport)];if(!brutePlayerCarried(w))draws.push({y:w.player.y,draw:()=>drawGroundedWorker(ctx,imgs,scanner?{...w,player:{...w.player,equipped:null}}:w,atlas)});
@@ -406,7 +406,7 @@ export function drawWorldEditor(ctx:CanvasRenderingContext2D,atlas:Atlas,imgs:Re
    }};
    draws.push(face);
    if(outline&&!polygon.every(([x])=>x<outline.bounds.x)&&!polygon.every(([x])=>x>outline.bounds.x+outline.bounds.width)&&
-    !polygon.every(([,y])=>y<outline.bounds.y)&&!polygon.every(([,y])=>y>outline.bounds.y+outline.bounds.height))outline.covers.push(face);
+    !polygon.every(([,y])=>y<outline.bounds.y)&&!polygon.every(([,y])=>y>outline.bounds.y+outline.bounds.height))outline.addCover(face,region);
   }
  }
  addDepotDrawables(ctx,imgs,w,viewport,draws,yardPlayerCover(outline),peers);

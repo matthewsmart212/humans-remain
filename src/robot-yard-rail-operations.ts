@@ -62,8 +62,11 @@ function travel(t:number){
  return (v-a/2)/(1-a);
 }
 const worldAt=(p:Point)=>yardPoint(p.x,p.y);
+let cachedRailTime=NaN;
+let cachedRailOp:{phase:'load'|'depart'|'outside'|'return';phaseTime:number;distance:number;atGantry:boolean;wagon:Sample;tractor:Sample;cargoAnchor:Point;cargoDepth:number};
 export function yardRailOperationAt(timeSeconds:number) {
  const seconds=Number.isFinite(timeSeconds)?timeSeconds:0;
+ if(seconds===cachedRailTime)return cachedRailOp;
  const t=((seconds%yardRailCycleSeconds)+yardRailCycleSeconds)%yardRailCycleSeconds;
  const phase=t<13?'load':t<29?'depart':t<40?'outside':'return';
  const start=phase==='load'?0:phase==='depart'?13:phase==='outside'?29:40;
@@ -75,7 +78,8 @@ export function yardRailOperationAt(timeSeconds:number) {
  // Low coupled power car remains on its own axle spacing, even around the turn.
  const tractor=sampleWheelbase(distance-63,12);
  const wheel=worldAt(wagon);
- return {phase,phaseTime,distance,atGantry:phase==='load',wagon,tractor,
+ cachedRailTime=seconds;
+ return cachedRailOp={phase,phaseTime,distance,atGantry:phase==='load',wagon,tractor,
   cargoAnchor:{x:wheel.x,y:wheel.y-10.2*yardUnit},cargoDepth:wheel.y+.15*yardUnit};
 }
 const first=yardPoint(710,560),last=yardPoint(1538,1210);
@@ -124,9 +128,10 @@ function railMarkers(ctx:CanvasRenderingContext2D,p:Sample,marker:Marker,length:
   ctx.fillStyle=tint+(marker.head?'25':'4c');ctx.fillRect(edge.x-sw*.5,edge.y-sh*.5,sw,sh);
   ctx.restore();
   if(!reduced){
-   const glow=ctx.createRadialGradient(edge.x,edge.y,0,edge.x,edge.y,2.55*u);
+   ctx.save();ctx.translate(edge.x,edge.y);ctx.scale(2.55*u,2.55*u);
+   const glow=ctx.createRadialGradient(0,0,0,0,0,1);
    glow.addColorStop(0,haze);glow.addColorStop(1,haze.slice(0,7)+'00');
-   local(ctx,edge.x,edge.y,2.55*u,glow);
+   ctx.fillStyle=glow;ctx.fillRect(-1,-1,2,2);ctx.restore();
   }
   local(ctx,edge.x,edge.y,.55*u,tint);
  }

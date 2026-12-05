@@ -8,8 +8,10 @@ import {drawYardFloor,visibleYardFloorOverviews,yardFloorSources} from './robot-
 
 type Point = {x:number; y:number};
 type Images = Record<string,HTMLImageElement>;
+type MeshQuad={positions:Point[];uv:Point[];indices:number[];readonly immutable?:boolean};
 type SurfaceContext = CanvasRenderingContext2D & {
   drawDepotMaterial?:(image:HTMLImageElement, mesh:DepotGroundMesh)=>void;
+  drawTexturedMesh?:(image:HTMLImageElement, mesh:MeshQuad)=>void;
 };
 const trackKey = 'robotYardRails';
 export const robotYardGroundSources:Record<string,string> = {
@@ -139,6 +141,54 @@ function drawSwitchTimber(ctx:SurfaceContext,image:HTMLImageElement,timber:Switc
   ctx.drawImage(image,railU(325/textureWidth)*width,timber.sourceY*height/textureHeight,(railU(517/textureWidth)-railU(325/textureWidth))*width,108*height/textureHeight,0,0,1,1);
   ctx.restore();
 }
+const timberMeshCache=new Map<string,MeshQuad>();
+let switchTimbersBounds:YardBox|undefined;
+function drawSwitchTimbers(ctx:SurfaceContext,image:HTMLImageElement,width:number,height:number,view:FoliageViewport){
+  if(!switchTimbers.length)return;
+  if(!ctx.drawTexturedMesh){
+    for(const timber of switchTimbers)if(yardOverlaps(view,timber.bounds))drawSwitchTimber(ctx,image,timber,width,height);
+    return;
+  }
+  if(!switchTimbersBounds){
+    let l=Infinity,t=Infinity,r=-Infinity,b=-Infinity;
+    for(const m of switchTimbers){
+      if(m.bounds.x<l)l=m.bounds.x;if(m.bounds.y<t)t=m.bounds.y;
+      if(m.bounds.x+m.bounds.width>r)r=m.bounds.x+m.bounds.width;
+      if(m.bounds.y+m.bounds.height>b)b=m.bounds.y+m.bounds.height;
+    }
+    switchTimbersBounds={x:l,y:t,width:r-l,height:b-t};
+  }
+  if(!yardOverlaps(view,switchTimbersBounds))return;
+  ctx.fillStyle='rgba(34,28,24,.4)';
+  ctx.beginPath();
+  for(const timber of switchTimbers){
+    const [p,q,r]=timber.corners;
+    const ux=q.x-p.x,uy=q.y-p.y,vx=r.x-p.x,vy=r.y-p.y;
+    ctx.moveTo(p.x+vx*.12,p.y+vy*.12);
+    ctx.lineTo(p.x+ux*1.015+vx*.12,p.y+uy*1.015+vy*.12);
+    ctx.lineTo(p.x+ux*1.015+vx*1.16,p.y+uy*1.015+vy*1.16);
+    ctx.lineTo(p.x+vx*1.16,p.y+vy*1.16);
+    ctx.closePath();
+  }
+  ctx.fill();
+  const key=width+'x'+height;
+  let mesh=timberMeshCache.get(key);
+  if(!mesh){
+    const positions:Point[]=[],uv:Point[]=[],indices:number[]=[];
+    const u0=railU(325/textureWidth)*width,u1=railU(517/textureWidth)*width;
+    for(const timber of switchTimbers){
+      const [p,q,r,s]=timber.corners;
+      const v0=timber.sourceY*height/textureHeight,v1=(timber.sourceY+108)*height/textureHeight;
+      const j=positions.length;
+      positions.push(p,q,s,r);
+      uv.push({x:u0,y:v0},{x:u1,y:v0},{x:u1,y:v1},{x:u0,y:v1});
+      indices.push(j,j+1,j+2,j,j+2,j+3);
+    }
+    mesh={positions,uv,indices,immutable:true};
+    timberMeshCache.set(key,mesh);
+  }
+  ctx.drawTexturedMesh(image,mesh);
+}
 
 const trackSections:TrackSection[]=[];
 const rails=yardRailSurvey.map((line,index)=>makeRows(line,index===1));
@@ -167,9 +217,47 @@ function locateFrog(){
  }
 }
 export const yardRailTurnoutFrog=locateFrog();
+const frogMeshCache=new Map<string,{guard:MeshQuad;wing:MeshQuad}>();
 function drawTurnoutFrog(ctx:SurfaceContext,image:HTMLImageElement,width:number,height:number,view:FoliageViewport){
  const f=yardRailTurnoutFrog;
  if(!f||!yardOverlaps(view,box(f.x-24,f.y-17,48,34)))return;
+ if(ctx.drawTexturedMesh){
+  const key=width+'x'+height;
+  let cached=frogMeshCache.get(key);
+  if(!cached){
+   const p=(x:number,y:number)=>yardPoint(f.x+x,f.y+y);
+   const sx=railU(220/textureWidth)*width,sw=(railU(284/textureWidth)-railU(220/textureWidth))*width;
+   const addStroke=(target:MeshQuad,a:Point,b:Point,offset:number,length:number,guard=false)=>{
+    const d=delta(b,a),normal={x:-d.y/length,y:d.x/length};
+    const point=(t:number,side:number)=>({x:a.x+d.x*t+normal.x*side*yardUnit,y:a.y+d.y*t+offset+normal.y*side*yardUnit});
+    const checks=[0,.11,.23,.77,.89,1],sizes=guard?[.22,.48,.72,.72,.48,.22]:[.19,.38,.53,.53,.38,.19];
+    for(let i=1;i<checks.length;i++){
+     const start=checks[i-1],stop=checks[i],half=(sizes[i-1]+sizes[i])*.5;
+     const a1=point(start,half),a2=point(start,-half),b1=point(stop,half),b2=point(stop,-half);
+     const j=target.positions.length;
+     target.positions.push(a1,a2,b2,b1);
+     const v0=height*.31*start,v1=height*.31*stop;
+     target.uv.push({x:sx,y:v0},{x:sx+sw,y:v0},{x:sx+sw,y:v1},{x:sx,y:v1});
+     target.indices.push(j,j+1,j+2,j,j+2,j+3);
+    }
+   };
+   const guard:MeshQuad={positions:[],uv:[],indices:[],immutable:true};
+   const wing:MeshQuad={positions:[],uv:[],indices:[],immutable:true};
+   for(const [direction,offset] of [[f.main,.60*yardRailGauge-2.35],[f.side,-.60*yardRailGauge+2.35]] as const){
+    const len=16,a=p(-len,-len*direction.y),b=p(len,len*direction.y);
+    addStroke(guard,a,b,offset*yardUnit,Math.hypot(b.x-a.x,b.y-a.y),true);
+   }
+   for(const [direction,offset] of [[f.main,2.05],[f.side,-2.05]] as const){
+    const a=p(-6,-6*direction.y),b=p(9,9*direction.y);
+    addStroke(wing,a,b,offset*yardUnit,Math.hypot(b.x-a.x,b.y-a.y));
+   }
+   cached={guard,wing};
+   frogMeshCache.set(key,cached);
+  }
+  ctx.save();ctx.globalAlpha*=.78;ctx.drawTexturedMesh(image,cached.guard);ctx.restore();
+  ctx.save();ctx.globalAlpha*=.88;ctx.drawTexturedMesh(image,cached.wing);ctx.restore();
+  return;
+ }
  const p=(x:number,y:number)=>yardPoint(f.x+x,f.y+y);
  const trackStroke=(a:Point,b:Point,offset:number,length:number,guard=false)=>{
   // Sample the shoulder's darkest weathered metal and its polished
@@ -271,7 +359,7 @@ export function drawRobotYardGround(ctx:SurfaceContext, images:Images, view:Foli
   const track=full??images.robotYardRailsSurvey;
   if(!track)return;
   const width=full?1024:104, height=full?1280:84;
-  for(const timber of switchTimbers)if(yardOverlaps(view,timber.bounds))drawSwitchTimber(ctx,track,timber,width,height);
+  drawSwitchTimbers(ctx,track,width,height,view);
   for(const section of trackSections)if(yardOverlaps(view,section.bounds)){
     for(const part of section.parts){
       if(ctx.drawDepotMaterial)ctx.drawDepotMaterial(track,part.mesh);
