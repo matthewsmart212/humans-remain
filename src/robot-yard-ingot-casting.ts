@@ -1,4 +1,5 @@
 import {yardPoint,yardUnit as U} from './depot-space';
+import {yardCampIngotWorldImage} from './robot-yard-ingot-art';
 import {refPin,referenceFoundry} from './robot-yard-reference';
 import {robotYardFixtures} from './robot-yard-fixtures';
 import type {YardWorksPose} from './robot-yard-works-cycle';
@@ -11,19 +12,19 @@ type Draw={y:number;bounds:YardBox;draw:()=>void};
 
 const artRoot='/survival/reclamation-robot-yard/';
 const ingotKey='robot-yard:works-ingot',crucibleKey='robot-yard:works-casting-crucible';
-const fallbackLadle='robot-yard:works-ladle';
+const shellKey='robot-yard:ref-foundry';
 export const yardIngotCastingSources={
- [ingotKey]:artRoot+'works-ingot.webp',
+ [ingotKey]:yardCampIngotWorldImage,
  [crucibleKey]:artRoot+'works-casting-crucible.webp',
- [fallbackLadle]:artRoot+'works-ladle.webp',
+ [shellKey]:artRoot+'ref-foundry.webp',
 };
 export const yardIngotCastRelease=31;
 export const yardIngotCastPins=[refPin(1009,211),refPin(1033,211)] as const;
 export const yardIngotDimensions={width:10.4,height:5.6};
-export const yardIngotCastingBounds={...yardPoint(...refPin(947,137)),width:62*U,height:54*U};
+export const yardIngotCastingBounds={...yardPoint(...refPin(934,109)),width:70*U,height:68*U};
 type Pocket={pin:Pin;surface:Pin;fill:number;hot:number;solid:number};
 type Stream={from:Pin;to:Pin;rate:number};
-export type YardIngotCastingPose={axis:Pin;spout:Pin;tilt:number;pockets:readonly [Pocket,Pocket];stream?:Stream;thermal:number};
+export type YardIngotCastingPose={axis:Pin;spout:Pin;tilt:number;pockets:readonly [Pocket,Pocket];stream?:Stream;thermal:number;carriage:Pin;journals:readonly [Pin,Pin]};
 
 const clamp=(x:number)=>Math.min(1,Math.max(0,x));
 const ease=(t:number,a:number,b:number)=>{const v=clamp((t-a)/(b-a));return v*v*(3-2*v)};
@@ -37,7 +38,12 @@ const parked=refPin(993,165);
 const pocketDepth=Math.max(yardPoint(0,referenceFoundry.stageDepth).y,robotYardFixtures.find(f=>f.id==='foundry-casting-molds')?.depth??0)+.16*U;
 // Physical center on the front of the foundry mouth, from the artwork. The
 // spout is the low visible lip of the detachable casting cradle cutout.
-const cradle={width:21.315,height:18.705,pivotX:.50,pivotY:.50,spoutX:.76,spoutY:.88};
+const cradle={width:21.315,height:18.705,pivotX:.50,pivotY:.50,spoutX:.802,spoutY:.953};
+export const yardCastingGuide={left:refPin(944,127),right:refPin(1066,127)} as const;
+function onVessel(axis:Pin,tilt:number,x:number,y:number):Pin {
+ const dx=(x-cradle.pivotX)*cradle.width,dy=(y-cradle.pivotY)*cradle.height;
+ return [axis[0]+dx*Math.cos(tilt)-dy*Math.sin(tilt),axis[1]+dx*Math.sin(tilt)+dy*Math.cos(tilt)];
+}
 
 function pocket(index:0|1,time:number):Pocket {
  const pin=yardIngotCastPins[index],{open,close,set}=cycles[index];
@@ -57,12 +63,13 @@ export function yardIngotCastingAt(shift:Pick<YardWorksPose,'time'>,reduced=fals
  const workAxis:Pin=between(refPin(997,171),refPin(1021,171),traverse);
  const axis=between(parked,workAxis,deployment);
  const f=flowAt(time,0),g=flowAt(time,1);
- const tilt=.065*deployment+.16*Math.max(f,g);
- const dx=(cradle.spoutX-cradle.pivotX)*cradle.width,dy=(cradle.spoutY-cradle.pivotY)*cradle.height;
- const spout:Pin=[axis[0]+dx*Math.cos(tilt)-dy*Math.sin(tilt),axis[1]+dx*Math.sin(tilt)+dy*Math.cos(tilt)];
+ const tilt=-.073+.045*deployment+.224*Math.max(f,g);
+ const spout=onVessel(axis,tilt,cradle.spoutX,cradle.spoutY);
+ const carriage:Pin=[axis[0]-1.5,yardCastingGuide.left[1]];
+ const journals=[onVessel(axis,tilt,.263,.564),onVessel(axis,tilt,.84,.374)] as const;
  const stream=f>0?{from:spout,to:pockets[0].surface,rate:f}:g>0?{from:spout,to:pockets[1].surface,rate:g}:undefined;
  const thermal=.17+.83*ease(time,21,28)*(1-ease(time,30.8,33.5));
- return {axis,spout,tilt,pockets,stream,thermal};
+ return {axis,spout,tilt,pockets,stream,thermal,carriage,journals};
 }
 
 function flowAt(time:number,index:0|1){
@@ -83,13 +90,74 @@ function pool(ctx:CanvasRenderingContext2D,p:Point,rx:number,ry:number,opacity:n
  ctx.globalAlpha*=opacity;ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore();
 }
 
+// Crop existing weathered steel: a riveted I-beam from the right facade and a
+// clamp flange from a vertical member. Integer sampling preserves the paint.
+const beamCrop=[591,188,72,15] as const,shoeCrop=[641,181,12,24] as const;
+function steel(ctx:CanvasRenderingContext2D,image:HTMLImageElement,crop:readonly[number,number,number,number],x:number,y:number,w:number,h:number){
+ ctx.drawImage(image,...crop,x,y,w,h);
+}
+function pinHead(ctx:CanvasRenderingContext2D,x:number,y:number,r:number){
+ const g=ctx.createLinearGradient(x-r,y-r,x+r,y+r);
+ g.addColorStop(0,'#bca282');g.addColorStop(.37,'#746254');g.addColorStop(1,'#352720');
+ ctx.fillStyle='#2b211ccd';ctx.beginPath();ctx.ellipse(x+.26,y+.34,r+.30,r+.25,0,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(x,y,r,r*.93,0,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#342923';ctx.fillRect(x-r*.23,y-r*.59,r*.41,r*1.02);
+}
+function castRig(ctx:CanvasRenderingContext2D,images:Images,p:YardIngotCastingPose,front=false){
+ const image=images[shellKey];
+ if(!image||!images[crucibleKey])return;
+ const {left,right}=yardCastingGuide,base=yardPoint(...left),length=right[0]-left[0];
+ const local=(pin:Pin)=>({x:pin[0]-left[0],y:pin[1]-left[1]});
+ const shoe=local(p.carriage),near=local(p.journals[0]),far=local(p.journals[1]);
+ ctx.save();ctx.translate(base.x,base.y);ctx.scale(U,U);
+ if(front){
+  pinHead(ctx,near.x,near.y,1.32);
+ }else{
+  // Surface-mounted end shoes remain on the furnace shell; no new floor posts
+  // are imposed on the player route. The slide is captured by two guide lips.
+  for(const x of [1,length-1]){
+   ctx.fillStyle='#231913bb';ctx.fillRect(x-3.9,-5.5,8.4,11.6);
+   steel(ctx,image,shoeCrop,x-3.5,-5.7,7,11.4);
+   pinHead(ctx,x,-4.1,.74);pinHead(ctx,x,4.05,.74);
+  }
+  ctx.fillStyle='#291d16d9';ctx.fillRect(0,-2.1,length,5.6);
+  for(let i=0;i<3;i++){
+   const l=i*length/3,w=length/3;
+   steel(ctx,image,beamCrop,l,-2.35,w+.08,4.6);
+   if(i>0){ctx.fillStyle='#31251f';ctx.fillRect(l-.18,-2.27,.30,4.38);pinHead(ctx,l+.78,-1.7,.39)}
+  }
+  ctx.fillStyle='#251d1a';ctx.fillRect(0,-.64,length,1.04);
+  steel(ctx,image,[597,188,55,4],0,1.38,length,.92);
+  // Both arms share the sliding shoe; the clevis terminates at the painted
+  // journals and follows them as the body tilts. Each link is itself painted.
+  const strut=(x:number,y:number,to:{x:number;y:number},w:number)=>{
+   const dx=to.x-x,dy=to.y-y,span=Math.hypot(dx,dy);
+   ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan2(dy,dx));
+   ctx.fillStyle='#271d19';ctx.fillRect(-.55,-w/2,span+1.55,w);
+   // Rotate a true vertical strip on the shell into the link's local axis.
+   ctx.save();ctx.rotate(Math.PI/2);
+   steel(ctx,image,[560,225,10,45],-w/2+.31,-span-.56,w-.60,span+.8);
+   ctx.restore();
+   ctx.restore();
+  };
+  strut(shoe.x+3.15,1.45,far,2.6);
+  strut(shoe.x-2.65,2.2,near,3.1);
+  steel(ctx,image,shoeCrop,shoe.x-5.55,-3.8,11.1,7.4);
+  steel(ctx,image,[597,188,28,12],shoe.x-3.9,-1.8,7.8,5.3);
+  pinHead(ctx,shoe.x-3.55,-1.05,.82);pinHead(ctx,shoe.x+3.56,-1.05,.82);
+  pinHead(ctx,far.x,far.y,1);
+ }
+ ctx.restore();
+}
+
 function crucible(ctx:CanvasRenderingContext2D,images:Images,p:YardIngotCastingPose){
- const image=images[crucibleKey],old=images[fallbackLadle];
- if(!image&&!old)return;
+ const image=images[crucibleKey];
+ // Delay the head until the attachment's painted texture is available.
+ if(!image||!images[shellKey])return;
  const at=yardPoint(...p.axis);
 
  ctx.save();ctx.translate(at.x,at.y);ctx.rotate(p.tilt);
- if(image){
+ {
   ctx.drawImage(image,-cradle.width*cradle.pivotX*U,-cradle.height*cradle.pivotY*U,cradle.width*U,cradle.height*U);
   // Contain the heat attenuation in the original painted molten interior;
   // a cold phase does not appear to be casting while the head is parked.
@@ -98,7 +166,15 @@ function crucible(ctx:CanvasRenderingContext2D,images:Images,p:YardIngotCastingP
   shade.addColorStop(0,'#342319');shade.addColorStop(.75,'#36271e9a');shade.addColorStop(1,'#513b2b00');
   ctx.save();ctx.globalAlpha*=.81*(1-p.thermal);ctx.fillStyle=shade;
   ctx.beginPath();ctx.ellipse(cx,cy,7.9*U,4.2*U,0,0,Math.PI*2);ctx.fill();ctx.restore();
- }else ctx.drawImage(old,-10.6*U,-4.3*U,20.8*U,15*U);
+  // The PNG includes a hot drop at the tip; close/dim the cast in place while
+  // the trunnion resets, so the baked brightness cannot suggest a phantom pour.
+  const hotPixels=[[.48,.61],[.53,.72],[.64,.79],[.74,.896],[.80,.95],[.867,.902],[.919,.79],[.953,.68],[.884,.62],[.756,.572],[.62,.575]] as const;
+  ctx.save();
+  shape(ctx,hotPixels.map(([x,y])=>[(x-cradle.pivotX)*cradle.width*U,(y-cradle.pivotY)*cradle.height*U]));
+  const tone=ctx.createLinearGradient(0,1.75*U,0,8.25*U);
+  tone.addColorStop(0,'#2a181600');tone.addColorStop(.54,'#3a1b0d9e');tone.addColorStop(1,'#1c120def');
+  ctx.globalAlpha*=1-(p.stream?.rate??0);ctx.fillStyle=tone;ctx.fill();ctx.restore();
+ }
  ctx.restore();
  // A warm halo lives at the metal lip itself and never fills the apron.
  if(p.stream)pool(ctx,yardPoint(...p.spout),6.2,4.8,p.stream.rate*.38);
@@ -106,17 +182,7 @@ function crucible(ctx:CanvasRenderingContext2D,images:Images,p:YardIngotCastingP
 function stockIngot(ctx:CanvasRenderingContext2D,images:Images,at:Point){
  const w=yardIngotDimensions.width*U,h=yardIngotDimensions.height*U,image=images[ingotKey];
  if(image)ctx.drawImage(image,at.x-w/2,at.y-h/2,w,h);
- else{
-  ctx.save();ctx.translate(at.x,at.y);ctx.scale(w,h);
-  shape(ctx,[[-.5,.27],[-.41,-.26],[.36,-.48],[.50,.08],[.43,.43],[-.44,.45]]);
-  ctx.fillStyle='#756156';ctx.fill();
-  shape(ctx,[[-.5,.27],[-.41,-.26],[.36,-.48],[.43,.10],[-.47,.35]]);
-  const tone=ctx.createLinearGradient(0,-.45,0,.38);
-  tone.addColorStop(0,'#c0947b');tone.addColorStop(.4,'#b29383');tone.addColorStop(1,'#78655d');
-  ctx.fillStyle=tone;ctx.fill();
-  ctx.strokeStyle='#d7b094';ctx.lineWidth=.045;ctx.stroke();
-  ctx.restore();
- }
+
 }
 function castPocket(ctx:CanvasRenderingContext2D,images:Images,state:Pocket,seconds:number){
  if(!state.fill)return;
@@ -179,11 +245,15 @@ export function yardIngotCastingDrawables(ctx:CanvasRenderingContext2D,images:Im
  shift:Pick<YardWorksPose,'time'>,seconds:number,reduced:boolean):Draw[]{
  if(!yardOverlaps(view,yardIngotCastingBounds))return [];
  const p=yardIngotCastingAt(shift,reduced),clock=reduced?0:Number.isFinite(seconds)?Math.max(0,seconds):0;
- const draws:Draw[]=[{y:pocketDepth-.06*U,bounds:yardIngotCastingBounds,draw:()=>crucible(ctx,images,p)}];
+ const draws:Draw[]=[{
+  y:pocketDepth-.09*U,bounds:yardIngotCastingBounds,draw:()=>castRig(ctx,images,p)
+ },{y:pocketDepth+.035*U,bounds:yardIngotCastingBounds,draw:()=>{
+  crucible(ctx,images,p);castRig(ctx,images,p,true);
+ }}];
  if(p.pockets.some(m=>m.fill>0)||p.stream){
   draws.push({y:pocketDepth,bounds:yardIngotCastingBounds,draw:()=>{
    for(const f of p.pockets)castPocket(ctx,images,f,clock);
-   if(p.stream)castStream(ctx,p.stream,clock);
+   if(p.stream&&images[shellKey]&&images[crucibleKey])castStream(ctx,p.stream,clock);
   }});
  }
  return draws;

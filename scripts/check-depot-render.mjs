@@ -90,7 +90,31 @@ try{
    console.log(id+' captured in '+Math.round(performance.now()-start)+' ms');
    return draws;
   }
-  if(argv.includes('--style-proof')){
+  if(argv.includes('--handoff-proof')){
+   Object.assign(sources,game.depotImageSources);
+   const anchor=game.yardPoint(790,612);
+   const f=game.yardPoint(...game.refPin(575,323.5));
+   const z=1/(game.factoryReferenceScale*game.yardUnit*Math.max(1150/1800,647/900));
+   for(const [id,t,focus,zoom,w,h] of [
+    ['01-two-matching-belts',30,f,z,1150,647],
+    ['02-pour-left',19.61,game.yardPoint(943,385),1.05,1000,625],
+    ['03-pour-right',20.75,game.yardPoint(943,385),1.05,1000,625],
+    ['04-registered-takeoff',24.32,game.yardPoint(918,409),.92,1000,625],
+    ['05-porter-approaches',34.7,game.yardPoint(813,551),.89,1000,625],
+    ['06-gauntlet-pickup',36.2,game.yardPoint(813,551),.89,1000,625],
+    ['07-second-pickup',38.15,game.yardPoint(813,551),.89,1000,625],
+    ['08-walk-to-tools',40.15,game.yardPoint(813,570),.89,1000,625],
+   ]){
+    const scene=game.createCampPlaySession(layout,anchor,'survival');
+    scene.outdoorReady=new Set(game.OUTDOOR_TILES.map(t=>t.key));
+    scene.survivorRole='survivor';
+    scene.tick=Math.round(t*60);
+    Object.assign(scene.player,anchor);
+    const keys=capture(id,w,h,focus,zoom,{playing:true,frameWorld:scene});
+    if(id==='01-two-matching-belts')assert(keys.has('robot-yard:works-belt-trestle')&&keys.has('robot-yard:works-ingot-down-frame')&&keys.has('robot-yard:works-ingot'));
+    if(id.includes('pour'))assert(keys.has('robot-yard:works-casting-crucible')&&keys.has('robot-yard:works-molds'));
+   }
+  }else if(argv.includes('--style-proof')){
    Object.assign(sources,game.depotImageSources);
    const f=game.yardPoint(...game.refPin(575,323.5));
    const z=1/(game.factoryReferenceScale*game.yardUnit*Math.max(1150/1800,647/900));
@@ -135,7 +159,7 @@ try{
     const keys=capture(name,w,h,near,z,{playing:true});
     assert(!keys.has('robot-yard:ref-covered-chute'),'Old covered chute must not render');
     if(name==='cooling-belt'){
-     assert(keys.has('robot-yard:works-ingot-down-frame')&&keys.has('robot-yard:works-ingot-down-table')&&keys.has('robot-yard:works-ingot-down-bar'));
+     assert(keys.has('robot-yard:works-ingot-down-frame')&&keys.has('robot-yard:works-ingot-down-table')&&keys.has('robot-yard:works-ingot'));
     }
    }
   }else if(argv.includes('--exact-factory')){

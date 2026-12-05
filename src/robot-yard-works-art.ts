@@ -8,8 +8,10 @@ import {yardPoint,yardUnit as U} from './depot-space';
 import {drawActorGroundShadow} from './actor-ground-shadow';
 import {yardWorksAt,type YardWorksPose} from './robot-yard-works-cycle';
 import {yardOverlaps,type YardBox} from './yard-shell-art';
-import {residentImageSources} from './yard-resident-art';
+import {residentDrawables,residentImageSources} from './yard-resident-art';
 import {drawYardWorksHauler,yardWorksHaulAt,type YardWorksHaul} from './robot-yard-works-haul';
+import {yardCampIngotWorldImage} from './robot-yard-ingot-art';
+import {yardPickupCrewDistance,yardPickupCrewFacing,yardPickupCrewIdleAt,yardPickupCrewIds,yardPickupCrewKinds,yardPickupCrewRoutes} from './robot-yard-pickup-crew';
 
 type Images=Record<string,HTMLImageElement>;
 type Draw={y:number;bounds:YardBox;draw:()=>void};
@@ -19,7 +21,8 @@ type Piece=typeof names[number];
 const key=(id:Piece|string)=>'robot-yard:works-'+id;
 const root='/survival/reclamation-robot-yard/works-';
 export const yardWorksImageSources:Record<string,string>={...Object.fromEntries(names.map(id=>[key(id),root+id+'.webp'])),
- ...yardOreConveyorImageSources,...yardIngotCastingSources,...yardDownhillArtSources};
+ ...yardOreConveyorImageSources,...yardIngotCastingSources,...yardDownhillArtSources,
+ [key('ingot')]:yardCampIngotWorldImage};
 const box=(u:number,v:number,w:number,h:number):YardBox=>({...yardPoint(u,v),width:w*U,height:h*U});
 const unit=(v:number)=>Math.min(1,Math.max(0,v));
 const lerp=(a:number,b:number,t:number)=>a+(b-a)*unit(t);
@@ -41,7 +44,7 @@ const resources:readonly [readonly string[],YardBox][]=[
  [['mine-cage','mine-cage-empty','mine-lamp','skip','ore','ref-wheel'],mine],
  [['ore'],box(804,514,91,53)],
  [['ore','conveyor','ladle','ash','fan-blades','ref-flames'],works],
- [['plates','housing','ram','ash','chuck','press-apron','mine-lamp'],forge],
+ [['plates','housing','ingot','ram','ash','chuck','press-apron','mine-lamp'],forge],
  [['plates','housing'],quality],
  [['plates','cage','ruts','oil'],release],
  [['ruts'],box(283,692,188,161)],
@@ -61,6 +64,7 @@ export function visibleYardWorksSources(view:YardBox){
  }
  Object.assign(visible,visibleYardOreConveyorSources(view),visibleYardDownhillSources(view));
  if(yardOverlaps(view,works,175))Object.assign(visible,yardIngotCastingSources);
+ if(visible[key('ingot')])visible[key('ingot')]=yardCampIngotWorldImage;
  return visible;
 }
 
@@ -97,8 +101,9 @@ export function yardWorksPayloads(pose:YardWorksPose):Payload[]{
    heading=[b[0]-a[0],b[1]-a[1]];
    return at(path,t);
   };
-  const handle=(id:string,start:number,end:number,points:readonly Pin[],mode:'carry'|'cart'='carry',transfer?:number)=>
-   yardWorksHaulAt({id:kind+'-'+id,start,end,route:points,mode,transfer},t,s=>at(route,s));
+  type GripOptions=Pick<Parameters<typeof yardWorksHaulAt>[0],'walkerId'|'gaitOffset'|'pickupDirection'|'departAt'|'arriveAt'>;
+  const handle=(id:string,start:number,end:number,points:readonly Pin[],mode:'carry'|'cart'='carry',transfer?:number,grip?:GripOptions)=>
+   yardWorksHaulAt({id:kind+'-'+id,start,end,route:points,mode,transfer,...grip},t,s=>at(route,s));
   switch(p.station){
    case 'plates-line':
    case 'actuator-line': {
@@ -107,15 +112,17 @@ export function yardWorksPayloads(pose:YardWorksPose):Payload[]{
     if(t<yardWorksMaterialContact)material='ingot';
     const blank=yardDownhillReceivePins[plate?'plates':'actuator'];
     const apron:Pin=[cell[0],cell[1]+10];
-    const stagingFoot:Pin=[cell[0]-1,cell[1]+17];
     pin=movement([[0,blank],[.045,blank],[.262,apron],[.31,cell],[.40,cell],
       [.447,apron],[.92,inspection],[1,inspection]]);
-    const pick:readonly Pin[]=plate?[[804,557],[815,565],[838,569],[846,607],[780,613],stagingFoot]:
-      [[831,549],[852,548],[853,599],[830,611],stagingFoot];
-    haul=handle('cast',.045,.262,pick)??
-     handle('machine',.447,.94,plate?
-      [stagingFoot,[788,610],[864,611],[925,603],[978,588],[991,579]]:
-      [stagingFoot,[848,625],[921,620],[970,617],[1004,585],[1005,579]]);
+    const id=p.kind,crew=yardPickupCrewRoutes[id],walkerId=yardPickupCrewIds[id];
+    // The stable waiting porter closes its already registered grip at the
+    // exact ownership frame. Keep the previous loaded walking window.
+    haul=handle('cast',0,.262,crew.inbound,'carry',undefined,{
+     walkerId,gaitOffset:yardPickupCrewDistance(id,'raw'),pickupDirection:yardPickupCrewFacing[id],
+     departAt:(.045+(.262-.045)*.1)/.262,arriveAt:(.262-(.262-.045)*.11)/.262,
+    })??handle('machine',.447,.94,crew.outbound,'carry',undefined,{
+     walkerId,gaitOffset:yardPickupCrewDistance(id,'finished'),
+    });
     depth=t>=.30&&t<=.415?cell[1]+3:pin[1]+4;
     light=t<.30?Math.max(.08,.29-t*.5):t<.415?.14:0;
     break;
@@ -145,6 +152,13 @@ export function yardWorksPayloads(pose:YardWorksPose):Payload[]{
    clip:undefined});
  }
  return result;
+}
+
+export function yardWorksPickupCrewAt(pose:YardWorksPose,cargo=yardWorksPayloads(pose),reduced=false){
+ return yardPickupCrewKinds.map(kind=>{
+  const haul=reduced?undefined:cargo.find(c=>c.haul?.walker.id===yardPickupCrewIds[kind])?.haul;
+  return {walker:haul?.walker??yardPickupCrewIdleAt(kind,pose.time,reduced),haul};
+ });
 }
 
 function clipBox(ctx:CanvasRenderingContext2D,{x,y,width,height}:YardBox){
@@ -338,7 +352,10 @@ export function yardWorksDrawables(ctx:CanvasRenderingContext2D,images:Images,vi
   glow(ctx,p.x,p.y,14*U,'106,195,234',.63,.50);
   if(!reduced)glow(ctx,p.x,p.y,4.4*U,'186,238,255',.61,.25);
  });
- for(const cargo of yardWorksPayloads(shift)){
+ const payloads=yardWorksPayloads(shift);
+ const pickupCrew=yardWorksPickupCrewAt(shift,payloads,reduced);
+ draws.push(...residentDrawables(ctx,images,pickupCrew.filter(c=>!c.haul).map(c=>c.walker),view,reduced));
+ for(const cargo of payloads){
   const [u,v]=cargo.pin,{x,y}=yardPoint(u,v);
   if(cargo.haul)draws.push(...drawYardWorksHauler(ctx,images,view,cargo.haul,reduced));
   if(cargo.park){

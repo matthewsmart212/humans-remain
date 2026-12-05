@@ -15,6 +15,8 @@ try{
   'export * from "./src/robot-yard-works-cycle";',
   'export * from "./src/robot-yard-fixtures";',
   'export * from "./src/depot-space";',
+  'export * from "./src/robot-yard-ingot-art";',
+  'export * from "./src/robot-yard-downhill-art";',
   'export * from "./src/skia-adapter";',
   'export {JsiSkApi} from "@shopify/react-native-skia/lib/module/skia/web/JsiSkia";',
  ].join('\n')},bundle:true,platform:'node',format:'cjs',outfile:file,logLevel:'error'});
@@ -22,7 +24,10 @@ try{
  const [first,second]=g.yardIngotCastPins;
  assert.deepEqual(first,g.refPin(1009,211));
  assert.deepEqual(second,g.refPin(1033,211));
+ assert.equal(g.yardDownhillArtSources['robot-yard:works-ingot'],g.yardCampIngotWorldImage);
  assert.equal(g.yardIngotCastRelease,31);
+ assert.equal(g.yardIngotCastingSources['robot-yard:works-ingot'],g.yardCampIngotWorldImage,
+  'Poured iron uses the prefiltered copy of the camp furnace inventory sprite');
  const one=at(28.65),traverse=at(29.27),two=at(29.75),warm=at(30.28),settled=at(30.95),claimed=at(31);
  assert.equal(one.stream.to[0],first[0]);
  assert(one.stream.from[1]<one.stream.to[1]);
@@ -38,7 +43,21 @@ try{
  for(let step=0;step<350;step++){
   const t=27.7+step/100,cur=at(t),next=at(t+.01);
   assert(Math.hypot(cur.axis[0]-next.axis[0],cur.axis[1]-next.axis[1])<1.2,'The pouring head moves continuously');
-  if(cur.stream){assert.deepEqual(cur.stream.from,cur.spout);assert(cur.stream.from[1]<cur.stream.to[1]);}
+  const guide=g.yardCastingGuide;
+  assert(cur.carriage[0]>guide.left[0]+5&&cur.carriage[0]<guide.right[0]-5,'Traveling shoe stays captured within fixed guide ends');
+  assert.equal(cur.carriage[1],guide.left[1]);
+  for(const [index,journal] of cur.journals.entries()){
+   assert(journal[1]>cur.carriage[1]+9&&journal[1]<cur.carriage[1]+26,'Steel links reach the crucible at all positions');
+   const [tx,ty]=index?[.84,.374]:[.263,.564],c=Math.cos(cur.tilt),s=Math.sin(cur.tilt);
+   const dx=(tx-.5)*21.315,dy=(ty-.5)*18.705;
+   assert(Math.abs(journal[0]-cur.axis[0]-(dx*c-dy*s))<1e-8,'Journal stays registered to its painted pixel as the vessel tilts');
+   assert(Math.abs(journal[1]-cur.axis[1]-(dx*s+dy*c))<1e-8);
+  }
+  if(cur.stream){
+   assert.deepEqual(cur.stream.from,cur.spout);
+   assert(cur.stream.from[1]<cur.stream.to[1]);
+   assert(Math.abs(cur.stream.from[0]-cur.stream.to[0])<2.9,'The discharge stays over the intended mold, not over the neighboring table');
+  }
  }
  assert.deepEqual(g.yardIngotCastingAt({time:29.5},true),g.yardIngotCastingAt({time:30.8},true));
  const far={...g.yardPoint(100,100),width:20*g.yardUnit,height:20*g.yardUnit};
@@ -52,7 +71,8 @@ try{
   const entries=[...Object.entries(g.yardIngotCastingSources),...props.map(p=>[p.key,p.url])];
   const images={};
   for(const [key,url] of entries){
-   const data=skia.Data.fromBytes(readFileSync(join('public',url)));
+   const bytes=readFileSync(join('public',url));
+   const data=skia.Data.fromBytes(bytes);
    try{images[key]=skia.Image.MakeImageFromEncoded(data);assert(images[key],key)}finally{data.dispose()}
   }
   const focus=g.yardPoint(...g.refPin(1000,170)),view={...g.yardPoint(...g.refPin(920,100)),width:121*g.yardUnit,height:76*g.yardUnit};
@@ -73,5 +93,5 @@ try{
   }
   Object.values(images).forEach(i=>i.dispose());
  }
- console.log('Foundry casting: continuous mounted head, separately metered pockets, fully cooled exact handoff, and reduced-motion/viewport checks passed.');
+ console.log('Foundry casting: bolted rail and tracked yoke journals, separately metered pockets, fully cooled exact handoff, and reduced-motion/viewport checks passed.');
 }finally{rmSync(temp,{recursive:true,force:true})}

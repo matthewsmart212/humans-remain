@@ -10,8 +10,13 @@ export type YardDownhillIngotPose={
  beltDistance:number|null;depth:number;
 };
 
-export const yardDownhillTopPin=refPin(949.85,208.33);
-export const yardDownhillBottomPin=refPin(702.97,496.44);
+export const yardDownhillDeck={
+ headFar:refPin(935.41,206.96),headNear:refPin(964.98,214.52),
+ tailFar:refPin(678.86,489.55),tailNear:refPin(711.87,502.61),
+} as const;
+const mid=(a:Pin,b:Pin):Pin=>[(a[0]+b[0])/2,(a[1]+b[1])/2];
+export const yardDownhillTopPin=mid(yardDownhillDeck.headFar,yardDownhillDeck.headNear);
+export const yardDownhillBottomPin=mid(yardDownhillDeck.tailFar,yardDownhillDeck.tailNear);
 export const yardDownhillTablePin=refPin(669.92,518.44);
 export const yardDownhillReceivePins={
  plates:refPin(662,520),
@@ -56,8 +61,8 @@ export function yardDownhillBeltAt(age:number,reducedMotion=false){
  };
 }
 
-const chuteFork=refPin(686,511);
-const topAlignPlate=refPin(978,209.5),topAlignHousing=refPin(995,209.5);
+export const yardDownhillFeedBends={plates:refPin(978,209.5),actuator:refPin(995,209.5)} as const;
+export const yardDownhillForkPin=refPin(686,511);
 const span=(a:Pin,b:Pin)=>Math.hypot(b[0]-a[0],b[1]-a[1]);
 function bend(a:Pin,middle:Pin,b:Pin,phase:number):Pin {
  // Interpolate both lengths instead of allocating an arbitrary duration to
@@ -79,7 +84,7 @@ export function yardDownhillIngotAt(kind:YardDownhillProduct,age:number):YardDow
  else if(t<timing.board){
   owner='ejector';
   const p=interpolation(t,timing.eject,timing.board);
-  const bendAt=kind==='plates'?topAlignPlate:topAlignHousing;
+  const bendAt=yardDownhillFeedBends[kind];
   const ratio=yardDownhillBeltSpeed*(timing.board-timing.eject)/(span(cast,bendAt)+span(bendAt,high));
   // Gentle acceleration only at the ejector. Its terminal speed equals
   // the belt speed, so motion carries onto the receiving slat naturally.
@@ -91,7 +96,7 @@ export function yardDownhillIngotAt(kind:YardDownhillProduct,age:number):YardDow
   owner='table-slide';
   // After the shared belt's last slat, a side guide splits the selected
   // ingot into its own open pickup pocket.
-  const bendAt=kind==='plates'?yardDownhillTablePin:chuteFork;
+  const bendAt=kind==='plates'?yardDownhillTablePin:yardDownhillForkPin;
   const ratio=yardDownhillBeltSpeed*(timing.buffer-timing.beltExit)/(span(low,bendAt)+span(bendAt,receive));
   const p=interpolation(t,timing.beltExit,timing.buffer);
   pin=bend(low,bendAt,receive,1-(1-p)**ratio);

@@ -7,7 +7,7 @@ import {build} from 'esbuild';
 
 const tmp=mkdtempSync(join(tmpdir(),'yard-works-haul-'));
 try{
- const modules=['robot-yard-works-art','robot-yard-works-cycle','robot-yard-ingot-casting','robot-yard-reference','robot-yard-downhill-line','depot-space','survival-engine','studio-play','authored-world','imported-art'];
+ const modules=['robot-yard-works-art','robot-yard-works-cycle','robot-yard-ingot-casting','robot-yard-reference','robot-yard-downhill-line','robot-yard-pickup-crew','robot-yard-ingot-art','depot-space','survival-engine','studio-play','authored-world','imported-art'];
  const gameFile=join(tmp,'game.cjs');
  await build({stdin:{contents:modules.map(id=>"export * from './src/"+id+"';").join('\n'),
   resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:gameFile});
@@ -17,7 +17,8 @@ try{
  const w=g.createCampPlaySession(g.prepareAuthoredWorld(snapshot.layout),g.yardPoint(700,570),'survival');
  const seen=new Map(),prior=new Map();
  const span=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1]);
- const atAge=(age,kind)=>g.yardWorksPayloads(g.yardWorksAt(age-g.yardWorksPhaseOffsetSeconds)).find(c=>c.kind===kind);
+ const stateAt=age=>g.yardWorksAt(age-g.yardWorksPhaseOffsetSeconds);
+ const atAge=(age,kind)=>g.yardWorksPayloads(stateAt(age)).find(c=>c.kind===kind);
  for(const [kind,startAge,finishAge,table,tool] of [
   ['plates',g.yardDownhillReleaseAge.plates,67,g.yardDownhillReceivePins.plates,g.lowerPlateTool],
   ['housing',g.yardDownhillReleaseAge.actuator,74,g.yardDownhillReceivePins.actuator,g.lowerActuatorTool],
@@ -27,6 +28,8 @@ try{
   assert.equal(released.material,'ingot','Unprocessed material is a solid ingot');
   assert.equal(g.yardWorksPayloadSprite(released),'ingot');
   assert.deepEqual(released.pin,table,'The robot takes the exact cooled ingot from its lower table slot');
+  assert(released.haul,'The visibly prepared worker assumes ownership on the same frame');
+  assert(span(released.haul.fist,table)<.001,'The painted gauntlet reaches the physical table slot');
   assert.deepEqual([released.width,released.height],[10.4,5.6],'Released billet matches the casting sprite scale');
   const contactAge=startAge+(finishAge-startAge)*g.yardWorksMaterialContact;
   const before=atAge(contactAge-.002,kind),after=atAge(contactAge+.002,kind);
@@ -38,7 +41,29 @@ try{
   assert.equal(g.yardWorksToolEngagement(g.yardWorksMaterialContact),1,'Replace the billet only during full physical tool pressure');
   assert.equal(atAge(finishAge+.1,kind).material,'finished','QC receives a completed part, never the raw ingot');
  }
- assert.equal(g.yardWorksImageSources['robot-yard:works-ingot'],'/survival/reclamation-robot-yard/works-ingot.webp');
+ assert.equal(g.yardWorksImageSources['robot-yard:works-ingot'],g.yardCampIngotWorldImage);
+ const pickupIds=Object.values(g.yardPickupCrewIds),previousCrew=new Map();
+ for(const kind of g.yardPickupCrewKinds){
+  const start=g.yardDownhillReleaseAge[kind],id=g.yardPickupCrewIds[kind];
+  const workerAt=t=>g.yardWorksPickupCrewAt(stateAt(t)).find(c=>c.walker.id===id);
+  assert(workerAt(start-1).walker.moving&&!workerAt(start-1).haul,'The empty robot approaches before ownership begins');
+  assert.equal(workerAt(start-.1).walker.activity,'work','Porter plants feet and reaches to receive a billet');
+  assert(workerAt(start+.01).haul,'Same worker holds the first owned cargo frame');
+  const reducedA=g.yardWorksPickupCrewAt(stateAt(start),undefined,true);
+  assert.deepEqual(reducedA,g.yardWorksPickupCrewAt(stateAt(start+10),undefined,true),'Reduced-motion crew remain in coherent idle poses');
+  assert(reducedA.every(x=>!x.haul&&!x.walker.moving));
+  const visible=workerAt(start-.1).walker;
+  const localView={x:visible.x-30,y:visible.y-90,width:60,height:100};
+  const farView={...localView,x:visible.x+100000};
+  const sources=g.visibleYardWorksSources(localView);
+  assert(sources.yardResidentWalker&&!g.visibleYardWorksSources(farView).yardResidentWalker,'Future pickup image streams at the approaching camera, not far away');
+  for(const sampleTime of [start-.1,start+.01]){
+   const p=workerAt(sampleTime).walker;
+   const draws=g.yardWorksDrawables({}, {yardResidentWalker:{}},localView,sampleTime-g.yardWorksPhaseOffsetSeconds,false);
+   assert.equal(draws.filter(d=>Math.abs(d.y-p.y)<1e-6&&d.bounds.width>=200).length,1,'The visible porter draws once before and during the carry');
+  }
+  assert.equal(g.yardWorksDrawables({}, {yardResidentWalker:{}},farView,start-g.yardWorksPhaseOffsetSeconds,false).length,0);
+ }
  let lowerPlate;
  for(let frame=0;frame<g.yardWorksCadenceSeconds*60;frame++){
   const shift=g.yardWorksAt(frame/60),payloads=g.yardWorksPayloads(shift);
@@ -52,6 +77,19 @@ try{
    lowerPlate=plate.pin;
   }else lowerPlate=undefined;
   const crew=goods.flatMap(c=>c.haul?[c.haul.walker]:[]);
+  const pickupCrew=g.yardWorksPickupCrewAt(shift,goods);
+  assert.deepEqual(pickupCrew.map(x=>x.walker.id),pickupIds,'Two stable pickup workers exist through an entire shift');
+  for(const {walker:r,haul} of pickupCrew){
+   const prior=previousCrew.get(r.id);
+   if(prior)assert(Math.hypot(prior.x-r.x,prior.y-r.y)<10,r.id+' teleports at '+frame/60+' seconds');
+   assert(!g.worldBlocked(w,r.x,r.y,22),r.id+' passes through a solid floor section at '+frame/60);
+   assert.equal(crew.filter(c=>c.id===r.id).length,haul?1:0,'Ambient pose replaces its own haul actor, not a duplicate');
+   previousCrew.set(r.id,r);
+  }
+  const workers=[...pickupCrew.map(c=>c.walker),...crew.filter(r=>!pickupIds.includes(r.id))];
+  for(let i=0;i<workers.length;i++)for(let j=i+1;j<workers.length;j++)assert(
+   Math.hypot(workers[i].x-workers[j].x,workers[i].y-workers[j].y)>=33,
+   workers[i].id+' overlaps '+workers[j].id+' at '+frame/60+'s');
   for(let i=0;i<crew.length;i++)for(let j=i+1;j<crew.length;j++)assert(
    Math.hypot(crew[i].x-crew[j].x,crew[i].y-crew[j].y)>=39,
    crew[i].id+' overlaps '+crew[j].id+' at '+frame/60+'s');
@@ -61,7 +99,7 @@ try{
    assert.equal(c.material,((stage==='plates-line'||stage==='actuator-line')&&
     pState.progress<g.yardWorksMaterialContact)?'ingot':'finished');
    if(!c.haul)continue;
-   const h=c.haul,id=h.walker.id,last=prior.get(id),count=seen.get(id)??0,p=c.pin;
+   const h=c.haul,id=h.segment,last=prior.get(id),count=seen.get(id)??0,p=c.pin;
    assert.equal(c.material,id.endsWith('-cast')?'ingot':'finished',
     id+' must never carry the wrong material stage');
    assert.equal(c.mount,undefined,'Hauler serves as sole draw path; no old loose cargo cart');
@@ -73,7 +111,7 @@ try{
     assert(span(h.fist,h.handle)<.7,'walker gauntlet holds the painted cart handle');
     if(h.walker.moving)assert(span(h.bed,p)<1e-6,'part rides on the cart bed while its wheels move');
    }else if(h.walker.moving){
-    assert(span(h.fist,p)<3,'carried part remains in the Walker’s actual gauntlet while its feet move');
+    assert(span(h.contact,p)<3&&span(h.fist,h.contact)<5,'carried part remains in the Walker’s articulated gauntlet while its feet move');
    }
    if(last?.frame===frame-1){
     assert(span(last.pin,p)<2.2,id+' part jumps on a consecutive tick');
@@ -85,7 +123,7 @@ try{
  }
  for(const id of ['plates-cast','housing-cast','plates-machine','housing-machine',
   'housing-archive','plates-dispatch-sort-pickup','plates-dispatch-stock-carry','plates-dispatch-ground']){
-  assert((seen.get('works-hauler-'+id)??0)>80,id+' takes several visible strides');
+  assert((seen.get(id)??0)>80,id+' takes several visible strides');
  }
- console.log('Visible carried goods, occupied cart, single payload ownership, exact grip, feet and cart clearance passed across all works frames.');
+ console.log('Persistent pickup two-robot roster, measured gauntlets, no jumps or double-draw, camera culling, reduced motion, part ownership and full-cycle clearance passed.');
 }finally{rmSync(tmp,{recursive:true,force:true})}

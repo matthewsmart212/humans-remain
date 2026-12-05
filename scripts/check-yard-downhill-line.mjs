@@ -16,8 +16,10 @@ try{
  const near=(actual,expected,epsilon=1e-6)=>assert(Math.abs(actual-expected)<epsilon,`${actual} ≠ ${expected}`);
  const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
  const epsilon=1e-5;
- assert.deepEqual(g.yardDownhillTopPin,g.refPin(949.85,208.33));
- assert.deepEqual(g.yardDownhillBottomPin,g.refPin(702.97,496.44));
+ const center=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];
+ const d=g.yardDownhillDeck;
+ assert.deepEqual(g.yardDownhillTopPin,center(d.headFar,d.headNear));
+ assert.deepEqual(g.yardDownhillBottomPin,center(d.tailFar,d.tailNear));
  assert.deepEqual(g.yardDownhillTablePin,g.refPin(669.92,518.44));
  assert.deepEqual(sample(0).pin,g.yardDownhillTopPin);
  assert(distance(sample(g.yardDownhillBeltLength).pin,g.yardDownhillBottomPin)<epsilon);

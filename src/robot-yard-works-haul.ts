@@ -22,9 +22,10 @@ function walkOn(path:readonly Pin[],amount:number){
 }
 export type YardWorksHaul={
  cargo:Pin; foot:Pin; contact:Pin; fist:Pin; bed?:Pin; handle?:Pin; heading:Pin;
- walker:YardResident; mode:'carry'|'cart'; engagement:number;
+ walker:YardResident; mode:'carry'|'cart'; engagement:number;segment?:string;
 };
-type Segment={id:string;start:number;end:number;route:readonly Pin[];mode?:'carry'|'cart';transfer?:number};
+type Segment={id:string;start:number;end:number;route:readonly Pin[];mode?:'carry'|'cart';transfer?:number;
+ walkerId?:string;gaitOffset?:number;pickupDirection?:Direction;departAt?:number;arriveAt?:number};
 const halfBed=213/370;
 const halfHeight=150/278;
 const cartWidth=23,cartHeight=17;
@@ -40,14 +41,16 @@ const gripY=(26/278-halfHeight)*cartHeight;
 export function yardWorksHaulAt(segment:Segment,t:number,anchorAt:(n:number)=>Pin):YardWorksHaul|undefined {
  if(t<segment.start||t>segment.end)return;
  const local=(t-segment.start)/(segment.end-segment.start),mode=segment.mode??'carry';
- const start=segment.transfer??.10,end=1-(segment.transfer??.11);
+ const start=segment.departAt??segment.transfer??.10,end=segment.arriveAt??1-(segment.transfer??.11);
  const attach=smooth(local/start),detach=smooth((local-end)/(1-end));
  const travelling=local>start&&local<end;
  const walk=walkOn(segment.route,clamp((local-start)/(end-start)));
  const a=segment.route[0],b=segment.route[segment.route.length-1];
  const base=distance(a,b)||1;
  const [dx,dy]=mode==='carry'?[(b[0]-a[0])/base,(b[1]-a[1])/base]:walk.heading;
- const direction=headings[(Math.round(Math.atan2(dy,dx)/(Math.PI/4))+8)%8];
+ const travelDirection=headings[(Math.round(Math.atan2(dy,dx)/(Math.PI/4))+8)%8];
+ const turn=segment.pickupDirection?smooth((local-start)/.084):1;
+ const direction=segment.pickupDirection&&turn<.5?segment.pickupDirection:travelDirection;
  const sign=dx<-.03?-1:1;
  const shear=dy*.10;
  const f=walkerFistOffset(direction,5);
@@ -56,14 +59,17 @@ export function yardWorksHaulAt(segment:Segment,t:number,anchorAt:(n:number)=>Pi
  const foot:Pin=handle?[handle[0]-f.x/U-dx*.48,handle[1]-f.y/U+.24]:walk.at;
  const plant=yardPoint(...foot);
  const fist:Pin=[foot[0]+f.x/U,foot[1]+f.y/U];
- const contact:Pin=handle??fist;
- const carried:Pin=bed??[fist[0]+dx*2,fist[1]-1.2];
+ const gripA=segment.pickupDirection?walkerFistOffset(segment.pickupDirection,5):f;
+ const gripB=walkerFistOffset(travelDirection,5);
+ const grip=blend([gripA.x/U,gripA.y/U],[gripB.x/U,gripB.y/U],turn);
+ const contact:Pin=handle??[foot[0]+grip[0],foot[1]+grip[1]];
+ const carried:Pin=bed??[contact[0]+dx*2,contact[1]-1.2];
  const cargo=blend(blend(anchorAt(segment.start),carried,attach),anchorAt(segment.end),detach);
  const engagement=mode==='cart'?1:attach*(1-detach);
- const walker:YardResident={...plant,id:'works-hauler-'+segment.id,kind:'scrap-walker',direction,
-  moving:travelling,walkDistance:walk.steps,next:0,activity:travelling?'walk':'work',
+ const walker:YardResident={...plant,id:segment.walkerId??'works-hauler-'+segment.id,kind:'scrap-walker',direction,
+  moving:travelling,walkDistance:(segment.gaitOffset??0)+walk.steps,next:0,activity:travelling?'walk':'work',
   activityTime:.86,remaining:0,duty:'controls'};
- return {cargo,foot,contact,fist,bed,handle,heading:walk.heading,walker,mode,engagement};
+ return {cargo,foot,contact,fist,bed,handle,heading:walk.heading,walker,mode,engagement,segment:segment.id};
 }
 
 function stroke(ctx:CanvasRenderingContext2D,a:Pin,b:Pin,color:string,width:number){
@@ -104,7 +110,7 @@ export function drawYardWorksHauler(ctx:CanvasRenderingContext2D,images:Record<s
  if(upper&&legs){
   const b=upper.bounds,cut=r.y-WALKER_DISPLAY*.30;
   result.push({y:r.y,bounds:b,draw:()=>{
-   if(haul.handle)drawWorldLink(ctx,haul.fist,haul.handle,haul.engagement);
+   if(haul.engagement)drawWorldLink(ctx,haul.fist,haul.contact,haul.engagement);
    mask(ctx,b.x-1,b.y-1,b.width+2,cut-b.y+1,upper.draw);
    mask(ctx,b.x-1,cut,b.width+2,b.y+b.height+6-cut,legs.draw);
   }});
