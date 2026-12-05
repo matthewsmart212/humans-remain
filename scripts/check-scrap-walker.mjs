@@ -26,7 +26,7 @@ try{
   assert.equal(miss.effects.find(e=>e.type==='enemy-strike').amount,0,'Misses have no false impact burst');
   const frames=new Set(),walkV4Frames=new Set();e.motion.phase='chase';e.motion.hitAt=-10;e.moving=true;
   for(let d=0;d<m.WALKER_STRIDE*4;d++){e.walkDistance=d;frames.add(m.walkerFrame(e,m.timeOf(w)));walkV4Frames.add(m.walkerPose(e,m.timeOf(w)).frame)}
-  assert.equal(frames.size,4);assert.equal(walkV4Frames.size,16,'Smooth 16-frame v4 walk stride in '+dir);
+  assert.equal(frames.size,4);assert.equal(walkV4Frames.size,32,'Smooth 32-frame v4 walk stride in '+dir);
   e.moving=false;assert.equal(m.walkerFrame(e,m.timeOf(w)),0,'Blocked/idle feet do not walk in place');assert.equal(m.walkerPose(e,m.timeOf(w)).mode,'base');
  }
  const interrupted=fresh(),ie=enemy(interrupted);tick(interrupted);interrupted.player.direction='left';assert(m.swingAxe(interrupted));tick(interrupted,17);
@@ -41,9 +41,9 @@ try{
  assert.equal(Object.keys(m.WALKER_IMAGE_SOURCES).length,15,'5 base v3 + 5 walk-v4 + 5 attack-v4 sheets');
  for(const [key,url] of Object.entries(m.WALKER_IMAGE_SOURCES)){
   assert(!m.BOMBER_IMAGE_SOURCES[key],'Walker and bomber art keys stay separate');const raw=fs.readFileSync('public'+url),data=skia.Data.fromBytes(raw),im=skia.Image.MakeImageFromEncoded(data);data.dispose();assert(im,key);images[key]=im;bytes+=raw.length;
-  const isV4=key.startsWith('walker4-'),cell=isV4?m.WALKER_V4_CELL:384,frameCount=isV4?16:12,expectedW=cell*4,expectedH=cell*(isV4?4:3);
+  const isV4=key.startsWith('walker4-'),cell=isV4?m.WALKER_V4_CELL:384,cols=isV4?m.WALKER_V4_COLS:4,rows=isV4?4:3,frameCount=isV4?m.WALKER_V4_FRAMES:12,expectedW=cell*cols,expectedH=cell*rows;
   assert.equal(im.width(),expectedW,key+' width');assert.equal(im.height(),expectedH,key+' height');const pixels=im.readPixels(),signatures=new Set();
-  for(let f=0;f<frameCount;f++){let count=0,checksum=0;const sx=f%4*cell,sy=Math.floor(f/4)*cell;
+  for(let f=0;f<frameCount;f++){let count=0,checksum=0;const sx=f%cols*cell,sy=Math.floor(f/cols)*cell;
    for(let y=0;y<cell;y++)for(let x=0;x<cell;x++){const i=((sy+y)*expectedW+sx+x)*4,a=pixels[i+3];if(x<8||y<8||x>=cell-8||y>=cell-8)assert.equal(a,0,'No cropped boots/fists or adjacent cells in '+key+' f'+f);if(a>16){count++;checksum=(checksum+pixels[i]*(x+1)+pixels[i+1]*(y+1))%2147483647}}
    assert(count>10000&&count<110000,'Complete painted humanoid pose in '+key+' f'+f);signatures.add(checksum);
   }assert.equal(signatures.size,frameCount,'All '+frameCount+' poses distinct in '+key);
@@ -62,7 +62,7 @@ try{
  const pose=fresh(),pe=enemy(pose);pose.tick=120;const view={x:1200,y:1170,zoom:1,follow:false,grid:false,collision:false,selected:null,ghost:null,placingSpawn:false,playing:true},camera=m.editorCamera(1120,620,pose,view,1);
  const states=[
   ['idle',false,0,'chase',0,-10],
-  ['walk',true,0,'chase',0,-10],['walk',true,4,'chase',0,-10],['walk',true,8,'chase',0,-10],['walk',true,12,'chase',0,-10],
+  ['walk',true,0,'chase',0,-10],['walk',true,8,'chase',0,-10],['walk',true,16,'chase',0,-10],['walk',true,24,'chase',0,-10],
   ['windup',false,0,'windup',.05,-10],['windup',false,0,'windup',.24,-10],
   ['strike',false,0,'strike',.03,-10],['strike',false,0,'strike',.08,-10],
   ['recover',false,0,'recover',.15,-10],
@@ -84,5 +84,5 @@ try{
  pose.enemies=[];pose.effects=[{x:1200,y:1200,id:100,born:m.timeOf(pose),type:'kill',label:'',enemyKind:'scrap-walker',direction:'down-left'}];
  for(const age of [.05,.3,.9]){pose.tick=Math.round((2+age)/m.STEP);m.drawWorldEditor(ctx,{frames:{}},images,pose,view);capture('disabled-'+age);ctx.dispose()}
  for(const im of Object.values(images))im.dispose();font.dispose();surface.dispose();adapter.disposeLighting();
- console.log('PASS: humanoid Walker spawn, eight-heading 16-frame v4 walk & attack windup/contact/recovery, dodge/whiff/cover/interrupt, one-hit damage, death/drop/clear, mixed-robot caps, 220 alpha-safe distinct poses, day/night visor emission across 96 states and real Skia rendering. Art '+(bytes/1e6).toFixed(2)+' MB.');
+ console.log('PASS: humanoid Walker spawn, eight-heading 32-frame v4 walk & attack windup/contact/recovery, dodge/whiff/cover/interrupt, one-hit damage, death/drop/clear, mixed-robot caps, 380 alpha-safe distinct poses, day/night visor emission across 96 states and real Skia rendering. Art '+(bytes/1e6).toFixed(2)+' MB.');
 }finally{fs.rmSync(tmp,{recursive:true,force:true})}

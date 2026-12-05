@@ -9,54 +9,75 @@ const FFMPEG = 'C:\\MediaToolkit\\ffmpeg.exe';
 const OUT_ROOT = 'public/survival/scrap-walker-v3';
 const WALK_OUT = path.join(OUT_ROOT, 'walk-v4');
 const ATTACK_OUT = path.join(OUT_ROOT, 'attack-v4');
-const TMP_PACK = 'tmp-walker-v4/packed';
-const VERIFY_DIR = 'tmp-walker-v4/verify';
+const TMP_PACK = 'tmp-walker-32/packed';
+const VERIFY_DIR = 'tmp-walker-32/verify';
 
-const CELL = 320;
-const COLS = 4;
+const CELL = 256;
+const COLS = 8;
 const ROWS = 4;
-const SHEET_W = CELL * COLS; // 1280
-const SHEET_H = CELL * ROWS; // 1280
-const ANCHOR_X = 160; // 192 * (320 / 384)
-const ANCHOR_Y = 267; // Math.round(320 * (320 / 384))
-const BASE_SCALE = (1 / 1.45) * (CELL / 384); // Exact inverse of seed scale 1.45 -> 320px cell
+const FRAMES = COLS * ROWS; // 32
+const SHEET_W = CELL * COLS; // 2048
+const SHEET_H = CELL * ROWS; // 1024
+const ANCHOR_X = 128; // 192 * (256 / 384)
+const ANCHOR_Y = 213; // Math.round(320 * (256 / 384))
+const BASE_SCALE = (1 / 1.45) * (CELL / 384); // Exact inverse of seed scale 1.45 -> 256px cell
 const MARGIN = 9; // Guaranteed >= 9px transparent border on all 4 sides (> 8px safety check)
 
 const VIEWS = ['down', 'down-left', 'right', 'up-right', 'up'];
 
-// Verified 1-cycle (2-step left+right alternating stride) start/end windows (0-based frame index in f_001..f_097)
+// Verified 1-cycle (2-step left+right alternating stride) start/end windows in 48fps optical-flow walk frames (0-based)
 const WALK_SOURCES = {
-  down: {dir: 'tmp-walker-v4/pilot/down-walk', start: 37, end: 61},
-  'down-left': {dir: 'tmp-walker-v4/pilot/down-left-walk', start: 19, end: 43},
-  right: {dir: 'tmp-walker-v4/pilot/right-walk-b', start: 20, end: 56},
-  'up-right': {dir: 'tmp-walker-v4/pilot/up-right-walk', start: 27, end: 52},
-  up: {dir: 'tmp-walker-v4/pilot/up-walk', start: 25, end: 50},
+  down: {dir: 'tmp-walker-32/walk48/down-walk', start: 48, end: 99},
+  'down-left': {dir: 'tmp-walker-32/walk48/down-left-walk', start: 37, end: 85},
+  right: {dir: 'tmp-walker-32/walk48/right-walk-b', start: 92, end: 142},
+  'up-right': {dir: 'tmp-walker-32/walk48/up-right-walk', start: 62, end: 112},
+  up: {dir: 'tmp-walker-32/walk48/up-walk', start: 54, end: 103},
 };
 
-// Curated 16-frame attack timelines (1-based video frame numbers from f_001..f_049):
-// Frames 0..5 = Windup anticipation (peak coil at frame 5)
-// Frames 6..10 = Explosive Strike (contact apex at frame 7-8, follow-through 9-10)
-// Frames 11..15 = Heavy Mechanical Recovery smoothly back to stance
+// Curated 32-frame pure native 24fps attack timelines (1-based video frame numbers from f_001..f_049 — ZERO optical-flow ghosting):
+// Frames 0..11 = Windup anticipation (peak coil at frame 11)
+// Frames 12..21 = Explosive Strike (acceleration 12..17, peak impact apex aligned at frame 18, follow-through 19..21)
+// Frames 22..31 = Heavy Mechanical Recovery smoothly back to stance
 const ATTACK_SOURCES = {
   down: {
-    dir: 'tmp-walker-v4/pilot/down-attack',
-    frames: [7, 10, 13, 15, 17, 19, 20, 21, 22, 24, 27, 31, 34, 37, 40, 43],
+    dir: 'tmp-walker-32/atk24/down-attack',
+    frames: [
+      4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17,
+      18, 19, 20, 21, 22, 23, 24, 26, 28, 30,
+      31, 32, 33, 34, 35, 36, 37, 38, 40, 42,
+    ],
   },
   'down-left': {
-    dir: 'tmp-walker-v4/pilot/down-left-attack',
-    frames: [5, 7, 8, 9, 10, 12, 14, 15, 16, 17, 21, 31, 33, 35, 38, 42],
+    dir: 'tmp-walker-32/atk24/down-left-attack',
+    frames: [
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
+      13, 14, 15, 16, 17, 18, 19, 21, 24, 27,
+      29, 30, 31, 32, 33, 34, 35, 36, 38, 40,
+    ],
   },
   right: {
-    dir: 'tmp-walker-v4/pilot/right-attack',
-    frames: [5, 7, 9, 10, 11, 12, 13, 14, 15, 16, 19, 35, 37, 39, 41, 44],
+    dir: 'tmp-walker-32/atk24/right-attack',
+    frames: [
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
+      13, 14, 15, 16, 17, 18, 19, 31, 33, 35,
+      36, 37, 38, 39, 40, 41, 42, 43, 45, 47,
+    ],
   },
   'up-right': {
-    dir: 'tmp-walker-v4/pilot/up-right-attack',
-    frames: [8, 10, 11, 12, 14, 16, 31, 32, 33, 34, 36, 37, 38, 40, 41, 43],
+    dir: 'tmp-walker-32/atk24/up-right-attack',
+    frames: [
+      4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16,
+      27, 29, 30, 31, 32, 33, 34, 36, 37, 38,
+      39, 40, 41, 42, 43, 44, 45, 46, 47, 48,
+    ],
   },
   up: {
-    dir: 'tmp-walker-v4/pilot/up-attack',
-    frames: [6, 9, 11, 13, 14, 15, 16, 17, 18, 19, 22, 36, 38, 39, 41, 43],
+    dir: 'tmp-walker-32/atk24/up-attack',
+    frames: [
+      2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13,
+      14, 15, 16, 17, 18, 19, 20, 21, 31, 32,
+      33, 34, 35, 36, 37, 38, 39, 41, 43, 45,
+    ],
   },
 };
 
@@ -271,163 +292,202 @@ function measureAlphaBounds(rgba, w, h) {
 }
 
 /**
- * Detect bright glowing red visor eye clusters inside a 320x320 packed cell.
- * Strictly requires laser-red lenses INSIDE the dark visor interior (dark visor on top+bottom+side),
- * eliminating 100% of yellow brow, ear-rivet, or orange fist false positives.
+ * Detect bright glowing red visor eye clusters inside a 256x256 packed cell.
+ * Uses yellow-helmet centering + 2D local-maxima peak detection inside the dark visor slit,
+ * rejecting yellow/orange brow reflections via (g - bl) < 58 so adjacent glowing red LEDs
+ * never merge and zero false positives occur outside the visor.
  */
 function detectEyes(rgba, w, h, view, prevEyes) {
   if (view === 'up' || view === 'up-right') return [];
   const b = measureAlphaBounds(rgba, w, h);
   if (b.count === 0) return prevEyes ?? [];
+  const s = w / 320;
+
+  // Lock X search onto the top yellow helmet dome ONLY (above shoulders!) so raised arms never pull X off the face
+  let headSumX = 0, headCnt = 0;
+  const hTop = Math.round(b.minY + b.bh * 0.02);
+  const hBot = Math.round(b.minY + b.bh * 0.17);
+  for (let y = hTop; y <= hBot; y++) {
+    for (let x = b.minX; x <= b.maxX; x++) {
+      const o = (y * w + x) * 4;
+      if (rgba[o + 3] > 200 && rgba[o] > 140 && rgba[o + 1] > 95 && rgba[o + 2] < 85 && rgba[o] - rgba[o + 2] > 75) {
+        headSumX += x;
+        headCnt++;
+      }
+    }
+  }
+  const headCx = headCnt > 30 ? headSumX / headCnt : b.torsoCx;
 
   const yLo = Math.max(0, Math.round(b.minY + b.bh * 0.14));
-  const yHi = Math.min(h - 1, Math.round(b.minY + b.bh * 0.37));
-  const xLo = Math.max(0, Math.round(view === 'right' ? b.torsoCx - 12 : b.torsoCx - 48));
-  const xHi = Math.min(w - 1, Math.round(view === 'right' ? b.torsoCx + 58 : b.torsoCx + 48));
+  const yHi = Math.min(h - 1, Math.round(b.minY + b.bh * 0.38));
+  const loAnchor = Math.min(b.torsoCx, headCx);
+  const hiAnchor = Math.max(b.torsoCx, headCx);
+  const xLo = Math.max(0, Math.round(view === 'right' ? loAnchor - 10 * s : loAnchor - 48 * s));
+  const xHi = Math.min(w - 1, Math.round(view === 'right' ? hiAnchor + 48 * s : hiAnchor + 48 * s));
 
   const isDarkVisor = (x, y) => {
     if (x < 0 || x >= w || y < 0 || y >= h) return false;
     const o = (y * w + x) * 4;
-    return rgba[o + 3] > 200 && rgba[o] < 60 && rgba[o + 1] < 48 && rgba[o + 2] < 48;
+    return rgba[o + 3] > 200 && rgba[o] < 72 && rgba[o + 1] < 58 && rgba[o + 2] < 58;
   };
-
-  // True eye lens sits inside the dark visor slit: dark visor interior above & below (within 10px) + dark surround
   const insideVisor = (x, y) => {
     let up = 0, down = 0, darkCount = 0;
-    for (let d = 1; d <= 10; d++) {
+    const vRad = Math.max(5, Math.round(9 * s));
+    const sRad = Math.max(5, Math.round(7 * s));
+    for (let d = 1; d <= vRad; d++) {
       if (isDarkVisor(x, y - d)) up++;
       if (isDarkVisor(x, y + d)) down++;
     }
-    for (let dy = -8; dy <= 8; dy += 2) {
-      for (let dx = -8; dx <= 8; dx += 2) {
+    for (let dy = -sRad; dy <= sRad; dy += 2) {
+      for (let dx = -sRad; dx <= sRad; dx += 2) {
         if (isDarkVisor(x + dx, y + dy)) darkCount++;
       }
     }
-    return up >= 1 && down >= 1 && darkCount >= 6;
+    return up >= 1 && down >= 1 && darkCount >= 8;
   };
 
-  // Step 1: Definite laser-red eye halo pixels strictly inside the dark visor
-  const redHalo = new Uint8Array(w * h);
+  // Step 1: Definite laser-red eye glow strictly inside dark visor slit (rejects beige metal visor rim!)
+  const redMask = new Uint8Array(w * h);
   for (let y = yLo; y <= yHi; y++) {
     for (let x = xLo; x <= xHi; x++) {
       const o = (y * w + x) * 4;
       const r = rgba[o], g = rgba[o + 1], bl = rgba[o + 2], a = rgba[o + 3];
-      // Strict red glow (rejects warm brown-yellow brow highlights and burnt-orange knuckles)
-      if (a > 200 && r > 140 && g < 98 && bl < 98 && (r - g) > 72 && (r - bl) > 68) {
-        if (insideVisor(x, y)) redHalo[y * w + x] = 1;
+      if (a > 200 && r > 122 && bl < 95 && (r - g) > 64 && (r - bl) > 64 && (g - bl) < 52 && insideVisor(x, y)) {
+        redMask[y * w + x] = 1;
       }
     }
   }
 
-  // Step 2: Include hot pink-white specular center pixels ONLY within 3px of a definite redHalo pixel
-  const mask = new Uint8Array(redHalo);
+  // Step 2: Continuous glowing-red / hot-core score ONLY on redMask pixels or bright pink cores within 2px of redMask
+  const score = new Float32Array(w * h);
   for (let y = yLo; y <= yHi; y++) {
     for (let x = xLo; x <= xHi; x++) {
       const idx = y * w + x;
-      if (mask[idx]) continue;
       const o = idx * 4;
       const r = rgba[o], g = rgba[o + 1], bl = rgba[o + 2], a = rgba[o + 3];
-      if (a > 200 && r > 205 && r >= g && r >= bl && (r - bl) > 12 && insideVisor(x, y)) {
+      if (a < 200) continue;
+      if (redMask[idx]) {
+        score[idx] = (r - Math.max(g, bl)) * 2.4 + r * 0.8;
+      } else if (r > 195 && r >= g && r >= bl && (r - bl) > 20 && (g - bl) < 55) {
         let nearRed = false;
-        for (let dy = -3; dy <= 3 && !nearRed; dy++) {
+        for (let dy = -2; dy <= 2 && !nearRed; dy++) {
           const ny = y + dy;
           if (ny < yLo || ny > yHi) continue;
-          for (let dx = -3; dx <= 3; dx++) {
-            const nx = x + dx;
-            if (nx >= xLo && nx <= xHi && redHalo[ny * w + nx]) { nearRed = true; break; }
-          }
-        }
-        if (nearRed) mask[idx] = 1;
-      }
-    }
-  }
-
-  // Group connected eye blobs
-  const visited = new Uint8Array(w * h);
-  const blobs = [];
-  for (let y = yLo; y <= yHi; y++) {
-    for (let x = xLo; x <= xHi; x++) {
-      const start = y * w + x;
-      if (!mask[start] || visited[start]) continue;
-      const stack = [start];
-      visited[start] = 1;
-      let sx = 0, sy = 0, sw = 0, cnt = 0, maxR = 0;
-      while (stack.length) {
-        const idx = stack.pop();
-        const px = idx % w, py = (idx - px) / w;
-        const o = idx * 4;
-        if (rgba[o] > maxR) maxR = rgba[o];
-        const weight = Math.max(1, rgba[o] + (rgba[o] > 215 ? 240 : 0));
-        sx += px * weight; sy += py * weight; sw += weight; cnt++;
-        for (let dy = -2; dy <= 2; dy++) {
-          const ny = py + dy;
-          if (ny < yLo || ny > yHi) continue;
           for (let dx = -2; dx <= 2; dx++) {
-            const nx = px + dx;
-            if (nx < xLo || nx > xHi) continue;
-            const ni = ny * w + nx;
-            if (mask[ni] && !visited[ni]) { visited[ni] = 1; stack.push(ni); }
+            const nx = x + dx;
+            if (nx >= xLo && nx <= xHi && redMask[ny * w + nx]) { nearRed = true; break; }
           }
         }
-      }
-      if (cnt >= 4 && cnt <= 200 && maxR >= 185) {
-        const cx = sx / sw, cy = sy / sw;
-        const r = clamp(Math.sqrt(cnt / Math.PI) * 1.0, 3.8, 5.0);
-        blobs.push({cx, cy, r, cnt, sw, maxR});
+        if (nearRed) score[idx] = (r - Math.max(g, bl)) * 1.8 + r * 1.4;
       }
     }
   }
 
-  blobs.sort((a, b) => b.sw - a.sw);
-  const picked = [];
-  if (view === 'right') {
-    if (blobs.length > 0) {
-      picked.push(blobs[0]);
-      // Second eye in side view only if right next to first eye on exact same visor scanline (11..24px horizontally, <=5px vertically)
-      for (let i = 1; i < blobs.length; i++) {
-        const bl = blobs[i];
-        const dx = Math.abs(bl.cx - blobs[0].cx), dy = Math.abs(bl.cy - blobs[0].cy);
-        if (dx >= 11 && dx <= 25 && dy <= 5 && bl.cnt >= 5) {
-          picked.push(bl);
-          break;
+  // Mild 3x3 Gaussian-like smoothing so single-pixel noise doesn't split one eye
+  const smooth = new Float32Array(w * h);
+  for (let y = yLo + 1; y <= yHi - 1; y++) {
+    for (let x = xLo + 1; x <= xHi - 1; x++) {
+      if (score[y * w + x] <= 0) continue;
+      let sum = 0;
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const k = (dx === 0 && dy === 0) ? 4 : (dx === 0 || dy === 0) ? 2 : 1;
+          sum += score[(y + dy) * w + (x + dx)] * k;
         }
       }
+      smooth[y * w + x] = sum / 16;
     }
-  } else {
-    // Front & front-3/4 views: pair of horizontal visor eyes (18..46px apart, <=10px vertical tilt)
-    if (blobs.length >= 2) {
-      let bestPair = null, bestPairScore = -1;
-      for (let i = 0; i < blobs.length; i++) {
-        for (let j = i + 1; j < blobs.length; j++) {
-          const dx = Math.abs(blobs[i].cx - blobs[j].cx);
-          const dy = Math.abs(blobs[i].cy - blobs[j].cy);
-          if (dx >= 18 && dx <= 46 && dy <= 10) {
-            const sc = blobs[i].sw + blobs[j].sw;
-            if (sc > bestPairScore) { bestPairScore = sc; bestPair = [blobs[i], blobs[j]]; }
+  }
+
+  // 2D local-maxima peak detection with sub-pixel weighted centroid
+  const cands = [];
+  for (let y = yLo + 1; y <= yHi - 1; y++) {
+    for (let x = xLo + 1; x <= xHi - 1; x++) {
+      const v = smooth[y * w + x];
+      if (v < 70) continue;
+      let isMax = true;
+      for (let dy = -2; dy <= 2 && isMax; dy++) {
+        for (let dx = -2; dx <= 2; dx++) {
+          if (dx === 0 && dy === 0) continue;
+          if (smooth[(y + dy) * w + (x + dx)] > v) { isMax = false; break; }
+        }
+      }
+      if (isMax) {
+        let sx = 0, sy = 0, sw = 0;
+        for (let dy = -2; dy <= 2; dy++) {
+          for (let dx = -2; dx <= 2; dx++) {
+            const wv = score[(y + dy) * w + (x + dx)];
+            if (wv > 0) { sx += (x + dx) * wv; sy += (y + dy) * wv; sw += wv; }
           }
         }
+        cands.push({cx: sx / sw, cy: sy / sw, v, r: 3.4});
       }
-      if (bestPair) picked.push(...bestPair);
     }
-    if (picked.length === 0 && blobs.length > 0) picked.push(blobs[0]);
   }
+  cands.sort((a, b) => b.v - a.v);
+
+  const picked = [];
+  const minSep = view === 'right' ? 6.5 * s : 14.5 * s;
+  const maxSep = view === 'right' ? 20 * s : 36 * s;
+  const maxDy = view === 'right' ? 5 * s : 11 * s;
+  const nearPrevDist = (c) => {
+    if (!prevEyes || prevEyes.length === 0) return 0;
+    let bestD = Infinity;
+    for (const pe of prevEyes) bestD = Math.min(bestD, Math.hypot(c.cx - pe[0], c.cy - pe[1]));
+    return bestD;
+  };
+  const nearPrevBonus = (c) => {
+    const d = nearPrevDist(c);
+    return d <= 12 * s ? 260 : (d <= 20 * s ? 80 : -400);
+  };
+  // True eye pairs are ALWAYS connected across the dark visor bridge (never yellow/brown helmet armor!)
+  const darkBridge = (a, b) => {
+    const steps = 5;
+    let nonVisor = 0;
+    for (let k = 1; k < steps; k++) {
+      const mx = Math.round(a.cx + ((b.cx - a.cx) * k) / steps);
+      const my = Math.round(a.cy + ((b.cy - a.cy) * k) / steps);
+      const o = (my * w + mx) * 4;
+      const r = rgba[o], g = rgba[o + 1], bl = rgba[o + 2];
+      // Must be dark visor interior OR red eye halo — reject yellow/orange/brown helmet metal!
+      const isDark = r < 78 && g < 66 && bl < 66;
+      const isRedVisor = r > 80 && (r - g) > 42 && g < 115 && bl < 115;
+      if (!isDark && !isRedVisor) nonVisor++;
+    }
+    return nonVisor <= 1;
+  };
+  if (cands.length >= 2) {
+    let bestPair = null, bestPairScore = -Infinity;
+    for (let i = 0; i < cands.length; i++) {
+      for (let j = i + 1; j < cands.length; j++) {
+        const dx = Math.abs(cands[i].cx - cands[j].cx);
+        const dy = Math.abs(cands[i].cy - cands[j].cy);
+        if (dx >= minSep && dx <= maxSep && dy <= maxDy && darkBridge(cands[i], cands[j])) {
+          if (prevEyes && prevEyes.length === 2 && (nearPrevDist(cands[i]) > 30 * s || nearPrevDist(cands[j]) > 30 * s)) continue;
+          const sc = cands[i].v + cands[j].v + nearPrevBonus(cands[i]) + nearPrevBonus(cands[j]);
+          if (sc > bestPairScore) { bestPairScore = sc; bestPair = [cands[i], cands[j]]; }
+        }
+      }
+    }
+    if (bestPair) picked.push(...bestPair);
+  }
+  if (picked.length === 0 && cands.length > 0) picked.push(cands[0]);
   picked.sort((a, b) => a.cx - b.cx);
 
-  // If only 1 eye was visible (e.g. down-left arm briefly crossing front of left eye during windup),
-  // keep the 1 visible eye cleanly rather than pulling in a false-positive shoulder highlight!
   if (picked.length === 0 && prevEyes && prevEyes.length > 0) {
     return prevEyes;
   }
-  return picked.map(p => [Number(p.cx.toFixed(2)), Number(p.cy.toFixed(2)), Number(p.r.toFixed(2))]);
+  return picked.map(p => [Number(p.cx.toFixed(2)), Number(p.cy.toFixed(2)), p.r]);
 }
 
 /**
- * Detect burnt-orange power fist knuckle center [x, y] in a 320x320 packed attack cell.
+ * Detect burnt-orange power fist knuckle center [x, y] in a packed attack cell.
  * Strictly separates burnt-orange/deep-crimson gauntlet from yellow-gold helmet/shoulders and red visor eyes.
  */
 function detectOrangeFist(rgba, w, h, view, prevFist) {
   const b = measureAlphaBounds(rgba, w, h);
   const mask = new Uint8Array(w * h);
+  const s = w / 320;
 
   const headYLo = Math.round(b.minY + b.bh * 0.14);
   const headYHi = Math.round(b.minY + b.bh * 0.44);
@@ -437,10 +497,8 @@ function detectOrangeFist(rgba, w, h, view, prevFist) {
       const o = (y * w + x) * 4;
       const r = rgba[o], g = rgba[o + 1], bl = rgba[o + 2], a = rgba[o + 3];
       if (a < 200) continue;
-      // Strict burnt-orange / crimson-orange gauntlet signature (g allowed down to 0 so vivid punch frames stay locked!)
       const isBurntOrange = r > 122 && bl < 68 && (r - bl) > 82 && (r - g) > 64 && g < 114;
       if (!isBurntOrange) continue;
-      // Exclude small red visor dots inside the black face visor
       if ((view === 'down' || view === 'down-left' || view === 'right') && y >= headYLo && y <= headYHi) {
         let nearVisorBlack = 0;
         for (let dy = -3; dy <= 3; dy += 3) {
@@ -480,24 +538,23 @@ function detectOrangeFist(rgba, w, h, view, prevFist) {
           }
         }
       }
-      if (cnt >= 35) {
+      if (cnt >= Math.round(35 * s * s)) {
         clusters.push({cx: sx / cnt, cy: sy / cnt, cnt});
       }
     }
   }
 
-  if (clusters.length === 0) return prevFist ?? [ANCHOR_X, Math.round(ANCHOR_Y - 90)];
+  if (clusters.length === 0) return prevFist ?? [ANCHOR_X, Math.round(ANCHOR_Y - 72)];
 
-  // Pick largest true burnt-orange gauntlet cluster (mild continuity tie-breaker only)
   let best = clusters[0], bestScore = -Infinity;
   for (const c of clusters) {
     let score = c.cnt;
     if (prevFist) {
-      score -= Math.min(250, Math.hypot(c.cx - prevFist[0], c.cy - prevFist[1]) * 1.5);
+      score -= Math.min(200, Math.hypot(c.cx - prevFist[0], c.cy - prevFist[1]) * 1.5);
     } else {
       const expectRight = (view === 'down' || view === 'down-left' || view === 'right');
-      if (expectRight && c.cx > b.torsoCx) score += 800;
-      if (!expectRight && c.cx < b.torsoCx) score += 800;
+      if (expectRight && c.cx > b.torsoCx) score += 500;
+      if (!expectRight && c.cx < b.torsoCx) score += 500;
     }
     if (score > bestScore) { bestScore = score; best = c; }
   }
@@ -517,6 +574,7 @@ function encodeWebp(pngPath, webpPath, quality = 86) {
 }
 
 async function main() {
+  const metadataOnly = process.argv.includes('--metadata-only');
   const kit = await initCanvasKit({
     locateFile: f => path.join(path.dirname(require.resolve('canvaskit-wasm')), f),
   });
@@ -525,6 +583,83 @@ async function main() {
   fs.mkdirSync(ATTACK_OUT, {recursive: true});
   fs.mkdirSync(TMP_PACK, {recursive: true});
   fs.mkdirSync(VERIFY_DIR, {recursive: true});
+
+  if (metadataOnly) {
+    const existing = JSON.parse(fs.readFileSync(path.join(OUT_ROOT, 'v4-atlas.json'), 'utf8'));
+    const walkEyes = {};
+    const attackEyes = {};
+    const attackFists = {};
+    const drawPaint = new kit.Paint();
+    drawPaint.setAntiAlias(true);
+    const gridPaint = new kit.Paint();
+    gridPaint.setStyle(kit.PaintStyle.Stroke);
+    gridPaint.setColor(kit.Color(255, 255, 255, 0.2));
+    gridPaint.setStrokeWidth(1);
+    const eyePaint = new kit.Paint();
+    eyePaint.setStyle(kit.PaintStyle.Stroke);
+    eyePaint.setColor(kit.Color(255, 0, 255, 0.95));
+    eyePaint.setStrokeWidth(2);
+    const fistPaint = new kit.Paint();
+    fistPaint.setStyle(kit.PaintStyle.Stroke);
+    fistPaint.setColor(kit.Color(0, 240, 255, 0.95));
+    fistPaint.setStrokeWidth(2.5);
+    const baseLinePaint = new kit.Paint();
+    baseLinePaint.setColor(kit.Color(255, 220, 40, 0.35));
+    baseLinePaint.setStrokeWidth(1);
+
+    for (const mode of ['walk', 'attack']) {
+      for (const view of VIEWS) {
+        const webpPath = path.join(mode === 'walk' ? WALK_OUT : ATTACK_OUT, `${view}.webp`);
+        const im = kit.MakeImageFromEncoded(fs.readFileSync(webpPath));
+        const all = new Uint8Array(im.readPixels(0, 0, {
+          width: SHEET_W, height: SHEET_H,
+          colorType: kit.ColorType.RGBA_8888, alphaType: kit.AlphaType.Unpremul, colorSpace: kit.ColorSpace.SRGB,
+        }));
+        const verSurf = kit.MakeSurface(SHEET_W, SHEET_H);
+        const verCanvas = verSurf.getCanvas();
+        verCanvas.clear(kit.Color(44, 68, 52, 1));
+        verCanvas.drawImage(im, 0, 0, drawPaint);
+        const cellAnchorY = mode === 'attack' ? (existing.attackAnchors?.[view]?.[1] ?? ANCHOR_Y) : ANCHOR_Y;
+        const cellEyes = [];
+        const cellFists = [];
+        for (let f = 0; f < FRAMES; f++) {
+          const cx = (f % COLS) * CELL, cy = Math.floor(f / COLS) * CELL;
+          const cellPx = new Uint8Array(CELL * CELL * 4);
+          for (let y = 0; y < CELL; y++) {
+            cellPx.set(all.subarray(((cy + y) * SHEET_W + cx) * 4, ((cy + y) * SHEET_W + cx + CELL) * 4), y * CELL * 4);
+          }
+          const eyes = detectEyes(cellPx, CELL, CELL, view, cellEyes.at(-1));
+          cellEyes.push(eyes);
+          let fist = null;
+          if (mode === 'attack') {
+            fist = detectOrangeFist(cellPx, CELL, CELL, view, cellFists.at(-1));
+            cellFists.push(fist);
+          }
+          verCanvas.drawRect(kit.XYWHRect(cx, cy, CELL, CELL), gridPaint);
+          verCanvas.drawLine(cx, cy + cellAnchorY, cx + CELL, cy + cellAnchorY, baseLinePaint);
+          for (const [ex, ey, er] of eyes) verCanvas.drawCircle(cx + ex, cy + ey, er + 3, eyePaint);
+          if (fist) {
+            verCanvas.drawCircle(cx + fist[0], cy + fist[1], 14, fistPaint);
+            verCanvas.drawLine(cx + fist[0] - 8, cy + fist[1], cx + fist[0] + 8, cy + fist[1], fistPaint);
+            verCanvas.drawLine(cx + fist[0], cy + fist[1] - 8, cx + fist[0], cy + fist[1] + 8, fistPaint);
+          }
+        }
+        verSurf.flush();
+        const verSnap = verSurf.makeImageSnapshot();
+        fs.writeFileSync(path.join(VERIFY_DIR, `${mode}-${view}-verify.png`), Buffer.from(verSnap.encodeToBytes(kit.ImageFormat.PNG, 90)));
+        verSnap.delete(); verSurf.delete(); im.delete();
+        if (mode === 'walk') walkEyes[view] = cellEyes;
+        else { attackEyes[view] = cellEyes; attackFists[view] = cellFists; }
+        console.log(`Reanalyzed ${mode}/${view}.webp | eyes=[${cellEyes.map(e => e.length).join('')}]`);
+      }
+    }
+    drawPaint.delete(); gridPaint.delete(); eyePaint.delete(); fistPaint.delete(); baseLinePaint.delete();
+    existing.walkEyes = walkEyes;
+    existing.attackEyes = attackEyes;
+    existing.attackFists = attackFists;
+    fs.writeFileSync(path.join(OUT_ROOT, 'v4-atlas.json'), JSON.stringify(existing, null, 2) + '\n');
+    return;
+  }
 
   // Measure base v3 Frame 0 in 320px cell space for exact registration lock
   const baseRef = {};
@@ -585,12 +720,12 @@ async function main() {
       const sortedCx = [...keyedFrames.map(f => f.bounds.torsoCx)].sort((a, b) => a - b);
       const medCx = sortedCx[Math.floor(sortedCx.length / 2)];
       // Measure linear drift from start to end of cycle (remove ONLY slow drift, preserve cyclic sway!)
-      const driftX = (keyedFrames[15].bounds.torsoCx - keyedFrames[0].bounds.torsoCx);
-      const driftY = (keyedFrames[15].bounds.maxY - keyedFrames[0].bounds.maxY);
+      const last = keyedFrames.length - 1;
+      const driftX = (keyedFrames[last].bounds.torsoCx - keyedFrames[0].bounds.torsoCx);
+      const driftY = (keyedFrames[last].bounds.maxY - keyedFrames[0].bounds.maxY);
 
       for (let i = 0; i < keyedFrames.length; i++) {
-        const f = keyedFrames[i];
-        const t = i / 15;
+        const t = i / last;
         const corrX = -driftX * (t - 0.5);
         const corrY = -driftY * (t - 0.5);
         const dx = ref.torsoCx - (medCx - corrX) * scale;
@@ -751,7 +886,7 @@ async function main() {
     fs.writeFileSync(pngPath, Buffer.from(sheetSnap.encodeToBytes(kit.ImageFormat.PNG, 100)));
     fs.writeFileSync(path.join(VERIFY_DIR, `${mode}-${view}-verify.png`), Buffer.from(verSnap.encodeToBytes(kit.ImageFormat.PNG, 90)));
 
-    encodeWebp(pngPath, webpPath, 84);
+    encodeWebp(pngPath, webpPath, 82);
     const bytes = fs.statSync(webpPath).size;
 
     sheetSnap.delete(); sheetSurf.delete();
@@ -779,8 +914,8 @@ async function main() {
     const cfg = WALK_SOURCES[view];
     const files = fs.readdirSync(cfg.dir).filter(f => f.endsWith('.png')).sort();
     const framePaths = [];
-    for (let i = 0; i < 16; i++) {
-      const idx = Math.round(cfg.start + (i * (cfg.end - cfg.start)) / 16);
+    for (let i = 0; i < FRAMES; i++) {
+      const idx = Math.round(cfg.start + (i * (cfg.end - cfg.start)) / FRAMES);
       framePaths.push(path.join(cfg.dir, files[idx]));
     }
     await buildSheet('walk', view, framePaths);
@@ -788,26 +923,27 @@ async function main() {
 
   for (const view of VIEWS) {
     const cfg = ATTACK_SOURCES[view];
+    if (cfg.frames.length !== FRAMES) throw new Error(`Attack ${view} expected ${FRAMES} frames, got ${cfg.frames.length}`);
     const framePaths = cfg.frames.map(n => path.join(cfg.dir, `f_${String(n).padStart(3, '0')}.png`));
     await buildSheet('attack', view, framePaths);
   }
 
   const atlas = {
     version: 4,
-    name: 'Scrap Walker v4 Walk & Attack',
+    name: 'Scrap Walker v4 Walk & Attack (32-frame)',
     cell: [CELL, CELL],
     cols: COLS,
     rows: ROWS,
-    frames: 16,
+    frames: FRAMES,
     anchor: [ANCHOR_X, ANCHOR_Y],
     attackAnchors,
     walk: Object.fromEntries(VIEWS.map(v => [v, `/survival/scrap-walker-v3/walk-v4/${v}.webp`])),
     attack: Object.fromEntries(VIEWS.map(v => [v, `/survival/scrap-walker-v3/attack-v4/${v}.webp`])),
     attackPhases: {
-      windup: [0, 5],
-      strike: [6, 10],
-      contactFrame: 8,
-      recover: [11, 15],
+      windup: [0, 11],
+      strike: [12, 21],
+      contactFrame: 18,
+      recover: [22, 31],
     },
     walkEyes,
     attackEyes,

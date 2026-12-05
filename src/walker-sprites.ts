@@ -33,10 +33,10 @@ export const WALKER_IMAGE_SOURCES:Record<string,string>={
 };
 export const WALKER_CELL=atlas.cell[0],WALKER_ANCHOR=atlas.anchor,WALKER_DISPLAY=215,WALKER_STRIDE=24;
 export const WALKER_V4_CELL=v4.cell[0],WALKER_V4_COLS=v4.cols,WALKER_V4_FRAMES=v4.frames,WALKER_V4_ANCHOR=v4.anchor;
-/** 16 smooth frames across the same 96px full two-step stride cycle as v3 (4x smoother gait). */
-export const WALKER_V4_STRIDE=6;
+/** 32 smooth frames across the same 96px full two-step stride cycle as v3 (8x smoother gait). */
+export const WALKER_V4_STRIDE=3;
 export const WALKER_ATTACK_WINDUP_END=v4.attackPhases.windup[1];
-export const WALKER_ATTACK_CONTACT_FRAME=9;
+export const WALKER_ATTACK_CONTACT_FRAME=v4.attackPhases.contactFrame;
 
 export function walkerView(direction:Direction){const view=atlas.directions[direction];return {key:baseKey(view.image),mirror:view.mirror}}
 export function walkerWalkView(direction:Direction){const view=atlas.directions[direction];return {key:walkKey(sourceOf(direction)),mirror:view.mirror,source:sourceOf(direction)}}
@@ -58,7 +58,7 @@ export function walkerFistOffset(direction:Direction,frame:number){
  const view=walkerView(direction),[x,y]=FISTS[view.key.replace('walker3-','')][Math.max(0,Math.min(2,frame-4))],k=WALKER_DISPLAY/WALKER_CELL;
  return {x:(x-WALKER_ANCHOR[0])*k*(view.mirror?-1:1),y:(y-WALKER_ANCHOR[1])*k};
 }
-/** Measured burnt-orange power fist centre across all 16 v4 combat attack frames. */
+/** Measured burnt-orange power fist centre across all 32 v4 combat attack frames. */
 export function walkerAttackFistOffset(direction:Direction,frame:number){
  const view=walkerAttackView(direction);
  const list=v4.attackFists[view.source];
@@ -78,22 +78,22 @@ export function walkerFrame(e:Enemy,t:number){
  if(m?.phase==='stagger')return 9;
  return e.moving?atlas.walkFrames[Math.floor((e.walkDistance||0)/WALKER_STRIDE)%atlas.walkFrames.length]:atlas.idleFrame;
 }
-/** Smooth 16-frame v4 attack phase progression locked to the shared combat clock. */
+/** Smooth 32-frame v4 attack phase progression locked to the shared combat clock. */
 export function walkerAttackFrame(phase:'windup'|'strike'|'recover',age:number){
  if(phase==='windup'){
   const u=clamp01(age/WALKER_ATTACK.windup);
-  return Math.min(5,Math.floor(u*6));
+  return Math.min(11,Math.floor(u*12));
  }
  if(phase==='strike'){
   if(age<WALKER_ATTACK.contact){
    const u=clamp01(age/WALKER_ATTACK.contact);
-   return 6+Math.min(2,Math.floor(u*3));
+   return 12+Math.min(5,Math.floor(u*6));
   }
   const post=clamp01((age-WALKER_ATTACK.contact)/Math.max(.001,WALKER_ATTACK.strike-WALKER_ATTACK.contact));
-  return post<.52?9:10;
+  return 18+Math.min(3,Math.floor(post*4));
  }
  const u=clamp01(age/(WALKER_ATTACK.recovery*.92));
- return 11+Math.min(4,Math.floor(u*5));
+ return 22+Math.min(9,Math.floor(u*10));
 }
 export function walkerWalkFrame(walkDistance:number){
  return Math.floor(Math.max(0,walkDistance||0)/WALKER_V4_STRIDE)%WALKER_V4_FRAMES;
@@ -118,7 +118,7 @@ export function walkerPose(e:Enemy,t:number,imgs?:Readonly<Record<string,unknown
   const frame=hitAge>=0&&hitAge<WALKER_ATTACK.stagger?(hitAge<.13?8:9):9;
   return {key:base.key,mirror:base.mirror,frame,cell:WALKER_CELL,cols:4,anchor:WALKER_ANCHOR,eyes:walkerEyes(direction,frame),mode:'base'};
  }
- // 16-frame v4 Attack sheet for windup, strike and recovery
+ // 32-frame v4 Attack sheet for windup, strike and recovery
  if(m&&(m.phase==='windup'||m.phase==='strike'||(m.phase==='recover'&&age<WALKER_ATTACK.recovery*.92))){
   const atk=walkerAttackView(direction);
   if(!imgs||imgs[atk.key]){
@@ -131,7 +131,7 @@ export function walkerPose(e:Enemy,t:number,imgs?:Readonly<Record<string,unknown
    };
   }
  }
- // 16-frame v4 Walk sheet while moving
+ // 32-frame v4 Walk sheet while moving
  if(e.moving&&(!m||m.phase==='chase'||m.phase==='recover')){
   const wk=walkerWalkView(direction);
   if(!imgs||imgs[wk.key]){
