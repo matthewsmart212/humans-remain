@@ -21,7 +21,7 @@ try{
  assert.deepEqual(g.oreConveyorPoint(0),g.oreConveyorIntake);
  assert.deepEqual(g.oreConveyorPoint(g.oreConveyorLength),g.oreConveyorDischarge);
  assert(!at(11.99).ore,'The new belt does not show cargo while it is still in the skip');
- assert.deepEqual(at(12).ore.pin,g.mineSkipContact(g.yardMineLiftAt(shift(12)),7,-6));
+ assert.deepEqual(at(12).ore.pin,g.mineSkipContact(g.yardMineLiftAt(shift(12)),9,-15));
  assert.equal(at(12.5).ore.stage,'fall');
  assert.equal(at(14).ore.stage,'slats');
  assert.equal(at(18).ore.stage,'slats');
@@ -38,10 +38,21 @@ try{
  assert.deepEqual(g.yardOreConveyorAt(shift(16),true),{travel:0});
  const view={...g.yardPoint(640,340),width:351*g.yardUnit,height:208*g.yardUnit,scale:.72};
  const keys=g.visibleYardOreConveyorSources(view);
- assert.equal(Object.keys(keys).length,5);
+ assert.equal(Object.keys(keys).length,7);
  assert.equal(Object.keys(g.visibleYardOreConveyorSources({x:0,y:0,width:5,height:5})).length,0);
- const order=g.yardOreConveyorDrawables({}, {[Object.keys(keys)[1]]:{}},view,shift(17),17);
- assert(order[3].y>order[1].y&&order[3].y<order[4].y,'Ore rides in front of belt slats and below the far-side gallery in depth');
+ const built=Object.fromEntries(Object.keys(keys).map(key=>[key,{}]));
+ const order=g.yardOreConveyorDrawables({},built,view,shift(17),17);
+ assert(order.slice(3).every(p=>p.y>order[0].y&&p.y>order[1].y),'Each pan rides above the same painted frame');
+ assert.equal(g.yardOrePansAt(13.05).length,0);
+ assert.equal(g.yardOrePansAt(17.2).length,3);
+ assert.equal(g.yardOrePansAt(22).length,0);
+ for(let time=13.25;time<21.95;time+=.01){
+  const previous=g.yardOrePansAt(time-.01);
+  for(const pan of g.yardOrePansAt(time)){
+   const old=previous.find(p=>p.index===pan.index);
+   if(old)assert(pan.distance>old.distance&&pan.distance-old.distance<.35);
+  }
+ }
  const kit=await require('canvaskit-wasm')({locateFile:name=>join(dirname(require.resolve('canvaskit-wasm')),name)});
  const skia=g.JsiSkApi(kit),adapter=g.createSkiaAdapter(skia),images={};
  function open(url) {
@@ -68,7 +79,7 @@ try{
      ctx.drawImage(image,p.x,p.y,b.width*g.yardUnit,b.height*g.yardUnit);
     }
     const draws=g.yardOreConveyorDrawables(ctx,images,view,shift(sec),sec,reduced);
-    assert(draws.length===(reduced?4:5));
+    assert(draws.length>=(reduced?3:4));
     draws.sort((a,b)=>a.y-b.y).forEach(d=>d.draw());
     surface.flush();
     const shot=surface.makeImageSnapshot();

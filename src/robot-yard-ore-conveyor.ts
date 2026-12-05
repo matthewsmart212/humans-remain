@@ -2,291 +2,119 @@ import {yardPoint,yardUnit as U} from './depot-space';
 import {mineSkipContact,yardMineLiftAt} from './robot-yard-mine-lift';
 import {yardWorksCadenceSeconds,yardWorksPhaseOffsetSeconds,type YardWorksPose} from './robot-yard-works-cycle';
 import {mineLiftDepth} from './robot-yard-mine-lift';
-import {furnaceU,oreConveyorSupportFeet} from './robot-yard-reference';
+import {oreConveyorSupportFeet,refPin,refBounds,refU,refV,factoryReferenceScale} from './robot-yard-reference';
 import {yardOverlaps,type YardBox} from './yard-shell-art';
 
 type Pin=readonly [number,number];
 type Quad=readonly [Pin,Pin,Pin,Pin];
-type Crop=readonly [number,number,number,number];
-type ImageMap=Record<string,HTMLImageElement>;
 type Draw={y:number;bounds:YardBox;draw:()=>void};
-const key='robot-yard:works-conveyor',oreKey='robot-yard:works-ore';
-const intakeKey='robot-yard:works-belt-intake',slatsKey='robot-yard:works-belt-slats';
-const trestleKey='robot-yard:works-belt-trestle';
-export const yardOreConveyorImageSources={
- [key]:'/survival/reclamation-robot-yard/works-conveyor.webp',
- [oreKey]:'/survival/reclamation-robot-yard/works-ore.webp',
- [intakeKey]:'/survival/reclamation-robot-yard/works-belt-intake.webp',
- [slatsKey]:'/survival/reclamation-robot-yard/works-belt-slats.webp',
- [trestleKey]:'/survival/reclamation-robot-yard/works-belt-trestle.webp',
+const names=['ore','belt-intake','belt-trestle','belt-slats','belt-pan-a','belt-pan-b','belt-pan-c'] as const;
+const key=(name:string)=>'robot-yard:works-'+name;
+export const yardOreConveyorImageSources=Object.fromEntries(names.map(k=>[key(k),'/survival/reclamation-robot-yard/works-'+k+'.webp']));
+export const oreConveyorIntake=refPin(548,299);
+export const oreConveyorDischarge=refPin(863,163);
+export const oreChargeMouth=refPin(890,154);
+export const oreConveyorFeet=oreConveyorSupportFeet;
+const box=(x:number,y:number,w:number,h:number):YardBox=>({...yardPoint(x,y),width:w*U,height:h*U});
+const sourceBox=(l:number,t:number,r:number,b:number)=>{
+ const q=refBounds(l,t,r,b);return box(q.x,q.y,q.width,q.height);
 };
-
-export const oreConveyorIntake=[754,430] as const;
-export const oreConveyorDischarge=[furnaceU(836),377] as const;
-export const oreChargeMouth=[furnaceU(842),370] as const;
-const box=(u:number,v:number,w:number,h:number):YardBox=>({...yardPoint(u,v),width:w*U,height:h*U});
-const bounds=box(700,340,270,162);
-const receivingGallery=box(707,406,61,70);
-const width=21;
-const rise=oreConveyorDischarge[1]-oreConveyorIntake[1];
-const run=oreConveyorDischarge[0]-oreConveyorIntake[0];
+const full=sourceBox(306,110,936,530);
+const frame=sourceBox(526.17,125.14,920.28,363.72);
+const hopper=sourceBox(439.5,276.4,555.74,521.18);
+const run=oreConveyorDischarge[0]-oreConveyorIntake[0],rise=oreConveyorDischarge[1]-oreConveyorIntake[1];
 export const oreConveyorLength=Math.hypot(run,rise);
-const clamp=(v:number)=>Math.min(1,Math.max(0,v));
-const ease=(v:number)=>{const t=clamp(v);return t*t*(3-2*t)};
-const mix=(a:number,b:number,t:number)=>a+(b-a)*t;
-const blend=(a:Pin,b:Pin,t:number):Pin=>[mix(a[0],b[0],t),mix(a[1],b[1],t)];
-const step=5.1;
-export const oreConveyorFeet:readonly Pin[]=oreConveyorSupportFeet;
-
+const clamp=(t:number)=>Math.min(1,Math.max(0,t));
+const mix=(a:Pin,b:Pin,t:number):Pin=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
 export function visibleYardOreConveyorSources(view:YardBox){
- return yardOverlaps(view,bounds,150)?yardOreConveyorImageSources:{};
+ return yardOverlaps(view,full,150)?yardOreConveyorImageSources:{};
 }
-
-/** The width axis is foreshortened toward the near side. The moving top
- * slats, rails and the ore use this one registered belt coordinate space. */
 export function oreConveyorPoint(distance:number,across=0,height=0):Pin{
- const t=distance/oreConveyorLength;
- return [oreConveyorIntake[0]+run*t+across*.37,oreConveyorIntake[1]+rise*t+across*.94-height];
+ return [oreConveyorIntake[0]+run*distance/oreConveyorLength+across*.81,
+   oreConveyorIntake[1]+rise*distance/oreConveyorLength+across*.59-height];
 }
 type OrePose={pin:Pin;stage:'fall'|'slats'|'feed';beltDistance?:number;scale:number};
-const intakeFraction=.17;
-export function yardOreConveyorAt(shift:YardWorksPose,reducedMotion=false):{travel:number;ore?:OrePose}{
- if(reducedMotion)return {travel:0};
- const {ore,time}=shift;
- if(ore.station==='ore-intake'&&ore.visible){
-  const travel=clamp((ore.progress-intakeFraction)/(1-intakeFraction))*oreConveyorLength;
-  if(ore.progress<intakeFraction){
-   // Registered to the vessel's actual moving tip, not to the image bounds.
-   const lip=mineSkipContact(yardMineLiftAt(shift),7,-6);
-   const t=ore.progress/intakeFraction;
-   const chute:Pin=[724,425];
-   const natural=t<.27?blend(lip,chute,t/.27):blend(chute,oreConveyorIntake,(t-.27)/.73);
-   return {travel,ore:{pin:[natural[0],natural[1]-1.9*Math.sin(Math.PI*Math.min(1,t/.27))],stage:'fall',scale:1}};
-  }
-  return {travel,ore:{pin:oreConveyorPoint(travel),stage:'slats',beltDistance:travel,scale:1}};
+export function yardOreConveyorAt(shift:YardWorksPose,reduced=false):{travel:number;ore?:OrePose}{
+ if(reduced)return {travel:0};
+ const time=shift.time;
+ const travel=clamp((time-13.19)/5.81)*oreConveyorLength;
+ if(time>=12&&time<13.19){
+  const t=(time-12)/1.19,lip=mineSkipContact(yardMineLiftAt(shift),9,-15);
+  const throat=refPin(493,310);
+  const p=t<.67?mix(lip,throat,t/.67):mix(throat,oreConveyorIntake,(t-.67)/.33);
+  return {travel,ore:{pin:[p[0],p[1]-3*Math.sin(Math.PI*Math.min(1,t/.67))],stage:'fall',scale:1}};
  }
- if(ore.station==='furnace'){
-  const duration=Math.max(0,time-19);
-  const travel=oreConveyorLength+15*clamp(duration/3)*(2-clamp(duration/3));
-  if(ore.visible&&duration<3){
-   const progress=ease(duration/3);
-   const pin=blend(oreConveyorDischarge,oreChargeMouth,progress);
-   // The charge moves into the scanner-dark intake mouth. It is occluded
-   // by a metal brow rather than fading in open air onto the paved terrace.
-   return {travel,ore:{pin,stage:'feed',scale:1}};
-  }
-  return {travel};
- }
+ if(time>=13.19&&time<19)return {travel,ore:{pin:oreConveyorPoint(travel),stage:'slats',beltDistance:travel,scale:1}};
+ if(time>=19&&time<22)return {travel:oreConveyorLength+(time-19)*5,ore:{pin:mix(oreConveyorDischarge,oreChargeMouth,clamp((time-19)/3)),stage:'feed',scale:1}};
  return {travel:time>=22?oreConveyorLength+15:0};
 }
-
-const steel:Crop=[154,153,122,30],rollers:Crop=[88,51,13,72],
- oxidized:Crop=[217,158,102,30],rim:Crop=[74,151,132,8],basePlate:Crop=[317,184,27,23];
-function trace(ctx:CanvasRenderingContext2D,points:readonly Pin[]){
+// One furnace charge occupies three separate painted pans. At a fixed pitch
+// all visible pans move with the slat clock, including under the steel hood.
+const panPitch=40;
+export function yardOrePansAt(time:number){
+ const speed=(oreConveyorLength+2*panPitch+12)/8.78;
+ const advance=(time-13.18)*speed;
+ return [0,1,2].map(index=>({index,distance:advance-index*panPitch})).filter(p=>p.distance>=0&&p.distance<=oreConveyorLength+12);
+}
+function trace(ctx:CanvasRenderingContext2D,q:readonly Pin[]){
  ctx.beginPath();
- for(let i=0;i<points.length;i++){
-  const p=yardPoint(...points[i]);if(i)ctx.lineTo(p.x,p.y);else ctx.moveTo(p.x,p.y);
- }
+ q.forEach((pin,i)=>{const p=yardPoint(...pin);if(i)ctx.lineTo(p.x,p.y);else ctx.moveTo(p.x,p.y)});
  ctx.closePath();
 }
-function face(ctx:CanvasRenderingContext2D,points:readonly Pin[],color:string){
- ctx.fillStyle=color;trace(ctx,points);ctx.fill();
+function span(a:number,b:number):Quad{
+ return [oreConveyorPoint(a,-6.5),oreConveyorPoint(b,-6.5),oreConveyorPoint(b,6.5),oreConveyorPoint(a,6.5)];
 }
-function texture(ctx:CanvasRenderingContext2D,image:HTMLImageElement|undefined,crop:Crop,
- q:Quad,opacity=1){
- if(!image)return;
- const [a,b,,d]=q.map(p=>yardPoint(...p));
- ctx.save();trace(ctx,q);ctx.clip();ctx.globalAlpha*=opacity;
- ctx.transform(b.x-a.x,b.y-a.y,d.x-a.x,d.y-a.y,a.x,a.y);
- ctx.drawImage(image,...crop,0,0,1,1);ctx.restore();
-}
-function ring(ctx:CanvasRenderingContext2D,p:Pin,w:number,h:number,color:string){
- const {x,y}=yardPoint(...p);ctx.fillStyle=color;ctx.beginPath();
- ctx.ellipse(x,y,w*U,h*U,0,0,Math.PI*2);ctx.fill();
-}
-function along(from:number,to:number,lo:number,hi:number,z=0):Quad {
- return [oreConveyorPoint(from,lo,z),oreConveyorPoint(to,lo,z),
-  oreConveyorPoint(to,hi,z),oreConveyorPoint(from,hi,z)];
-}
-function move(p:Pin,x:number,y:number):Pin{return [p[0]+x,p[1]+y]}
-function plate(ctx:CanvasRenderingContext2D,image:HTMLImageElement|undefined,
- a:Pin,b:Pin,wide:number,shade:string,crop:Crop=steel){
- const dx=b[0]-a[0],dy=b[1]-a[1],d=Math.hypot(dx,dy)||1;
- const nx=-dy/d*wide/2,ny=dx/d*wide/2;
- const q:Quad=[move(a,-nx,-ny),move(b,-nx,-ny),move(b,nx,ny),move(a,nx,ny)];
- face(ctx,q,shade);texture(ctx,image,crop,q,.82);
-}
-function pedestal(ctx:CanvasRenderingContext2D,image:HTMLImageElement|undefined,
- foot:Pin,distance:number,index:number){
- const head=oreConveyorPoint(distance,5,-3);
- const upper:[Pin,Pin]=[move(head,-4,-.7),move(head,4,1)];
- const lower:[Pin,Pin]=[move(foot,-4,-1),move(foot,5,1)];
- const a=lower[0],b=lower[1],c=upper[0],d=upper[1];
- ring(ctx,move(foot,1.3,4),9,3.2,'#29201c63');
- const base:Quad=[move(a,-2,-3),move(b,2,-2),move(b,2,4),move(a,-2,4)];
- face(ctx,base,'#65554a');texture(ctx,image,basePlate,base,.9);
- face(ctx,[base[3],base[2],move(base[2],0,2),move(base[3],0,2)],'#3d362e');
- plate(ctx,image,c,a,2.7,'#332820');
- plate(ctx,image,d,b,3.2,'#2e251e');
- plate(ctx,image,c,b,1.7,'#483a30');
- if(index<4)plate(ctx,image,d,a,1.2,'#493a2f');
- for(const p of [c,d,a,b]){
-  ring(ctx,p,.87,.78,'#3f342b');ring(ctx,move(p,-.16,-.17),.50,.42,'#9f8264');
+function deck(ctx:CanvasRenderingContext2D,im:HTMLImageElement|undefined,motion:number){
+ const L=oreConveyorLength,q=span(0,L);
+ trace(ctx,q);ctx.fillStyle='#25201b';ctx.fill();
+ if(!im)return;
+ const pitch=13,shift=((motion%pitch)+pitch)%pitch;
+ for(let k=shift-pitch;k<L;k+=pitch){
+  const l=Math.max(0,k),r=Math.min(L,k+pitch);
+  if(l>=r)continue;
+  const q=span(l,r);
+  const [a,b,,d]=q.map(p=>yardPoint(...p));
+  ctx.save();trace(ctx,q);ctx.clip();ctx.transform(b.x-a.x,b.y-a.y,d.x-a.x,d.y-a.y,a.x,a.y);
+  ctx.drawImage(im,113*(l-k)/pitch,0,113*(r-l)/pitch,73,0,0,1,1);ctx.restore();
  }
 }
-function underFrame(ctx:CanvasRenderingContext2D,image:HTMLImageElement|undefined,trestle:HTMLImageElement|undefined){
- const L=oreConveyorLength;
- const spanFractions=[0,.25,.53,.75,.91];
- oreConveyorFeet.forEach((foot,i)=>{
-  if(!trestle){pedestal(ctx,image,foot,spanFractions[i]*L,i);return}
-  const head=oreConveyorPoint(spanFractions[i]*L,5,-3);
-  const height=Math.max(10,foot[1]-head[1]+4);
-  if(i>1&&i<4){
-   // These bays span the wall rather than resting on thin piles in the
-   // air. The short wall-side shoes are bolted into the retaining face.
-   pedestal(ctx,image,foot,spanFractions[i]*L,i);
-   return;
-  }
-  const span=i===0?20:18;
-  const p=yardPoint(foot[0]-span/2,foot[1]-height+3);
-  ring(ctx,move(foot,1,4),9,2.4,'#2d251d63');
-  ctx.drawImage(trestle,p.x,p.y,span*U,height*U);
- });
- for(let t=0;t<L;t+=12.5){
-  const n=Math.min(L,t+12.5);
-  const hi=oreConveyorPoint(t,width/2,-.5),lo=oreConveyorPoint(n,width/2,-.5);
-  const deep=oreConveyorPoint(t,width/2,-5),upper=oreConveyorPoint(n,width/2,-5);
-  plate(ctx,image,t%25===0?deep:hi,t%25===0?lo:upper,1.5,'#3e2e23');
- }
- const rail=(side:number)=>plate(ctx,image,oreConveyorPoint(0,side,-5),
-  oreConveyorPoint(L,side,-5),1.7,'#3f312a',oxidized);
- rail(width/2+1);rail(-width/2-1);
-}
-function beltTop(ctx:CanvasRenderingContext2D,image:HTMLImageElement|undefined,slats:HTMLImageElement|undefined,travel:number,broad:boolean){
- const L=oreConveyorLength,edge=width/2;
- face(ctx,along(0,L,-edge,edge),'#302b25');
- const pitch=step*(broad?2:1);
- const offset=((travel%pitch)+pitch)%pitch;
- if(slats){
-  // Five individually painted plates repeat as one affine batch. Clip
-  // only the end batches so an entire slope is ~9 image draws, not ~40.
-  // The first plate centre is half a pitch from each group's left edge.
-  const group=pitch*5,sourceX=22,sourceW=365;
-  for(let start=offset-pitch/2-group;start<L;start+=group){
-   const left=Math.max(0,start),right=Math.min(L,start+group);
-   if(right<=left)continue;
-   const skip=(left-start)/group,portion=(right-left)/group;
-   texture(ctx,slats,[sourceX+sourceW*skip,47,sourceW*portion,137],
-    along(left,right,-edge+.58,edge-.58),.97);
-  }
- }else for(let n=offset-pitch;n<L+pitch;n+=pitch){
-  const left=Math.max(0,n-pitch*.36),right=Math.min(L,n+pitch*.36);
-  if(right<=0||left>=L||right<=left)continue;
-  const q=along(left,right,-edge+.7,edge-.7);
-  face(ctx,q,'#6b6255');texture(ctx,image,rollers,q,.92);
-  face(ctx,along(left,Math.min(right,left+.38),-edge+.7,edge-.7,.05),'#a99a815e');
- }
- // Rivet spacing follows the frame, not the moving plate spacing.
- for(const side of [-edge,edge]){
-  for(let t=0;t<L;t+=27){
-   const n=Math.min(L,t+27),q=along(t,n,side-.9,side+.9,1.35);
-   face(ctx,q,'#71604c');texture(ctx,slats??image,slats?[43,203,88,44]:rim,q,.95);
-  }
-  for(let t=2;t<L;t+=7.5)ring(ctx,oreConveyorPoint(t,side,1.35),.58,.53,'#c2a78a');
- }
-}
-function hopper(ctx:CanvasRenderingContext2D,image:HTMLImageElement|undefined,asset:HTMLImageElement|undefined,front:boolean){
- const [u,v]=oreConveyorIntake;
- if(asset){
-  const p=yardPoint(u-22,v-15),w=32*U,h=37*U;
-  // Intake slot on the drawing is exactly on the bed's first slat.
-  if(!front)ctx.drawImage(asset,p.x,p.y,w,h);
-  else{
-   const start=261/460;
-   ctx.drawImage(asset,0,261,402,199,p.x,p.y+start*h,w,(1-start)*h);
-   if(image){
-    const motor=yardPoint(u+2.5,v+5.7);
-    ctx.drawImage(image,404,68,127,141,motor.x,motor.y,10*U,11*U);
-   }
-  }
-  return;
- }
- const tl:Pin=[u-15,v-6],tr:Pin=[u+3,v-7],br:Pin=[u+7,v+2],bl:Pin=[u-12,v+4];
- if(!front){
-  face(ctx,[tl,tr,br,bl],'#242322');
-  const left:Quad=[tl,bl,[u-7,v+10],[u-11,v+2]];
-  const floor:Quad=[move(tl,1,1),move(tr,-1,1),move(br,-2,-1),move(bl,2,-1)];
-  texture(ctx,image,rollers,floor,.55);
-  face(ctx,left,'#765244');texture(ctx,image,oxidized,left,.89);
-  plate(ctx,image,tl,tr,.95,'#aa8a6b');plate(ctx,image,tl,bl,.95,'#997b60');
-  return;
- }
- const panel:Quad=[bl,br,[u+2,v+11],[u-8,v+12]];
- face(ctx,panel,'#614b38');texture(ctx,image,oxidized,panel,.88);
- plate(ctx,image,bl,br,1,'#8c6b50');
- plate(ctx,image,bl,panel[3],.72,'#4a382c');
- plate(ctx,image,panel[3],panel[2],.6,'#3e2e26');
- // Reuse the existing painted motor, casing and cable. The only moving
- // roller here belongs to the belt's slats on its outgoing right side.
- if(image){
-  const p=yardPoint(u+4,v+3);
-  ctx.drawImage(image,404,68,127,141,p.x,p.y,10.9*U,11.8*U);
- }
- for(const p of [move(bl,2,1),move(br,-1.5,1.2),panel[2],panel[3]]){
-  ring(ctx,p,.8,.8,'#3a2b25');ring(ctx,move(p,0,-.22),.44,.48,'#a38c71');
- }
-}
-
-function loadingTrough(ctx:CanvasRenderingContext2D,image:HTMLImageElement|undefined,front:boolean){
- const back:Quad=[[714,420],[746,422],[750,434],[719,431]];
- if(!front){
-  face(ctx,back,'#29231e');texture(ctx,image,oxidized,back,.79);
-  plate(ctx,image,back[0],back[1],2.5,'#786048');
-  plate(ctx,image,[721,433],[737,451],2.6,'#4c3a2c');
-  plate(ctx,image,[745,436],[735,452],2.4,'#584334');
- }else{
-  const side:Quad=[back[3],back[2],[748,440],[720,437]];
-  face(ctx,side,'#75513a');texture(ctx,image,oxidized,side,.87);
-  plate(ctx,image,back[3],back[2],1.05,'#9d7755',rim);
-  for(const x of [724,733,742])ring(ctx,[x,434+(x-724)*.10],.63,.59,'#b7997b');
- }
-}
-export function yardOreConveyorDrawables(ctx:CanvasRenderingContext2D,images:ImageMap,view:YardBox,
- shift:YardWorksPose,seconds:number,reducedMotion=false):Draw[]{
- if(!yardOverlaps(view,bounds))return [];
- const pose=yardOreConveyorAt(shift,reducedMotion),conveyor=images[key],ore=images[oreKey];
- const intake=images[intakeKey],slats=images[slatsKey],trestle=images[trestleKey];
- const broad=((view as YardBox&{scale?:number}).scale??1)*U<1.8;
- // The belt physically keeps the same slat under the motor when stopped;
- // its UV phase advances through successive batches, rather than jumping.
- const rounds=reducedMotion?0:Math.floor(((Number.isFinite(seconds)?seconds:0)+yardWorksPhaseOffsetSeconds)/yardWorksCadenceSeconds);
- const runningSurface=pose.travel+rounds*(oreConveyorLength+15);
+const panMetrics=[[68.78,46.75,32,42],[64.65,46.06,30,41],[68.09,46.76,31,42]] as const;
+export function yardOreConveyorDrawables(ctx:CanvasRenderingContext2D,images:Record<string,HTMLImageElement>,view:YardBox,
+ shift:YardWorksPose,seconds:number,reduced=false):Draw[]{
+ if(!yardOverlaps(view,full))return [];
+ const p=yardOreConveyorAt(shift,reduced), get=(name:string)=>images[key(name)];
+ const rounds=reduced?0:Math.floor(((Number.isFinite(seconds)?seconds:0)+yardWorksPhaseOffsetSeconds)/yardWorksCadenceSeconds);
+ const speed=(oreConveyorLength+2*panPitch+12)/8.78;
+ const movement=reduced?0:clamp((shift.time-13.18)/8.78)*8.78*speed+rounds*(oreConveyorLength+2*panPitch+12);
  const drawings:Draw[]=[];
- const add=(region:YardBox,depth:number,draw:()=>void)=>{
-  if(yardOverlaps(view,region))drawings.push({bounds:region,y:yardPoint(0,depth).y,draw});
+ const add=(bounds:YardBox,y:number,draw:()=>void)=>{
+  if(yardOverlaps(view,bounds))drawings.push({bounds,y:yardPoint(0,y).y,draw});
  };
- add(bounds,490,()=>underFrame(ctx,conveyor,trestle));
- const beltDepth=550,hopperDepth=mineLiftDepth+.15;
- // Top run sits on taller trestles above the separate low roof. The
- // molded steel feet still sort normally underneath both decks.
- add(bounds,beltDepth,()=>beltTop(ctx,conveyor,slats,runningSurface,broad));
- add(receivingGallery,hopperDepth,()=>{loadingTrough(ctx,conveyor,false);hopper(ctx,conveyor,intake,false)});
- if(pose.ore&&ore){
-  const material=pose.ore;
-  const [x,y]=material.pin,p=yardPoint(x,y);
-  const w=14.9*material.scale*U,h=10.2*material.scale*U;
-  add(box(x-8,y-11,16,14),material.stage==='fall'?hopperDepth+.1:beltDepth+.2,()=> {
+ const paint=(name:string,b:YardBox,y:number)=>{
+  const im=get(name);if(im)add(b,y,()=>ctx.drawImage(im,b.x,b.y,b.width,b.height));
+ };
+ const depth=refV(523);
+ add(frame,depth-.2,()=>deck(ctx,get('belt-slats'),movement));
+ paint('belt-trestle',frame,depth);
+ paint('belt-intake',hopper,depth-.05);
+ if(!reduced&&shift.time>=13.18&&shift.time<22)for(const pan of yardOrePansAt(shift.time)){
+  const asset=2-pan.index,[w,h,ox,oy]=panMetrics[asset], i=['belt-pan-a','belt-pan-b','belt-pan-c'][asset],im=get(i);
+  const [u,v]=oreConveyorPoint(pan.distance), b=box(u-ox*factoryReferenceScale,v-oy*factoryReferenceScale,w*factoryReferenceScale,h*factoryReferenceScale);
+  if(!im)continue;
+  add(b,depth+.02,()=>{
    ctx.save();
-   if(material.stage==='feed'){
-    // Behind this fixed steel threshold the sprite is actually occluded.
-    trace(ctx,[[furnaceU(819),349],[furnaceU(844),349],[furnaceU(837),385],[furnaceU(818),385]]);ctx.clip();
-   }
-   if(material.stage!=='fall')ring(ctx,[x,y-.8],4,.82,'#1c171384');
-   // Bottom of the pile equals its current slat surface/contact point.
-   ctx.drawImage(ore,p.x-w/2,p.y-h,w,h);
-   ctx.restore();
+   // The far edge of the steel intake hood is in front of the pans.
+   trace(ctx,[refPin(490,108),refPin(841,108),refPin(883,168),refPin(832,319),refPin(485,418)]);
+   ctx.clip();ctx.drawImage(im,b.x,b.y,b.width,b.height);ctx.restore();
   });
  }
- add(receivingGallery,hopperDepth+.2,()=>{loadingTrough(ctx,conveyor,true);hopper(ctx,conveyor,intake,true)});
+ if(p.ore?.stage==='fall'){
+  const [u,v]=p.ore.pin,im=get('ore'),b=box(u-7,v-9,14,9);
+  if(im)add(b,mineLiftDepth+.1,()=>{
+   ctx.save();
+   trace(ctx,[[refU(290),refV(220)],[refU(558),refV(225)],[refU(562),refV(305)],[refU(290),refV(352)]]);
+   ctx.clip();ctx.drawImage(im,b.x,b.y,b.width,b.height);ctx.restore();
+  });
+ }
  return drawings;
 }

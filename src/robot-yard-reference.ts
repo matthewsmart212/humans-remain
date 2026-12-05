@@ -1,18 +1,23 @@
-/** Survey pins of the approved factory reference. These are gameplay artwork
- * registrations, not extra world-layout placements or a baked photograph. */
+/** The approved 1150 × 647 plate mapped to the authored survey. Artwork,
+ * mechanisms and proof camera use a single transform. The source PNG is
+ * 1672 × 941; preview units are only the artist's coordinate convention. */
+export const factoryReferenceScale=.435;
+export const refU=(x:number)=>670+(x-346)*factoryReferenceScale;
+export const refV=(y:number)=>577+(y-614)*factoryReferenceScale;
+export const refPin=(x:number,y:number)=>[refU(x),refV(y)] as const;
+export function refBounds(l:number,t:number,r:number,b:number){
+ return {x:refU(l),y:refV(t),width:(r-l)*factoryReferenceScale,height:(b-t)*factoryReferenceScale};
+}
 export const referenceMine={
- x:633,y:304,width:146,height:276,
- slotX:705, slotMin:692, slotMax:719, slotTop:424, slotBase:572,
- wheelX:717,wheelY:384.25,wheelRadius:11.1,
+ ...refBounds(178.8,130.6,512.4,618.8),slotX:refU(341),
+ slotMin:refU(301),slotMax:refU(381),slotTop:refV(229),slotBase:refV(616),dockY:refV(345),
+ wheelX:refU(369),wheelY:refV(274),wheelRadius:18.5,
 };
-// Move the linked furnace group east as one station. Its apron's depth and
-// surrounding masonry are unchanged, leaving a longer, gentler ore span.
-export const furnaceShift=41;
-export const furnaceU=(x:number)=>x+furnaceShift;
-export const referenceFoundry={x:furnaceU(756),y:255,width:231,height:140,fireX:furnaceU(871),fireY:368,stageDepth:406};
-export const referenceChute={x:733,y:432,width:265,height:117};
-export const referenceSorter=[992,564] as const;
-
-// The mineral belt passes overhead. Only its two small painted base shoes per
-// trestle are solid, never the open span or the pedestrian stair beside it.
-export const oreConveyorSupportFeet=[[756,466],[788,473],[822,454],[849,442],[870,385]] as const;
+export const referenceFoundry={...refBounds(634.15,-60.51,1213.28,249.59),
+ fireX:refU(954),fireY:refV(154),stageDepth:refV(237)};
+export const referenceChute=refBounds(442.9,327.9,1110.1,589.3);
+export const referenceCastCart=refBounds(962,196,1064,240);
+export const referenceOreBins=refBounds(889.32,486.11,1048.89,605.75);
+export const referenceShaftCrates=refBounds(518.6,499.86,639.65,576.18);
+export const referenceSorter=[998,568] as const;
+export const oreConveyorSupportFeet=[refPin(657,339),refPin(768,357),refPin(862,242),refPin(541,517)] as const;

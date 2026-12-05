@@ -202,5 +202,17 @@
   1097,
   85,
   38
+ ],
+ "robot-yard:ref-ore-bins": [
+  3,
+  1199,
+  179,
+  146
+ ],
+ "robot-yard:ref-shaft-crates": [
+  190,
+  1199,
+  179,
+  146
  ]
 }

@@ -1,4 +1,4 @@
-import {furnaceU} from './robot-yard-reference';
+import {refPin} from './robot-yard-reference';
 import {yardPoint} from './depot-space';
 import {yardWorksAt,yardWorksCadenceSeconds} from './robot-yard-works-cycle';
 import {yardRailCycleSeconds,yardRailOperationAt} from './robot-yard-rail-operations';
@@ -47,10 +47,10 @@ const foremanArrival=mark([732,405],[712,434]);
 const foremanInspect=mark([732,405],[715,431],'diagnose');
 const foremanClear=mark([741,411],[719,435]);
 
-const screenWait=mark([furnaceU(891),414],[furnaceU(869),400]);
-const screenLever=mark([furnaceU(884),413],[furnaceU(873),402],'controls','work');
-const screenVerify=mark([furnaceU(876),414],[furnaceU(870),402],'verify');
-const screenCool=mark([furnaceU(883),416],[furnaceU(871),402]);
+const screenWait=mark(refPin(1089,236),refPin(1030,199));
+const screenLever=mark(refPin(1080,234),refPin(1032,204),'controls','work');
+const screenVerify=mark(refPin(1069,234),refPin(1029,204),'verify');
+const screenCool=mark(refPin(1081,237),refPin(1031,204));
 
 const plateBench=mark([1166,234],[1169,220],'diagnose');
 const housingBench=mark([1178,234],[1177,220],'verify');
@@ -59,9 +59,9 @@ const qcStandby=mark([1189,234],[1179,220]);
 // Stand south of the sorter plinth. Its transfer is near the (1190,514)
 // return; the operator watches the near-side rollers rather than stepping
 // under the chute or following the freight out into the public route.
-const packingWait=mark([1031,566],[998,559]);
-const sortingInspect=mark([1018,571],[999,565],'verify');
-const packingCheck=mark([1034,584],[1005,563]);
+const packingWait=mark([1038,583],[998,559]);
+const sortingInspect=mark([1018,582],[999,565],'verify');
+const packingCheck=mark([1045,587],[1005,563]);
 
 const length=yardWorksCadenceSeconds;
 const crew:readonly Assignment[]=[
@@ -86,7 +86,7 @@ const crew:readonly Assignment[]=[
  {id:'works-packing-attendant',kind:'skitter',circuit:[
   wait(0,12.8,packingWait),go(12.8,14,packingWait,sortingInspect),
   // Plate age 84–89: sorting return and handoff toward export.
-  wait(14,19,sortingInspect),go(19,21.4,sortingInspect,packingCheck,[[1032,571]]),
+  wait(14,19,sortingInspect),go(19,21.4,sortingInspect,packingCheck,[[1032,584]]),
   wait(21.4,29,packingCheck),go(29,31.2,packingCheck,packingWait),
   wait(31.2,length,packingWait),
  ]},

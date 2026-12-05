@@ -11,6 +11,7 @@ try{
  const file=join(temp,'game.cjs');
  await build({stdin:{resolveDir:process.cwd(),contents:[
   'export * from "./src/robot-yard-ingot-casting";',
+  'export * from "./src/robot-yard-reference";',
   'export * from "./src/robot-yard-works-cycle";',
   'export * from "./src/robot-yard-fixtures";',
   'export * from "./src/depot-space";',
@@ -19,8 +20,8 @@ try{
  ].join('\n')},bundle:true,platform:'node',format:'cjs',outfile:file,logLevel:'error'});
  const g=require(file),at=t=>g.yardIngotCastingAt(g.yardWorksAt(t-g.yardWorksPhaseOffsetSeconds));
  const [first,second]=g.yardIngotCastPins;
- assert.deepEqual(first,[902,398]);
- assert.deepEqual(second,[927,398]);
+ assert.deepEqual(first,g.refPin(1009,211));
+ assert.deepEqual(second,g.refPin(1033,211));
  assert.equal(g.yardIngotCastRelease,31);
  const one=at(28.65),traverse=at(29.27),two=at(29.75),warm=at(30.28),settled=at(30.95),claimed=at(31);
  assert.equal(one.stream.to[0],first[0]);
@@ -54,7 +55,7 @@ try{
    const data=skia.Data.fromBytes(readFileSync(join('public',url)));
    try{images[key]=skia.Image.MakeImageFromEncoded(data);assert(images[key],key)}finally{data.dispose()}
   }
-  const focus=g.yardPoint(914,375),view={...g.yardPoint(856,338),width:121*g.yardUnit,height:76*g.yardUnit};
+  const focus=g.yardPoint(...g.refPin(1000,170)),view={...g.yardPoint(...g.refPin(920,100)),width:121*g.yardUnit,height:76*g.yardUnit};
   for(const t of [27.75,28.62,29.28,29.83,30.96,31.04]){
    const width=720,height=496,scale=6/g.yardUnit;
    const surface=skia.Surface.Make(width,height),ctx=new adapter.SkiaContext(surface.getCanvas(),width,height,undefined);

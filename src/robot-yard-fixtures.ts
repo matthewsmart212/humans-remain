@@ -1,4 +1,4 @@
-import {furnaceU,referenceChute,referenceFoundry,referenceMine,oreConveyorSupportFeet} from './robot-yard-reference';
+import {referenceOreBins,referenceShaftCrates,referenceCastCart,referenceChute,referenceFoundry,referenceMine,oreConveyorSupportFeet} from './robot-yard-reference';
 import {yardWorksStaging} from './robot-yard-works-staging';
 import {hitCollider, type Collider} from './camp-collision';
 import {yardPoint, yardUnit} from './depot-space';
@@ -91,11 +91,11 @@ export const robotYardFixtures:RobotYardFixture[] = [
   // A mine skip lifts through the old retaining face. Only the ground shoes
   // and upper landing structure collide; there is no new walkable wall gap.
   fixture('mine-headframe','ref-mine',referenceMine.x,referenceMine.y,referenceMine.width,referenceMine.height,[
-    [[.04,.94],[.32,.91],[.34,.984],[.035,.99]],
-    [[.67,.92],[.96,.902],[.97,.974],[.69,.986]],
+    [[.024,.94],[.33,.94],[.33,.99],[.025,.99]],
+    [[.69,.94],[.97,.94],[.97,.99],[.69,.99]],
   ],.981),
   fixture('ore-foundry','ref-foundry',referenceFoundry.x,referenceFoundry.y,referenceFoundry.width,referenceFoundry.height,[
-    [[.06,.775],[.26,.745],[.72,.757],[.95,.79],[.94,.911],[.62,.954],[.07,.927]],
+    [[.03,.80],[.25,.80],[.66,.81],[.97,.79],[.97,.86],[.60,.87],[.04,.856]],
   ],.907),
   // Upper parcel lift structure hugs the retaining wall and its existing
   // collision, keeping both faces of the public stair unobstructed.
@@ -114,24 +114,25 @@ export const robotYardFixtures:RobotYardFixture[] = [
   fixture('dispatch-staging','works-bins',960,626,38,26,[
     [[.06,.70],[.88,.64],[.96,.90],[.06,.94]],
   ],.92),
-  fixture('mine-ore-reserve','works-bins',804,514,91,53,[
+  fixture('mine-ore-reserve','ref-ore-bins',referenceOreBins.x,referenceOreBins.y,referenceOreBins.width,referenceOreBins.height,[
     [[.06,.70],[.88,.64],[.96,.90],[.06,.94]],
   ],.92),
+  fixture('mine-spare-crates','ref-shaft-crates',referenceShaftCrates.x,referenceShaftCrates.y,referenceShaftCrates.width,referenceShaftCrates.height,[
+    [[.10,.60],[.87,.58],[.94,.89],[.16,.93]],
+  ],.87),
   fixture('dispatch-chute','ref-covered-chute',referenceChute.x,referenceChute.y,referenceChute.width,referenceChute.height,[
-    [[.22,.66],[.29,.66],[.30,.77],[.24,.79]],
-    [[.60,.81],[.66,.80],[.68,.92],[.60,.94]],
-    [[.88,.86],[.96,.871],[.964,.98],[.89,.97]],
+    [[.316,.79],[.356,.79],[.36,.86],[.31,.86]],
+    [[.53,.86],[.575,.86],[.58,.97],[.53,.97]],
+    [[.945,.89],[.973,.89],[.979,.96],[.945,.96]],
   ],.94),
   fixture('export-packhouse','ref-drive-rack',1266,542,104,66,[
     [[.035,.69],[.89,.61],[.99,.76],[.95,.97],[.13,.925]],
   ],.911),
-  fixture('foundry-casting-molds','works-molds',furnaceU(842),385,66,22,[
-    [[.10,.70],[.89,.69],[.96,.92],[.79,.97],[.06,.92]],
+  fixture('foundry-casting-molds','works-molds',referenceCastCart.x,referenceCastCart.y,referenceCastCart.width,referenceCastCart.height,[
+    [[.18,.82],[.34,.82],[.34,.88],[.18,.90]],
+    [[.72,.79],[.91,.79],[.90,.88],[.72,.90]],
   ],.87),
-  fixture('foundry-extractor','works-extractor',furnaceU(771),359,32,29,[
-    [[.10,.79],[.89,.81],[.95,.91],[.70,.96],[.10,.92]],
-  ],.9),
-  fixture('lower-sorter','works-conveyor',968,547,48,21,[
+  fixture('lower-sorter','works-conveyor',974,551,48,21,[
     [[.05,.65],[.93,.61],[.99,.87],[.59,.94],[.04,.86]],
   ],.86),
 

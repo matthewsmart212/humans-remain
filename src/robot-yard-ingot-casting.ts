@@ -1,5 +1,5 @@
 import {yardPoint,yardUnit as U} from './depot-space';
-import {furnaceU,referenceFoundry} from './robot-yard-reference';
+import {refPin,referenceFoundry} from './robot-yard-reference';
 import {robotYardFixtures} from './robot-yard-fixtures';
 import type {YardWorksPose} from './robot-yard-works-cycle';
 import {yardOverlaps,type YardBox} from './yard-shell-art';
@@ -18,9 +18,9 @@ export const yardIngotCastingSources={
  [fallbackLadle]:artRoot+'works-ladle.webp',
 };
 export const yardIngotCastRelease=31;
-export const yardIngotCastPins=[[furnaceU(861),398],[furnaceU(886),398]] as const;
+export const yardIngotCastPins=[refPin(1009,211),refPin(1033,211)] as const;
 export const yardIngotDimensions={width:10.4,height:5.6};
-export const yardIngotCastingBounds={...yardPoint(furnaceU(831),343),width:88*U,height:71*U};
+export const yardIngotCastingBounds={...yardPoint(...refPin(947,137)),width:62*U,height:54*U};
 type Pocket={pin:Pin;surface:Pin;fill:number;hot:number;solid:number};
 type Stream={from:Pin;to:Pin;rate:number};
 export type YardIngotCastingPose={axis:Pin;spout:Pin;tilt:number;pockets:readonly [Pocket,Pocket];stream?:Stream;thermal:number};
@@ -33,11 +33,11 @@ const cycles=[
  {open:28.15,close:29.08,set:29.59},
  {open:29.43,close:30.28,set:30.75},
 ] as const;
-const parked=[furnaceU(873),368.2] as const;
+const parked=refPin(993,165);
 const pocketDepth=Math.max(yardPoint(0,referenceFoundry.stageDepth).y,robotYardFixtures.find(f=>f.id==='foundry-casting-molds')?.depth??0)+.16*U;
 // Physical center on the front of the foundry mouth, from the artwork. The
 // spout is the low visible lip of the detachable casting cradle cutout.
-const cradle={width:26.5,height:24.6,pivotX:.51,pivotY:.53,spoutX:.51,spoutY:.64};
+const cradle={width:21.315,height:18.705,pivotX:.50,pivotY:.50,spoutX:.76,spoutY:.88};
 
 function pocket(index:0|1,time:number):Pocket {
  const pin=yardIngotCastPins[index],{open,close,set}=cycles[index];
@@ -54,7 +54,7 @@ export function yardIngotCastingAt(shift:Pick<YardWorksPose,'time'>,reduced=fals
  // teleport between pockets and finishes on its initial furnace seat.
  const deployment=ease(time,27.72,28.20)*(1-ease(time,30.36,31.18));
  const traverse=ease(time,29.10,29.44);
- const workAxis:Pin=between([furnaceU(862.6),373.1],[furnaceU(883),373.1],traverse);
+ const workAxis:Pin=between(refPin(997,171),refPin(1021,171),traverse);
  const axis=between(parked,workAxis,deployment);
  const f=flowAt(time,0),g=flowAt(time,1);
  const tilt=.065*deployment+.16*Math.max(f,g);
@@ -83,30 +83,11 @@ function pool(ctx:CanvasRenderingContext2D,p:Point,rx:number,ry:number,opacity:n
  ctx.globalAlpha*=opacity;ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore();
 }
 
-function cradleTrack(ctx:CanvasRenderingContext2D,images:Images){
- const art=images['robot-yard:ref-foundry'];
- const p=yardPoint(furnaceU(849),369.5);
- ctx.save();ctx.translate(p.x,p.y);
- // Register the toothed guide to the furnace doorstep. Both cast-lug
- // positions stay inside it throughout the traverse.
- ctx.fillStyle='#271e16a8';ctx.fillRect(-.5*U,.55*U,48*U,2.8*U);
- if(art)ctx.drawImage(art,363,454,175,16,0,-.5*U,47*U,3.9*U);
- else{
-  ctx.fillStyle='#70503a';ctx.fillRect(0,0,47*U,2.3*U);
-  ctx.fillStyle='#9b7754';ctx.fillRect(0,-.25*U,47*U,.53*U);
- }
- for(const off of [1.5,45.2]){
-  ctx.fillStyle='#382c21';ctx.fillRect(off*U,-1.25*U,.8*U,3.8*U);
-  ctx.fillStyle='#aa7745';ctx.fillRect(off*U,-1.05*U,.34*U,3.3*U);
- }
- ctx.restore();
-}
-
 function crucible(ctx:CanvasRenderingContext2D,images:Images,p:YardIngotCastingPose){
  const image=images[crucibleKey],old=images[fallbackLadle];
  if(!image&&!old)return;
  const at=yardPoint(...p.axis);
- cradleTrack(ctx,images);
+
  ctx.save();ctx.translate(at.x,at.y);ctx.rotate(p.tilt);
  if(image){
   ctx.drawImage(image,-cradle.width*cradle.pivotX*U,-cradle.height*cradle.pivotY*U,cradle.width*U,cradle.height*U);
@@ -140,7 +121,7 @@ function stockIngot(ctx:CanvasRenderingContext2D,images:Images,at:Point){
 function castPocket(ctx:CanvasRenderingContext2D,images:Images,state:Pocket,seconds:number){
  if(!state.fill)return;
  const at=yardPoint(...state.surface),f=state.fill,hot=state.hot;
- const left=mix(-3.0,-7.0,f),right=mix(3.1,7.25,f);
+ const left=mix(-1.5,-4.25,f),right=mix(1.6,4.3,f);
  pool(ctx,at,10.3,5.5,hot*.33);
  // Liquid stretches toward the four walls, and is strictly confined to the
  // open pocket: it is not a free-floating light on top of the table.
@@ -198,7 +179,7 @@ export function yardIngotCastingDrawables(ctx:CanvasRenderingContext2D,images:Im
  shift:Pick<YardWorksPose,'time'>,seconds:number,reduced:boolean):Draw[]{
  if(!yardOverlaps(view,yardIngotCastingBounds))return [];
  const p=yardIngotCastingAt(shift,reduced),clock=reduced?0:Number.isFinite(seconds)?Math.max(0,seconds):0;
- const draws:Draw[]=[{y:yardPoint(0,390.9).y,bounds:yardIngotCastingBounds,draw:()=>crucible(ctx,images,p)}];
+ const draws:Draw[]=[{y:pocketDepth-.06*U,bounds:yardIngotCastingBounds,draw:()=>crucible(ctx,images,p)}];
  if(p.pockets.some(m=>m.fill>0)||p.stream){
   draws.push({y:pocketDepth,bounds:yardIngotCastingBounds,draw:()=>{
    for(const f of p.pockets)castPocket(ctx,images,f,clock);

@@ -1,7 +1,7 @@
 import {yardOreConveyorDrawables,visibleYardOreConveyorSources,yardOreConveyorImageSources} from './robot-yard-ore-conveyor';
 import {yardIngotCastPins,yardIngotCastingDrawables,yardIngotCastingSources} from './robot-yard-ingot-casting';
 import {yardMineLiftAt,mineSkipContact,mineSkipPaint,mineLiftDepth} from './robot-yard-mine-lift';
-import {furnaceU,referenceFoundry as furnace,referenceMine as shaft,referenceSorter} from './robot-yard-reference';
+import {refPin,refV,referenceFoundry as furnace,referenceMine as shaft,referenceSorter} from './robot-yard-reference';
 import {yardPoint,yardUnit as U} from './depot-space';
 import {drawActorGroundShadow} from './actor-ground-shadow';
 import {yardWorksAt,type YardWorksPose} from './robot-yard-works-cycle';
@@ -12,7 +12,7 @@ import {drawYardWorksHauler,yardWorksHaulAt,type YardWorksHaul} from './robot-ya
 type Images=Record<string,HTMLImageElement>;
 type Draw={y:number;bounds:YardBox;draw:()=>void};
 type Pin=readonly [number,number];
-const names=['mine-cage','mine-lamp','ref-flames','ref-wheel','skip','ore','ingot','plates','housing','cage','conveyor','wheel','ram','ladle','ruts','ash','oil','motorcart','motorcart-front','fan-blades','chuck'] as const;
+const names=['mine-cage','mine-cage-empty','mine-lamp','ref-flames','ref-wheel','skip','ore','ingot','plates','housing','cage','conveyor','wheel','ram','ladle','ruts','ash','oil','motorcart','motorcart-front','fan-blades','chuck'] as const;
 type Piece=typeof names[number];
 const key=(id:Piece|string)=>'robot-yard:works-'+id;
 const root='/survival/reclamation-robot-yard/works-';
@@ -39,7 +39,7 @@ const parcelUpper:Pin=[840.5,238],parcelLower:Pin=[840.5,300];
 const sortedAt:Pin=referenceSorter;
 
 const resources:readonly [readonly string[],YardBox][]=[
- [['mine-cage','mine-lamp','skip','ore','ref-wheel'],mine],
+ [['mine-cage','mine-cage-empty','mine-lamp','skip','ore','ref-wheel'],mine],
  [['ore'],box(804,514,91,53)],
  [['ore','conveyor','ladle','ash','fan-blades','ref-flames'],works],
  [['plates','housing','ram','ash','chuck'],forge],
@@ -116,7 +116,7 @@ export function yardWorksPayloads(pose:YardWorksPose):Payload[]{
       [.31,cell],[.40,cell],[.45,apron],[.61,[783,409]],[.67,[783,335]],
       [.72,parcelLower],[.79,parcelUpper],[.805,[867,240]],[.97,[1155,239]],[1,inspection]]);
     haul=handle('cast',.048,.263,plate?
-     [[furnaceU(875),412],[825,412],[825,396],[377,396]]:[[furnaceU(900),412],[829,412],[829,396],[638,396]])??
+     [[950,418],[923,418],[910,406],[784,406],[776,396],[377,396]]:[[975,418],[941,418],[921,408],[787,408],[778,396],[638,396]])??
      handle('machine',.447,.604,plate?[[376,396],[752,396],[776,407]]:[[637,407],[753,407],[776,407]])??
      handle('calibration',.800,.987,plate?[[863,239],[1158,239],[1166,236]]:[[863,248],[1158,248],[1166,248]]);
     if(t>=.72&&t<=.79)mount='cage';
@@ -136,10 +136,10 @@ export function yardWorksPayloads(pose:YardWorksPose):Payload[]{
     // the chute roof; the payload reappears at its near-side station.
     if(t>=.51&&t<.56)continue;
     pin=movement([[0,inspection],[.07,[1153,238]],[.30,[859,237]],[.33,parcelUpper],
-      [.40,parcelLower],[.44,[783,332]],[.485,[779,402]],[.51,[739,442]],[.56,[987,540]],
-      [.62,sortedAt],[.638,[997,568]],[.700,[1073,573]],[.875,[1080,622]],[1,staging]]);
+      [.40,parcelLower],[.44,[783,332]],[.485,[779,402]],[.51,refPin(550,347)],[.56,refPin(1080,522)],
+      [.62,sortedAt],[.638,[1000,568]],[.700,[1073,573]],[.875,[1080,622]],[1,staging]]);
     haul=handle('dispatch-upper',.054,.314,[[1162,238],[867,239]])??
-     handle('dispatch-sort-pickup',.638,.700,[[997,575],[1059,577]],'carry',.19)??
+     handle('dispatch-sort-pickup',.638,.700,[[1001,579],[1059,577]],'carry',.19)??
      handle('dispatch-ground',.700,.875,[[1073,578],[1077,601],[1080,627]],'cart')??
      handle('dispatch-stock-carry',.875,1,[[1090,630],[1005,636],[1002,643]]);
     mount=t>=.33&&t<=.40?'cage':undefined;
@@ -245,28 +245,29 @@ export function yardWorksDrawables(ctx:CanvasRenderingContext2D,images:Images,vi
  draws.push(...yardOreConveyorDrawables(ctx,images,view,shift,clock,reduced),
   ...yardIngotCastingDrawables(ctx,images,view,shift,clock,reduced));
  bounded(draws,view,mine,mineLiftDepth,()=>{
-  // Use the painted wheel on the real axle; never spin the tower or its railings.
+  // The original sheave rim and bearing are retained; animate only their
+  // inset behind the hub, not a generic wheel over the painted housing.
   const wheel=images[key('ref-wheel')];
   if(wheel){
-   const {x,y}=yardPoint(shaft.wheelX,shaft.wheelY);
-   ctx.save();ctx.translate(x,y);
-   // The near axle bearing and visible groove wall are not moving parts.
-   ctx.beginPath();ctx.moveTo(-12*U,-27*U);ctx.lineTo(12*U,-27*U);
-   ctx.lineTo(12*U,-5*U);ctx.lineTo(3*U,-5*U);ctx.lineTo(3*U,25*U);
-   ctx.lineTo(-12*U,25*U);ctx.closePath();ctx.clip();
-   ctx.scale(1,2.25);ctx.beginPath();ctx.arc(0,0,shaft.wheelRadius*U,0,Math.PI*2);ctx.clip();
-   ctx.rotate(m.wheelRadians);
-   centered(ctx,wheel,0,0,shaft.wheelRadius*2*U,shaft.wheelRadius*2*U);ctx.restore();
+   const p=yardPoint(shaft.wheelX,shaft.wheelY);
+   ctx.save();ctx.translate(p.x,p.y);
+   const px=U;
+   ctx.beginPath();ctx.moveTo(-11*px,-21*px);ctx.lineTo(12*px,-21*px);
+   ctx.lineTo(12*px,-3*px);ctx.lineTo(1.4*px,-3*px);ctx.lineTo(1.4*px,21*px);
+   ctx.lineTo(-11*px,21*px);ctx.closePath();ctx.clip();ctx.scale(.48,1);
+   ctx.beginPath();ctx.arc(0,0,shaft.wheelRadius*U,0,Math.PI*2);ctx.clip();
+   ctx.rotate(m.wheelRadians);centered(ctx,wheel,0,0,shaft.wheelRadius*2*U,shaft.wheelRadius*2*U);
+   ctx.restore();
   }
   const foot=yardPoint(m.u,m.v);
   ctx.save();clipBox(ctx,mineSlot);
   // Painted wire ropes terminate on each visible lifting ear, not at
   // a fixed distance above the skip. Outline and highlight give depth.
   ctx.lineCap='round';
-  const newCage=images[key('mine-cage')];
-  for(const [side,dy] of newCage?[[-1,-6.7],[1,-6.7]]:[[-1,-6.3],[1,-8.7]]){
-   const fixed=yardPoint(shaft.slotX+side*7.7,shaft.slotTop);
-   const lug=yardPoint(...mineSkipContact(m,side*(newCage?10.7:8.2),dy));
+  const newCage=images[key(m.loaded?'mine-cage':'mine-cage-empty')]??images[key('mine-cage')];
+  for(const [side,dy] of newCage?[[-1,-mineSkipPaint.height/2+3],[1,-mineSkipPaint.height/2+3]]:[[-1,-6.3],[1,-8.7]]){
+   const fixed=yardPoint(shaft.slotX+side*4.6,shaft.slotTop);
+   const lug=yardPoint(...mineSkipContact(m,side*(newCage?4.6:8.2),dy));
    for(const [paint,width,off] of [['#2c251f',1.55,0],['#82694f',.88,0],['#c9ab82',.36,-.29]] as const){
     ctx.lineWidth=width*U;ctx.strokeStyle=paint;
     ctx.beginPath();ctx.moveTo(fixed.x+off*U,fixed.y);ctx.lineTo(lug.x+off*U,lug.y);ctx.stroke();
@@ -274,29 +275,18 @@ export function yardWorksDrawables(ctx:CanvasRenderingContext2D,images:Images,vi
    ctx.fillStyle='#ba986a';ctx.beginPath();ctx.ellipse(lug.x-.25*U,lug.y-.5*U,.74*U,.95*U,0,0,Math.PI*2);ctx.fill();
   }
   ctx.translate(foot.x,foot.y);ctx.rotate(m.tilt);
-  sprite(ctx,images,newCage?'mine-cage':'skip',0,0,mineSkipPaint.width,mineSkipPaint.height);
-  if(m.loaded){
-   // Ore rides in the mouth of the same rotating skip, above the lip.
-   const ore=images[key('ore')];
-   if(ore)centered(ctx,ore,7*m.oreBias*U,(-3.7-2.3*m.oreBias)*U,16.4*U,9.5*U);
-  }
+  if(newCage)centered(ctx,newCage,0,0,mineSkipPaint.width*U,mineSkipPaint.height*U);
+  else sprite(ctx,images,'skip',0,0,mineSkipPaint.width,mineSkipPaint.height);
   ctx.restore();
-  const dock=yardPoint(shaft.slotX+11,shaft.slotTop+6);
-  glow(ctx,dock.x,dock.y,8*U,'255,174,78',m.travel>.92?.46:.18,.6);
-  for(const v of [[shaft.slotX-22,shaft.slotTop-11],[shaft.slotX+19,shaft.slotTop-10]] as const){
-   const side=yardPoint(...v);
-   const lamp=images[key('mine-lamp')];
-   if(lamp){ctx.save();ctx.translate(side.x,side.y-1.5*U);ctx.scale(v[0]>shaft.slotX?-1:1,1);
-    centered(ctx,lamp,0,0,9.2*U,8.8*U);ctx.restore();}
-   glow(ctx,side.x,side.y+2*U,7*U,'255,170,80',.48,.69);
-  }
+  const [lu,lv]=refPin(256,301),lamp=yardPoint(lu,lv);
+  glow(ctx,lamp.x,lamp.y,7*U,'255,170,80',.36,.76);
  });
  if(m.reserve&&m.tipTravel>=0){
   const p=m.tipTravel;
   // A brief visible drop into the enclosed side chute, and an unloading
   // drop over the stock bin. There is no second furnace token in this run.
   const start=mineSkipContact(m,7,-6);
-  const pin=p<.23?blend(start,[735,475],p/.23):blend([830,529],[849,541],(p-.72)/.28);
+  const pin=p<.23?blend(start,refPin(503,340),p/.23):blend(refPin(931,510),refPin(965,547),(p-.72)/.28);
   if(p<.23||p>.72){
    const pos=yardPoint(...pin);
    bounded(draws,view,box(pin[0]-10,pin[1]-8,20,17),mineLiftDepth+1,()=>sprite(ctx,images,'ore',pos.x,pos.y,13,8));
@@ -320,11 +310,10 @@ export function yardWorksDrawables(ctx:CanvasRenderingContext2D,images:Images,vi
   if(!reduced&&shift.furnace.phase==='charge')slag(ctx,fire.x+U,fire.y,t,hot*.9);
 
  });
- bounded(draws,view,box(furnaceU(819),216,149,85),408,()=>{
+ bounded(draws,view,box(furnace.x,refV(-85),furnace.width,82),furnace.stageDepth,()=>{
   if(reduced)return;
-  const chimney=yardPoint(furnaceU(881),251),second=yardPoint(furnaceU(966),285);
+  const chimney=yardPoint(...refPin(1061,-13));
   soot(ctx,chimney.x,chimney.y,t,shift.furnace.heat);
-  if(shift.furnace.heat>.44)soot(ctx,second.x,second.y,t+.35,shift.furnace.heat*.75);
  });
  // Painted press die travels into the actual gap only while the material
  // is held on its bed. The contact spark sits at the die, not above the roof.
@@ -339,19 +328,7 @@ export function yardWorksDrawables(ctx:CanvasRenderingContext2D,images:Images,vi
    if(!reduced&&engage>.78)slag(ctx,p.x,p.y,t,id==='plates-line'?.66:.9);
   });
  }
- // Machine intensity is stateful: the inspection lamp follows a measured
- // batch. Discrete pulses and arc effects are suppressed in reduced motion.
- if(!reduced)for(const [u,v,w,h,depth] of [[furnaceU(771),359,32,29,389]] as const){
-  bounded(draws,view,box(u,v-12,w,h+12),depth,()=>{
-   const art=images[key('fan-blades')],p=yardPoint(u+w*.277,v+h*.551);
-   if(!art)return;
-   const rx=w*.218*U,ry=h*.257*U;
-   const angle=t*(depth===389?2.8+shift.furnace.heat*2.2:5.1);
-   ctx.save();ctx.translate(p.x,p.y);ctx.scale(1,ry/rx);
-   ctx.beginPath();ctx.ellipse(0,0,rx,rx,0,0,2*Math.PI);ctx.clip();
-   ctx.rotate(angle);centered(ctx,art,0,0,2.11*rx,2.11*rx);ctx.restore();
-  });
- }
+
  const qc=shift.stations.inspection;
  bounded(draws,view,quality,234,()=>{
   const p=yardPoint(1161+qc.progress*23,214);
@@ -363,13 +340,6 @@ export function yardWorksDrawables(ctx:CanvasRenderingContext2D,images:Images,vi
   if(qc.active){
    glow(ctx,p.x,p.y,19*U,'112,212,241',.61,.58);
    if(!reduced)glow(ctx,p.x,p.y,4.4*U,'186,238,255',.61,.25);
-  }
- });
- // Environmental stock is separate from the single moving ore batch.
- bounded(draws,view,box(804,514,91,53),569,()=>{
-  for(const u of [820,849]){
-   const p=yardPoint(u,541);
-   sprite(ctx,images,'ore',p.x,p.y,25,16);
   }
  });
  for(const cargo of yardWorksPayloads(shift)){

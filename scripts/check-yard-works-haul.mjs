@@ -7,7 +7,7 @@ import {build} from 'esbuild';
 
 const tmp=mkdtempSync(join(tmpdir(),'yard-works-haul-'));
 try{
- const modules=['robot-yard-works-art','robot-yard-works-cycle','depot-space','survival-engine','studio-play','authored-world','imported-art'];
+ const modules=['robot-yard-works-art','robot-yard-works-cycle','robot-yard-ingot-casting','robot-yard-reference','depot-space','survival-engine','studio-play','authored-world','imported-art'];
  const gameFile=join(tmp,'game.cjs');
  await build({stdin:{contents:modules.map(id=>"export * from './src/"+id+"';").join('\n'),
   resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:gameFile});
@@ -19,7 +19,7 @@ try{
  const span=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1]);
  const atAge=(age,kind)=>g.yardWorksPayloads(g.yardWorksAt(age-g.yardWorksPhaseOffsetSeconds)).find(c=>c.kind===kind);
  for(const [kind,finishAge,mold,tool] of [
-  ['plates',67,[902,398],[368,370]],['housing',74,[927,398],[628,369]],
+  ['plates',67,g.refPin(1009,211),[368,370]],['housing',74,g.refPin(1033,211),[628,369]],
  ]){
   assert(!atAge(30.99,kind),'Mold ownership remains exclusive through the end of casting');
   const released=atAge(31,kind);
