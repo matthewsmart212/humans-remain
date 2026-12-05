@@ -90,7 +90,34 @@ try{
    console.log(id+' captured in '+Math.round(performance.now()-start)+' ms');
    return draws;
   }
-  if(argv.includes('--downhill-proof')){
+  if(argv.includes('--style-proof')){
+   Object.assign(sources,game.depotImageSources);
+   const f=game.yardPoint(...game.refPin(575,323.5));
+   const z=1/(game.factoryReferenceScale*game.yardUnit*Math.max(1150/1800,647/900));
+   const rows=[
+    ['01-factory-full',f,z,30,1150,647,801,576],
+    ['02-upper-operations',game.yardPoint(949,203),.64,33,1140,665,801,576],
+    ['03-ore-and-casting',game.yardPoint(846,390),.75,19.65,1160,700,920,406],
+    ['04-lower-works',game.yardPoint(788,572),.86,43.42,1050,670,790,612],
+    ['05-rail-loading',game.yardPoint(945,680),.72,6.1,1090,677,1011,674],
+    ['06-factory-night',f,z,30,1150,647,801,576],
+    ['07-lower-night',game.yardPoint(788,572),.86,43.42,1050,670,790,612],
+   ];
+   for(const [name,focus,zoom,t,w,h,pu,pv] of rows){
+    const feet=game.yardPoint(pu,pv);
+    const scene=game.createCampPlaySession(layout,feet,'survival');
+    scene.outdoorReady=new Set(game.OUTDOOR_TILES.map(t=>t.key));
+    scene.survivorRole='survivor';
+    game.setWorldWeather(scene,game.CLEAR_WEATHER);
+    game.setWorldTimeOfDay(scene,name.endsWith('night')?'night':'day',true);
+    scene.tick=Math.round(t*60);
+    assert(!game.worldBlocked(scene,feet.x,feet.y,19),name+' open viewpoint');
+    Object.assign(scene.player,feet);
+    const keys=capture(name,w,h,focus,zoom,{playing:true,frameWorld:scene});
+    if(name.includes('lower'))assert(keys.has('robot-yard:works-press-apron')&&keys.has('robot-yard:works-press-iron'),
+     name+' shows the two grounded assets and the new finish');
+   }
+  }else if(argv.includes('--downhill-proof')){
    Object.assign(sources,game.depotImageSources);
    const focus=game.yardPoint(...game.refPin(575,323.5));
    const zoom=1/(game.factoryReferenceScale*game.yardUnit*Math.max(1150/1800,647/900));
@@ -101,7 +128,7 @@ try{
     ['casting',19.65,focus,zoom,1150,647],
     ['cooling-belt',30.0,focus,zoom,1150,647],
     ['lower-hand-off',37.1,game.yardPoint(848,570),.83,1000,650],
-    ['lower-press',42.96,game.yardPoint(878,591),.83,1000,650],
+    ['lower-press',42.96,game.yardPoint(775,584),.83,1000,650],
     ['train-loading',6.1,game.yardPoint(943,671),.79,1050,610],
    ]){
     world.tick=Math.round(t*60);
@@ -133,8 +160,8 @@ try{
     ['04-hot-metal-pour',942,389,920,406,19.58,'casting-crucible',.90],
     ['05-cast-ingots',936,391,920,406,21.7,'ingot',.86],
     ['06-ingot-carrier',838,576,815,552,37.5,'ingot',.76],
-    ['07-press-before',848,573,815,552,43.27,'ingot',.95],
-    ['08-press-finished',848,573,815,552,43.53,'plates',.95],
+    ['07-press-before',763,576,815,552,43.27,'ingot',.95],
+    ['08-press-finished',763,576,815,552,43.53,'plates',.95],
     ['09-loading-flatbed',943,671,1011,674,6.1,'plates',.79],
     ['10-laden-eastbound',1354,850,1367,905,21,'plates',.80],
    ];

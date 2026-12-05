@@ -3,7 +3,7 @@ import {yardDownhillReceivePins} from './robot-yard-downhill-line';
 import {yardOreConveyorDrawables,visibleYardOreConveyorSources,yardOreConveyorImageSources} from './robot-yard-ore-conveyor';
 import {yardIngotCastingDrawables,yardIngotCastingSources} from './robot-yard-ingot-casting';
 import {yardMineLiftAt,mineSkipContact,mineSkipPaint,mineLiftDepth} from './robot-yard-mine-lift';
-import {refPin,refV,referenceFoundry as furnace,referenceMine as shaft,referenceSorter,lowerPlateTool,lowerActuatorTool,lowerPartStorage} from './robot-yard-reference';
+import {refPin,refV,referenceFoundry as furnace,referenceMine as shaft,referenceSorter,lowerPlateTool,lowerActuatorTool,lowerPartStorage,lowerPressApron,lowerPickupLight,lowerPressLights} from './robot-yard-reference';
 import {yardPoint,yardUnit as U} from './depot-space';
 import {drawActorGroundShadow} from './actor-ground-shadow';
 import {yardWorksAt,type YardWorksPose} from './robot-yard-works-cycle';
@@ -14,7 +14,7 @@ import {drawYardWorksHauler,yardWorksHaulAt,type YardWorksHaul} from './robot-ya
 type Images=Record<string,HTMLImageElement>;
 type Draw={y:number;bounds:YardBox;draw:()=>void};
 type Pin=readonly [number,number];
-const names=['mine-cage','mine-cage-empty','mine-lamp','ref-flames','ref-wheel','skip','ore','ingot','plates','housing','cage','conveyor','wheel','ram','ladle','ruts','ash','oil','motorcart','motorcart-front','fan-blades','chuck'] as const;
+const names=['press-apron','mine-cage','mine-cage-empty','mine-lamp','ref-flames','ref-wheel','skip','ore','ingot','plates','housing','cage','conveyor','wheel','ram','ladle','ruts','ash','oil','motorcart','motorcart-front','fan-blades','chuck'] as const;
 type Piece=typeof names[number];
 const key=(id:Piece|string)=>'robot-yard:works-'+id;
 const root='/survival/reclamation-robot-yard/works-';
@@ -33,7 +33,7 @@ function at(atoms:readonly (readonly [number,Pin])[],progress:number):Pin {
 }
 const mine=box(shaft.x,shaft.y,shaft.width,shaft.height),works=box(furnace.x-20,furnace.y-25,furnace.width+40,furnace.height+60);
 const mineSlot=box(shaft.slotMin,shaft.slotTop,shaft.slotMax-shaft.slotMin,shaft.slotBase-shaft.slotTop+2);
-const forge=box(802,515,170,122);
+const forge=box(723,523,219,114);
 const quality=box(942,525,132,106),release=box(729,415,429,340);
 const inspection=referenceSorter,storage=lowerPartStorage,staging:Pin=[972,639];
 
@@ -41,7 +41,7 @@ const resources:readonly [readonly string[],YardBox][]=[
  [['mine-cage','mine-cage-empty','mine-lamp','skip','ore','ref-wheel'],mine],
  [['ore'],box(804,514,91,53)],
  [['ore','conveyor','ladle','ash','fan-blades','ref-flames'],works],
- [['plates','housing','ram','ash','chuck'],forge],
+ [['plates','housing','ram','ash','chuck','press-apron','mine-lamp'],forge],
  [['plates','housing'],quality],
  [['plates','cage','ruts','oil'],release],
  [['ruts'],box(283,692,188,161)],
@@ -106,16 +106,16 @@ export function yardWorksPayloads(pose:YardWorksPose):Payload[]{
     // the same pickup pocket. Feed and tool pressure each own one token.
     if(t<yardWorksMaterialContact)material='ingot';
     const blank=yardDownhillReceivePins[plate?'plates':'actuator'];
-    const apron:Pin=plate?[848,589]:[891,600];
-    const stagingFoot:Pin=plate?[846,597]:[891,605];
+    const apron:Pin=[cell[0],cell[1]+10];
+    const stagingFoot:Pin=[cell[0]-1,cell[1]+17];
     pin=movement([[0,blank],[.045,blank],[.262,apron],[.31,cell],[.40,cell],
       [.447,apron],[.92,inspection],[1,inspection]]);
-    const pick:readonly Pin[]=plate?[[804,557],[812,574],[829,595],stagingFoot]:
-      [[831,549],[814,549],[811,613],[881,612],stagingFoot];
+    const pick:readonly Pin[]=plate?[[804,557],[815,565],[838,569],[846,607],[780,613],stagingFoot]:
+      [[831,549],[852,548],[853,599],[830,611],stagingFoot];
     haul=handle('cast',.045,.262,pick)??
      handle('machine',.447,.94,plate?
-      [stagingFoot,[866,604],[925,603],[978,588],[991,579]]:
-      [stagingFoot,[921,620],[970,617],[1004,585],[1005,579]]);
+      [stagingFoot,[788,610],[864,611],[925,603],[978,588],[991,579]]:
+      [stagingFoot,[848,625],[921,620],[970,617],[1004,585],[1005,579]]);
     depth=t>=.30&&t<=.415?cell[1]+3:pin[1]+4;
     light=t<.30?Math.max(.08,.29-t*.5):t<.415?.14:0;
     break;
@@ -212,15 +212,18 @@ function slag(ctx:CanvasRenderingContext2D,x:number,y:number,clock:number,power:
 // the player. The two hoists and near transfer positions supply readable depth.
 const groundWear:readonly [Piece,YardBox,number][]=[
  ['ruts',box(1110,515,148,160),.58],
- ['ruts',box(902,548,190,132),.34],
+ ['ruts',box(902,548,190,132),.22],
  ['ruts',box(283,692,188,161),.47],
- ['ash',box(784,386,118,34),.56],
+ ['ash',box(784,386,118,34),.46],
  ['ash',box(308,380,353,23),.39],
  ['oil',box(935,495,48,24),.53],
  ['oil',box(853,728,102,39),.59],
  ['oil',box(1159,645,96,37),.64],
 ];
 export function drawYardWorksGround(ctx:CanvasRenderingContext2D,images:Images,view:YardBox){
+ const apron=box(lowerPressApron.x,lowerPressApron.y,lowerPressApron.width,lowerPressApron.height);
+ const bed=images[key('press-apron')];
+ if(bed&&yardOverlaps(view,apron))ctx.drawImage(bed,apron.x,apron.y,apron.width,apron.height);
  for(const [name,b,a] of groundWear){
   const image=images[key(name)];
   if(!image||!yardOverlaps(view,b))continue;
@@ -302,9 +305,18 @@ export function yardWorksDrawables(ctx:CanvasRenderingContext2D,images:Images,vi
  });
  bounded(draws,view,box(furnace.x,refV(-85),furnace.width,82),furnace.stageDepth,()=>{
   if(reduced)return;
-  const chimney=yardPoint(...refPin(1061,-13));
+  const chimney=yardPoint(...refPin(1061,-26));
   soot(ctx,chimney.x,chimney.y,t,shift.furnace.heat);
  });
+ // These are the visible sources of the lower terrace's night pools:
+ // bracket lanterns hang from the press frames and the pickup-belt shoe.
+ for(const [i,{mount,floor}] of [lowerPickupLight,...lowerPressLights].entries()){
+  const image=images[key('mine-lamp')],at=yardPoint(...mount);
+  bounded(draws,view,box(mount[0]-7,mount[1]-8,14,18),floor[1]+.1,()=>{
+   if(image)centered(ctx,image,at.x,at.y,11*U,10.6*U);
+   glow(ctx,at.x+2.2*U,at.y+2*U,8*U,'255,176,81',i===0?.39:.27,.77);
+  });
+ }
  // Painted press die travels into the actual gap only while the material
  // is held on its bed. The contact spark sits at the die, not above the roof.
  for(const [id,u,v] of [['plates-line',lowerPlateTool[0],lowerPlateTool[1]-2],['actuator-line',lowerActuatorTool[0],lowerActuatorTool[1]-3]] as const){

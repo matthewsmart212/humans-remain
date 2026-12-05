@@ -208,5 +208,17 @@
   1199,
   179,
   146
+ ],
+ "robot-yard:works-press-iron": [
+  3,
+  1359,
+  56,
+  58
+ ],
+ "robot-yard:works-lathe-iron": [
+  116,
+  1359,
+  58,
+  60
  ]
 }

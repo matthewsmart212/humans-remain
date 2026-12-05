@@ -16,8 +16,14 @@ export const referenceMine={
 export const referenceFoundry={...refBounds(634.15,-60.51,1213.28,249.59),
  fireX:refU(954),fireY:refV(154),stageDepth:refV(237)};
 // These working dies are on the lower yard beside the cooled-ingot delivery.
-export const lowerPlateTool=[848,578] as const;
-export const lowerActuatorTool=[891,586] as const;
+export const lowerPlateTool=[763,581] as const;
+export const lowerActuatorTool=[807,588] as const;
+export const lowerPressApron={x:728,y:566,width:109,height:38};
+export const lowerPickupLight={mount:refPin(705,507),floor:refPin(687,551)} as const;
+export const lowerPressLights=[
+ {mount:[754,562],floor:[759,589]},
+ {mount:[790,570],floor:[803,598]},
+] as const;
 export const lowerPartStorage=[923,655] as const;
 export const downhillSupportFeet=[refPin(792,544),refPin(863,488),refPin(944,410),refPin(634,568),refPin(715,575)] as const;
 export const referenceCastCart=refBounds(962,196,1064,240);

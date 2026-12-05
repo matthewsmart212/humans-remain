@@ -1,4 +1,4 @@
-import {referenceFoundry,referenceMine} from './robot-yard-reference';
+import {referenceFoundry,referenceMine,lowerPickupLight,lowerPressLights} from './robot-yard-reference';
 import {yardPoint,yardUnit} from './depot-space';
 import {yardBounds,yardOverlaps} from './yard-shell-art';
 import type {CampLight,LightViewport} from './lighting-model';
@@ -14,7 +14,9 @@ const stations:readonly [number,number,number,number][]=[
  [referenceFoundry.fireX,referenceFoundry.fireY+10,77,.84], // furnace door and casting floor
  [referenceMine.slotX,referenceMine.slotTop+36,80,.74], // shaft lanterns and landing
  [1191,367,67,.66], // side-entry electrical apron
- [994,553,83,.67], // chute exit and packing yard
+ [lowerPickupLight.floor[0],lowerPickupLight.floor[1],46,.73], // receiving table bracket
+ ...lowerPressLights.map(({floor}):[number,number,number,number]=>[floor[0],floor[1],47,.57]),
+ [994,553,66,.58], // sorting apron
  [355,674,73,.75], // open service shop
  [935,699,91,.76], // gantry and weld apron
  [1328,796,50,.45], // rail approach lamp

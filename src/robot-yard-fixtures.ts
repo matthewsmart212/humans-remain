@@ -90,10 +90,10 @@ export const robotYardFixtures:RobotYardFixture[] = [
   ],.92),
   // A mine skip lifts through the old retaining face. Only the ground shoes
   // and upper landing structure collide; there is no new walkable wall gap.
-  fixture('lower-plates-press','works-press',lowerPlateTool[0]-24,lowerPlateTool[1]-40,47,48,[
+  fixture('lower-plates-press','works-press-iron',lowerPlateTool[0]-24,lowerPlateTool[1]-40,47,48,[
     [[.08,.71],[.83,.68],[.96,.93],[.61,.99],[.10,.91]],
   ],.93),
-  fixture('lower-actuator-cell','works-lathe',lowerActuatorTool[0]-25,lowerActuatorTool[1]-38,49,49,[
+  fixture('lower-actuator-cell','works-lathe-iron',lowerActuatorTool[0]-25,lowerActuatorTool[1]-38,49,49,[
     [[.10,.67],[.80,.67],[.98,.91],[.62,.97],[.06,.90]],
   ],.92),
   fixture('lower-actuator-stock','ref-drive-rack',lowerPartStorage[0]-24,lowerPartStorage[1]-31,48,39,[

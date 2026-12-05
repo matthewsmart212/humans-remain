@@ -34,7 +34,7 @@ function deck(ctx:CanvasRenderingContext2D,image:HTMLImageElement|undefined,adva
  // Paint the support surface only beneath the preserved native rail outline.
  trace(ctx,[rail1,rail2,end2,end1]);ctx.fillStyle='#2c231c';ctx.fill();
  if(!image)return;
- const pitch=spacing*3,phase=((advance%pitch)+pitch)%pitch;
+ const pitch=spacing*2,phase=((advance%pitch)+pitch)%pitch;
  for(let start=phase-pitch;start<length;start+=pitch){
   const a=Math.max(start,0),b=Math.min(start+pitch,length);
   if(a>=b)continue;
