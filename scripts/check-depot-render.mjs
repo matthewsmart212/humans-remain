@@ -47,7 +47,7 @@ try{
  world.survivorRole='survivor';world.tick=240;world.outdoorReady=new Set(game.OUTDOOR_TILES.map(t=>t.key));
  game.setWorldTimeOfDay(world,'day',true);game.setWorldWeather(world,game.CLEAR_WEATHER);
  const redirects=Object.assign({},...readdirSync('server').filter(n=>n.endsWith('-redirects.json')).map(n=>JSON.parse(readFileSync(join('server',n)))));
- const sources={...game.EDITOR_ENTRY_IMAGES,...game.playerMovementImagesForRole(world.survivorRole),...game.WORLD_GROUND_MATERIAL_SOURCES,...game.ROAD_PILOT_IMAGES,
+ const sources={...game.EDITOR_ENTRY_IMAGES,...game.playerMovementImagesForRole(world.survivorRole),...game.WORLD_GROUND_MATERIAL_SOURCES,...(recipe?game.editorTerrainDetail(layout.terrainImage):{}),...game.ROAD_PILOT_IMAGES,
   ...Object.fromEntries(game.OUTDOOR_SOURCE_TILES.map(t=>[t.key,t.image])),...game.requiredImages(layout.items.map(p=>p.assetId),layout.terrainImage,{animationFrames:false}),
   ...game.gameplayImageSources(world)};
  const sourceKeys=new Map();
@@ -75,10 +75,11 @@ try{
   function capture(id,width,height,focus,zoom,{groundOnly=false,playing=false,imageSet=images,frameWorld=world,collision=false}={}){
    const view={...focus,zoom,playing,fullZoom:true,follow:false,grid:false,collision,selected:null,ghost:null,placingSpawn:false};
    const surface=skia.Surface.Make(width,height),ctx=new adapter.SkiaContext(surface.getCanvas(),width,height,font);
+   if(recipe)ctx.riverTime=frameWorld.tick*game.STEP;
    const draws=new Set(),fixtureFrames=new Set(),start=performance.now();
    try{
     ctx.requestDepotArtwork=(...args)=>{if(!groundOnly)stream.request(...args)};
-    for(const method of ['drawImage','drawTexturedMesh','drawDepotMaterial','drawRockSurface']){
+    for(const method of ['drawImage','drawTexturedMesh','drawDepotMaterial','drawRockSurface','drawRiverTerrainPatch']){
      const draw=ctx[method].bind(ctx);
      ctx[method]=(image,...args)=>{
       const key=sourceKeys.get(image);

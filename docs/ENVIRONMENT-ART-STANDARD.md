@@ -2,12 +2,24 @@
 
 Use this as an in-engine approval standard, not a prompt to generate a whole scene. First make one route feel real at walking scale. Then reuse its materials, registrations, and review cameras for the rest of the world.
 
+## The shipped world sets the style
+
+For every new environment, start with the **camp, Stillwater and the outposts in the actual game**. They set colour relationships, surface grain, weathering, contact and light. A yard mockup can guide silhouette, placement and the order of work, but it does not override those references. The yard is a former human works with a robot retrofit, not a different art style. Keep the painted furnace, matching open-truss belts, machines, rails and animated handoffs that already work; bring the ground, old buildings and edges around them into the same world first.
+
+| Shipped reference | Carry forward |
+|---|---|
+| [Camp furnace in play](qa/camp-worksites-v3/furnace-active.webp), plus the repaired HQ and camp ground sprites | Hand-painted slate/taupe shingles, weathered tan timber, dark inset openings and soot on the furnace mouth. Soften the junction from compacted ochre/umber wear to olive surroundings. Use pale stones to describe a route or foundation, not as an all-over noise texture. Reserve the strongest amber for actual fire and work lamps. |
+| [Stillwater pier in play](qa/stillwater-lake-v2/after-platform.webp) | Worn honey-brown planks, dark board seams and planted posts against deep blue-green water; the wet-to-dry transition is soft and irregular. Repeat that relationship at a yard drain, damp wall foot or crossing. Do not import blue-green as an overall tint. |
+| [Smallholding in play](qa/smallholding-v2/landscape.webp), woodland outpost and evacuation van sprites | Grey-brown stone, repaired and missing roof pieces, moss gathered along shaded seams and at feet rather than on every surface. Group props by use: crates at an opening, tools at the job, worn ground on the approach. On repurposed metal, use faded dusty paint, dark panel seams and edge rust rather than orange steel everywhere. |
+
+Use the same painterly hierarchy at normal walking zoom: broad readable ground masses, worn textures within each material, and the sharpest edges where the player approaches or a machine touches its load. For the yard, keep the busy wheel routes bare, drier and subtly compacted; break them into irregular ballast and darker earth at the siding shoulders, with editable olive growth only at protected margins. Let retained stone and timber join that ground with contact, not an outline or a separate colour wash.
+
 ## Composition and scale
 
 - **Build what the camera sees.** Match the game’s fixed, elevated three-quarter projection, with vertical walls upright and roofs and ground planes already painted for that view. Do not rotate a completed building bitmap to invent a new facing. The rail yard’s working survey is **1,536 × 1,024**; the foundry reference’s **1,150 × 647** coordinates go through `refPin` and then `yardPoint`. These are separate from source pixels and from the final screen. Code in `src/depot-space.ts` and `src/robot-yard-reference.ts` is authoritative.
 - **Pin the scale to the playable characters.** Hunter’s standing reference is about **118 world units** from crown to sole. Patch should reach roughly the same height at the solid carry handle when following Hunter; the thin beacon can rise above it. Use both real sprites at the same camera scale, not placeholder mannequins and not their transparent atlas cell bounds. Use Hunter beside a stair/door and Patch beside a console or worktable. A handcart should read as something a robot could push; a doorway visibly clears a standing player; lantern mounts, rail wheels, and grippers physically meet their respective surfaces.
 - **Design the route before set dressing.** Lock the walls, stairs, working approaches and rail gauge first. Leave a clear path from the foundry frontage past the downhill table and tools to the siding. My preferred reading order is the hot foundry above, a visible belt across the retaining face, and lower processing/rail dispatch. Keep the eastern bypass and stair noses uncluttered. Leave negative space around the transfer and at least one place to stop and watch without standing on the railway. Keep the old human masonry visible underneath machine additions.
-- **Use the game’s light and materials.** Warm-grey brown masonry, compacted reddish-brown earth, oxidised orange steel, dark steel and aged timber are the base. Reserve strong amber for practical lights, foundry heat and a bit of weathered safety colour; use muted blue-green for the occasional control panel, not a wash. Match hue and texture grain to an adjacent shipped asset at the same zoom. Existing floor/detail pages and ore conveyor are better comparisons than a standalone art board. Do not make the proof “more realistic” by replacing the shared ground with a shiny 3D render, plastic highlights or flat vector bars.
+- **Use material contrast, not a regional tint.** Keep masonry warm grey-brown, compacted earth ochre/umber next to olive verges, aged timber tannish-brown and most steel dark and dusty. Rust belongs on joints, seams and rubbed paint; muted blue-green belongs in damp places or the occasional control panel. The furnace mouth, amber work lamps and small weathered safety marks are the bright notes. Do not replace shared ground with shiny 3D surfaces, plastic highlights or flat vector bars.
 
 ## Asset contract
 
@@ -20,6 +32,8 @@ Use this as an in-engine approval standard, not a prompt to generate a whole sce
 ## Proof capture and pass/fail
 
 Use the exact same build, actor roles, clear weather and camera scale for paired daylight and night shots. Log the source revision, camera centre/scale, time/weather, and whether detail pages were cold or loaded.
+
+For each new area or restyle, pair a playable daylight frame with one same-scale frame from each class of comparable material already in the world (for example, camp masonry, Stillwater wet edges and a smallholding approach). Compare like-for-like surfaces, feet and shadows before grading individual hero props. A yard mockup beside the render is useful for registration, but is not proof of cross-world fit. Compare local lights again at night rather than grading from a global colour filter.
 
 | Capture | Must show |
 |---|---|

@@ -35,6 +35,13 @@
   "groups": {
     "ground": [
       {
+        "id": "world-clear-earth",
+        "kind": "raster",
+        "path": "public/survival/world-ground-v3/clear-earth.webp",
+        "source": "src/world-ground.ts",
+        "purpose": "Same compacted ground as the rest of the map. Blend in the yard at disused shoulders; do not paint separate plants into this surface."
+      },
+      {
         "id": "yard-earth-overview",
         "kind": "raster",
         "path": "public/survival/reclamation-robot-yard/yard-floor-earth.webp",

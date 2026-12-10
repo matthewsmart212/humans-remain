@@ -1,3 +1,4 @@
+import {yardFixtureMaterialFilter} from './robot-yard-world-style';
 import {yardReferenceShunterDrawables} from './robot-yard-service-shunt';
 import {yardWorksFreightDrawables} from './robot-yard-works-freight';
 import {drawYardWorksDispatch} from './robot-yard-works-dispatch';
@@ -187,9 +188,12 @@ export function addDepotDrawables(ctx:CanvasRenderingContext2D,images:Images,w:W
   const image=fixtureDetail||!overview?images[fixture.key]:undefined;
   const frame=overviewFrames[fixture.key];
   if(!image&&(!overview||!frame))continue;
+  const materialFilter=yardFixtureMaterialFilter(fixture.id);
   const drawOriginalFixture=()=>{
+   if(materialFilter){ctx.save();ctx.filter=materialFilter;}
    if(image)ctx.drawImage(image,b.x,b.y,b.width,b.height);
    else ctx.drawImage(overview,frame[0],frame[1],frame[2],frame[3],b.x,b.y,b.width,b.height);
+   if(materialFilter)ctx.restore();
   };
   const drawFixture=fixture.id==='overhead-gantry'?()=>clipYardGantryStructure(ctx,b,drawOriginalFixture)
    :fixture.id==='crane-service-arm'?()=>drawYardPivotArm(ctx,b,clock,reducedMotion,drawOriginalFixture)

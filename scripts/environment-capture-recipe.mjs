@@ -23,10 +23,11 @@ export function loadCaptureRecipe(file) {
     (recipe.motion === undefined || Array.isArray(recipe.motion) && recipe.motion.length <= 8),'Expected 1–40 views and at most 8 motion sequences');
   const seen = new Set();
   for (const [list,motion] of [[recipe.views,false],[recipe.motion ?? [],true]]) for (const s of list) {
-    assert(keys(s,['id','focus','feet','patch','light','zoom','size','at','show','hide','collision','editor','duration','fps']) &&
+    assert(keys(s,['id','focus','feet','patch','light','weather','zoom','size','at','show','hide','collision','editor','duration','fps']) &&
       id(s.id) && !seen.has(s.id),'Each shot needs a unique, filename-safe id');
     seen.add(s.id);
     assert(point(s.focus) && point(s.feet) && (s.patch === undefined || point(s.patch)) && ['day','night'].includes(s.light) &&
+      (s.weather===undefined || ['clear','rain'].includes(s.weather)) &&
       Number.isFinite(s.zoom) && s.zoom >= (s.editor ? .025 : .35) && s.zoom <= (s.editor ? 3 : 1) && Array.isArray(s.size) && s.size.length === 2 &&
       s.size.every(isDim) && seconds(s.at) && drawKeys(s.show) && drawKeys(s.hide) &&
       [s.editor,s.collision].every(f => f === undefined || typeof f === 'boolean'),s.id+': invalid shot settings');
@@ -50,6 +51,9 @@ export function captureEnvironment({recipe,game,world,snapshot,saved,sources,cap
     const feet=resolvedPoint(shot.feet);
     const focus=resolvedPoint(shot.focus);
     game.setWorldTimeOfDay(world,shot.light,true);
+    const rain=shot.weather==='rain';
+    game.setWorldWeather(world,rain?{...game.CLEAR_WEATHER,rain:true,heavyRain:true}:game.CLEAR_WEATHER);
+    if(rain)Object.assign(world.weather,{rain:.72,heavy:.45,time:15,rainTravel:7});
     assert(!game.worldBlocked(world,feet.x,feet.y,19),shot.id+': Hunter footing is blocked');
     Object.assign(world.player,feet,{direction:'down',moving:false,sprinting:false});
     const patch=game.ensurePatchQuest(world);
@@ -77,7 +81,7 @@ export function captureEnvironment({recipe,game,world,snapshot,saved,sources,cap
       assert(allDraws.has(key),shot.id+': expected the renderer to draw '+key);
     }
     report.frames.push({id:shot.id,kind:isMotion?'motion':'still',count,camera:focus,hunter:feet,
-      patch:shot.patch?resolvedPoint(shot.patch):null,light:shot.light,zoom:shot.zoom,size:shot.size,start:shot.at,
+      patch:shot.patch?resolvedPoint(shot.patch):null,light:shot.light,weather:shot.weather??'clear',zoom:shot.zoom,size:shot.size,start:shot.at,
       mode:shot.editor?'editor':'play',collision:shot.collision??false,fps:isMotion?shot.fps:null,imageKeys:[...allDraws].sort()});
   }
   writeFileSync(join(output,'capture-report.json'),JSON.stringify(report,null,2)+'\n');

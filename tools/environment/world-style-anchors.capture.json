@@ -1,0 +1,188 @@
+{
+  "version": 1,
+  "id": "world-style-matched",
+  "coordinates": "world",
+  "views": [
+    {
+      "id": "01-camp",
+      "focus": [
+        1620,
+        1050
+      ],
+      "feet": [
+        1694,
+        1139
+      ],
+      "light": "day",
+      "zoom": 0.7,
+      "size": [
+        1060,
+        650
+      ],
+      "at": 25
+    },
+    {
+      "id": "02-stillwater",
+      "focus": [
+        -1510,
+        6410
+      ],
+      "feet": [
+        -1912,
+        6659
+      ],
+      "light": "day",
+      "zoom": 0.71,
+      "size": [
+        1060,
+        650
+      ],
+      "at": 25
+    },
+    {
+      "id": "03-smallholding",
+      "focus": [
+        6950,
+        7490
+      ],
+      "feet": [
+        6880,
+        7620
+      ],
+      "light": "day",
+      "zoom": 0.71,
+      "size": [
+        1060,
+        650
+      ],
+      "at": 25
+    },
+    {
+      "id": "04-evacuation",
+      "focus": [
+        1020,
+        5350
+      ],
+      "feet": [
+        1100,
+        5485
+      ],
+      "light": "day",
+      "zoom": 0.71,
+      "size": [
+        1060,
+        650
+      ],
+      "at": 25
+    },
+    {
+      "id": "05-iron-mine",
+      "focus": [
+        -5460,
+        -3000
+      ],
+      "feet": [
+        -5460,
+        -2840
+      ],
+      "light": "day",
+      "zoom": 0.71,
+      "size": [
+        1060,
+        650
+      ],
+      "at": 25
+    },
+    {
+      "id": "06-yard-foundry",
+      "focus": [
+        7830,
+        -4110
+      ],
+      "feet": [
+        7677,
+        -3950
+      ],
+      "light": "day",
+      "zoom": 0.79,
+      "size": [
+        1280,
+        720
+      ],
+      "at": 20.63
+    },
+    {
+      "id": "07-yard-freight",
+      "focus": [
+        8940,
+        -2660
+      ],
+      "feet": [
+        8940,
+        -2595
+      ],
+      "light": "day",
+      "zoom": 0.73,
+      "size": [
+        1060,
+        650
+      ],
+      "at": 13.2
+    },
+    {
+      "id": "08-yard-gate",
+      "focus": [
+        10620,
+        -990
+      ],
+      "feet": [
+        10492,
+        -950
+      ],
+      "light": "day",
+      "zoom": 0.74,
+      "size": [
+        1060,
+        650
+      ],
+      "at": 22
+    },
+    {
+      "id": "09-yard-foundry-night",
+      "focus": [
+        7830,
+        -4110
+      ],
+      "feet": [
+        7677,
+        -3950
+      ],
+      "light": "night",
+      "zoom": 0.79,
+      "size": [
+        1280,
+        720
+      ],
+      "at": 20.63
+    },
+    {
+      "id": "10-yard-freight-rain",
+      "focus": [
+        8940,
+        -2660
+      ],
+      "feet": [
+        8940,
+        -2595
+      ],
+      "light": "day",
+      "zoom": 0.73,
+      "size": [
+        1060,
+        650
+      ],
+      "at": 13.2,
+      "weather": "rain"
+    }
+  ]
+}

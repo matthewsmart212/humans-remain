@@ -1,3 +1,5 @@
+import {WORLD_GROUND_MATERIAL_SOURCES} from './world-ground';
+import {drawYardWorldStyleGround} from './robot-yard-world-style';
 import {drawYardApronGravel,yardApronGravelBounds,yardApronGravelKey,yardApronGravelUrl} from './robot-yard-apron-art';
 import {yardPoint, yardUnit} from './depot-space';
 import type {DepotGroundMesh} from './depot-ground';
@@ -16,6 +18,9 @@ type SurfaceContext = CanvasRenderingContext2D & {
 const trackKey = 'robotYardRails';
 export const robotYardGroundSources:Record<string,string> = {
   ...yardFloorSources,
+  // The terrain loader owns this existing image. Register the key here too
+  // so the cached yard picture is invalidated if the shared material loads late.
+  worldGroundClear:WORLD_GROUND_MATERIAL_SOURCES.worldGroundClear,
   [yardApronGravelKey]:yardApronGravelUrl,
   robotYardRailsSurvey:'/survival/reclamation-robot-yard/rail-survey.webp',
   yardCrossingSurvey:'/survival/reclamation-robot-yard/crossing-survey.webp',
@@ -353,6 +358,7 @@ function drawFlatRail(ctx:SurfaceContext,image:HTMLImageElement,mesh:DepotGround
 export function drawRobotYardGround(ctx:SurfaceContext, images:Images, view:FoliageViewport) {
   drawYardFloor(ctx,images,view,'earth');
   drawYardApronGravel(ctx,images,view);
+  drawYardWorldStyleGround(ctx,images,view);
   if(!yardOverlaps(view,trackBounds))return;
   const detailed=yardDetailVisible(view);
   const full=detailed?images[trackKey]:undefined;

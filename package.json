@@ -7,7 +7,7 @@
     "env:world": "node scripts/environment-world.mjs",
     "env:capture": "node scripts/check-depot-render.mjs",
     "env:yard-route": "node scripts/check-environment-yard-route.mjs",
-    "env:check": "node scripts/check-environment-world.mjs && node scripts/check-environment-recipe.mjs",
+    "env:check": "node scripts/check-environment-world.mjs && node scripts/check-environment-recipe.mjs && node scripts/check-yard-world-style.mjs",
     "foliage:clusters": "node scripts/place-foliage-clusters.mjs",
     "dev": "vite --host 0.0.0.0",
     "build": "node scripts/build-checklist-server.mjs",
