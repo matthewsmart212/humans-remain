@@ -11,7 +11,7 @@ const nativeCache=new Map(),previousNativeStorage=globalThis.__fishingNativeStor
 globalThis.__fishingNativeStorage={getItem:async key=>nativeCache.get(key)??null,setItem:async(key,value)=>{nativeCache.set(key,value)}};
 try{
  const modules=['fishing-site-art','fishing-site-placement','fishing-site-geometry','fishing-site-metadata','fishing-site-renderer',
-  'railworks-placement','smallholding-yard','layout-limits','world-layout','world-assets','world-bounds','authored-world',
+  'railworks-placement','robot-yard-style-planting','smallholding-yard','layout-limits','world-layout','world-assets','world-bounds','authored-world',
   'imported-art','river-collision','studio-play','survival-engine','outdoor-terrain',
   'player-map','player-map-labels','player-map-camp-wall','run-save','scene-travel'];
  const outfile=path.join(temp,'game.cjs');
@@ -208,12 +208,13 @@ try{
    assert.deepEqual(loaded.layout.items.slice(0,beforeRoute),[...expectedPublishedCampItems(m,offlineOwner.layout),...approvedPatchSite],
     'Offline loading preserves every owner placement including its active pier');
    const newItems=loaded.layout.items.slice(beforeRoute);
-   const expectedYard=m.placeRailworks(offlineOwner.layout).items.slice(offlineOwner.layout.items.length);
+   const expectedYard=m.plantYardWorldStyle(m.placeRailworks(offlineOwner.layout)).items.slice(offlineOwner.layout.items.length);
    const yardIds=new Set(expectedYard.map(p=>p.id));
-   assert.deepEqual(newItems.filter(p=>yardIds.has(p.id)),expectedYard,'Offline loading adds the surveyed railworks placements');
+   assert.deepEqual(newItems.filter(p=>yardIds.has(p.id)),expectedYard,'Offline loading adds the surveyed railworks and approved verge plants');
    assert(newItems.filter(p=>!yardIds.has(p.id)).every(p=>/^(stillwater-evacuation-shelter|west-bank-dispatch-post|logging-road-cable-works)(-|$)/.test(p.id)),
     'The new evacuation route only adds its own authored scenery');
    assert.equal(loaded.layout.patchRouteVersion,1);
+   assert.equal(loaded.layout.yardWorldStyleVersion,1,'The offline yard planting is recorded once');
    assert.equal(loaded.layout.patchSiteVersion,1,'The offline site migration is recorded once');
    assert.equal(m.ASSET_BY_ID.get(m.FISHING_PIER_ID).image,replacement.config.base.url,
     'Comparing bundle timestamps does not overwrite cached owner artwork');
