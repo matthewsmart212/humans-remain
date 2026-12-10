@@ -79,6 +79,10 @@ jobs:
           node scripts/check-patch-site.mjs
           node scripts/check-patch-animation.mjs --browser-only
           node scripts/check-patch-ui.mjs
+      - name: Test environment authoring and review recipes
+        run: |
+          npm run env:check
+          npm run env:yard-route -- --world native/assets/world-snapshot.json --at 16
       - name: Test co-op room protocol and hibernation
         run: node scripts/check-coop-room.mjs
       - name: Test all Hunter walking frames and carried tools

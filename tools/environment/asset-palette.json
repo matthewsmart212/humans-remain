@@ -1,0 +1,558 @@
+{
+  "schemaVersion": 1,
+  "sourceRevision": "41cfc10",
+  "purpose": "Curated existing and runtime material references for the foundry-to-downhill-to-siding proof, not a placement list, preload list or complete inventory.",
+  "coordinateSpaces": {
+    "file": "pixels is [width, height] of the actual raster; PNG/WebP extents may contain transparent padding",
+    "survey": "surveyBounds is [u, v, width, height] on the 1536 x 1024 yard survey",
+    "reference": "referenceBounds1150 is [left, top, right, bottom] in the artist reference preview accepted by refBounds",
+    "world": "Use yardPoint/yardUnit; do not treat a survey unit as a world unit or a rendered screen pixel."
+  },
+  "scaleReferences": [
+    {
+      "id": "hunter",
+      "path": "public/survival/hunter-v1/walk-v2/down.png",
+      "source": "src/hunter-walk-v2.ts",
+      "pixels": [
+        1415,
+        1308
+      ],
+      "standingWorldUnits": 118,
+      "standingMeasurement": "Crown to sole in the Hunter role scale reference (src/patch-art.ts), not full atlas cell height."
+    },
+    {
+      "id": "patch",
+      "path": "public/survival/patch-rescue-v1/robot.webp",
+      "source": "src/patch-art.ts",
+      "pixels": [
+        1024,
+        512
+      ],
+      "standingWorldUnits": 118,
+      "standingMeasurement": "Solid carry handle to sole when paired with Hunter, not beacon. Source cell 256; feet anchor [128,228]; scale 118/189."
+    }
+  ],
+  "groups": {
+    "ground": [
+      {
+        "id": "yard-earth-overview",
+        "kind": "raster",
+        "path": "public/survival/reclamation-robot-yard/yard-floor-earth.webp",
+        "source": "src/robot-yard-floors.ts",
+        "pixels": [
+          1466,
+          870
+        ],
+        "verification": "decoded-header",
+        "purpose": "Registered lower-yard terrain fallback; legacy verge detail is not a source for independent foliage.",
+        "scale": {
+          "sourcePxPerSurveyUnit": 1
+        },
+        "pages": "src/robot-yard-floor-pages.json"
+      },
+      {
+        "id": "yard-earth-detail",
+        "kind": "raster",
+        "path": "public/survival/reclamation-robot-yard/yard-floor-earth-4-2.webp",
+        "source": "src/robot-yard-floors.ts",
+        "pixels": [
+          1028,
+          1028
+        ],
+        "verification": "decoded-header",
+        "purpose": "Representative detailed earth page, not a standalone tile sprite.",
+        "scale": {
+          "sourcePxPerSurveyUnit": 4,
+          "surveyCell": 256
+        },
+        "pages": "src/robot-yard-floor-pages.json"
+      },
+      {
+        "id": "yard-paving-overview",
+        "kind": "raster",
+        "path": "public/survival/reclamation-robot-yard/yard-floor-paving.webp",
+        "source": "src/robot-yard-floors.ts",
+        "pixels": [
+          1077,
+          364
+        ],
+        "verification": "decoded-header",
+        "purpose": "Registered terrace masonry terrain fallback.",
+        "scale": {
+          "sourcePxPerSurveyUnit": 1
+        },
+        "pages": "src/robot-yard-floor-pages.json"
+      },
+      {
+        "id": "yard-paving-detail",
+        "kind": "raster",
+        "path": "public/survival/reclamation-robot-yard/yard-floor-paving-4-1.webp",
+        "source": "src/robot-yard-floors.ts",
+        "pixels": [
+          1028,
+          1028
+        ],
+        "verification": "decoded-header",
+        "purpose": "Representative walking detail page; do not stretch by eye.",
+        "scale": {
+          "sourcePxPerSurveyUnit": 4,
+          "surveyCell": 256
+        },
+        "pages": "src/robot-yard-floor-pages.json"
+      },
+      {
+        "id": "yard-apron-gravel",
+        "kind": "raster",
+        "path": "public/survival/reclamation-robot-yard/works-ground-gravel.webp",
+        "source": "src/robot-yard-apron-art.ts",
+        "pixels": [
+          768,
+          768
+        ],
+        "verification": "decoded-header",
+        "purpose": "Fine gravel overlay feathered into surrounding earth; no foliage or lamps.",
+        "scale": {
+          "repeatSurveyUnits": 208
+        },
+        "registration": "World-space material mesh, not a y-sorted sprite."
+      },
+      {
+        "id": "yard-track-ballast",
+        "kind": "raster",
+        "path": "public/survival/reclamation-robot-yard/rail-and-ballast.webp",
+        "source": "src/robot-yard-ground.ts",
+        "pixels": [
+          1024,
+          1280
+        ],
+        "verification": "decoded-header",
+        "purpose": "Rail/tie/ballast biome match, projected onto surveyed running lines.",
+        "scale": {
+          "gaugeSurveyUnits": 22,
+          "sourcePixelsBetweenRailHeads": 398,
+          "sleeperRepeatSurveyUnits": 63
+        },
+        "registration": "src/robot-yard-track.ts"
+      }
+    ],
+    "buildings": [
+      {
+        "id": "yard-foundry",
+        "kind": "raster",
+        "path": "public/survival/reclamation-robot-yard/ref-foundry.webp",
+        "source": "src/robot-yard-fixtures.ts",
+        "pixels": [
+          842,
+          451
+        ],
+        "verification": "decoded-header",
+        "purpose": "Fixed foundry facade; excludes active ladle and wagon mechanisms.",
+        "boundsAuthority": "referenceFoundry in src/robot-yard-reference.ts",
+        "depthFraction": 0.907,
+        "collisionAuthority": "ore-foundry fixture in src/robot-yard-fixtures.ts"
+      },
+      {
+        "id": "yard-mine-headframe",
+        "kind": "raster",
+        "path": "public/survival/reclamation-robot-yard/ref-mine.webp",
+        "source": "src/robot-yard-fixtures.ts",
+        "pixels": [
+          485,
+          710
+        ],
+        "verification": "decoded-header",
+        "purpose": "Fixed shaft support and deck; register ropes, wheel and skip as moving parts.",
+        "boundsAuthority": "referenceMine in src/robot-yard-reference.ts",
+        "depthFraction": 0.981,
+        "collisionAuthority": "Two lower shoes in mine-headframe fixture."
+      },
+      {
+        "id": "yard-assembly-bay",
+        "kind": "raster",
+        "path": "public/survival/reclamation-robot-yard/ref-assembly-bay.webp",
+        "source": "src/robot-yard-fixtures.ts",
+        "pixels": [
+          1061,
+          331
+        ],
+        "verification": "decoded-header",
+        "purpose": "Covered fabrication backdrop with visible, accessible stalls.",
+        "surveyBounds": [
+          272,
+          271,
+          404,
+          118
+        ],
+        "depthFraction": 0.797,
+        "collisionAuthority": "Separate repairBayContacts and front posts."
+      },
+      {
+        "id": "yard-electrical-annex",
+        "kind": "raster",
+        "path": "public/survival/reclamation-robot-yard/ref-electrical.webp",
+        "source": "src/robot-yard-fixtures.ts",
+        "pixels": [
+          1120,
+          691
+        ],
+        "verification": "decoded-header",
+        "purpose": "A sided industrial building reference; use its existing opening to sell the alternate orientation."
+      },
+      {
+        "id": "yard-engine-house",
+        "kind": "raster",
+        "path": "public/survival/reclamation-robot-yard/engine-house.webp",
+        "source": "src/robot-yard-fixtures.ts",
+        "pixels": [
+          1536,
+          991
+        ],
+        "verification": "decoded-header",
+        "purpose": "Rail service shop, not a replacement for the surveyed rail throat.",
+        "collisionAuthority": "engine-house in src/robot-yard-fixtures.ts; matching room entry in src/robot-yard-rooms.ts"
+      }
+    ],
+    "industrial": [
+      {
+        "id": "yard-uphill-trestle",
+        "kind": "raster",
+        "path": "public/survival/reclamation-robot-yard/works-belt-trestle.webp",
+        "source": "src/robot-yard-ore-conveyor.ts",
+        "pixels": [
+          573,
+          347
+        ],
+        "verification": "decoded-header",
+        "purpose": "Reference for painted near-rail hardware, brackets and support feet.",
+        "registration": "Use ore trajectory and rig pins in source; do not approximate from an overview screenshot."
+      },
+      {
+        "id": "yard-downhill-frame",
+        "kind": "raster",
+        "path": "public/survival/reclamation-robot-yard/works-ingot-down-frame.webp",
+        "source": "src/robot-yard-downhill-art.ts",
+        "pixels": [
+          465,
+          558
+        ],
+        "verification": "decoded-header",
+        "purpose": "Empty downhill skeleton; separate belt and material, no painted moving ingots.",
+        "referenceBounds1150": [
+          654.78,
+          187.02,
+          974.61,
+          570.68
+        ],
+        "registration": "Belt guide pins in src/robot-yard-downhill-line.ts"
+      },
+      {
+        "id": "yard-belt-slats",
+        "kind": "raster",
+        "path": "public/survival/reclamation-robot-yard/works-belt-slats.webp",
+        "source": "src/robot-yard-downhill-art.ts",
+        "pixels": [
+          226,
+          146
+        ],
+        "verification": "decoded-header",
+        "purpose": "Shared ore/downhill painted slat material; animated along the same track-distance clock as cargo.",
+        "registration": "src/robot-yard-ore-conveyor.ts + src/robot-yard-downhill-line.ts"
+      },
+      {
+        "id": "yard-receiving-table",
+        "kind": "raster",
+        "path": "public/survival/reclamation-robot-yard/works-ingot-down-table.webp",
+        "source": "src/robot-yard-downhill-art.ts",
+        "pixels": [
+          374,
+          308
+        ],
+        "verification": "decoded-header",
+        "purpose": "Static receiving table; leave the workpiece out of the bitmap.",
+        "contactAuthority": "yardDownhillTablePin and yardDownhillReceivePins in src/robot-yard-downhill-line.ts"
+      },
+      {
+        "id": "yard-casting-crucible",
+        "kind": "raster",
+        "path": "public/survival/reclamation-robot-yard/works-casting-crucible.webp",
+        "source": "src/robot-yard-ingot-casting.ts",
+        "pixels": [
+          284,
+          252
+        ],
+        "verification": "decoded-header",
+        "purpose": "Moving painted vessel; spout and journals register to the render rig."
+      },
+      {
+        "id": "yard-ingot-world",
+        "kind": "raster",
+        "path": "public/survival/reclamation-robot-yard/works-iron-ingot-mip.webp",
+        "source": "src/robot-yard-ingot-art.ts",
+        "pixels": [
+          96,
+          96
+        ],
+        "verification": "decoded-header",
+        "purpose": "Prefiltered world-sized derivation of the exact camp ingot; one visible piece across transfer.",
+        "derivedFrom": "public/survival/ironworks-v1/iron-ingot-lossless-v1.webp",
+        "scale": {
+          "surveyWidth": 10.4,
+          "surveyHeight": 5.6
+        }
+      },
+      {
+        "id": "yard-plate-press",
+        "kind": "raster",
+        "path": "public/survival/reclamation-robot-yard/works-press-iron.webp",
+        "source": "src/robot-yard-fixtures.ts",
+        "pixels": [
+          422,
+          602
+        ],
+        "verification": "decoded-header",
+        "purpose": "Lower processing press, separate manufactured load.",
+        "scale": {
+          "surveyWidth": 47,
+          "surveyHeight": 48
+        },
+        "depthFraction": 0.93,
+        "contactAuthority": "lowerPlateBed in src/robot-yard-reference.ts"
+      },
+      {
+        "id": "yard-lathe",
+        "kind": "raster",
+        "path": "public/survival/reclamation-robot-yard/works-lathe-iron.webp",
+        "source": "src/robot-yard-fixtures.ts",
+        "pixels": [
+          496,
+          554
+        ],
+        "verification": "decoded-header",
+        "purpose": "Lower actuator tooling, cutter effect at the existing bed.",
+        "scale": {
+          "surveyWidth": 49,
+          "surveyHeight": 49
+        },
+        "depthFraction": 0.92,
+        "contactAuthority": "lowerActuatorBed in src/robot-yard-reference.ts"
+      },
+      {
+        "id": "yard-gantry",
+        "kind": "raster",
+        "path": "public/survival/reclamation-robot-yard/gantry.webp",
+        "source": "src/robot-yard-fixtures.ts",
+        "pixels": [
+          1358,
+          1024
+        ],
+        "verification": "decoded-header",
+        "purpose": "Siding loader silhouette and feet; existing clip separates baked hanging cargo from the active hook.",
+        "registration": "src/robot-yard-gantry-operations.ts"
+      },
+      {
+        "id": "yard-flatbed",
+        "kind": "raster",
+        "path": "public/survival/reclamation-robot-yard/flatbed.webp",
+        "source": "src/robot-yard-rail-operations.ts",
+        "pixels": [
+          1489,
+          481
+        ],
+        "verification": "decoded-header",
+        "purpose": "Empty wagon; visible loads attach to the registered deck.",
+        "contactAuthority": "Wheelbase and cargo anchors in src/robot-yard-rail-operations.ts"
+      }
+    ],
+    "natural": [
+      {
+        "id": "world-ochre-grass",
+        "kind": "raster",
+        "path": "public/survival/foliage-v4/ochre-meadow-grass.webp",
+        "source": "src/foliage-art.json",
+        "pixels": [
+          384,
+          222
+        ],
+        "verification": "declared-metadata-lfs-pointer",
+        "purpose": "Independent ochre verge placement outside the worn work route; never paint into yard floor.",
+        "scale": {
+          "worldWidth": 120
+        },
+        "normalizedAnchor": [
+          0.5,
+          0.77
+        ]
+      },
+      {
+        "id": "world-blue-fern",
+        "kind": "raster",
+        "path": "public/survival/foliage-v4/blue-fern.webp",
+        "source": "src/foliage-art.json",
+        "pixels": [
+          384,
+          232
+        ],
+        "verification": "declared-metadata-lfs-pointer",
+        "purpose": "Sparse cool verge accent, not at doorways, rail crossings or hardstands.",
+        "scale": {
+          "worldWidth": 170
+        },
+        "normalizedAnchor": [
+          0.5,
+          0.77
+        ]
+      },
+      {
+        "id": "world-stone-trio",
+        "kind": "raster",
+        "path": "public/survival/world-rocks-v1/river-stone-trio.webp",
+        "source": "src/world-rock-art.json",
+        "pixels": [
+          512,
+          306
+        ],
+        "verification": "declared-metadata-lfs-pointer",
+        "purpose": "World stone palette at outside verge only, not rolling-stock ballast.",
+        "scale": {
+          "worldWidth": 190
+        },
+        "normalizedAnchor": [
+          0.5,
+          0.86
+        ]
+      }
+    ],
+    "story": [
+      {
+        "id": "yard-ore-reserve",
+        "kind": "raster",
+        "path": "public/survival/reclamation-robot-yard/ref-ore-bins.webp",
+        "source": "src/robot-yard-fixtures.ts",
+        "pixels": [
+          232,
+          174
+        ],
+        "verification": "decoded-header",
+        "purpose": "Static source stock, not the tracked active conveyor material.",
+        "boundsAuthority": "referenceOreBins in src/robot-yard-reference.ts",
+        "depthFraction": 0.92
+      },
+      {
+        "id": "yard-shaft-crates",
+        "kind": "raster",
+        "path": "public/survival/reclamation-robot-yard/ref-shaft-crates.webp",
+        "source": "src/robot-yard-fixtures.ts",
+        "pixels": [
+          176,
+          111
+        ],
+        "verification": "decoded-header",
+        "purpose": "Static spare storage near lift; keep out of pickup path.",
+        "boundsAuthority": "referenceShaftCrates in src/robot-yard-reference.ts",
+        "depthFraction": 0.87
+      },
+      {
+        "id": "yard-drive-spares",
+        "kind": "raster",
+        "path": "public/survival/reclamation-robot-yard/ref-drive-rack.webp",
+        "source": "src/robot-yard-fixtures.ts",
+        "pixels": [
+          635,
+          426
+        ],
+        "verification": "decoded-header",
+        "purpose": "A painted stock rack gives the lower tooling a reason to be there; static contents only.",
+        "boundsAuthority": "lower-actuator-stock / other named fixtures"
+      },
+      {
+        "id": "yard-tool-chest",
+        "kind": "raster",
+        "path": "public/survival/reclamation-robot-yard/teal-tool-chest.webp",
+        "source": "src/robot-yard-fixtures.ts",
+        "pixels": [
+          634,
+          474
+        ],
+        "verification": "decoded-header",
+        "purpose": "Gantry-maintenance prop; muted teal reads against a small warm palette.",
+        "surveyBounds": [
+          1194,
+          690,
+          68,
+          53
+        ],
+        "depthFraction": 0.92
+      },
+      {
+        "id": "yard-engine-service-spares",
+        "kind": "raster",
+        "path": "public/survival/reclamation-depot-v13/yard-fixtures.webp",
+        "source": "src/railworks-yard-fixture-art.ts",
+        "pixels": [
+          1416,
+          864
+        ],
+        "crop": [
+          846,
+          414,
+          352,
+          224
+        ],
+        "placementId": "railworks-service-engine-spares",
+        "anchorPixels": [
+          184,
+          208
+        ],
+        "purpose": "Small separately placed service chest and spare parts, with solid feet; sample placement near the cooling receiver."
+      }
+    ],
+    "atmosphere": [
+      {
+        "id": "yard-lamp-fixture",
+        "kind": "raster",
+        "path": "public/survival/reclamation-robot-yard/yard-lamp.webp",
+        "source": "src/robot-yard-fixtures.ts",
+        "pixels": [
+          211,
+          1675
+        ],
+        "verification": "decoded-header",
+        "purpose": "Painted lamp body, separately pool and occlude spill from a registered emitter."
+      },
+      {
+        "id": "yard-foundry-flames",
+        "kind": "raster",
+        "path": "public/survival/reclamation-robot-yard/works-ref-flames.webp",
+        "source": "src/robot-yard-works-art.ts",
+        "pixels": [
+          960,
+          154
+        ],
+        "verification": "decoded-header",
+        "purpose": "Separate furnace flame frames; not a light-map or terrain texture."
+      },
+      {
+        "id": "yard-works-light-field",
+        "kind": "runtime",
+        "path": null,
+        "source": "src/robot-yard-works-lighting.ts",
+        "purpose": "Painted fixtures set stable light pool anchors for cast, pickup, presses, gantry and rail.",
+        "registration": "Use world light pass. Animated hot contacts overlay fixed local pools."
+      },
+      {
+        "id": "yard-motion-contact-fx",
+        "kind": "runtime",
+        "path": null,
+        "source": "src/robot-yard-motion-fx.ts",
+        "purpose": "Only emit at actual material/machine contact; no ambient loop of arbitrary sparks."
+      },
+      {
+        "id": "actor-foot-contact",
+        "kind": "runtime",
+        "path": null,
+        "source": "src/actor-ground-shadow.ts",
+        "purpose": "Soft grounded double ellipse at the presented actor feet; Patch uses it through patch-renderer.ts."
+      }
+    ]
+  }
+}

@@ -1,7 +1,7 @@
 import {yardDispatchCrew,yardDispatchHaul,yardDispatchTracks,yardEmptyDispatchCart} from './robot-yard-dispatch-crew';
 import {yardWorksMotionFxDrawables} from './robot-yard-motion-fx';
 import {yardDownhillArtSources,visibleYardDownhillSources,yardDownhillDrawables} from './robot-yard-downhill-art';
-import {yardDownhillReceivePins} from './robot-yard-downhill-line';
+import {yardDownhillReceivePins,yardDownhillTablePin} from './robot-yard-downhill-line';
 import {yardOreConveyorDrawables,visibleYardOreConveyorSources,yardOreConveyorImageSources} from './robot-yard-ore-conveyor';
 import {yardIngotCastingDrawables,yardIngotCastingSources} from './robot-yard-ingot-casting';
 import {yardMineLiftAt,mineSkipContact,mineSkipPaint,mineLiftDepth} from './robot-yard-mine-lift';
@@ -260,11 +260,16 @@ function slag(ctx:CanvasRenderingContext2D,x:number,y:number,clock:number,power:
 const cartRoute=yardDispatchTracks.cart.path;
 const cartDockPads=[cartRoute[0],cartRoute[cartRoute.length-1]].map(([x,y])=>box(x-18,y-7,36,15));
 const cartWheelWear=box(1057,581,36,47);
+// Dust from unloading and boot wear bridge the landing and the raised tool pad.
+// Keep this in the floor pass: no new texture, collider or foreground occlusion.
+const [landingU,landingV]=yardDownhillTablePin;
 const groundWear:readonly [Piece,YardBox,number][]=[
  ['ruts',box(1110,515,148,160),.58],
  ['ruts',box(902,548,190,132),.22],
  ['ruts',box(283,692,188,161),.47],
  ['ash',box(784,386,118,34),.46],
+ ['ash',box(landingU-19,landingV-1,47,32),.29],
+ ['ash',box(landingU-32,landingV+17,40,22),.17],
  ['ash',box(308,380,353,23),.39],
  ['oil',box(935,495,48,24),.53],
  ['oil',box(853,728,102,39),.59],

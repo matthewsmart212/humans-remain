@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "sourceSha256": "a28a29e4cc17ddde999e1d024411708a4e87857c899488fffff485d5b08a1a67",
+  "adds": [
+    {
+      "id": "yard-qa-cooling-spares",
+      "assetId": "railworks-service-engine-spares",
+      "set": { "x": 7466.14, "y": -3062.475, "scale": 0.72, "layer": 0 }
+    }
+  ]
+}

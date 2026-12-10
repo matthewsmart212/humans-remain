@@ -1,6 +1,8 @@
 // Render the bundled yard through the real camera, image stream and shared Skia renderer.
 // node scripts/check-depot-render.mjs [output-dir] [world-snapshot.json]
 import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {captureEnvironment,loadCaptureRecipe} from './environment-capture-recipe.mjs';
 import {mkdirSync,mkdtempSync,readFileSync,readdirSync,rmSync,writeFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {tmpdir} from 'node:os';
@@ -10,16 +12,19 @@ import {captureExteriorRow} from './check-exterior-render.mjs';
 import {checkDepotRailOpening,checkDepotReferenceViews} from './check-depot-reference.mjs';
 
 const require=createRequire(import.meta.url),argv=process.argv.slice(2);
+const recipeFile=argv.find(arg=>arg.startsWith('--recipe='))?.slice('--recipe='.length);
+const recipe=recipeFile?loadCaptureRecipe(recipeFile):null;
 const exteriorRow=argv.find(arg=>arg.startsWith('--exterior-row='));
 const motionSequence=argv.find(arg=>arg.startsWith('--motion-sequence='))?.split('=')[1];
 const [directory='.qa/depot-render',snapshot='native/assets/world-snapshot.json']=argv.filter(a=>!a.startsWith('--'));
 const output=resolve(directory),temp=mkdtempSync(join(tmpdir(),'yard-render-'));
 mkdirSync(output,{recursive:true});
+if(recipe)assert.equal(readdirSync(output).length,0,'Use a fresh capture directory for a recipe (prevents mixing old frames)');
 const decoded=new Map();
 let adapter,font,typeface,stream;
 try{
  const file=join(temp,'game.cjs');
- const modules=['terrain-art-streams','world-master-plan','authored-world','imported-art','studio-play','camp-lighting','depot-space','survival-engine','world-assets','world-ground','world-road-pilot','outdoor-terrain','editor-image-sources','depot-art-stream','world-layout','gameplay-artwork','weather-model','placed-world-renderer','skia-adapter','yard-shell-art','robot-yard-fixtures','robot-yard-track','robot-yard-rail-operations','robot-yard-fabrication-cycle','robot-yard-works-cycle','robot-yard-mine-lift','robot-yard-ore-conveyor','robot-yard-ingot-casting','robot-yard-works-art','robot-yard-works-freight','robot-yard-reference','robot-yard-works-art','robot-yard-works-cycle','robot-yard-works-freight','robot-yard-export-dock','robot-yard-downhill-line','robot-yard-service-shunt','yard-residents','world-scenes'];
+ const modules=['terrain-art-streams','world-master-plan','authored-world','imported-art','studio-play','camp-lighting','depot-space','survival-engine','world-assets','world-ground','world-road-pilot','outdoor-terrain','editor-image-sources','depot-art-stream','world-layout','gameplay-artwork','patch-quest','weather-model','placed-world-renderer','skia-adapter','yard-shell-art','robot-yard-fixtures','robot-yard-track','robot-yard-rail-operations','robot-yard-fabrication-cycle','robot-yard-works-cycle','robot-yard-mine-lift','robot-yard-ore-conveyor','robot-yard-ingot-casting','robot-yard-works-art','robot-yard-works-freight','robot-yard-reference','robot-yard-works-art','robot-yard-works-cycle','robot-yard-works-freight','robot-yard-export-dock','robot-yard-downhill-line','robot-yard-service-shunt','yard-residents','world-scenes'];
  await build({stdin:{contents:modules.map(id=>"export * from './src/"+id+"';").join('\n')+
   "\nexport {JsiSkApi} from '@shopify/react-native-skia/lib/module/skia/web/JsiSkia';",resolveDir:process.cwd()},bundle:true,outfile:file,platform:'node',format:'cjs',logLevel:'error'});
  const game=require(file);
@@ -32,6 +37,10 @@ try{
  font=skia.Font(typeface,18);
  const saved=JSON.parse(readFileSync(snapshot,'utf8'));game.installImportedArt(saved.records);
  const layout=game.prepareAuthoredWorld(saved.layout);
+ if(recipe){
+  const checked=game.validateLayout(saved.layout);
+  assert(checked.layout&&!checked.errors.length,checked.errors.join(' '));
+ }
  let state=1079;
  const random=Math.random;let world;
  try{Math.random=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296};world=game.createCampPlaySession(layout,undefined,'survival')}finally{Math.random=random}
@@ -63,8 +72,8 @@ try{
   stream=game.createDepotArtStream(async batch=>Object.assign(sources,batch),keys=>{for(const key of keys)delete sources[key]});
   const isYardFloor=key=>typeof key==='string'&&key.startsWith('yard-floor-');
   const withoutFloor=new Proxy(images,{get:(target,key)=>isYardFloor(key)?undefined:target[key]});
-  function capture(id,width,height,focus,zoom,{groundOnly=false,playing=false,imageSet=images,frameWorld=world}={}){
-   const view={...focus,zoom,playing,fullZoom:true,follow:false,grid:false,collision:false,selected:null,ghost:null,placingSpawn:false};
+  function capture(id,width,height,focus,zoom,{groundOnly=false,playing=false,imageSet=images,frameWorld=world,collision=false}={}){
+   const view={...focus,zoom,playing,fullZoom:true,follow:false,grid:false,collision,selected:null,ghost:null,placingSpawn:false};
    const surface=skia.Surface.Make(width,height),ctx=new adapter.SkiaContext(surface.getCanvas(),width,height,font);
    const draws=new Set(),fixtureFrames=new Set(),start=performance.now();
    try{
@@ -91,7 +100,11 @@ try{
    console.log(id+' captured in '+Math.round(performance.now()-start)+' ms');
    return draws;
   }
-  if(argv.includes('--handoff-proof')){
+  if(recipe){
+   const commit=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
+   const sourceIsDirty=!!execFileSync('git',['status','--porcelain','--','src','native','scripts','tools/environment'],{encoding:'utf8'}).trim();
+   captureEnvironment({recipe,game,world,snapshot,saved,sources,capture,output,commit,sourceIsDirty,stillsOnly:argv.includes('--stills-only')});
+  }else if(argv.includes('--handoff-proof')){
    Object.assign(sources,game.depotImageSources);
    const anchor=game.yardPoint(790,612);
    const f=game.yardPoint(...game.refPin(575,323.5));

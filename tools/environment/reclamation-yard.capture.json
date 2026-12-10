@@ -1,0 +1,318 @@
+{
+  "version": 1,
+  "id": "reclamation-foundry-to-rail",
+  "coordinates": "yard-survey",
+  "views": [
+    {
+      "id": "01-overview-day",
+      "focus": [
+        907,
+        553
+      ],
+      "feet": [
+        880,
+        597
+      ],
+      "light": "day",
+      "zoom": 0.27,
+      "size": [
+        1280,
+        820
+      ],
+      "at": 42,
+      "editor": true
+    },
+    {
+      "id": "02-foundry-day",
+      "focus": [
+        927,
+        370
+      ],
+      "feet": [
+        977,
+        416
+      ],
+      "patch": [
+        990,
+        414
+      ],
+      "light": "day",
+      "zoom": 0.79,
+      "size": [
+        1280,
+        720
+      ],
+      "at": 20.63,
+      "show": [
+        "robot-yard:ref-foundry",
+        "robot-yard:works-casting-crucible",
+        "hunterDownIdle"
+      ]
+    },
+    {
+      "id": "03-foundry-night",
+      "focus": [
+        927,
+        370
+      ],
+      "feet": [
+        977,
+        416
+      ],
+      "patch": [
+        990,
+        414
+      ],
+      "light": "night",
+      "zoom": 0.79,
+      "size": [
+        1280,
+        720
+      ],
+      "at": 20.63,
+      "show": [
+        "robot-yard:ref-foundry",
+        "robot-yard:works-casting-crucible",
+        "hunterDownIdle"
+      ]
+    },
+    {
+      "id": "04-belt-landing",
+      "focus": [
+        805,
+        555
+      ],
+      "feet": [
+        795,
+        608
+      ],
+      "patch": [
+        781,
+        608
+      ],
+      "light": "day",
+      "zoom": 0.84,
+      "size": [
+        1100,
+        650
+      ],
+      "at": 35.6,
+      "show": [
+        "robot-yard:works-ingot-down-frame",
+        "robot-yard:works-ingot"
+      ]
+    },
+    {
+      "id": "05-rail-at-walk-zoom",
+      "focus": [
+        1015,
+        736
+      ],
+      "feet": [
+        1011,
+        674
+      ],
+      "light": "day",
+      "zoom": 0.7,
+      "size": [
+        1100,
+        650
+      ],
+      "at": 121.5
+    },
+    {
+      "id": "06-route-collision",
+      "focus": [
+        805,
+        555
+      ],
+      "feet": [
+        795,
+        608
+      ],
+      "light": "day",
+      "zoom": 0.84,
+      "size": [
+        1100,
+        650
+      ],
+      "at": 35.6,
+      "editor": true,
+      "collision": true
+    },
+    {
+      "id": "07-belt-landing-night",
+      "focus": [
+        805,
+        555
+      ],
+      "feet": [
+        795,
+        608
+      ],
+      "patch": [
+        781,
+        608
+      ],
+      "light": "night",
+      "zoom": 0.84,
+      "size": [
+        1100,
+        650
+      ],
+      "at": 35.6,
+      "show": [
+        "robot-yard:works-ingot-down-frame",
+        "robot-yard:works-ingot"
+      ]
+    },
+    {
+      "id": "08-receiver-close",
+      "focus": [
+        810,
+        550
+      ],
+      "feet": [
+        795,
+        608
+      ],
+      "patch": [
+        781,
+        608
+      ],
+      "light": "day",
+      "zoom": 1,
+      "size": [
+        1100,
+        650
+      ],
+      "at": 35.6,
+      "show": [
+        "robot-yard:works-ingot-down-frame",
+        "robot-yard:works-ingot"
+      ]
+    }
+  ],
+  "motion": [
+    {
+      "id": "casting",
+      "focus": [
+        936,
+        382
+      ],
+      "feet": [
+        915,
+        411
+      ],
+      "light": "day",
+      "zoom": 0.94,
+      "size": [
+        1000,
+        600
+      ],
+      "at": 18.8,
+      "duration": 3.2,
+      "fps": 10,
+      "show": [
+        "robot-yard:works-casting-crucible"
+      ]
+    },
+    {
+      "id": "downhill",
+      "focus": [
+        805,
+        548
+      ],
+      "feet": [
+        795,
+        608
+      ],
+      "light": "day",
+      "zoom": 0.82,
+      "size": [
+        1000,
+        600
+      ],
+      "at": 31.3,
+      "duration": 5.8,
+      "fps": 10,
+      "show": [
+        "robot-yard:works-ingot-down-frame",
+        "robot-yard:works-ingot"
+      ]
+    },
+    {
+      "id": "gantry-load",
+      "focus": [
+        951,
+        690
+      ],
+      "feet": [
+        1011,
+        674
+      ],
+      "light": "day",
+      "zoom": 0.71,
+      "size": [
+        1000,
+        600
+      ],
+      "at": 119.9,
+      "duration": 3.7,
+      "fps": 10,
+      "show": [
+        "robot-yard:rail-flatbed"
+      ]
+    },
+    {
+      "id": "rail-loaded",
+      "focus": [
+        1353,
+        850
+      ],
+      "feet": [
+        1368,
+        905
+      ],
+      "light": "day",
+      "zoom": 0.77,
+      "size": [
+        1000,
+        600
+      ],
+      "at": 137,
+      "duration": 3.2,
+      "fps": 10,
+      "show": [
+        "robot-yard:rail-flatbed",
+        "robot-yard:engine-bogie"
+      ]
+    },
+    {
+      "id": "rail-return",
+      "focus": [
+        1353,
+        850
+      ],
+      "feet": [
+        1368,
+        905
+      ],
+      "light": "day",
+      "zoom": 0.77,
+      "size": [
+        1000,
+        600
+      ],
+      "at": 163,
+      "duration": 3,
+      "fps": 10,
+      "show": [
+        "robot-yard:rail-flatbed"
+      ],
+      "hide": [
+        "robot-yard:engine-bogie"
+      ]
+    }
+  ]
+}
