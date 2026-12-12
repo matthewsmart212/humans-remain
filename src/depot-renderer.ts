@@ -1,9 +1,11 @@
+import {nightStrength} from './camp-lighting';
+import {drawGateFooting,drawYardGate,gateOpening,yardGate} from './robot-yard-gate';
 import {yardWorksRoomResidentsAt} from './robot-yard-works-residents';
 import {yardResidentsForWorld} from './yard-residents';
 import {residentDrawables} from './yard-resident-art';
 import {robotYardDetailVisible,robotYardOverview,type DepotArtworkRequest} from './depot-art-stream';
 import {robotYardFixtures} from './robot-yard-fixtures';
-import {drawRobotYardGround} from './robot-yard-ground';
+import {drawRobotYardGround,yardTrackVisible} from './robot-yard-ground';
 import fixtureFrames from './robot-yard-overview.json';
 import {depotEnabled} from './depot-layout';
 import {yardPoint,yardUnit} from './depot-space';
@@ -105,16 +107,19 @@ function drawFixtureContacts(ctx:CanvasRenderingContext2D,images:Images,view:Fol
 export type DrawStaticDepotGround=(ctx:CanvasRenderingContext2D,images:Images,view:FoliageViewport)=>void;
 export type DepotGroundPicture=(view:FoliageViewport,images:Images,draw:DrawStaticDepotGround)=>void;
 const drawStaticDepotGround:DrawStaticDepotGround=(ctx,images,view)=>{
- if(!yardOverlaps(view,yardBounds,150))return;
- const wallRegion=(view as FoliageViewport&{cropBounds?:YardBox}).cropBounds??view;
- drawWalls(ctx,images,view,wallRegion);
+ const inYard=yardOverlaps(view,yardBounds,150);
+ if(inYard){
+  const wallRegion=(view as FoliageViewport&{cropBounds?:YardBox}).cropBounds??view;
+  drawWalls(ctx,images,view,wallRegion);
+  if(yardOverlaps(view,yardGate.bounds,190))drawGateFooting(ctx);
+ }
  drawRobotYardGround(ctx,images,view);
- drawFixtureContacts(ctx,images,view);
+ if(inYard)drawFixtureContacts(ctx,images,view);
 };
 
 export function drawDepotGround(ctx:CanvasRenderingContext2D,images:Images,w:World,view:FoliageViewport){
  const shellVisible=yardOverlaps(view,yardBounds,150);
- const visible=!w.scene&&depotEnabled(w.layout)&&shellVisible;
+ const visible=!w.scene&&depotEnabled(w.layout)&&(shellVisible||yardTrackVisible(view,150));
  const residents=w.scene?[...yardResidentsForWorld(w),...yardWorksRoomResidentsAt(w.scene.id,w.tick*STEP,!!w.weather?.reducedMotion)]
   :visible?yardResidentsForWorld(w):[];
  const depot=ctx as CanvasRenderingContext2D&{requestDepotArtwork?:DepotArtworkRequest;drawDepotGroundPicture?:DepotGroundPicture};
@@ -142,7 +147,7 @@ function propsAtWalls(layout:WorldLayout){
 }
 
 export function addDepotDrawables(ctx:CanvasRenderingContext2D,images:Images,w:World,view:FoliageViewport,draws:Draw[],cover?:YardCover,peers:readonly CoopPeer[]=[]){
- const shellVisible=yardOverlaps(view,yardBounds);
+ const shellVisible=yardOverlaps(view,yardBounds,150);
  const reducedMotion=!!w.weather?.reducedMotion;
  const clock=w.tick*STEP;
  if(!w.scene&&(!depotEnabled(w.layout)||!shellVisible))return;
@@ -169,6 +174,13 @@ export function addDepotDrawables(ctx:CanvasRenderingContext2D,images:Images,w:W
   const drawable={y:fixture.depth,draw:drawFixture};
   draws.push(drawable);
   cover?.(drawable,b);
+ }
+ const gate=images[yardGate.key];
+ if(gate&&yardOverlaps(view,yardGate.bounds)){
+  const opening=gateOpening(w.player,peers);
+  const drawable={y:yardGate.depth,draw:()=>drawYardGate(ctx,gate,opening,nightStrength(w))};
+  draws.push(drawable);
+  cover?.(drawable,yardGate.bounds);
  }
  // Limit wall-face replays to spans that an occupant, moving actor, or placed
  // prop actually overlaps behind the face, at both overview and walking zoom.

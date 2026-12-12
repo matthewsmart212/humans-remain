@@ -71,11 +71,6 @@ export const robotYardFixtures:RobotYardFixture[]=[
   fixture('rail-wagon','terrace-wagon',1028,766,157,56,[
     box(.021,.275,.977,.87),
   ],.869),
-  fixture('engine-house','terrace-depot',63,608,381,181,[
-    [[.02,.527],[.583,.45],[.794,.6],[.793,.715],[.586,.737],[.56,.833],[.367,.867],
-     [.35,.945],[.23,.948],[.025,.8]],
-    box(.595,.72,.651,.868),box(.736,.789,.871,.944),box(.884,.737,.933,.855),
-  ],.734),
   fixture('west-freight','ref-crate-bank',180,806,84,37,[box(.04,.61,.966,.96)],.934),
   fixture('east-freight','ref-crate-bank',1103,857,86,38,[box(.04,.61,.966,.96)],.934),
 ];

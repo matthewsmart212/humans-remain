@@ -4,7 +4,7 @@ import {ORIGINAL_GROUND_BOUNDS,YARD_GROUND_BOUNDS} from './world-ground';
 import {yardTrail} from './yard-approach';
 import {robotYardRails} from './robot-yard-track';
 import {robotYardFixtures} from './robot-yard-fixtures';
-import {YARD_SHELL_WALL_RUNS} from './yard-shell-collision';
+import {YARD_SHELL_OUTLINE,YARD_SHELL_WALL_RUNS} from './yard-shell-collision';
 import {FISHING_PIER_ID} from './fishing-site-art';
 import {EVACUATION_VAN_ID} from './evacuation-van-art';
 import {SMALLHOLDING_COTTAGE_ID} from './smallholding-cottage';
@@ -231,9 +231,9 @@ export function playerMapFeatures(layout?:WorldLayout,scene?:World['scene']):Pla
   for(const [x,y] of [[403,580],[746,580],[762,284]]){
    for(let i=0;i<6;i++)addShape(steps,[yardPoint(x-55,y+12*i),yardPoint(x+55,y+12*i)],false);
   }
-  addShape(paving,YARD_SHELL_WALL_RUNS[0]);
+  addShape(paving,YARD_SHELL_OUTLINE);
   for(const line of robotYardRails)addShape(rails,line,false);
-  const buildingsOnMap=new Set(['engine-house','restoration-hall','dispatch-office','mechanical-bay','ore-foundry','calibration-annex','loading-jib','flywheel-press']);
+  const buildingsOnMap=new Set(['restoration-hall','dispatch-office','mechanical-bay','ore-foundry','calibration-annex','loading-jib','flywheel-press']);
   for(const fixture of robotYardFixtures){
    if(!buildingsOnMap.has(fixture.id))continue;
    for(const body of fixture.footprints)addShape(yardsideBuildings,body.points.map(([x,y])=>({x,y})));

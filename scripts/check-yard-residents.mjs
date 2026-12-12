@@ -8,7 +8,7 @@ import {build} from 'esbuild';
 
 const temp=mkdtempSync(join(tmpdir(),'yard-residents-'));
 try {
- const modules=['yard-residents','robot-yard-rail-operations','depot-space','survival-engine','studio-play','authored-world',
+ const modules=['yard-residents','yard-resident-art','brute-model','depot-space','survival-engine','studio-play','authored-world',
   'imported-art','run-save','scene-travel','world-scenes','world-layout'];
  const gameFile=join(temp,'game.cjs');
  await build({stdin:{contents:modules.map(id=>"export * from './src/"+id+"';").join('\n'),
@@ -18,48 +18,55 @@ try {
  game.installImportedArt(snapshot.records);
  const world=game.createCampPlaySession(game.prepareAuthoredWorld(snapshot.layout),game.yardPoint(700,570),'survival');
  const crew=game.yardResidentsForWorld(world);
- assert.equal(crew.length,6);
+ const guards=crew.filter(r=>r.kind==='iron-brute'),workers=crew.filter(r=>r.kind!=='iron-brute');
+ assert.equal(guards.length,2);
+ assert.equal(workers.length,3);
  assert.equal(new Set(crew.map(r=>r.id)).size,crew.length);
  const oldHostiles=world.enemies.length;
- const tender=crew.find(r=>r.id==='gantry-tender');
- const tenderAt={atControlsInWork:0,atControlsWaiting:0,inspectingAfterDeparture:0,unexpectedWork:0};
- const fitterDuties=new Set();
- const results=new Map(crew.map(r=>[r.id,{legs:new Set(),headings:new Set(),working:false,wrapped:false}]));
+ const gateView={...game.yardPoint(500,940),width:450*game.yardUnit,height:140*game.yardUnit};
+ assert.deepEqual(game.visibleResidentImages(crew,gateView),{yardResidentBrute:'/survival/iron-brute-v1/down.webp'});
+ const posts=structuredClone(guards);
+ const results=new Map(workers.map(r=>[r.id,{legs:new Set(),headings:new Set(),duties:new Set(),working:false,wrapped:false}]));
  // The playing session's normal entry point starts footsteps on the first tick.
  game.stepCampPlaySession(world,{x:0,y:0},false,false);
  assert(crew.some(r=>r.activity==='patrol'&&r.moving&&r.walkDistance>0));
  for(let i=0;i<60*90;i++){
   world.tick++;game.stepYardResidents(world);
-  for(const r of crew){
+  for(const r of workers){
    const seen=results.get(r.id);
    seen.legs.add(r.next);seen.headings.add(r.direction);
    if(r.next===0)seen.wrapped=true;
    if(r.activity==='work'&&r.activityTime>1&&!r.moving)seen.working=true;
+   if(!r.moving&&r.duty)seen.duties.add(r.duty);
    if(i%8===0)assert(!game.worldBlocked(world,r.x,r.y,r.kind==='skitter'?15:22),r.id+' feet remain on open ground');
   }
-  const train=game.yardRailOperationAt(world.tick*game.STEP);
-  if(tender.duty==='release'){
-    if(tender.activity==='work'&&!tender.moving){
-      tenderAt.atControlsInWork++;
-      if(train.phase!=='load'||train.phaseTime<.65||train.phaseTime>=10.8)tenderAt.unexpectedWork++;
-    }else if(tender.activity==='inspect')tenderAt.atControlsWaiting++;
-  }
-  if(tender.duty==='verify'&&tender.activity==='inspect'&&train.phase==='depart')tenderAt.inspectingAfterDeparture++;
-  const fitter=crew.find(r=>r.id==='bay-fitter');
-  if(!fitter.moving&&fitter.duty)fitterDuties.add(fitter.duty);
  }
- assert(tenderAt.atControlsInWork>=250,'Tender works under the control-pedestal heading during the transfer');
- assert(tenderAt.atControlsWaiting>=60,'Tender waits without operating the controls before or after a transfer');
- assert(tenderAt.inspectingAfterDeparture>=100,'Tender walks to the cradle-side inspection point after sending the wagon out');
- assert.equal(tenderAt.unexpectedWork,0,'The gantry tender does not repeat unrelated work while a wagon is away');
- assert(fitterDuties.has('hammer')&&fitterDuties.has('diagnose'),'The same fitter switches from repair to inspection');
- for(const r of crew){
+ assert.deepEqual(results.get('salvage-fitter').duties,new Set(['diagnose','verify']));
+ assert.deepEqual(results.get('freight-inspector').duties,new Set(['verify','controls','lookout']));
+ for(const r of workers){
   const seen=results.get(r.id);
-  assert(seen.wrapped&&seen.legs.size>=5&&seen.headings.size>=3&&r.walkDistance>900,r.id+' completes its route');
+  assert(seen.wrapped&&seen.legs.size===4&&seen.headings.size>=3&&r.walkDistance>900,r.id+' completes its route');
   if(!r.id.endsWith('patrol'))assert(seen.working,r.id+' stops to work at its station');
  }
  assert.equal(world.enemies.length,oldHostiles,'Resident activity does not spawn combat encounters');
- const resident=crew.find(r=>r.id==='gate-patrol');
+ assert.deepEqual(guards,posts,'Both Brutes hold their posts for the whole shift');
+ const road=game.yardPoint(716,1040);
+ assert(guards[0].x<road.x&&guards[1].x>road.x,'The Brutes flank opposite sides of the entrance');
+ for(const guard of guards){
+  assert.equal(guard.direction,'down');
+  assert.equal(guard.duty,'lookout');
+  assert(!game.worldBlocked(world,guard.x,guard.y,game.BRUTE.body));
+  Object.assign(world.player,{x:guard.x,y:guard.y+90});
+  game.moveBody(world,world.player,0,-90,19);
+  const gap=world.player.y-guard.y;
+  assert(gap>=19+game.BRUTE.body&&gap<27+game.BRUTE.body,'Brute boots block the approaching survivor');
+  game.moveBody(world,world.player,0,70,19);
+  assert(world.player.y>guard.y+90,'The survivor can step away from a guard');
+ }
+ Object.assign(world.player,game.yardPoint(716,1100));
+ game.moveBody(world,world.player,0,-200*game.yardUnit,19);
+ assert(Math.abs(world.player.y-game.yardPoint(716,900).y)<.01,'Centre lane stays clear through the gate');
+ const resident=crew.find(r=>r.id==='signal-patrol');
  // Choose a clear side of the moving body, independently of new stock
  // pallets. Validate that collision comes from the robot, not from a crate.
  const side=[[0,1],[1,0],[-1,0],[0,-1]].find(([dx,dy])=>[15,40,80,155].every(n=>
@@ -77,6 +84,16 @@ try {
  const campData=s=>s.worlds.find(([id])=>id===game.CAMP_SCENE_ID)[1];
  const resumed=campData(game.decodeRun(save));
  assert.deepEqual(resumed.yardResidents,crew,'Position, next destination and duty clock survive continue');
+ const beforeGuards=JSON.parse(save);
+ campData(beforeGuards).yardResidents=workers;
+ Object.assign(campData(beforeGuards).player,{x:guards[0].x,y:guards[0].y});
+ const upgraded=campData(game.decodeRun(JSON.stringify(beforeGuards)));
+ assert.deepEqual(upgraded.yardResidents,crew,'Old crews gain both guards without resetting the active routes');
+ game.moveBody(upgraded,upgraded.player,0,80,19);
+ assert(upgraded.player.y>guards[0].y+70,'Players saved on a new post can walk away');
+ game.beginNight(upgraded);
+ game.stepYardResidents(upgraded);
+ assert.deepEqual(upgraded.yardResidents.filter(r=>r.kind==='iron-brute'),posts,'Guards stay on duty at night');
  const old=JSON.parse(save);delete campData(old).yardResidents;
  const migrated=campData(game.decodeRun(JSON.stringify(old)));
  assert.deepEqual(migrated.yardResidents.map(r=>r.id),crew.map(r=>r.id),'An older expedition receives the complete yard crew');
@@ -93,5 +110,5 @@ try {
   assert(!game.worldBlocked(hall,machinist.x,machinist.y,22),'Machinist stays on the clear shop floor');
  }
  assert.equal(stations.size,3,'Machinist works at both blue bench stations and the side console');
- console.log('Six outdoor shifts and three indoor service stops passed, including player clearance, combat independence and save resumption.');
+ console.log('Three outdoor shifts, two gate sentries and three indoor service stops passed, including clearance and save resumption.');
 }finally{rmSync(temp,{recursive:true,force:true})}

@@ -1,7 +1,7 @@
 import {plantYardApproach} from './yard-approach-planting';
 import {MAX_LAYOUT_ITEMS} from './layout-limits';
 import {yardShellContains} from './yard-shell-collision';
-import {yardPoint} from './depot-space';
+import {yardPoint,yardUnit} from './depot-space';
 import {depotEnabled} from './depot-layout';
 import type {Placement,WorldLayout} from './world-layout';
 
@@ -14,11 +14,35 @@ const tufts:readonly (readonly [number,number,number,string])[]=[
  [549,342,.74,fern],[566,340,.92,ochre],[592,345,.78,ochre],
 ];
 
+// Move the seeded crowns, rocks and tufts to the shoulders of the new
+// railway. Preserve harvest IDs and leave owner-moved placements alone.
+const shoulders=new Map<string,[number,number,number,number]>([
+ ['yard-canopy-50',[1352,1095,1293,1198]],
+ ['yard-canopy-51',[1426,1030,1524,1311]],
+ ['yard-canopy-52',[1515,1047,1509,999]],
+ ['yard-canopy-53',[1560,1165,1766,1022]],
+ ['yard-approach-14-tuft-0',[1629,1100,1629,1163]],
+ ['yard-approach-58-tuft-1',[1487,1075,1442,1134]],
+ ['yard-approach-64-b',[1490,1223,1460,1279]],
+ ['yard-approach-71-a',[1858,1106,1844,1016]],
+ ['yard-approach-71-tuft-0',[1899,1088,1899,1030]],
+ ['yard-approach-71-tuft-1',[1839,1142,1839,1190]],
+ ['yard-approach-86-tuft-1',[1529,1075,1529,1185]],
+ // Keep a clear view of the sentry east of the main gate.
+ ['yard-approach-bend-6-720',[870,1144,940,1327]],
+]);
+function moveToShoulder(p:Placement) {
+ const shift=shoulders.get(p.id);
+ if(!shift||p.locked)return p;
+ const [u,v,x,y]=shift,old=yardPoint(u,v);
+ return Math.hypot(p.x-old.x,p.y-old.y)<yardUnit?{...p,...yardPoint(x,y)}:p;
+}
+
 // The grounds crew works the track and transfer lanes. Only less-used
 // shoulders get the same small plants that grow in the rest of the world.
 // Seed once, after retiring the old yard. An owner can move or delete any tuft.
 export function plantYardWorldStyle(layout:WorldLayout):WorldLayout{
- if(!depotEnabled(layout)||(layout.yardWorldStyleVersion&&layout.yardCanopyVersion&&layout.yardApproachVersion))return layout;
+ if(!depotEnabled(layout)||(layout.yardWorldStyleVersion&&layout.yardCanopyVersion&&layout.yardApproachVersion===2))return layout;
  const seen=new Set(layout.items.map(p=>p.id)),items=[...layout.items];
  if(!layout.yardWorldStyleVersion)tufts.forEach(([u,v,scale,assetId],i)=>{
   const id='yard-world-verge-'+(i+1),point=yardPoint(u,v);
@@ -37,7 +61,7 @@ export function plantYardWorldStyle(layout:WorldLayout):WorldLayout{
  }
  if(items.length>MAX_LAYOUT_ITEMS)return layout;
  if(!layout.yardApproachVersion)plantYardApproach(items);
- return {...layout,items,yardWorldStyleVersion:1,yardCanopyVersion:1,yardApproachVersion:1};
+ return {...layout,items:items.map(moveToShoulder),yardWorldStyleVersion:1,yardCanopyVersion:1,yardApproachVersion:2};
 }
 
 // Trunks stand beyond the buttresses. The southern approach and both

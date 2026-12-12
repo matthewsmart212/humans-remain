@@ -96,33 +96,22 @@ const crew:readonly Assignment[]=[
 ];
 
 const controlRoom='robot-yard-dispatch-office';
-const serviceRoom='robot-yard-engine-house';
 function roomMark(sceneId:string,x:number,y:number,heading:Direction,duty:Duty,activity:Activity='inspect'):Mark{
  const scale=robotYardRooms.find(room=>room.id===sceneId)!.width/1536;
  return {position:{x:x*scale,y:y*scale},heading,duty,activity};
 }
 // These are surveyed pixels of the room paintings. The facing-up Walker's
 // lever pull travels from around the base of this lever to its handle, without
-// standing on the painted rack. The service shop's door and railway stay clear.
+// standing on the painted rack.
 const signalLever=roomMark(controlRoom,945,563,'up','controls','work');
 const signalWatch={...signalLever,duty:'lookout' as const,activity:'inspect' as const};
 const signalDesk=roomMark(controlRoom,456,585,'up-left','lookout');
-const serviceBench=roomMark(serviceRoom,1068,521,'up','hammer','work');
-const serviceInspect={...serviceBench,duty:'verify' as const,activity:'inspect' as const};
-const serviceShelf=roomMark(serviceRoom,858,505,'up','diagnose');
 const signalShift:Assignment={id:'works-factory-control-attendant',kind:'scrap-walker',circuit:[
  wait(0,1.25,signalLever),wait(1.25,11.5,signalWatch),wait(11.5,16.6,signalLever),
  go(16.6,22.6,signalLever,signalDesk),wait(22.6,45,signalDesk),
  go(45,51,signalDesk,signalLever),wait(51,53.4,signalWatch),
  wait(53.4,yardRailCycleSeconds,signalLever),
 ]};
-const serviceShift:Assignment={id:'works-rail-service-mechanic',kind:'scrap-walker',circuit:[
- wait(0,13,serviceBench),wait(13,16,serviceInspect),
- go(16,19.25,serviceInspect,serviceShelf),wait(19.25,29,serviceShelf),
- go(29,32.25,serviceShelf,serviceBench),wait(32.25,34,serviceInspect),
- wait(34,yardRailCycleSeconds,serviceBench),
-]};
-
 const register=(a:Assignment)=>{
  let distanceAt=0;
  const circuit=a.circuit.map(leg=>{
@@ -132,7 +121,7 @@ const register=(a:Assignment)=>{
  });
  return {...a,circuit};
 };
-const registered=crew.map(register),controlCrew=register(signalShift),serviceCrew=register(serviceShift);
+const registered=crew.map(register),controlCrew=register(signalShift);
 
 function sample(person:ReturnType<typeof register>,t:number,reducedMotion:boolean):YardResident{
   const next=person.circuit.findIndex(leg=>t>=leg.from&&t<leg.until);
@@ -168,9 +157,8 @@ export function yardWorksResidentsAt(seconds:number,reducedMotion=false):readonl
 
 /** Additional enclosed-room staff. Restoration Hall has its own machinist. */
 export function yardWorksRoomResidentsAt(sceneId:string,seconds:number,reducedMotion=false):readonly YardResident[]{
- const crew=sceneId===controlRoom?controlCrew:sceneId===serviceRoom?serviceCrew:undefined;
- if(!crew)return [];
+ if(sceneId!==controlRoom)return [];
  const rail=yardRailOperationAt(reducedMotion?9:seconds);
  const shiftTime=(rail.phase==='depart'?13:rail.phase==='outside'?29:rail.phase==='return'?40:0)+rail.phaseTime;
- return [sample(crew,shiftTime,reducedMotion)];
+ return [sample(controlCrew,shiftTime,reducedMotion)];
 }

@@ -29,39 +29,33 @@
   539,
   330
  ],
- "robot-yard:terrace-depot": [
-  3,
-  1243,
-  686,
-  326
- ],
  "robot-yard:terrace-press": [
-  695,
+  3,
   1243,
   332,
   296
  ],
  "robot-yard:terrace-signal": [
-  1033,
+  341,
   1243,
   375,
   294
  ],
  "robot-yard:terrace-calibration": [
-  3,
-  1575,
+  722,
+  1243,
   373,
   251
  ],
  "robot-yard:terrace-wagon": [
-  382,
-  1575,
+  1101,
+  1243,
   283,
   101
  ],
  "robot-yard:ref-crate-bank": [
-  671,
-  1575,
+  3,
+  1545,
   155,
   69
  ]

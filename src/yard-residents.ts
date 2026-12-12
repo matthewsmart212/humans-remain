@@ -1,11 +1,12 @@
 import {depotEnabled} from './depot-layout';
+import {BRUTE} from './brute-model';
 import {yardPoint} from './depot-space';
 import {robotYardRooms} from './robot-yard-rooms';
 import {outdoorTerrainReadyAt} from './outdoor-terrain';
 import {distance, facing, moveBody, pathTo, STEP, worldBlocked, type Direction, type Vec, type World} from './survival-engine';
 import {yardBounds} from './yard-shell-art';
 
-type Job = 'scrap-walker'|'skitter';
+type Job = 'scrap-walker'|'skitter'|'iron-brute';
 type Activity = 'patrol'|'walk'|'inspect'|'work';
 type Duty = 'lookout'|'diagnose'|'hammer'|'controls'|'release'|'verify';
 type Station = Vec & {direction:Direction; activity:'inspect'|'work'; seconds:number; duty?:Duty};
@@ -49,9 +50,16 @@ function initial(shift:Shift,index=0):YardResident {
     moving:false,walkDistance:0,next:(index+1)%shift.route.length,activity:home.seconds?home.activity:shift.patrolling?'patrol':'walk',
     activityTime:0,remaining:home.seconds,...(home.seconds&&home.duty?{duty:home.duty}:{})};
 }
-const initialCrew=shifts.map(shift=>initial(shift));
+// Sentries hold fixed posts. They have a body and depth like the crew, but
+// don't join a work circuit or get swept up by the nightly combat wave.
+const sentry=(id:string,u:number):YardResident=>({
+  id,kind:'iron-brute',...yardPoint(u,1043),direction:'down',moving:false,walkDistance:0,
+  next:0,activity:'inspect',duty:'lookout',activityTime:0,remaining:0,
+});
+const sentries=[sentry('gate-west',622),sentry('gate-east',810)];
+const initialCrew=[...shifts.map(shift=>initial(shift)),...sentries];
 const initialHallCrew=hallShifts.map(shift=>initial(shift));
-const bodyRadius=(kind:Job)=>kind==='skitter'?15:22;
+const bodyRadius=(kind:Job)=>kind==='iron-brute'?BRUTE.body:kind==='skitter'?15:22;
 const closeToYard=(p:Vec)=>p.x>=yardBounds.x-720&&p.x<=yardBounds.x+yardBounds.width+720&&
   p.y>=yardBounds.y-720&&p.y<=yardBounds.y+yardBounds.height+720;
 
@@ -83,6 +91,11 @@ export function restoreYardResidents(w:World) {
     const i=shift.route.findIndex(p=>!worldBlocked(w,p.x,p.y,radius)&&distance(w.player,p)>=radius+20);
     return i<0?[]:[initial(shift,i)];
   });
+  // Restore the authored posts even in older saves. A player resuming on a
+  // post can step away thanks to the outward movement check below.
+  if(!w.scene)for(const guard of sentries){
+    if(!worldBlocked(w,guard.x,guard.y,BRUTE.body))w.yardResidents.push({...guard});
+  }
 }
 
 // Yield when closing the gap. A survivor resuming in contact can always move away.

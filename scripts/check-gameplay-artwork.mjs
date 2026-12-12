@@ -7,10 +7,7 @@ import {build} from 'esbuild';
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'gameplay-art-'));
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 try{
- await build({stdin:{contents:`export {yardGantryImageSources} from './src/robot-yard-gantry-operations';
- export {visibleYardWorksSources} from './src/robot-yard-works-art';
- export {visibleYardRailOperationSources} from './src/robot-yard-rail-operations';
- export * from './src/gameplay-artwork';export * from './src/depot-art-stream';export * from './src/depot-space';export * from './src/yard-shell-art';export * from './src/robot-yard-ground';export * from './src/robot-yard-floors';export * from './src/robot-yard-fixtures';export * from './src/editor-image-sources';export * from './src/play-spawns';export * from './src/studio-play';export * from './src/imported-art';export * from './src/authored-world';export * from './src/ironworks-data';export * from './src/world-assets';`,resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'model.cjs'),logLevel:'error'});
+ await build({stdin:{contents:`export * from './src/gameplay-artwork';export * from './src/depot-art-stream';export * from './src/depot-space';export * from './src/yard-shell-art';export * from './src/robot-yard-ground';export * from './src/robot-yard-fixtures';export * from './src/editor-image-sources';export * from './src/play-spawns';export * from './src/studio-play';export * from './src/imported-art';export * from './src/authored-world';export * from './src/ironworks-data';export * from './src/world-assets';`,resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'model.cjs'),logLevel:'error'});
  const m=createRequire(import.meta.url)(path.join(temp,'model.cjs'));
  const snapshot=JSON.parse(fs.readFileSync('native/assets/world-snapshot.json'));m.installImportedArt(snapshot.records);
  const w=m.createCampPlaySession(m.prepareAuthoredWorld(snapshot.layout),undefined,'survival');w.animals=[];
@@ -50,24 +47,28 @@ try{
  const camera={...m.yardPoint(940,300),width:600,height:360,scale:1};
  const distant={...camera,scale:.1/m.yardUnit};
  depotStream.request(true,distant);
- const foreground=[m.yardOverview.key,m.robotYardOverview.key,...Object.keys({...m.robotYardGroundVisible(distant),
-  ...m.yardGantryImageSources,...m.visibleYardWorksSources(distant),...m.visibleYardRailOperationSources(distant)})];
- assert.deepEqual([...depotLoads.keys()].sort(),foreground.sort(),'Distant cameras warm the overviews, visible materials, machinery and workers');
+ const foreground=[m.yardOverview.key,m.robotYardOverview.key,...Object.keys(m.robotYardGroundVisible(distant))];
+ assert.deepEqual([...depotLoads.keys()].sort(),foreground.sort(),'Distant cameras only warm the visible yard overviews');
  for(const job of depotLoads.values()){assert.equal(job.priority,'foreground');job.resolve()}
  await depotStream.prepareVisible();
- const fixture=m.robotYardFixtures.find(f=>f.url.endsWith('/engine-house.webp'));
- const houseCamera={...camera,x:fixture.bounds.x+fixture.bounds.width/2,y:fixture.bounds.y+fixture.bounds.height/2};
- depotStream.request(true,houseCamera);
+ const fixture=m.robotYardFixtures.find(f=>f.id==='mechanical-bay');
+ const bayCamera={...camera,x:fixture.bounds.x+fixture.bounds.width/2,y:fixture.bounds.y+fixture.bounds.height/2};
+ depotStream.request(true,bayCamera);
  // Keep background jobs pending. The camera must be able to draw its atlas fallback.
  for(const job of depotLoads.values())if(job.priority==='foreground')job.resolve();
  await depotStream.prepareVisible();
- const visibleDetails=[...m.yardTiles,...m.robotYardFixtures].filter(i=>m.yardOverlaps(houseCamera,i.bounds,150));
- const detailKeys=[...new Set([...visibleDetails.map(i=>i.key),...Object.keys(m.visibleYardFloorSources(houseCamera,160)),...Object.keys(m.visibleYardTrackDetails(houseCamera))])].sort();
- assert(detailKeys.includes(fixture.key),'The shed is in view');
+ const visibleDetails=[...m.yardTiles,...m.robotYardFixtures].filter(i=>m.yardOverlaps(bayCamera,i.bounds,150));
+ const detailKeys=[...new Set([...visibleDetails.map(i=>i.key),...Object.keys(m.visibleYardTrackDetails(bayCamera))])].sort();
+ assert(detailKeys.includes(fixture.key),'The salvage bay is in view');
  assert.deepEqual([...depotLoads].filter(([,job])=>job.priority==='background').map(([key])=>key).sort(),detailKeys,
   'Walking streams only the walls, floor details and individual fixtures in camera range');
  depotStream.request(true,{...camera,...m.yardPoint(1310,790)});
- assert(depotLoads.has('yard-r2c4'),'The next courtyard tile streams after the camera moves');
+ assert(depotLoads.has('terrace-ground-3-3')&&depotLoads.has('robotYardRails'),'The rail exit streams after the camera moves');
+ assert(!depotLoads.has('yardResidentBrute'),'A distant camera does not preload gate guards');
+ const gateCamera={...camera,...m.yardPoint(605,965)};
+ depotStream.request(true,gateCamera,[{...m.yardPoint(622,1043),kind:'iron-brute'},{...m.yardPoint(810,1043),kind:'iron-brute'}]);
+ assert.equal(depotLoads.get('yardResidentBrute')?.priority,'foreground','Both gate guards share a visible Brute sprite page');
+ assert.equal(depotLoads.get('robotYardGate')?.priority,'foreground','Gate art is ready on approach');
  assert([...depotLoads.keys()].every(k=>k in m.depotImageSources),'The area never requests retired artwork');
  for(const job of depotLoads.values())job.resolve();
  await tick();depotStream.dispose();
@@ -81,10 +82,9 @@ try{
  const nativeBundle=fs.readFileSync('native/bundled-art.ts','utf8');
  const bindings=new Map([...nativeBundle.matchAll(/^\s*"([^"]+)":require\("([^"]+)"\)/gm)].map(([,url,file])=>[url,file]));
  const urls=new Set(Object.values(m.depotImageSources));
- const yardDirectory='/survival/reclamation-robot-yard/';
- const floors=fs.readdirSync('public'+yardDirectory).filter(file=>file.startsWith('yard-floor-')&&file.endsWith('.webp'));
- for(const file of floors){
-  assert(urls.has(yardDirectory+file),file+' is registered for in-game streaming');
+ for(const key of ['terrace-depot','engine-house-interior']){
+  const path='/survival/reclamation-robot-yard/'+key+'.webp';
+  assert(!urls.has(path)&&!bindings.has(path),'Retired station is removed from web and native game art');
  }
  for(const url of urls){
   const binding=bindings.get(url);

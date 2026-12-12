@@ -1,5 +1,6 @@
 import {drawRepairHammer} from './repair-hammer';
 import {drawActorGroundShadow} from './actor-ground-shadow';
+import {BRUTE_ANCHOR,BRUTE_CELL,BRUTE_IMAGE_SOURCES,BRUTE_STRIDE,bruteView} from './brute-sprites';
 import {SKITTER_ANCHOR,SKITTER_CELL,SKITTER_DISPLAY,SKITTER_STRIDE,skitterView} from './skitter-sprites';
 import {WALKER_ANCHOR,WALKER_CELL,WALKER_DISPLAY,WALKER_STRIDE,WALKER_V4_ANCHOR,WALKER_V4_CELL,WALKER_V4_COLS,walkerFistOffset,walkerView,walkerWalkFrame,walkerWalkView} from './walker-sprites';
 import type {Direction} from './survival-engine';
@@ -7,6 +8,10 @@ import type {YardResident} from './yard-residents';
 import {yardOverlaps,type YardBox} from './yard-shell-art';
 
 const artwork={
+ // Bind the south-facing page under a separate streaming key so leaving the
+ // yard can't evict a combat Brute's sheet. Both aliases share one decode.
+ 'iron-brute':{key:'yardResidentBrute',url:BRUTE_IMAGE_SOURCES[bruteView('down').key],
+  cell:BRUTE_CELL,sourceCell:BRUTE_CELL,anchor:BRUTE_ANCHOR,display:BRUTE_CELL,stride:BRUTE_STRIDE,view:bruteView},
  'scrap-walker':{key:'yardResidentWalker',url:'/survival/reclamation-robot-yard/residents-scrap-walker-v3.webp',
   cell:256,sourceCell:WALKER_CELL,anchor:WALKER_ANCHOR,display:WALKER_DISPLAY,stride:WALKER_STRIDE,view:walkerView},
  skitter:{key:'yardResidentSkitter',url:'/survival/reclamation-robot-yard/residents-skitter-v1.webp',
@@ -62,6 +67,10 @@ const footContacts=[
  [[-29,24],[-26],[23],[-25]],
 ] as const;
 function drawResidentFooting(ctx:CanvasRenderingContext2D,r:YardResident,reduced:boolean,mirror:boolean){
+ if(r.kind==='iron-brute'){
+  drawActorGroundShadow(ctx,0,-5,artwork['iron-brute'].display*.30,artwork['iron-brute'].display*.068);
+  return;
+ }
  if(r.kind==='skitter'){
   drawActorGroundShadow(ctx,0,1,artwork.skitter.display*.25,artwork.skitter.display*.06);
   return;
@@ -155,10 +164,11 @@ export function residentDrawables(ctx:CanvasRenderingContext2D,imgs:Record<strin
   const sy=(walkV4Sheet||originalSheet?Math.floor(frame/cols):headingRow[r.direction])*cell;
   const drawAnc=walkV4Sheet?WALKER_V4_ANCHOR:a.anchor;
   const drawScaleCell=walkV4Sheet?WALKER_V4_CELL:a.sourceCell;
+  const mirror=facing.mirror||r.id==='gate-east';
   draws.push({y:r.y,bounds,draw:()=>{
    ctx.save();
    ctx.translate(r.x,r.y);
-   drawResidentFooting(ctx,r,reduced,facing.mirror);
+   drawResidentFooting(ctx,r,reduced,mirror);
    drawSkitterInspection(ctx,r,a.display,reduced);
    if(r.kind==='scrap-walker'&&r.activity==='work'&&!r.moving&&
       (r.duty===undefined||r.duty==='hammer')&&imgs.repairHammer){
@@ -167,7 +177,7 @@ export function residentDrawables(ctx:CanvasRenderingContext2D,imgs:Record<strin
     // Paint the haft first so the same gauntlet that drives the stroke grips it.
     drawRepairHammer(ctx,imgs.repairHammer,{hand:[fist.x,fist.y],angle,flip:side,behind:true,elapsed:-1});
    }
-   if(facing.mirror)ctx.scale(-1,1);
+   if(mirror)ctx.scale(-1,1);
    ctx.drawImage(image,sx,sy,cell,cell,-drawAnc[0]*a.display/drawScaleCell,-drawAnc[1]*a.display/drawScaleCell,a.display,a.display);
    ctx.restore();
   }});

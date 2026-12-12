@@ -1,3 +1,4 @@
+import {yardGate} from './robot-yard-gate';
 import {residentImageSources,visibleResidentImages} from './yard-resident-art';
 import type {YardResident} from './yard-residents';
 import {yardUnit} from './depot-space';
@@ -19,6 +20,7 @@ export const robotYardDetailVisible=(view:FoliageViewport)=>(view.scale??1)*yard
 
 export const depotImageSources={
  ...yardImageSources,
+ [yardGate.key]:yardGate.url,
  ...robotYardImageSources,
  ...robotYardGroundSources,
  ...residentImageSources,
@@ -46,6 +48,7 @@ export function createDepotArtStream(warm:(images:Record<string,string>,priority
    nearby={};
    if(view&&residents.length)Object.assign(base,visibleResidentImages(residents,view));
    if(visible&&view){
+    if(yardOverlaps(view,yardGate.bounds,350))base[yardGate.key]=yardGate.url;
     Object.assign(base,robotYardGroundVisible(view));
     if(detailed){
      Object.assign(nearby,visibleYardTrackDetails(view));

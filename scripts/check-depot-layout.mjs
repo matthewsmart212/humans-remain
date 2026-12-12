@@ -7,7 +7,7 @@ import {build} from 'esbuild';
 
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'reclamation-yard-collision-'));
 try {
- const modules=['depot-space','depot-layout','yard-shell-collision','authored-world','world-layout','imported-art','survival-engine','studio-play','robot-yard-fixtures','run-save','scene-travel','world-scenes','robot-yard-track','robot-yard-ground','yard-residents','outdoor-terrain','camp-collision'];
+ const modules=['depot-space','robot-yard-gate','depot-layout','yard-shell-collision','authored-world','world-layout','imported-art','survival-engine','studio-play','robot-yard-fixtures','run-save','scene-travel','world-scenes','robot-yard-track','robot-yard-ground','yard-residents','outdoor-terrain','camp-collision'];
  const outfile=path.join(temp,'model.cjs');
  await build({stdin:{contents:modules.map(name=>`export * from './src/${name}';`).join('\n'),resolveDir:process.cwd()},outfile,bundle:true,platform:'node',format:'cjs',logLevel:'error'});
  const m=createRequire(import.meta.url)(outfile);
@@ -37,11 +37,12 @@ try {
   for(const [i,p] of path.entries())walkLine(i?path[i-1]:start,p,label);
   walkLine(path.at(-1),target,label);
  }
- // Walk straight across the tracks and each stair to catch a blocked flight
+ // Walk straight along the road and each stair to catch a blocked flight
  // even if pathfinding could still reach the target via another staircase.
  const routes=[
   ['Open south gate',[[716,1040],[716,900]]],
-  ['Level crossing',[[716,900],[725,825],[747,684]]],
+  ['Main road',[[716,900],[725,825],[747,684]]],
+  ['West apron',[[125,734],[388,734],[510,755]]],
   ['Central lower staircase',[[747,684],[747,510]]],
   ['Upper staircase',[[759,387],[759,245]]],
   ['West staircase',[[410,510],[410,682]]],
@@ -51,44 +52,54 @@ try {
   for(let i=1;i<points.length;i++)walkLine(points[i-1],points[i],name);
   navigate(points[0],points.at(-1),name+' navigation');
  }
+ // No leftover wooden leaf blockers. The split gate admits a party
+ // coming from either direction and doesn't close between players.
+ const far=point([716,1140]);
+ assert.equal(m.gateOpening(far,[]),0);
+ const halfOpen=m.gateOpening(point([716,1080]),[]);
+ assert(halfOpen>0&&halfOpen<1);
+ for(const u of [650,716,780]){
+  walkLine(point([u,1020]),point([u,914]),'Full width of retracted steel gate');
+  for(const v of [920,980,1040])assert.equal(m.gateOpening(point([u,v]),[]),1);
+ }
+ assert.equal(m.gateOpening(far,[{...point([716,966]),sceneId:'camp'}]),1);
+ assert.equal(m.gateOpening(far,[{...point([716,966]),sceneId:'ore-foundry'}]),0);
  const outsideGate=point([716,1040]);
  navigate(outsideGate,point([410,510]),'Gate to west landing');
  navigate(outsideGate,point([905,492]),'Gate to foundry apron');
  navigate(outsideGate,point([1340,735]),'Gate to loading apron');
  for(const [name,uv] of [
-  ['Open gate leaves',[[650,950],[780,957]]],
-  ['Perimeter',[[14,567],[99,291],[399,65],[764,46],[1374,243],[1515,639],[1412,856],[1345,913],[426,958]]],
+  ['Steel gate pillars',[[613,963],[820,963]]],
+  ['Perimeter',[[14,567],[99,291],[399,65],[764,46],[1374,243],[1515,639],[1412,856],[1282,913],[1400,873],[426,958]]],
   ['Lower retaining walls',[[174,561],[518,576],[920,570],[1335,568],[1457,550]]],
   ['Upper retaining walls',[[352,292],[605,304],[992,295],[1204,293],[1325,284]]],
   ['Stair cheeks',[[321,610],[484,606],[668,610],[822,570],[689,328],[827,326]]],
  ])for(const sample of uv)checkWall(sample,name);
- // One continuous static line fades into the culvert at the front wall.
+ // The wagon rolls east from the crane through a gap in the outer wall.
  assert.equal(m.robotYardRails.length,1);
- const line=m.robotYardRails[0];
- const [leftHead,rightHead]=m.yardShedRailHeads;
- assert.deepEqual(line[0],point([(leftHead[0]+rightHead[0])/2,(leftHead[1]+rightHead[1])/2]));
- assert.deepEqual(line.at(-1),point([1345,895]));
- const crossing=point([725,825]);
- assert(line.some(p=>Math.hypot(p.x-crossing.x,p.y-crossing.y)<4*m.yardUnit),
-  'Railway meets the pedestrian crossing at grade');
+ const line=m.robotYardRails[0],mainRoad=point([725,825]);
+ const wagon=m.robotYardFixtures.find(f=>f.id==='rail-wagon').bounds;
+ assert(line[0].x<=wagon.x&&line[0].x>=point([950,825]).x,'Track starts beneath the crane');
+ assert(line.some(p=>Math.abs(p.x-(wagon.x+wagon.width/2))<4*m.yardUnit&&
+  p.y>wagon.y+wagon.height*.8&&p.y<wagon.y+wagon.height),'Track meets the wagon wheels');
+ assert(!m.yardShellContains(line.at(-1).x,line.at(-1).y),'Track continues beyond the wall');
  for(let i=1;i<line.length;i++){
   const a=line[i-1],b=line[i];
   assert(m.OUTDOOR_FOOTPRINT.contains(b.x,b.y),'Every rail point lies on registered terrain');
-  assert(Math.hypot(b.x-a.x,b.y-a.y)<9*m.yardUnit,'Track is continuous');
-  if(Math.hypot(b.x-line.at(-1).x,b.y-line.at(-1).y)>50*m.yardUnit){
-   assert(!m.yardShellCrossed(a.x,a.y,b.x,b.y,m.yardRailGauge*.5*m.yardUnit),'Rails clear the masonry until the culvert');
-  }
+  assert(b.x>a.x&&Math.hypot(b.x-a.x,b.y-a.y)<9*m.yardUnit,'Track is continuous and eastbound');
+  assert(!m.yardShellCrossed(a.x,a.y,b.x,b.y,m.yardRailGauge*.5*m.yardUnit),'Rails clear the masonry');
  }
- const railView={...point([200,745]),width:1200*m.yardUnit,height:190*m.yardUnit,scale:1};
+ const railView={...point([900,745]),width:1100*m.yardUnit,height:420*m.yardUnit,scale:1};
  assert(m.yardTrackVisible(railView),'Loading yard requests its railway');
- assert(!m.yardTrackVisible({...railView,...point([1400,1040])}),'No obsolete exterior spur');
+ assert(!m.yardTrackVisible({...railView,...point([80,690]),width:755*m.yardUnit}),'West apron and main road are rail-free');
  const meshes=[];
  m.drawRobotYardGround({drawDepotMaterial:(_image,mesh)=>meshes.push(mesh)},{robotYardRails:{}},railView);
  assert(meshes.length>0,'Railway draws at walking zoom');
- for(const mesh of meshes)for(const vertex of mesh.positions){
+ for(const mesh of meshes)for(const [i,vertex] of mesh.positions.entries()){
   assert(m.OUTDOOR_FOOTPRINT.contains(vertex.x,vertex.y),'Ballast stays on painted ground');
+  if(Math.hypot(vertex.x-point([1345,913]).x,vertex.y-point([1345,913]).y)<65*m.yardUnit)
+   assert(mesh.alpha[i]>.95,'The rail bed remains visible through the opening');
  }
- assert(meshes.at(-1).alpha.at(-1)===0,'Rail bed fades behind the wall');
 
  const canopy=point([768,0]),inner=point([780,80]),outside=point([760,-40]);
  assert(!m.yardShellContains(canopy.x,canopy.y));
@@ -105,18 +116,14 @@ try {
   const b=fixture(id).bounds;
   return {x:b.x+u*b.width,y:b.y+v*b.height};
  };
- for(const [index,[u,v]] of [[.480,.89],[.541,.867]].entries()){
-  const tip=artPoint('engine-house',u,v),head=point(m.yardShedRailHeads[index]);
-  assert(Math.hypot(head.x-tip.x,head.y-tip.y)<m.yardUnit,'Track meets painted depot rail '+index);
- }
- for(const id of ['dispatch-office','restoration-hall','engine-house','ore-foundry','loading-jib','flywheel-press']){
+ for(const id of ['dispatch-office','restoration-hall','ore-foundry','loading-jib','flywheel-press']){
   const {depth,footprints}=fixture(id);
   assert(footprints.some(foot=>depth>=foot.y-foot.hh&&depth<=foot.y+foot.hh),
    id+' sorts the survivor at its painted foundation');
  }
- const covered=artPoint('engine-house',.28,.74);
+ const covered=artPoint('mechanical-bay',.21,.86);
  for(const [id,u,v] of [
-  ['engine-house',.28,.74],['dispatch-office',.52,.84],['restoration-hall',.52,.64],
+  ['dispatch-office',.52,.84],['restoration-hall',.52,.64],
   ['mechanical-bay',.58,.67],['calibration-annex',.87,.84],['ore-foundry',.29,.90],
   ['ore-foundry',.82,.81],['ingot-incline',.59,.55],['flywheel-press',.31,.91],
   ['loading-jib',.77,.89],['rail-wagon',.5,.60],['west-freight',.50,.81],['east-freight',.50,.81],
@@ -145,7 +152,7 @@ try {
  // Walk onto each painted sill, save while indoors, then head straight back
  // to the exit. A newly restored character can reach it during the cooldown.
  const yardDoors=m.scenePortals(world).filter(p=>p.id.startsWith('door:robot-yard-'));
- assert.equal(yardDoors.length,3);
+ assert.equal(yardDoors.length,2);
  const oldOrigin=m.previousTerracePoint(0,0),origin=point([0,0]);
  assert(Math.hypot(oldOrigin.x-origin.x,oldOrigin.y-origin.y)>m.yardUnit*1024);
  const prior=p=>({...p,x:p.x-origin.x+oldOrigin.x,y:p.y-origin.y+oldOrigin.y});
@@ -176,7 +183,6 @@ try {
  const roomSolids={
   'robot-yard-restoration-hall':[224,579],
   'robot-yard-dispatch-office':[756,466],
-  'robot-yard-engine-house':[772,427],
  };
  assert.deepEqual(yardDoors.map(door=>door.destination.sceneId).sort(),Object.keys(roomSolids).sort());
  for(const door of yardDoors){
@@ -189,17 +195,6 @@ try {
   const inside=travel.current, scale=inside.scene.width/1536, [u,v]=roomSolids[id];
   assert(!m.worldBlocked(inside,inside.player.x,inside.player.y,19),id+' arrival floor');
   assert(m.worldBlocked(inside,u*scale,v*scale,19),id+' equipment footprint');
-  if(id==='robot-yard-engine-house'){
-   assert.equal(inside.scene.name,'Rail Service Shop');
-   const railFloor=[[376,812],[375,690],[375,455]];
-   // The former painted locomotive lane is a level, capped inspection track,
-   // so a survivor can walk the entire diagonal without an invisible blocker.
-   for(let j=1;j<railFloor.length;j++)for(let i=0;i<=20;i++){
-    const [ax,ay]=railFloor[j-1],[bx,by]=railFloor[j],t=i/20;
-    assert(!m.worldBlocked(inside,(ax+(bx-ax)*t)*scale,(ay+(by-ay)*t)*scale,19),
-     'Rail Service Shop inspection track remains walkable');
-   }
-  }
   const workingHall=id==='robot-yard-restoration-hall';
   if(workingHall){
    assert.equal(m.yardResidentsForWorld(inside)[0].id,'hall-machinist');
@@ -240,6 +235,31 @@ try {
  const saved=JSON.parse(m.encodeRun(new m.SceneTravel(world,resources)));
  const camp=saved.worlds.find(([id])=>id===m.CAMP_SCENE_ID)[1];
  const safe=point([753,245]);
+ // A player inside the retired station resumes on its outdoor apron. A
+ // previously visited room must also disappear from an active outdoor save.
+ const station='robot-yard-engine-house',oldLanding=point([328,802]);
+ assert(!m.SCENES.has(station));
+ for(const wasInside of [false,true]){
+  const legacy=structuredClone(saved);
+  const room=m.createCampPlaySession(layout,undefined,'survival');
+  Object.assign(room.player,{x:783,y:804,hp:47,stamina:53});
+  room.bag.wood=12;
+  legacy.worlds.push([station,room]);
+  if(wasInside){
+   legacy.currentId=station;
+   legacy.route=[{sceneId:m.CAMP_SCENE_ID,spawn:{...oldLanding,direction:'down'}}];
+  }
+  const resumed=m.decodeRun(JSON.stringify(legacy,m.runSaveValue)),outside=campIn(resumed);
+  assert.equal(resumed.currentId,m.CAMP_SCENE_ID);
+  assert(!resumed.worlds.some(([id])=>id===station));
+  assert.deepEqual(resumed.route,[]);
+  sameSpot(outside.player,wasInside?oldLanding:camp.player,'Restore the last outdoor position');
+  assert(!m.worldBlocked(outside,outside.player.x,outside.player.y,19));
+  if(wasInside){
+   assert.equal(outside.player.hp,47);assert.equal(outside.player.stamina,53);
+   assert.equal(outside.bag.wood,12);
+  }
+ }
  // Previous expeditions may have been saved outdoors with living characters,
  // player-dropped resources, a destination pin and an active patrol.
  const former=structuredClone(saved),outdoor=campIn(former);
@@ -247,30 +267,30 @@ try {
  const gate=point([716,964]),unrelated={...outdoor.layout.spawn};
  Object.assign(outdoor.player,prior(safe),{hp:71});
  outdoor.layout.spawn=prior(gate);
- outdoor.waypoint={sceneId:m.CAMP_SCENE_ID,...prior(crossing)};
+ outdoor.waypoint={sceneId:m.CAMP_SCENE_ID,...prior(mainRoad)};
  Object.assign(outdoor.patchQuest,{discovered:true,servoClaimed:true,servoInstalled:true,recruited:true,
-  position:prior(crossing),followTrail:[prior(gate)],homeTrail:[unrelated,prior(crossing)]});
+  position:prior(mainRoad),followTrail:[prior(gate)],homeTrail:[unrelated,prior(mainRoad)]});
  const patrol=outdoor.yardResidents[0];
  Object.assign(patrol,prior(patrol),{walkDistance:443});
- const scrap={id:outdoor.serial++,kind:'scrap',amount:4,...prior(crossing)};
+ const scrap={id:outdoor.serial++,kind:'scrap',amount:4,...prior(mainRoad)};
  outdoor.loot.push(scrap);
  const moved=campIn(m.decodeRun(JSON.stringify(former)));
  assert.equal(moved.layout.yardLocationVersion,1);
  assert.equal(moved.player.hp,71);
  sameSpot(moved.player,safe,'Survivor keeps the same terrace');
  sameSpot(moved.layout.spawn,gate,'Player spawn follows the gate');
- sameSpot(moved.waypoint,crossing,'Waypoint follows the railway');
- sameSpot(moved.patchQuest.position,crossing,'Companion moves with the yard');
+ sameSpot(moved.waypoint,mainRoad,'Waypoint follows the main road');
+ sameSpot(moved.patchQuest.position,mainRoad,'Companion moves with the yard');
  sameSpot(moved.patchQuest.followTrail[0],gate,'Follow trail moves with the yard');
  sameSpot(moved.patchQuest.homeTrail[0],unrelated,'Breadcrumb outside the yard stays put');
- sameSpot(moved.patchQuest.homeTrail[1],crossing,'Breadcrumb inside the yard moves');
- sameSpot(moved.loot.find(l=>l.id===scrap.id),crossing,'Dropped scrap moves with the yard');
+ sameSpot(moved.patchQuest.homeTrail[1],mainRoad,'Breadcrumb inside the yard moves');
+ sameSpot(moved.loot.find(l=>l.id===scrap.id),mainRoad,'Dropped scrap moves with the yard');
  const crew=moved.yardResidents.find(r=>r.id===patrol.id);
  assert.equal(crew.walkDistance,443,'An active patrol is preserved');
  sameSpot(crew,camp.yardResidents[0],'Patrol follows the yard');
  moved.waypoint=outdoor.waypoint;
  const reloaded=campIn(m.decodeRun(m.encodeRun(new m.SceneTravel(moved,resources))));
- sameSpot(reloaded.waypoint,prior(crossing),'A new pin on the old site stays where the player put it');
+ sameSpot(reloaded.waypoint,prior(mainRoad),'A new pin on the old site stays where the player put it');
  const actor=camp.animals.find(a=>a.deer);
  Object.assign(actor,covered);
  Object.assign(actor.deer.target,covered);
@@ -307,5 +327,5 @@ try {
  assert.deepEqual(fresh.layout.spawn,{x:fresh.player.x,y:fresh.player.y});
  const second=m.decodeRun(m.encodeRun(new m.SceneTravel(restored,resources))).worlds[0][1];
  assert.deepEqual(second.player,restored.player,'Repeated resume preserves clear footing');
- console.log('South gate, three stairs, static railway, machinery, three interior round trips and save resumption passed.');
+ console.log('South gate, three stairs, static railway, machinery, two interior round trips, retired station and save resumption passed.');
 } finally {fs.rmSync(temp,{recursive:true,force:true});}

@@ -49,7 +49,7 @@ export async function prepareSavedCampArtwork(snapshot:TravelSnapshot,load:(sour
  if(camp?.layout)await load(requiredImages(camp.layout.items.map(p=>p.assetId),camp.layout.terrainImage));
 }
 const MAX_SAVE_BYTES=12_000_000;
-const RETIRED_SHAFT='depot-escape-shaft';
+const RETIRED_ROOMS=new Set(['depot-escape-shaft','robot-yard-engine-house']);
 const OMIT=new Set(['playTestTools','patchRepair','fishingSession','scene','outdoorReady','foliageMotions','puddleMotion','stepOnMotions','effects','combatStats','stationPanel','lootChestId','rareCacheMenuAt','repairHammerUntil','buildingRepair','buildingHits','fieldKitTarget','fieldKitBuildingFocus','repairCheckpoint','furnaceId','smithyId','attackQueuedUntil','axeSwing','spearThrust','swordThrust','bowShot','bowLock','bruteGrab','dodge']);
 /** Shared with the native compact store so both formats retain identical state. */
 export function runSaveValue(key:string,value:unknown):unknown{return OMIT.has(key)?undefined:value instanceof Set?{$set:[...value]}:value}
@@ -139,7 +139,7 @@ export function decodeRun(text:string):TravelSnapshot{
  for(const pair of data.worlds){
   if(!Array.isArray(pair)||pair.length!==2)throw Error('The saved world is incomplete.');
   const [id,w]=pair as [string,World];
-  if(typeof id!=='string'||ids.has(id)||id!==CAMP_SCENE_ID&&id!==RETIRED_SHAFT&&!SCENES.has(id)||!w?.layout||!Array.isArray(w.layout.items)||!w.player||!Number.isFinite(w.player.x)||!Number.isFinite(w.player.y)||!Number.isFinite(w.player.hp)||!Number.isSafeInteger(w.tick)||w.tick<0||!Array.isArray(w.enemies)||!Array.isArray(w.animals)||!Array.isArray(w.loot)||!w.bag||!w.stock||!w.camp||!w.fire||!['day','night','over'].includes(w.phase))throw Error('The saved world is incomplete.');
+  if(typeof id!=='string'||ids.has(id)||id!==CAMP_SCENE_ID&&!RETIRED_ROOMS.has(id)&&!SCENES.has(id)||!w?.layout||!Array.isArray(w.layout.items)||!w.player||!Number.isFinite(w.player.x)||!Number.isFinite(w.player.y)||!Number.isFinite(w.player.hp)||!Number.isSafeInteger(w.tick)||w.tick<0||!Array.isArray(w.enemies)||!Array.isArray(w.animals)||!Array.isArray(w.loot)||!w.bag||!w.stock||!w.camp||!w.fire||!['day','night','over'].includes(w.phase))throw Error('The saved world is incomplete.');
   if(w.layout.fishingSiteVersion!==undefined&&w.layout.fishingSiteVersion!==1)throw Error('The saved fishing site version is unsupported.');
   if(!validFishingProgress(w.fishing))throw Error('The saved fishing progress is incomplete.');
   if(w.layout.patchRouteVersion!==undefined&&w.layout.patchRouteVersion!==1)throw Error('The saved rescue route version is unsupported.');
@@ -256,10 +256,10 @@ export function decodeRun(text:string):TravelSnapshot{
   if(siege&&siege.night>0&&siege.night<FIRST_CAMP_RAID_NIGHT){siege.spawned=0;siege.nextAt=0}
   if(id===CAMP_SCENE_ID)world.enemies=world.enemies.filter(e=>!e.siegeNight||e.siegeNight>=FIRST_CAMP_RAID_NIGHT);
  }
- // The shaft only connected to the outdoor world. Restore the active player's
+ // The old shaft and station only led outdoors. Restore the active player's
  // condition and equipment at their saved outdoor landing before dropping it.
- if(ids.has(RETIRED_SHAFT)){
-  if(data.currentId===RETIRED_SHAFT){
+ if([...ids].some(id=>RETIRED_ROOMS.has(id))){
+  if(RETIRED_ROOMS.has(data.currentId)){
    const home=(data.worlds as [string,World][]).find(([id])=>id===CAMP_SCENE_ID)![1];
    const back=(data.route as TravelSnapshot['route']).find(r=>r.sceneId===CAMP_SCENE_ID)?.spawn??home.layout!.spawn;
    const blocked=(x:number,y:number)=>worldBlocked(home,x,y,19);
@@ -269,8 +269,8 @@ export function decodeRun(text:string):TravelSnapshot{
    home.player={...active.player,...landing,moving:false,sprinting:false,walkBlend:0,runBlend:0};
    data.currentId=CAMP_SCENE_ID;data.route=[];
   }
-  data.worlds=data.worlds.filter(([id]:[string])=>id!==RETIRED_SHAFT);
-  data.route=data.route.filter((r:TravelSnapshot['route'][number])=>r.sceneId!==RETIRED_SHAFT);
+  data.worlds=data.worlds.filter(([id]:[string])=>!RETIRED_ROOMS.has(id));
+  data.route=data.route.filter((r:TravelSnapshot['route'][number])=>!RETIRED_ROOMS.has(r.sceneId));
  }
  return{currentId:data.currentId,worlds:data.worlds,route:data.route};
 }

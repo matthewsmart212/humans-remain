@@ -204,19 +204,6 @@
         ],
         "verification": "decoded-header",
         "purpose": "A sided industrial building reference; use its existing opening to sell the alternate orientation."
-      },
-      {
-        "id": "yard-engine-house",
-        "kind": "raster",
-        "path": "public/survival/reclamation-robot-yard/engine-house.webp",
-        "source": "src/robot-yard-fixtures.ts",
-        "pixels": [
-          1536,
-          991
-        ],
-        "verification": "decoded-header",
-        "purpose": "Rail service shop, not a replacement for the surveyed rail throat.",
-        "collisionAuthority": "engine-house in src/robot-yard-fixtures.ts; matching room entry in src/robot-yard-rooms.ts"
       }
     ],
     "industrial": [

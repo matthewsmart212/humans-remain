@@ -9,9 +9,9 @@ type Polygon = Extract<Collider,{shape:'polygon'}>;
 // drawing. The space between stations is solid, including the face of a ledge.
 type Station = [number,number,number,number];
 
-// Trace from the west gatepost around to the east one. The outline closes
-// for foliage queries, but no collision strip spans the open south entrance.
-const perimeter:Station[] = [
+// Follow the perimeter clockwise. The two open runs share their outline for
+// planting, but no collision or depth replay crosses either entrance.
+const gateToRail:Station[] = [
  [624,1012,624,935],[508,1010,508,935],[429,1008,429,929],[342,996,342,917],
  [270,979,270,897],[205,953,205,872],[151,919,151,842],[108,883,108,808],
  [68,839,72,768],[33,788,52,732],[15,737,37,689],[6,680,30,651],
@@ -25,8 +25,11 @@ const perimeter:Station[] = [
  [1354,175,1327,214],[1381,214,1354,243],[1410,255,1382,281],[1443,303,1415,325],
  [1472,348,1440,367],[1495,398,1465,415],[1513,442,1483,455],[1525,487,1495,493],
  [1532,537,1502,537],[1534,588,1509,587],[1533,648,1509,632],[1529,704,1499,678],
- [1516,767,1482,715],[1491,818,1450,759],[1453,874,1419,810],[1404,928,1388,846],
- [1351,957,1342,869],[1286,975,1284,887],[1208,991,1206,906],[1143,1001,1140,917],
+ [1516,767,1482,715],[1491,818,1450,759],[1453,874,1419,810],[1413,919,1402,833],
+ [1383,930,1382,831],
+];
+const railToGate:Station[] = [
+ [1300,963,1302,873],[1286,975,1284,872],[1208,991,1206,906],[1143,1001,1140,917],
  [1078,1009,1077,924],[1004,1012,1003,931],[929,1014,929,934],[808,1013,808,935],
 ];
 
@@ -50,10 +53,7 @@ const middleEast:Station[] = [
  [1443,534,1443,589],[1476,521,1476,579],[1504,502,1504,559],
 ];
 
-const gateLeaves:Station[][] = [
- [[622,1012,622,937],[666,984,666,912]],
- [[766,984,766,912],[810,1012,810,937]],
-];
+// The sliding gate retracts into the perimeter piers before the player reaches it.
 // Solid cheeks flank the three clear flights. Treads and landings are ground.
 const stairSides:Station[][] = [
  [[688,261,711,261],[682,327,705,327],[682,365,705,365]],
@@ -63,12 +63,12 @@ const stairSides:Station[][] = [
  [[662,528,686,528],[655,614,679,614],[655,668,678,668]],
  [[809,528,833,528],[815,614,840,614],[816,668,840,668]],
 ];
-const wallRuns = [perimeter,upperWest,upperEast,middleWest,middleCentre,middleEast];
+const wallRuns = [gateToRail,railToGate,upperWest,upperEast,middleWest,middleCentre,middleEast];
 
-export const yardFaceStations = [...wallRuns,...gateLeaves,...stairSides];
+export const yardFaceStations = [...wallRuns,...stairSides];
 export type YardFaceStation = Station;
 
-export const YARD_SHELL_OUTLINE = perimeter.map(([u,v])=>yardPoint(u,v));
+export const YARD_SHELL_OUTLINE = [...gateToRail,...railToGate].map(([u,v])=>yardPoint(u,v));
 export const YARD_SHELL_WALL_RUNS = wallRuns.map(line=>line.map(([x1,y1,x2,y2])=>yardPoint((x1+x2)/2,(y1+y2)/2)));
 
 function polygon(points:Point[],id:string):Polygon {

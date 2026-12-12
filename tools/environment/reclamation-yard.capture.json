@@ -103,14 +103,14 @@
       ]
     },
     {
-      "id": "05-rail-at-walk-zoom",
+      "id": "05-west-apron",
       "focus": [
-        306,
-        708
+        320,
+        735
       ],
       "feet": [
-        476,
-        755
+        295,
+        754
       ],
       "light": "day",
       "zoom": 0.81,
@@ -120,8 +120,12 @@
       ],
       "at": 20.63,
       "show": [
+        "hunterDownIdle"
+      ],
+      "hide": [
         "robot-yard:terrace-depot",
-        "robotYardRails"
+        "robotYardRails",
+        "robotYardRailsSurvey"
       ]
     },
     {
@@ -193,14 +197,14 @@
       ]
     },
     {
-      "id": "09-level-crossing",
+      "id": "09-steel-gate",
       "focus": [
-        719,
-        892
+        716,
+        1020
       ],
       "feet": [
-        719,
-        923
+        716,
+        1134
       ],
       "light": "day",
       "zoom": 0.85,
@@ -210,7 +214,8 @@
       ],
       "at": 20.63,
       "show": [
-        "robotYardRails"
+        "robotYardGate",
+        "yardResidentBrute"
       ]
     },
     {
@@ -235,14 +240,14 @@
       "editor": true
     },
     {
-      "id": "11-rail-joint",
+      "id": "11-rail-exit",
       "focus": [
-        263,
-        787
+        1345,
+        913
       ],
       "feet": [
-        304,
-        798
+        1450,
+        982
       ],
       "light": "day",
       "zoom": 1,
@@ -252,7 +257,6 @@
       ],
       "at": 20.63,
       "show": [
-        "robot-yard:terrace-depot",
         "robotYardRails"
       ]
     }

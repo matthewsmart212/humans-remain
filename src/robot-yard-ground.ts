@@ -1,7 +1,7 @@
-import {yardPoint, yardUnit} from './depot-space';
+import {yardPoint} from './depot-space';
 import type {DepotGroundMesh} from './depot-ground';
 import type {FoliageViewport} from './foliage-renderer';
-import {yardRailGauge,yardRailNormal,yardRailPerspective,yardRailSurvey} from './robot-yard-track';
+import {yardRailGauge,yardRailPerspective,yardRailSurvey} from './robot-yard-track';
 import {yardDetailVisible,yardOverlaps, type YardBox} from './yard-shell-art';
 
 type Images = Record<string,HTMLImageElement>;
@@ -25,21 +25,24 @@ export function visibleYardTrackDetails(view:FoliageViewport):Record<string,stri
 const perspective=yardRailPerspective,trackWidth=yardRailGauge*765/332,sleeperCycle=82;
 const stride=2;
 
-// A single textured ribbon, with the projected gauge easing out of the
-// depot and fading into the shadow of the front wall at the far end.
+// One continuous ribbon. Project each sleeper perpendicular to the tangent
+// in ground space, so the gauge stays constant all the way out of the yard.
 const sections:{bounds:YardBox;mesh:DepotGroundMesh}[]=[];
 const line=yardRailSurvey[0];
+const eastEdge=line[line.length-1][0];
 let distance=0;
 const rows=line.map(([u,v],i)=>{
   const a=line[Math.max(i-1,0)],b=line[Math.min(i+1,line.length-1)];
   distance+=Math.hypot(u-a[0],(v-a[1])/perspective);
-  return {u,v,distance,...yardRailNormal(b[0]-a[0],b[1]-a[1],distance,0)};
+  const dx=b[0]-a[0],dy=(b[1]-a[1])/perspective,length=Math.hypot(dx,dy);
+  return {u,v,distance,nx:dy/length,ny:-dx*perspective/length};
 });
 
 for(let first=0;first<rows.length-1;first+=18){
   const mesh:DepotGroundMesh={positions:[],indices:[],alpha:[],uv:[]};
   for(const r of rows.slice(first,first+19)){
-    const fade=Math.max(0,Math.min(1,(880-r.v)/16));
+    // Match the outer terrain feather, well beyond the breach in the wall.
+    const fade=Math.max(0,Math.min(1,(eastEdge-r.u)/34));
     for(let j=0;j<stride;j++){
       const k=mesh.positions.length,across=(j-.5)*trackWidth;
       mesh.positions.push(yardPoint(r.u+across*r.nx,r.v+across*r.ny));
@@ -52,8 +55,10 @@ for(let first=0;first<rows.length-1;first+=18){
   const x=Math.min(...xs),y=Math.min(...ys);
   sections.push({bounds:{x,y,width:Math.max(...xs)-x,height:Math.max(...ys)-y},mesh});
 }
+const start=sections[0].bounds,end=sections[sections.length-1].bounds;
+const trackBounds={x:start.x,y:start.y,width:end.x+end.width-start.x,height:end.y+end.height-start.y};
 export function yardTrackVisible(view:FoliageViewport,padding=0) {
-  return sections.some(section=>yardOverlaps(view,section.bounds,padding));
+  return yardOverlaps(view,trackBounds,padding)&&sections.some(section=>yardOverlaps(view,section.bounds,padding));
 }
 
 function drawFlatRail(ctx:SurfaceContext,image:HTMLImageElement,mesh:DepotGroundMesh,stride:number,width:number,height:number){

@@ -13,7 +13,16 @@ g.installImportedArt(raw.records);
 const prepared=g.prepareAuthoredWorld(raw.layout);
 assert.equal(prepared.yardWorldStyleVersion,1);
 assert.equal(prepared.yardLocationVersion,1);
-assert.equal(prepared.yardApproachVersion,1);
+assert.equal(prepared.yardApproachVersion,2);
+const oldOak=prepared.items.find(p=>p.id==='yard-canopy-51');
+const oldDeadwood=prepared.items.find(p=>p.id==='yard-approach-bend-6-720');
+const olderApproach={...prepared,yardApproachVersion:1,items:[
+ {...oldOak,...g.yardPoint(1426,1030)},{...oldDeadwood,...g.yardPoint(870,1144)},
+]};
+const replanted=g.plantYardWorldStyle(olderApproach);
+assert.deepEqual(replanted.items,[oldOak,oldDeadwood],'A saved approach receives the same rail and guard clearance as new planting');
+const afterEdit={...olderApproach,items:[{...oldOak,...g.yardPoint(1146,1148)}]};
+assert.deepEqual(g.plantYardWorldStyle(afterEdit).items,afterEdit.items,'Leave a moved tree where its owner put it');
 const woodland=prepared.items.filter(p=>p.id.startsWith('yard-approach-'));
 assert(woodland.some(p=>p.assetId.startsWith('art_tree_deadwood')));
 assert(woodland.some(p=>p.assetId.startsWith('art_foliage_world_')));
@@ -60,6 +69,15 @@ assert(plants.length>5&&plants.length<=15,'Only a few quiet pockets get new plan
 const w=g.createCampPlaySession(base,base.spawn);
 w.outdoorReady=new Set(g.OUTDOOR_TILES.map(p=>p.key));
 const rail=g.yardRailSurvey.flat().map(([u,v])=>g.yardPoint(u,v));
+for(const q of rail){
+ if(q.x>g.yardPoint(1200,0).x&&q.x<rail.at(-1).x-24)
+  assert(!g.worldBlocked(w,q.x,q.y,19),'Players can follow the rails through the exit and woods');
+}
+for(const p of prepared.items.filter(p=>/^yard-(canopy|approach)-/.test(p.id))){
+ const b=g.placementBounds(p),pad=25*g.yardUnit;
+ assert(!rail.some(q=>q.x>=b.x-pad&&q.x<=b.x+b.width+pad&&q.y>=b.y-pad&&q.y<=b.y+b.height+pad),
+  p.id+' is clear of the sleepers, including its crown');
+}
 for(const p of plants){
  assert.equal(p.solid,false,'Visual planting must not add collision');
  assert.equal(p.locked,undefined,'Placement must be editable');

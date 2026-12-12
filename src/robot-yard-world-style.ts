@@ -9,7 +9,7 @@ export const yardSteelGrade={saturation:.56,brightness:.93};
 export const yardStructureFilter='saturate(0.72) brightness(0.96)';
 export const yardSteelFilter='saturate(0.56) brightness(0.93)';
 const steel=new Set(['overhead-gantry','electrical-bay','freight-elevator','lower-plates-press','lower-actuator-cell','plates-press','actuator-cell']);
-const structures=new Set(['ore-foundry','mine-headframe','mechanical-bay','restoration-hall','engine-house','dispatch-office','semaphore-lookout','fabrication-shed']);
+const structures=new Set(['ore-foundry','mine-headframe','mechanical-bay','restoration-hall','dispatch-office','semaphore-lookout','fabrication-shed']);
 export function yardFixtureMaterialFilter(id:string){
  return steel.has(id)?yardSteelFilter:structures.has(id)?yardStructureFilter:undefined;
 }
@@ -31,7 +31,7 @@ export const yardWorldStylePatches:readonly Patch[]=[
  [1123,844,125,26,.84,-7],
  [884,856,93,24,.77,18],
  [669,851,97,31,.76,-9],
- [548,680,80,25,.77,9],   // depot approach, leaving the service deck intact
+ [548,680,80,25,.77,9],   // west stair approach
  [425,748,52,21,.61,-13],
  [875,503,77,18,.61,-4],  // dark soil and moisture at the terrace foot
  [996,512,66,16,.66,8],

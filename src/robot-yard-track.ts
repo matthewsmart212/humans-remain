@@ -67,11 +67,14 @@ export const legacyRailSurvey = [
     [[1129, 785], [1151, 785], switchToe],
   ]),
 ];
-// The new train is parked. The continuous track curves out from the
-// station sill, crosses the stone walk at grade, and ends behind the culvert.
-export const yardRailSurvey = [rail(railCentre(yardShedRailHeads),[
-  [[315,816],[341,825],[445,825]],
-  [[660,825],[927,825],[1166,825]],
-  [[1270,825],[1303,841],[1345,895]],
+// The crane siding starts under the jib. The near rail sits under the wagon
+// wheels at v=822. Keep a straight approach through the two cut wall ends,
+// then swing out through the woodland to the eastern edge of the map.
+export const yardRailSurvey = [rail([974,815],[
+  [[1040,815],[1120,815],[1188,815]],
+  [[1276,815],[1315,818],[1332,874]],
+  [[1348,927],[1350,941],[1358,962]],
+  [[1390,1046],[1490,1100],[1640,1100]],
+  [[1740,1100],[1840,1100],[1953,1100]],
 ])];
 export const robotYardRails = yardRailSurvey.map(line => line.map(([u,v]) => yardPoint(u,v)));

@@ -10,12 +10,12 @@ import { build } from 'esbuild';
 
 const usage = 'Usage: node scripts/check-environment-yard-route.mjs --world <snapshot.json> [--at <start simulation seconds>]';
 const playerRadius = 19;
-// The gate, crossing and stair flights must be passable in a straight line.
+// The gate, main road and stair flights must be passable in a straight line.
 // A detour through a different flight would hide a broken landing.
 const route = [
   ['South approach', 716, 1040],
   ['Open gate', 716, 906, 'direct'],
-  ['Level crossing', 725, 825, 'crossing'],
+  ['Main road', 725, 825, 'direct'],
   ['Central stair foot', 747, 685, 'direct'],
   ['Central stair landing', 747, 520, 'direct'],
   ['Upper stair foot', 759, 388, 'direct'],
@@ -29,10 +29,10 @@ const route = [
   ['Salvage bay', 470, 510],
   ['West stair landing', 410, 510],
   ['West stair foot', 410, 682, 'direct'],
-  ['Depot entrance', 475, 754],
+  ['West apron', 295, 754, 'direct'],
   ['Press aisle', 795, 747],
-  ['Press frontage', 809, 803],
-  ['Wagon approach', 1015, 803, 'direct'],
+  ['Press frontage', 809, 800],
+  ['Wagon approach', 1015, 795, 'direct'],
   ['Press and wagon gap', 1015, 750, 'direct'],
   ['Crane pickup', 1035, 742, 'direct'],
   ['Crane service lane', 1280, 702],
@@ -80,7 +80,6 @@ async function rehearse({ world, at }) {
   const targets = [...approach, ...stops];
   const gate = game.yardPoint(716,1013), corner = game.depotPoint(12800,-6200);
   assert(distance(gate,corner)<1e-6,'The south gate must meet the original northeast corner');
-  const crossing = targets.find(target => target.leg === 'crossing');
   const blocked = ({ x, y }) => game.worldBlocked(session, x, y, playerRadius);
   const crossed = (a, b) => game.depotCrossed(a.x, a.y, b.x, b.y, playerRadius);
   const railRadius = game.yardRailGauge * game.yardUnit / 2;
@@ -92,15 +91,15 @@ async function rehearse({ world, at }) {
     for (const [a, b] of rails) nearest = Math.min(nearest, segmentDistance(p, a, b));
     return nearest;
   }
-  // Only the short tail disappearing beneath the culvert meets the perimeter.
-  const culvert = game.yardPoint(1345,895);
-  assert(distance(rails.at(-1)[1], culvert) < game.yardUnit, 'Railway misses the culvert');
+  const entrance = game.yardPoint(950, 825);
+  assert(rails.every(([a,b]) => a.x > entrance.x && b.x > a.x), 'The track must run east from the crane');
+  const exit = rails.at(-1)[1];
+  assert(!game.yardShellContains(exit.x, exit.y), 'The railway must extend beyond the wall');
   for (const [a, b] of rails) {
-    if (distance(b, culvert) > 50 * game.yardUnit)
-      assert(!game.yardShellCrossed(a.x, a.y, b.x, b.y, railRadius), 'Track envelope intersects masonry');
+    assert(!game.yardShellCrossed(a.x, a.y, b.x, b.y, railRadius), 'Track envelope intersects masonry');
   }
   // Negative controls catch a missing or disabled shell even on an empty layout.
-  for (const [u,v] of [[650,955],[785,955],[518,576],[689,328],[822,570],[484,606],[1345,913]]) {
+  for (const [u,v] of [[613,963],[820,963],[518,576],[689,328],[822,570],[484,606],[1282,913],[1400,873]]) {
     const wall = game.yardPoint(u,v);
     assert(game.yardShellBlocked(wall.x, wall.y, playerRadius) && blocked(wall), 'Missing wall at ' + [u,v]);
   }
@@ -132,9 +131,7 @@ async function rehearse({ world, at }) {
         const {x, y} = session.player, d = distance(session.player, point);
         game.movePlayer(session, { x: (point.x - x) / d, y: (point.y - y) / d });
         assert(!blocked(session.player) && !crossed({x,y}, session.player), target.name + ': movement clipped through a wall or fixture');
-        if (distance(session.player, crossing) > 24 * game.yardUnit) {
-          assert(railDistance(session.player) >= playerRadius + railRadius, target.name + ': left the walkway for the rails');
-        }
+        assert(railDistance(session.player) >= playerRadius + railRadius, target.name + ': left the walkway for the rails');
         session.tick++;
         game.stepYardResidents(session);
         frames++;
@@ -144,8 +141,7 @@ async function rehearse({ world, at }) {
     }
     assert(frames > 0 && travelled > 0, target.name + ': no actual movement');
     const clearance = railDistance(session.player);
-    if (target.leg === 'crossing') assert(clearance <= railRadius, 'Level crossing misses the surveyed railway');
-    else assert(clearance >= playerRadius + railRadius, target.name + ': standing position overlaps the track envelope');
+    assert(clearance >= playerRadius + railRadius, target.name + ': standing position overlaps the track envelope');
     totalFrames += frames;
     console.log(JSON.stringify({
       waypoint: target.name, inputFrames: frames, travelled: snap(travelled), at: snap(session.tick * game.STEP),

@@ -2,10 +2,10 @@ import type {CollisionPoint} from './asset-collision';
 import {robotYardFixtures} from './robot-yard-fixtures';
 import type {SceneDefinition, ScenePortal} from './scene-model';
 
-type YardBuilding = 'restoration-hall' | 'dispatch-office' | 'engine-house';
+type YardBuilding = 'restoration-hall' | 'dispatch-office';
 const sceneId = (building:YardBuilding) => 'robot-yard-' + building;
 const names:Record<YardBuilding,string>={
-  'restoration-hall':'Restoration Hall', 'dispatch-office':'Factory Control', 'engine-house':'Rail Service Shop',
+  'restoration-hall':'Restoration Hall', 'dispatch-office':'Factory Control',
 };
 
 // Register a door by its façade, so moving or resizing the fixture carries the
@@ -24,7 +24,6 @@ function entrance(building:YardBuilding,left:number,top:number,right:number,bott
 export const robotYardEntrances=[
   entrance('restoration-hall',.405,.76,.595,.895,1.054),
   entrance('dispatch-office',.244,.85,.363,.974,1.064),
-  entrance('engine-house',.655,.735,.737,.84,1.07),
 ];
 
 type RoomSurvey = {
@@ -33,8 +32,8 @@ type RoomSurvey = {
   entryX:number; exitWidth:number;
 };
 
-// Survey points are source pixels in each 1536 × 1024 interior. The desk, work
-// counters and rail floors use the same registration as the visible background.
+// Survey points are source pixels in each 1536 × 1024 interior. The desk and
+// work counters use the same registration as the visible background.
 function room(survey:RoomSurvey):SceneDefinition {
   const scale=survey.worldWidth/1536;
   const project=(points:CollisionPoint[]):CollisionPoint[]=>points.map(([x,y])=>[x*scale,y*scale]);
@@ -77,16 +76,5 @@ export const robotYardRooms:SceneDefinition[]=[
     ],
     foreground:[[[58,950],[1480,950],[1480,985],[58,985]]],
     entryX:768,exitWidth:215,
-  }),
-  room({
-    building:'engine-house',art:'engine-house',worldWidth:1536,
-    floor:[[209,418],[1324,418],[1470,956],[64,956]],
-    blockers:[
-      // The capped inspection rails are level with the floor and stay walkable.
-      [[616,393],[931,393],[931,434],[615,434]],
-      [[977,393],[1248,393],[1248,435],[1162,435],[1162,452],[1124,452],[1124,435],[977,435]],
-    ],
-    foreground:[[[59,951],[1480,951],[1480,982],[59,982]]],
-    entryX:783,exitWidth:224,
   }),
 ];
