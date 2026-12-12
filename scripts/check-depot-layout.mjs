@@ -7,7 +7,7 @@ import {build} from 'esbuild';
 
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'reclamation-yard-collision-'));
 try {
- const modules=['depot-space','robot-yard-gate','depot-layout','yard-shell-collision','authored-world','world-layout','imported-art','survival-engine','studio-play','robot-yard-fixtures','run-save','scene-travel','world-scenes','robot-yard-track','robot-yard-ground','yard-residents','outdoor-terrain','camp-collision'];
+ const modules=['depot-space','depot-access','depot-layout','yard-shell-collision','authored-world','world-layout','imported-art','survival-engine','studio-play','robot-yard-fixtures','run-save','scene-travel','world-scenes','robot-yard-track','robot-yard-ground','yard-residents','outdoor-terrain','camp-collision'];
  const outfile=path.join(temp,'model.cjs');
  await build({stdin:{contents:modules.map(name=>`export * from './src/${name}';`).join('\n'),resolveDir:process.cwd()},outfile,bundle:true,platform:'node',format:'cjs',logLevel:'error'});
  const m=createRequire(import.meta.url)(outfile);
@@ -25,7 +25,7 @@ try {
  }
  function walkLine(a,b,label,radius=19){
   const length=Math.hypot(a.x-b.x,a.y-b.y),n=Math.max(1,Math.ceil(length/8));
-  assert(!m.depotCrossed(a.x,a.y,b.x,b.y,radius),label+' swept through a wall or fixture');
+  assert(!m.depotCrossed(a.x,a.y,b.x,b.y,radius,world),label+' swept through a wall or fixture');
   for(let i=0;i<=n;i++){
    const x=a.x+(b.x-a.x)*i/n,y=a.y+(b.y-a.y)*i/n;
    assert(!m.worldBlocked(world,x,y,radius),label+' blocked at survey '+[(x-point([0,0]).x)/m.yardUnit,(y-point([0,0]).y)/m.yardUnit].map(Math.round));
@@ -37,6 +37,52 @@ try {
   for(const [i,p] of path.entries())walkLine(i?path[i-1]:start,p,label);
   walkLine(path.at(-1),target,label);
  }
+ // The gate is released from the yard side only. The same state controls
+ // the visible opening, actual body movement and cached navigation cells.
+ const outsideGate=point([716,1040]),insideGate=point([716,906]);
+ const traveller={...world,player:{...world.player},gateMotions:{}};
+ const step=(ticks,peers=[])=>{
+  for(let t=0;t<ticks;t++)m.stepDepotAccess(traveller,m.STEP,peers);
+ };
+ const walkTo=(p)=>Object.assign(traveller.player,p);
+ for(const [id,west,east,approach,exit] of [
+  ['depot-main',[624,1007],[808,1007],insideGate,outsideGate],
+  ['depot-rail',[1300,960],[1383,928],point([1342,853]),point([1342,1005])],
+ ]){
+  const a=point(west),b=point(east);
+  const sill={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+  for(let k=0;k<=40;k++)assert(m.worldBlocked(traveller,a.x+(b.x-a.x)*k/40,a.y+(b.y-a.y)*k/40,19),id+' spans the whole aperture');
+  assert(m.depotCrossed(approach.x,approach.y,exit.x,exit.y,19,traveller),id+' stops a swept crossing');
+  assert(!m.pathTo(exit,approach,traveller,800,19).length,id+' blocks navigation');
+  walkTo(exit);
+  for(let t=0;t<80;t++){
+   step(1);
+   m.movePlayer(traveller,{x:0,y:-1},true);
+  }
+  assert(traveller.player.y>sill.y&&m.depotAccessAmount(traveller,id)===0,id+' rejects an outside sprint');
+  assert(!m.openDepotAccess(traveller,id),'The hatch action cannot release a perimeter gate');
+  walkTo(approach);step(14);
+  assert(m.depotAccessAmount(traveller,id)>0&&m.worldBlocked(traveller,sill.x,sill.y,19),id+' remains solid while opening');
+  step(35);
+  assert.equal(m.depotAccessAmount(traveller,id),1);
+  assert(!m.depotCrossed(approach.x,approach.y,exit.x,exit.y,19,traveller),id+' clears the actual crossing');
+  assert(m.pathTo(approach,exit,traveller,800,19).length,id+' clears previously blocked navigation');
+  walkTo(sill);step(100);
+  assert(!m.worldBlocked(traveller,sill.x,sill.y,19),id+' waits for the survivor on its sill');
+  walkTo(exit);step(66,[{...sill,sceneId:'camp'}]);
+  assert.equal(m.depotAccessAmount(traveller,id),1,id+' waits for the last party member');
+  step(25);
+  assert(m.depotAccessAmount(traveller,id)>0&&m.depotAccessAmount(traveller,id)<1,id+' closes after passage');
+  step(50);
+  assert.equal(m.depotAccessAmount(traveller,id),0);
+  assert(!m.pathTo(exit,approach,traveller,800,19).length,id+' re-blocks cached navigation');
+ }
+ walkTo(outsideGate);
+ step(60,[{...insideGate,sceneId:'ore-foundry'}]);
+ assert.equal(m.depotAccessAmount(traveller,'depot-main'),0);
+ step(60,[{...insideGate,sceneId:'camp'}]);
+ assert(m.depotMainGateOpen(traveller),'An inside co-op player can let the party through');
+ world.gateMotions=traveller.gateMotions;
  // Walk straight along the road and each stair to catch a blocked flight
  // even if pathfinding could still reach the target via another staircase.
  const routes=[
@@ -52,19 +98,7 @@ try {
   for(let i=1;i<points.length;i++)walkLine(points[i-1],points[i],name);
   navigate(points[0],points.at(-1),name+' navigation');
  }
- // No leftover wooden leaf blockers. The split gate admits a party
- // coming from either direction and doesn't close between players.
- const far=point([716,1140]);
- assert.equal(m.gateOpening(far,[]),0);
- const halfOpen=m.gateOpening(point([716,1080]),[]);
- assert(halfOpen>0&&halfOpen<1);
- for(const u of [650,716,780]){
-  walkLine(point([u,1020]),point([u,914]),'Full width of retracted steel gate');
-  for(const v of [920,980,1040])assert.equal(m.gateOpening(point([u,v]),[]),1);
- }
- assert.equal(m.gateOpening(far,[{...point([716,966]),sceneId:'camp'}]),1);
- assert.equal(m.gateOpening(far,[{...point([716,966]),sceneId:'ore-foundry'}]),0);
- const outsideGate=point([716,1040]);
+ for(const u of [650,716,780])walkLine(point([u,1020]),point([u,914]),'Full width of retracted steel gate');
  navigate(outsideGate,point([410,510]),'Gate to west landing');
  navigate(outsideGate,point([905,492]),'Gate to foundry apron');
  navigate(outsideGate,point([1340,735]),'Gate to loading apron');
@@ -126,7 +160,7 @@ try {
   ['dispatch-office',.52,.84],['restoration-hall',.52,.64],
   ['mechanical-bay',.58,.67],['calibration-annex',.87,.84],['ore-foundry',.29,.90],
   ['ore-foundry',.82,.81],['ingot-incline',.59,.55],['flywheel-press',.31,.91],
-  ['loading-jib',.77,.89],['rail-wagon',.5,.60],['west-freight',.50,.81],['east-freight',.50,.81],
+  ['loading-jib',.77,.89],['rail-buffer',.5,.80],['rail-wagon',.5,.60],['west-freight',.50,.81],['east-freight',.50,.81],
  ]){
   const p=artPoint(id,u,v);
   assert(fixture(id).footprints.some(c=>m.hitCollider(c,p.x,p.y,0)),id+' has a painted ground contact');
@@ -139,7 +173,7 @@ try {
   ['Salvage bay',[[440,501],[440,449]]],
   ['Furnace doorway',[[942,512],[942,448]]],
   ['Mine approach',[[1120,521],[1350,521]]],
-  ['Press and wagon lane',[[806,805],[1017,805],[1017,747],[1075,747]]],
+  ['Press and wagon lane',[[806,800],[1017,795],[1017,747],[1075,747]]],
   ['Under the crane boom',[[1075,747],[1120,722],[1280,722]]],
  ]){
   for(let i=1;i<pins.length;i++)walkLine(point(pins[i-1]),point(pins[i]),label);
@@ -327,5 +361,5 @@ try {
  assert.deepEqual(fresh.layout.spawn,{x:fresh.player.x,y:fresh.player.y});
  const second=m.decodeRun(m.encodeRun(new m.SceneTravel(restored,resources))).worlds[0][1];
  assert.deepEqual(second.player,restored.player,'Repeated resume preserves clear footing');
- console.log('South gate, three stairs, static railway, machinery, two interior round trips, retired station and save resumption passed.');
+ console.log('Inside-only south and rail gates, three stairs, railway, machinery, two interior round trips, retired station and save resumption passed.');
 } finally {fs.rmSync(temp,{recursive:true,force:true});}

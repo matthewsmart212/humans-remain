@@ -1,5 +1,7 @@
+import {drawYardRailGate,yardRailGate} from './robot-yard-lift';
+import {depotAccessAmount,depotAccessReady} from './depot-access';
 import {nightStrength} from './camp-lighting';
-import {drawGateFooting,drawYardGate,gateOpening,yardGate} from './robot-yard-gate';
+import {drawGateFooting,drawYardGate,yardGate} from './robot-yard-gate';
 import {yardWorksRoomResidentsAt} from './robot-yard-works-residents';
 import {yardResidentsForWorld} from './yard-residents';
 import {residentDrawables} from './yard-resident-art';
@@ -177,10 +179,17 @@ export function addDepotDrawables(ctx:CanvasRenderingContext2D,images:Images,w:W
  }
  const gate=images[yardGate.key];
  if(gate&&yardOverlaps(view,yardGate.bounds)){
-  const opening=gateOpening(w.player,peers);
+  const opening=depotAccessAmount(w,'depot-main');
   const drawable={y:yardGate.depth,draw:()=>drawYardGate(ctx,gate,opening,nightStrength(w))};
   draws.push(drawable);
   cover?.(drawable,yardGate.bounds);
+ }
+ const lift=images[yardRailGate.key];
+ if(lift&&yardOverlaps(view,yardRailGate.bounds)){
+  const opening=depotAccessAmount(w,'depot-rail'),clear=depotAccessReady(w,'depot-rail');
+  const drawable={y:yardRailGate.depth,draw:()=>drawYardRailGate(ctx,lift,opening,clear,nightStrength(w))};
+  draws.push(drawable);
+  cover?.(drawable,yardRailGate.bounds);
  }
  // Limit wall-face replays to spans that an occupant, moving actor, or placed
  // prop actually overlaps behind the face, at both overview and walking zoom.

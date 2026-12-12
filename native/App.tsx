@@ -215,8 +215,9 @@ function Game({role,onHome,entryVisible,onBootProgress,onBootError,coop}:{role:S
     const r=local,w=world.current,playing=modeRef.current==='playing'&&entryVisibleRef.current,tracked=gamePerformance.beginFrame(now,playing?'playing':modeRef.current==='bag'?'bag':'paused'),updateStarted=tracked?performance.now():0,frameIntervalMs=last&&now>last?Math.min(1000/60,now-last):1000/60,dt=playing&&last?Math.min(.1,(now-last)/1000):0;last=now;let simulationSteps=0;
     if(activeWorld!==w){activeWorld=w;acc=0;previous=undefined;lastTerrain=0}
     stepCampLighting(w,dt);stepWeather(w,dt);acc+=dt;if(!playing)acc=0;
+    const peers=coop?.remotePoses();
     while(acc>=STEP){const current:World=world.current!;previous=samplePlayer(current);simulationSteps++;
-     if(!r.travel.busy)stepCampPlaySession(current,input.current,sprint.current,swing.current,gamePerformance.tracing?profileSimulation:undefined);
+     if(!r.travel.busy)stepCampPlaySession(current,input.current,sprint.current,swing.current,gamePerformance.tracing?profileSimulation:undefined,peers);
      if(current.repairCheckpoint){current.repairCheckpoint=false;saveRunRef.current()}
      if(current.phase==='over'){clear();change('paused');saveRun();acc=0;break}
      r.travel.tick(STEP,true);acc-=STEP;
@@ -234,7 +235,7 @@ function Game({role,onHome,entryVisible,onBootProgress,onBootError,coop}:{role:S
     const size=dimensions.current,sizeKey=`${size.width}:${size.height}`;
     const drawStarted=tracked?performance.now():0;
     let worldDrawn=false,publishMs=0;
-    if(!worldCovered&&(playing||drawnMenuRevision!==stationMenuRevision(current)||stationMenuAnimating(current,now/1000)||drawnWorld!==current||drawnRevision!==r.renderer.revision||drawnSize!==sizeKey)){worldDrawn=true;const nextPicture=r.renderer.draw(presentPlayer(current,previous,playing?acc/STEP:1),size.width,size.height,r.travel.opacity,coop?.remotePoses());const publishStarted=tracked?performance.now():0;picture.value=nextPicture;if(tracked)publishMs=performance.now()-publishStarted;drawnRevision=r.renderer.revision;drawnSize=sizeKey;drawnWorld=current;drawnMenuRevision=stationMenuRevision(current)}
+    if(!worldCovered&&(playing||drawnMenuRevision!==stationMenuRevision(current)||stationMenuAnimating(current,now/1000)||drawnWorld!==current||drawnRevision!==r.renderer.revision||drawnSize!==sizeKey)){worldDrawn=true;const nextPicture=r.renderer.draw(presentPlayer(current,previous,playing?acc/STEP:1),size.width,size.height,r.travel.opacity,peers);const publishStarted=tracked?performance.now():0;picture.value=nextPicture;if(tracked)publishMs=performance.now()-publishStarted;drawnRevision=r.renderer.revision;drawnSize=sizeKey;drawnWorld=current;drawnMenuRevision=stationMenuRevision(current)}
     const renderMs=tracked?performance.now()-drawStarted:0,updateMs=tracked?drawStarted-updateStarted:0,diagnosticsStarted=gamePerformance.tracing?performance.now():0;
     if(gamePerformance.tracing){
      gamePerformance.system('simulationMs',simulationEnded-updateStarted);gamePerformance.system('terrainMs',drawStarted-simulationEnded);

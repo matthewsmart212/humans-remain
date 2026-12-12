@@ -1,4 +1,5 @@
 import {robotYardEntrances, robotYardRooms} from './robot-yard-rooms';
+import {DEPOT_SHAFT_SCENE,depotShaftPortals} from './depot-shaft';
 import {depotEnabled} from './depot-layout';
 import {IRON_MINE_SCENE} from './iron-mine';
 import {IRON_MINE_ENTRANCE_ID,IRON_MINE_DOOR_AREA,IRON_MINE_RETURN_POINT} from './iron-mine-entrance';
@@ -29,7 +30,7 @@ export const BUNKER_SCENE:SceneDefinition={
  spawns:{stairs:{x:936,y:649,direction:'down-left'}},
  portals:[{id:'stairs-out',area:[[950,469],[997,486],[981,524],[930,504]],destination:{return:true},returnSpawn:{x:936,y:649,direction:'down-left'}}],
 };
-export const SCENES:ReadonlyMap<string,SceneDefinition>=new Map([BUNKER_SCENE,IRON_MINE_SCENE,...robotYardRooms].map(scene=>[scene.id,scene]));
+export const SCENES:ReadonlyMap<string,SceneDefinition>=new Map([BUNKER_SCENE,IRON_MINE_SCENE,...robotYardRooms,DEPOT_SHAFT_SCENE].map(scene=>[scene.id,scene]));
 
 /** Asset connections follow the exact same transforms as their visible artwork. */
 type AssetConnection={destination:{sceneId:string;spawnId:string};area:CollisionPoint[];returnPoint:CollisionPoint;exitVector:CollisionPoint;waitForAnimation:boolean};
@@ -52,7 +53,7 @@ export function scenePortals(world:World):ScenePortal[]{
  const bunkerOpen=buildingRestored(world,'bunker');
  // Cache only placement geometry, not animation or occupancy. Draft edits replace the layout.
  const cached=portalCache.get(world.layout);if(cached?.bunkerOpen===bunkerOpen)return cached.portals;
- const portals:ScenePortal[]=depotEnabled(world.layout)?[...robotYardEntrances]:[];
+ const portals:ScenePortal[]=depotEnabled(world.layout)?[...robotYardEntrances,...depotShaftPortals(world)]:[];
  for(const p of world.layout.items){
   const original=ASSET_CONNECTIONS[p.assetId];if(!original||original.destination.sceneId==='bunker'&&!bunkerOpen)continue;
   const connection:AssetConnection=ASSET_BY_ID.get(p.assetId)?.image===BUNKER_IMAGE

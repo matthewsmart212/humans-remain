@@ -2,7 +2,9 @@ import {stepYardResidents,yardResidentBlocksPlayer,type YardResident} from './ya
 import {applyPlayTestVitals,playerDamageBlocked} from './play-test-tools';
 import {recordDepotDefeat} from './depot-raid-state';
 import {stepFishing,stopFishing,fishingAimInput} from './fishing';
-import {depotBlocked,depotCrossed,depotEnabled} from './depot-layout';
+import {depotBlocked,depotCrossed,depotEnabled,depotTerrainBlocked} from './depot-layout';
+import {depotGateBlocked} from './depot-gates';
+import {stepDepotAccess} from './depot-access';
 import {nearbyClearGround} from './nearby-clear-ground';
 import {campStateBlocked} from './camp-state-collision';
 import {buildingRestored} from './camp-restoration';
@@ -88,7 +90,7 @@ export function beginNight(w:World){const BASE=worldBase(w);if(w.phase!=='day')r
 function dawn(w:World){releaseBruteGrab(w,'',false);const BASE=worldBase(w);w.survived=w.round;w.round++;w.phase='day';w.phaseLeft=DAY_SECONDS;w.enemies=[];if(w.hunger>=25&&w.thirst>=25)w.player.hp=Math.min(100,w.player.hp+25);if(w.player.downedUntil>0){w.player.hp=40;w.player.downedUntil=0;w.player.revive=0}seedLoot(w);seedAnimals(w);announce(w,'SHIFT SURVIVED',3);effect(w,'dawn',BASE);}
 export const SHUTTER_BODY={x:SHUTTER.x,y:SHUTTER.y,hw:59,hh:15},BARRICADE_BODY={x:BARRICADE.x,y:BARRICADE.y,hw:32,hh:53};
 export function blocked(x:number,y:number,r=19,includeBase=true){const b=originalCampBounds();if(x<b.left+r||x>b.right-r||y<b.top+r||y>b.bottom-r)return true;if(includeBase&&circleRect(x,y,r,BASE.x,BASE.y-10,48,35))return true;return staticBlocked(x,y,r)}
-export function worldBlocked(w:World,x:number,y:number,r=19,includeBase=true,ignoreId=-1){if(!w.scene&&depotEnabled(w.layout)&&depotBlocked(x,y,r))return true;if(lootChestBlocked(w,x,y,r)||campStateBlocked(w,x,y,r))return true;if(!w.scene&&w.layout&&usesPaintedHomeTerrain(w.layout.terrainImage)&&!outdoorTerrainReadyAt(w.outdoorReady,x,y,r))return true;if(!w.scene&&w.layout&&usesPaintedHomeTerrain(w.layout.terrainImage)&&riverWaterBlocked(x,y,r,w.layout))return true;if(w.scene&&sceneBlocked(w.scene,x,y,r))return true;if(w.layout&&gatesBlocked(w,x,y,r))return true;if(w.layout&&w.editorPreview)return layoutBlocked(w.layout,x,y,r,[],undefined,w.scene,true,w.minedRockColliders);if(w.layout)return layoutBlocked(w.layout,x,y,r,includeBase?['crate','shutter']:['generator','crate','shutter'],undefined,w.scene,true,w.minedRockColliders)||(timeOf(w)<w.shutterUntil&&circleRect(x,y,r,worldMachine(w,'shutter').x,worldMachine(w,'shutter').y,59,15))||w.breakables.some(b=>{if(b.hp<=0||b.id===ignoreId)return false;const placement=w.layout!.items.find(p=>p.id===b.placementId);return placement?placementBodies(placement).some(c=>hitCollider(c,x,y,r)):circleRect(x,y,r,b.x,b.y-13,31,25)});const generatorScale=(142+(w.generator.level-1)*22)/142;return blocked(x,y,r,false)||STATION_IDS.some(id=>{const b=stationBody(w.camp,id);return circleRect(x,y,r,b.x,b.y,b.hw,b.hh)})||(includeBase&&circleRect(x,y,r,BASE.x,BASE.y-10,48*generatorScale,35*generatorScale))||w.breakables.some(b=>b.hp>0&&b.id!==ignoreId&&circleRect(x,y,r,b.x,b.y-13,31,25))||(timeOf(w)<w.shutterUntil&&circleRect(x,y,r,SHUTTER_BODY.x,SHUTTER_BODY.y,SHUTTER_BODY.hw,SHUTTER_BODY.hh))||(w.barrierHp>0&&circleRect(x,y,r,BARRICADE_BODY.x,BARRICADE_BODY.y,BARRICADE_BODY.hw,BARRICADE_BODY.hh))}
+export function worldBlocked(w:World,x:number,y:number,r=19,includeBase=true,ignoreId=-1){if(!w.scene&&depotEnabled(w.layout)&&depotBlocked(x,y,r,w))return true;if(lootChestBlocked(w,x,y,r)||campStateBlocked(w,x,y,r))return true;if(!w.scene&&w.layout&&usesPaintedHomeTerrain(w.layout.terrainImage)&&!outdoorTerrainReadyAt(w.outdoorReady,x,y,r))return true;if(!w.scene&&w.layout&&usesPaintedHomeTerrain(w.layout.terrainImage)&&riverWaterBlocked(x,y,r,w.layout))return true;if(w.scene&&sceneBlocked(w.scene,x,y,r))return true;if(w.layout&&gatesBlocked(w,x,y,r))return true;if(w.layout&&w.editorPreview)return layoutBlocked(w.layout,x,y,r,[],undefined,w.scene,true,w.minedRockColliders);if(w.layout)return layoutBlocked(w.layout,x,y,r,includeBase?['crate','shutter']:['generator','crate','shutter'],undefined,w.scene,true,w.minedRockColliders)||(timeOf(w)<w.shutterUntil&&circleRect(x,y,r,worldMachine(w,'shutter').x,worldMachine(w,'shutter').y,59,15))||w.breakables.some(b=>{if(b.hp<=0||b.id===ignoreId)return false;const placement=w.layout!.items.find(p=>p.id===b.placementId);return placement?placementBodies(placement).some(c=>hitCollider(c,x,y,r)):circleRect(x,y,r,b.x,b.y-13,31,25)});const generatorScale=(142+(w.generator.level-1)*22)/142;return blocked(x,y,r,false)||STATION_IDS.some(id=>{const b=stationBody(w.camp,id);return circleRect(x,y,r,b.x,b.y,b.hw,b.hh)})||(includeBase&&circleRect(x,y,r,BASE.x,BASE.y-10,48*generatorScale,35*generatorScale))||w.breakables.some(b=>b.hp>0&&b.id!==ignoreId&&circleRect(x,y,r,b.x,b.y-13,31,25))||(timeOf(w)<w.shutterUntil&&circleRect(x,y,r,SHUTTER_BODY.x,SHUTTER_BODY.y,SHUTTER_BODY.hw,SHUTTER_BODY.hh))||(w.barrierHp>0&&circleRect(x,y,r,BARRICADE_BODY.x,BARRICADE_BODY.y,BARRICADE_BODY.hw,BARRICADE_BODY.hh))}
 /** Fixed substeps cover knockback as well as walking, so thin fences cannot be skipped. */
 export function moveBody(w:World,p:Vec,dx:number,dy:number,r=19){
  // A zero displacement never resolves penetration: the old sweep only wrote
@@ -193,11 +195,11 @@ function navigationCells(layout:WorldLayout,scene:object|undefined,bounds:WorldB
  return cells;
 }
 function navigationBlocked(w:World,layout:WorldLayout,cells:NavigationCells,gates:readonly Collider[],painted:boolean,id:number,x:number,y:number,r:number){
- if(painted&&!outdoorTerrainReadyAt(w.outdoorReady,x,y,r))return true;
+ if(painted&&(!outdoorTerrainReadyAt(w.outdoorReady,x,y,r)||depotGateBlocked(w,x,y,r)))return true;
  let state=cells.state[id];
  if(!state){
   state=NAV_KNOWN;
-  if(painted&&(depotBlocked(x,y,r)||riverWaterBlocked(x,y,r,layout))||w.scene&&sceneBlocked(w.scene,x,y,r))state|=NAV_BLOCKED;
+  if(painted&&(depotTerrainBlocked(x,y,r)||riverWaterBlocked(x,y,r,layout))||w.scene&&sceneBlocked(w.scene,x,y,r))state|=NAV_BLOCKED;
   else{const hits=layoutColliderHits(layout,x,y,r,w.scene);if(hits===true)state|=NAV_BLOCKED;else if(hits.length){state|=NAV_HITS;cells.hits.set(id,hits.map(c=>c.id))}}
   cells.state[id]=state;
  }
@@ -265,7 +267,7 @@ function gridPathTo(start:Vec,target:Vec,w?:World,maxVisited=Infinity,bodyRadius
    const nx=x+STEP_X[d],ny=y+STEP_Y[d],id=key(nx,ny);
    if(visited[id]===generation||!open(nx,ny))continue;
    // Two clear cell centres can straddle the tip of a diagonal stair cheek or pier.
-   if(yard&&depotCrossed(ax,ay,bounds.left+(nx+.5)*size,bounds.top+(ny+.5)*size,bodyRadius))continue;
+   if(yard&&depotCrossed(ax,ay,bounds.left+(nx+.5)*size,bounds.top+(ny+.5)*size,bodyRadius,w))continue;
    visited[id]=generation;parent[id]=n;queue[tail++]=id;
   }
  }
@@ -609,7 +611,7 @@ function enemyStep(w:World,e:Enemy){const BASE=worldBase(w),SHUTTER=worldMachine
  if(t>=e.repathAt||!e.path.length){e.path=pathTo(e,target,w);e.repathAt=t+.6}
  let next=e.path[0]||target;if(distance(e,next)<14){e.path.shift();next=e.path[0]||target}const d=distance(e,next)||1,speed=(73+Math.min(55,w.round*5))*(inCampLight(w,e)?.66:1.18);moveBody(w,e,(next.x-e.x)/d*speed*STEP,(next.y-e.y)/d*speed*STEP,12);
 }
-export function stepWorld(w:World,input:Vec,attackHeld=false,sprint=false){stepGates(w,STEP);if(w.phase==='over')return;w.tick++;stepYardResidents(w);stepLootChest(w);const t=timeOf(w);if(!w.playTestTools?.freezeDayNight)w.phaseLeft=Math.max(0,w.phaseLeft-STEP);movePlayer(w,input,sprint);stepWaypoint(w);stepPuddles(w,STEP);const p=w.player;
+export function stepWorld(w:World,input:Vec,attackHeld=false,sprint=false){stepGates(w,STEP);if(w.phase==='over')return;stepDepotAccess(w,STEP);w.tick++;stepYardResidents(w);stepLootChest(w);const t=timeOf(w);if(!w.playTestTools?.freezeDayNight)w.phaseLeft=Math.max(0,w.phaseLeft-STEP);movePlayer(w,input,sprint);stepWaypoint(w);stepPuddles(w,STEP);const p=w.player;
  if(p.downedUntil){if(nearBase(w)&&p.lifeline){p.revive+=STEP;if(p.revive>=2){p.lifeline--;p.downedUntil=0;p.revive=0;p.hp=50;p.hurtUntil=t+2;w.revives++;effect(w,'dawn',p,'BACK ON YOUR FEET')}}else p.revive=0;if(p.downedUntil&&t>=p.downedUntil){w.phase='over';w.cause='THE CREW WENT DOWN';return}}
  else if(attackHeld)attack(w,true);
  stepAxe(w);stepSpear(w);stepSword(w);stepBow(w);

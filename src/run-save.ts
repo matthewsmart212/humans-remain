@@ -1,6 +1,8 @@
 import {restoreYardResidents} from './yard-residents';
 import {patchDriveSite} from './patch-drive-site';
 import {clearDepotLanding,depotBlocked,depotEnabled,DEPOT_POINTS} from './depot-layout';
+import {depotGateBlocked} from './depot-gates';
+import {depotHatches,SHAFT_ID} from './depot-hatches';
 import {robotYardBlocked} from './robot-yard-fixtures';
 import {combatEnemyBody} from './enemy-types';
 import {yardShellContains} from './yard-shell-collision';
@@ -49,7 +51,6 @@ export async function prepareSavedCampArtwork(snapshot:TravelSnapshot,load:(sour
  if(camp?.layout)await load(requiredImages(camp.layout.items.map(p=>p.assetId),camp.layout.terrainImage));
 }
 const MAX_SAVE_BYTES=12_000_000;
-const RETIRED_ROOMS=new Set(['depot-escape-shaft','robot-yard-engine-house']);
 const OMIT=new Set(['playTestTools','patchRepair','fishingSession','scene','outdoorReady','foliageMotions','puddleMotion','stepOnMotions','effects','combatStats','stationPanel','lootChestId','rareCacheMenuAt','repairHammerUntil','buildingRepair','buildingHits','fieldKitTarget','fieldKitBuildingFocus','repairCheckpoint','furnaceId','smithyId','attackQueuedUntil','axeSwing','spearThrust','swordThrust','bowShot','bowLock','bruteGrab','dodge']);
 /** Shared with the native compact store so both formats retain identical state. */
 export function runSaveValue(key:string,value:unknown):unknown{return OMIT.has(key)?undefined:value instanceof Set?{$set:[...value]}:value}
@@ -135,11 +136,15 @@ export function decodeRun(text:string):TravelSnapshot{
  if(text.length>MAX_SAVE_BYTES)throw Error('The saved expedition is too large to open.');
  let data:any;try{data=JSON.parse(text)}catch{throw Error('The saved expedition could not be read.')}
  if(data?.version!==1||!Array.isArray(data.worlds)||data.worlds.length<1||data.worlds.length>12||!Array.isArray(data.route)||data.route.length>12||!validateNumbers(data))throw Error('The saved expedition is not a supported version.');
+ // The original short shaft used different floor coordinates. Its survivors
+ // keep their equipment and return outdoors. The extended walkway can resume.
+ const retiredRooms=new Set(['robot-yard-engine-house']);
+ if(data.worlds.some((pair:unknown)=>Array.isArray(pair)&&pair[0]===SHAFT_ID&&pair[1]?.depotShaftRevision!==2))retiredRooms.add(SHAFT_ID);
  const ids=new Set<string>();
  for(const pair of data.worlds){
   if(!Array.isArray(pair)||pair.length!==2)throw Error('The saved world is incomplete.');
   const [id,w]=pair as [string,World];
-  if(typeof id!=='string'||ids.has(id)||id!==CAMP_SCENE_ID&&!RETIRED_ROOMS.has(id)&&!SCENES.has(id)||!w?.layout||!Array.isArray(w.layout.items)||!w.player||!Number.isFinite(w.player.x)||!Number.isFinite(w.player.y)||!Number.isFinite(w.player.hp)||!Number.isSafeInteger(w.tick)||w.tick<0||!Array.isArray(w.enemies)||!Array.isArray(w.animals)||!Array.isArray(w.loot)||!w.bag||!w.stock||!w.camp||!w.fire||!['day','night','over'].includes(w.phase))throw Error('The saved world is incomplete.');
+  if(typeof id!=='string'||ids.has(id)||id!==CAMP_SCENE_ID&&!retiredRooms.has(id)&&!SCENES.has(id)||!w?.layout||!Array.isArray(w.layout.items)||!w.player||!Number.isFinite(w.player.x)||!Number.isFinite(w.player.y)||!Number.isFinite(w.player.hp)||!Number.isSafeInteger(w.tick)||w.tick<0||!Array.isArray(w.enemies)||!Array.isArray(w.animals)||!Array.isArray(w.loot)||!w.bag||!w.stock||!w.camp||!w.fire||!['day','night','over'].includes(w.phase))throw Error('The saved world is incomplete.');
   if(w.layout.fishingSiteVersion!==undefined&&w.layout.fishingSiteVersion!==1)throw Error('The saved fishing site version is unsupported.');
   if(!validFishingProgress(w.fishing))throw Error('The saved fishing progress is incomplete.');
   if(w.layout.patchRouteVersion!==undefined&&w.layout.patchRouteVersion!==1)throw Error('The saved rescue route version is unsupported.');
@@ -190,7 +195,13 @@ export function decodeRun(text:string):TravelSnapshot{
      relocateSavedYard(w,data.route);
     }
    }
-   for(const key of Object.keys(w.gateMotions??{}))if(key==='depot-main'||key.startsWith('depot-hatch-'))delete w.gateMotions![key];
+   // Re-evaluate automatic doors from current occupants, never a stale
+   // approach from an earlier session. Recover a saved sill position below.
+   if(w.gateMotions){
+    delete w.gateMotions['depot-main'];
+    delete w.gateMotions['depot-rail'];
+    if(retiredRooms.has(SHAFT_ID))for(const {id} of depotHatches)delete w.gateMotions[id];
+   }
    const companion=w.patchQuest;
    // The notebook pins exact destinations. Preserve all other player-placed waypoints.
    const pin=w.waypoint;
@@ -211,6 +222,7 @@ export function decodeRun(text:string):TravelSnapshot{
    // The same saved layout can acquire new shared art outlines. Check actual
    // gameplay collision after restoring mined rocks, gates and building state.
    const yard=depotEnabled(w.layout);
+   const covered=(x:number,y:number,r:number)=>robotYardBlocked(x,y,r)||depotGateBlocked(w,x,y,r);
    function restoreLanding(target:SavedPoint,radius:number){
     const blocked=(x:number,y:number)=>worldBlocked(w,x,y,radius);
     const clear=yard?clearDepotLanding(target,radius,blocked):nearbyClearGround(target,blocked);
@@ -220,17 +232,17 @@ export function decodeRun(text:string):TravelSnapshot{
    if(yard){
     if(companion?.servoInstalled)restoreLanding(companion.position,15);
     for(const item of w.loot){
-     if(robotYardBlocked(item.x,item.y,19))restoreLanding(item,19);
+     if(covered(item.x,item.y,19))restoreLanding(item,19);
     }
     for(const e of w.enemies){
      const body=combatEnemyBody(e.kind);
-     if(robotYardBlocked(e.x,e.y,body))restoreLanding(e,body);
+     if(covered(e.x,e.y,body))restoreLanding(e,body);
     }
     for(const a of w.animals){
      const body=a.predator?22:a.deer?20:12;
      const motion=a.predator??a.deer??a.rabbit??a.chicken;
      for(const p of motion?[a,motion.home,motion.target]:[a]){
-      if(robotYardBlocked(p.x,p.y,body))restoreLanding(p,body);
+      if(covered(p.x,p.y,body))restoreLanding(p,body);
      }
     }
    }
@@ -240,7 +252,7 @@ export function decodeRun(text:string):TravelSnapshot{
    seedWoodlandChestWolves(w);
    seedSmallholdingRabbits(w);
    if(yard)for(const slot of w.ecology?.slots??[]){
-    if(robotYardBlocked(slot.home.x,slot.home.y,30))restoreLanding(slot.home,30);
+    if(covered(slot.home.x,slot.home.y,30))restoreLanding(slot.home,30);
    }
    restorePatchQuest(w);
   }
@@ -258,8 +270,8 @@ export function decodeRun(text:string):TravelSnapshot{
  }
  // The old shaft and station only led outdoors. Restore the active player's
  // condition and equipment at their saved outdoor landing before dropping it.
- if([...ids].some(id=>RETIRED_ROOMS.has(id))){
-  if(RETIRED_ROOMS.has(data.currentId)){
+ if([...ids].some(id=>retiredRooms.has(id))){
+  if(retiredRooms.has(data.currentId)){
    const home=(data.worlds as [string,World][]).find(([id])=>id===CAMP_SCENE_ID)![1];
    const back=(data.route as TravelSnapshot['route']).find(r=>r.sceneId===CAMP_SCENE_ID)?.spawn??home.layout!.spawn;
    const blocked=(x:number,y:number)=>worldBlocked(home,x,y,19);
@@ -269,8 +281,8 @@ export function decodeRun(text:string):TravelSnapshot{
    home.player={...active.player,...landing,moving:false,sprinting:false,walkBlend:0,runBlend:0};
    data.currentId=CAMP_SCENE_ID;data.route=[];
   }
-  data.worlds=data.worlds.filter(([id]:[string])=>!RETIRED_ROOMS.has(id));
-  data.route=data.route.filter((r:TravelSnapshot['route'][number])=>!RETIRED_ROOMS.has(r.sceneId));
+  data.worlds=data.worlds.filter(([id]:[string])=>!retiredRooms.has(id));
+  data.route=data.route.filter((r:TravelSnapshot['route'][number])=>!retiredRooms.has(r.sceneId));
  }
  return{currentId:data.currentId,worlds:data.worlds,route:data.route};
 }

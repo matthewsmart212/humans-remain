@@ -1,3 +1,6 @@
+import {depotGateBlocked,depotGatesCrossed} from './depot-gates';
+export {depotMainGateOpen} from './depot-gates';
+import type {World} from './survival-engine';
 import {YARD_SHELL_OUTLINE,yardShellBlocked,yardShellContains,yardShellCrossed} from './yard-shell-collision';
 import {robotYardBlocked,robotYardCrossed} from './robot-yard-fixtures';
 import {nearbyClearGround} from './nearby-clear-ground';
@@ -67,11 +70,14 @@ export function depotWorkshopReveal(player:Point){
  const t=Math.min(1,depth/depotLength(61));
  return t*t*(3-2*t);
 }
-export function depotBlocked(x:number,y:number,radius:number,_gateOpen?:boolean,_cases?:boolean){
+export function depotTerrainBlocked(x:number,y:number,radius:number){
  return yardShellBlocked(x,y,radius)||robotYardBlocked(x,y,radius);
 }
-export function depotCrossed(ax:number,ay:number,bx:number,by:number,radius:number){
- return yardShellCrossed(ax,ay,bx,by,radius)||robotYardCrossed(ax,ay,bx,by,radius);
+export function depotBlocked(x:number,y:number,radius:number,w?:World){
+ return depotTerrainBlocked(x,y,radius)||depotGateBlocked(w,x,y,radius);
+}
+export function depotCrossed(ax:number,ay:number,bx:number,by:number,radius:number,w?:World){
+ return yardShellCrossed(ax,ay,bx,by,radius)||robotYardCrossed(ax,ay,bx,by,radius)||depotGatesCrossed(w,ax,ay,bx,by,radius);
 }
 /** A fixture can cover a saved position on either terrace. Resolve on that
  * side of the masonry, even if the opposite landing is closer in screen space. */
@@ -89,7 +95,3 @@ export function depotEnabled(layout?:WorldLayout){
 export function depotServiceGateOpen(w:{patchQuest?:{servoClaimed?:boolean;servoInstalled?:boolean}}){
  return !!(w.patchQuest?.servoClaimed||w.patchQuest?.servoInstalled);
 }
-
-export const depotMainGateOpen=(w:{gateMotions?:Record<string,{amount:number;target:number}>})=>{
- const motion=w.gateMotions?.['depot-main'];return !!motion&&motion.target===1&&motion.amount>=.85;
-};

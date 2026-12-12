@@ -1,6 +1,8 @@
 import {vergeGrades,yardAsh} from './yard-approach';
 import {EAST_TERRAIN_SCALE} from './east-approach';
 import {HOME_TERRAIN} from './terrain-art';
+import {drawDepotHatches} from './depot-shaft';
+import {drawDepotShaftLife} from './depot-shaft-renderer';
 import {depotEnabled} from './depot-layout';
 import {yardPlayerCover} from './railworks-cover';
 import {landmarkFrame} from './railworks-landmarks';
@@ -367,6 +369,8 @@ export function drawWorldEditor(ctx:CanvasRenderingContext2D,atlas:Atlas,imgs:Re
  drawDepotGround(ctx,imgs,w,viewport);
  drawFishingSiteGround(ctx,imgs,w,viewport);
  drawPlacedGround(ctx,imgs,w.layout,view.hideFoliage,viewport);
+ if(w.scene)drawDepotShaftLife(ctx,w,imgs,viewport);
+ else if(depotEnabled(w.layout))drawDepotHatches(ctx,w,imgs,viewport);
  drawPatchGroundContacts(ctx,w,viewport);
  const campContacts=w.scene?undefined:[] as CampGroundContact[];
  const outline=(view.playing||view.follow)&&!brutePlayerCarried(w)?playerOutlinePass(ctx,imgs,w,c.scale):undefined;

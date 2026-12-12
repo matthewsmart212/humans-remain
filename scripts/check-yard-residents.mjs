@@ -65,7 +65,11 @@ try {
  }
  Object.assign(world.player,game.yardPoint(716,1100));
  game.moveBody(world,world.player,0,-200*game.yardUnit,19);
- assert(Math.abs(world.player.y-game.yardPoint(716,900).y)<.01,'Centre lane stays clear through the gate');
+ assert(world.player.y>game.yardPoint(716,1007).y,'A large move cannot skip the locked door');
+ Object.assign(world.player,game.yardPoint(716,870));
+ for(let frame=0;frame<120;frame++)game.stepCampPlaySession(world,{x:0,y:1},true,false);
+ assert(world.player.y>road.y,'The inside approach lets the survivor run out between the Brutes');
+ assert.deepEqual(guards,posts,'Neither sentry slides along with the gate');
  const resident=crew.find(r=>r.id==='signal-patrol');
  // Choose a clear side of the moving body, independently of new stock
  // pallets. Validate that collision comes from the robot, not from a crate.

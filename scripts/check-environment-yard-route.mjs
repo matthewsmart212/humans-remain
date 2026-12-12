@@ -10,11 +10,25 @@ import { build } from 'esbuild';
 
 const usage = 'Usage: node scripts/check-environment-yard-route.mjs --world <snapshot.json> [--at <start simulation seconds>]';
 const playerRadius = 19;
-// The gate, main road and stair flights must be passable in a straight line.
+// Walk the same route in both directions without cutting across the buffer
+// or through the freight inspector's circuit.
+const loadingLane = [
+  ['Press frontage', 809, 800, 'direct'],
+  ['Buffer stop approach', 948, 795, 'direct'],
+  ['Wagon approach', 1015, 795, 'direct'],
+  ['Press and wagon gap', 1015, 750, 'direct'],
+  ['Crane pickup', 1035, 742, 'direct'],
+  ['Crane service lane', 1280, 702, 'direct'],
+  ['Loading apron shoulder', 1365, 690, 'direct'],
+];
+// Enter through the maintenance shaft. The road, stairs and the unlocked
+// south exit must all be passable in a straight line.
 // A detour through a different flight would hide a broken landing.
 const route = [
-  ['South approach', 716, 1040],
-  ['Open gate', 716, 906, 'direct'],
+  ['South approach', 716, 1040, 'locked'],
+  ['Past the west Brute', 585, 1090],
+  ['Outside hatch', 288, 1040, 'shaft'],
+  ['West courtyard', 545, 820, 'direct'],
   ['Main road', 725, 825, 'direct'],
   ['Central stair foot', 747, 685, 'direct'],
   ['Central stair landing', 747, 520, 'direct'],
@@ -31,12 +45,11 @@ const route = [
   ['West stair foot', 410, 682, 'direct'],
   ['West apron', 295, 754, 'direct'],
   ['Press aisle', 795, 747],
-  ['Press frontage', 809, 800],
-  ['Wagon approach', 1015, 795, 'direct'],
-  ['Press and wagon gap', 1015, 750, 'direct'],
-  ['Crane pickup', 1035, 742, 'direct'],
-  ['Crane service lane', 1280, 702],
-  ['Loading apron', 1365, 735],
+  ...loadingLane,
+  ['Loading apron', 1365, 735, 'direct'],
+  ...loadingLane.toReversed().map(([name, ...leg]) => [name + ' return', ...leg]),
+  ['South gate from inside', 716, 906, 'unlock'],
+  ['Exit between the Brutes', 716, 1040, 'direct'],
 ];
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const snap = number => Number(number.toFixed(3));
@@ -54,7 +67,8 @@ async function rehearse({ world, at }) {
   assert((Number.isSafeInteger(saved.revision) && saved.revision >= 0 || saved.schemaVersion === 1 && typeof saved.updatedAt === 'string') && Array.isArray(saved.layout?.items)
     && Array.isArray(saved.records), 'Use a bundled or downloaded published snapshot with layout.items and artwork records.');
   const modules = ['depot-space', 'yard-approach', 'studio-play', 'survival-engine', 'authored-world', 'imported-art', 'outdoor-terrain',
-    'yard-residents', 'camp-lighting', 'robot-yard-track', 'yard-shell-collision', 'depot-layout', 'world-layout'];
+    'yard-residents', 'camp-lighting', 'robot-yard-track', 'yard-shell-collision', 'depot-layout', 'world-layout',
+    'depot-access', 'scene-travel', 'play-interaction', 'depot-hatches'];
   const result = await build({
     stdin: { contents: modules.map(name => "export * from './src/" + name + "';").join('\n'),
       resolveDir: fileURLToPath(new URL('../', import.meta.url)) },
@@ -81,7 +95,7 @@ async function rehearse({ world, at }) {
   const gate = game.yardPoint(716,1013), corner = game.depotPoint(12800,-6200);
   assert(distance(gate,corner)<1e-6,'The south gate must meet the original northeast corner');
   const blocked = ({ x, y }) => game.worldBlocked(session, x, y, playerRadius);
-  const crossed = (a, b) => game.depotCrossed(a.x, a.y, b.x, b.y, playerRadius);
+  const crossed = (a, b) => game.depotCrossed(a.x, a.y, b.x, b.y, playerRadius, session);
   const railRadius = game.yardRailGauge * game.yardUnit / 2;
   const rails = game.yardRailSurvey.flatMap(track => track.slice(1).map(([u,v], i) =>
     [game.yardPoint(...track[i]), game.yardPoint(u,v)]));
@@ -103,7 +117,7 @@ async function rehearse({ world, at }) {
     const wall = game.yardPoint(u,v);
     assert(game.yardShellBlocked(wall.x, wall.y, playerRadius) && blocked(wall), 'Missing wall at ' + [u,v]);
   }
-  for (const [u,v] of [[758,150],[314,411],[1001,465],[1354,439],[890,763],[1200,771],[1100,796]]) {
+  for (const [u,v] of [[758,150],[314,411],[1001,465],[1354,439],[890,763],[1200,771],[1100,796],[995,815]]) {
     const fixture = game.yardPoint(u,v);
     assert(!game.yardShellBlocked(fixture.x, fixture.y, playerRadius) && blocked(fixture), 'Missing fixture at ' + [u,v]);
   }
@@ -112,6 +126,52 @@ async function rehearse({ world, at }) {
   game.stepYardResidents(session);
   console.log(JSON.stringify({ waypoint: start.name, inputFrames: 0, at: snap(session.tick * game.STEP) }));
   let totalFrames = 0;
+  const sill = game.yardPoint(716, 1007);
+  function walkShaft() {
+    // Skip only asset decoding. Use the actual context action, lid motion,
+    // scene transfers and collision along the full underground walkway.
+    const travel = new game.SceneTravel(session, {ready: () => true, pin() {}});
+    const step = (input = {x: 0, y: 0}) => {
+      if (!travel.busy) game.stepCampPlaySession(travel.current, input, false, false);
+      travel.tick(game.STEP);
+      assert(!travel.error, travel.error);
+    };
+    function throughHatch(id) {
+      const world = travel.current;
+      const action = game.playInteraction(world);
+      assert.equal(action?.key, id, 'Hatch action unavailable');
+      assert(action.perform(), id + ': could not open');
+      for (let frame = 0; frame < 120 && (travel.current === world || travel.busy); frame++) step();
+      assert(travel.current !== world && !travel.busy, id + ': did not change scene');
+    }
+    throughHatch('depot-hatch-outside');
+    const shaft = travel.current;
+    assert.equal(shaft.scene?.id, game.SHAFT_ID);
+    const ladder = game.depotHatches.find(h => h.spawn === 'inside').below;
+    let frames = 0;
+    while (distance(shaft.player, ladder) > 12 && frames < 1200) {
+      const d = distance(shaft.player, ladder);
+      step({x: (ladder.x - shaft.player.x) / d, y: (ladder.y - shaft.player.y) / d});
+      assert(travel.current === shaft && !travel.busy, 'Exited the shaft without operating the ladder hatch');
+      assert(!game.worldBlocked(shaft, shaft.player.x, shaft.player.y, playerRadius), 'Walked off underground path');
+      frames++;
+    }
+    assert(distance(shaft.player, ladder) <= 12, 'Could not reach the yard ladder');
+    throughHatch('depot-hatch-inside');
+    assert(travel.current === session, 'Did not return to the same expedition');
+    assert(distance(session.player, game.yardPoint(356, 750)) < game.HATCH_REACH && !blocked(session.player), 'Wrong yard landing');
+    console.log(JSON.stringify({waypoint: 'Maintenance shaft to west yard', inputFrames: frames, at: snap(session.tick * game.STEP)}));
+    travel.dispose();
+    return frames;
+  }
+  function checkGate(expectedOpen) {
+    for (let frame = 0; frame < 60; frame++) {
+      game.stepDepotAccess(session, game.STEP);
+      session.tick++;
+      game.stepYardResidents(session);
+    }
+    assert.equal(blocked(sill), !expectedOpen, expectedOpen ? 'South gate did not open from inside' : 'South gate admitted an outside approach');
+  }
   for (const target of targets) {
     assert(!blocked(target), target.name + ': target is blocked');
     const from = { x: session.player.x, y: session.player.y };
@@ -121,7 +181,7 @@ async function rehearse({ world, at }) {
       y: from.y + (target.y - from.y) * i / samples,
     }));
     const straight = !crossed(from, target) && points.every(p => !blocked(p));
-    if (target.leg) assert(straight, target.name + ': direct walking lane is blocked');
+    if (target.leg === 'direct') assert(straight, target.name + ': direct walking lane is blocked');
     const path = straight ? [] : game.pathTo(from, target, session, Infinity, 28);
     assert(straight || path.length, target.name + ': no route found');
     let frames = 0, travelled = 0;
@@ -129,6 +189,7 @@ async function rehearse({ world, at }) {
       const limit = 360 + Math.ceil(distance(session.player, point) / 3);
       for (let i = 0; i < limit && distance(session.player, point) > 12; i++) {
         const {x, y} = session.player, d = distance(session.player, point);
+        game.stepDepotAccess(session, game.STEP);
         game.movePlayer(session, { x: (point.x - x) / d, y: (point.y - y) / d });
         assert(!blocked(session.player) && !crossed({x,y}, session.player), target.name + ': movement clipped through a wall or fixture');
         assert(railDistance(session.player) >= playerRadius + railRadius, target.name + ': left the walkway for the rails');
@@ -148,7 +209,10 @@ async function rehearse({ world, at }) {
       railCenterlineClearance: snap(clearance),
       feet: { x: snap(session.player.x), y: snap(session.player.y) },
     }));
+    if (target.leg === 'shaft') totalFrames += walkShaft();
+    if (target.leg === 'locked' || target.leg === 'unlock') checkGate(target.leg === 'unlock');
   }
+  checkGate(false);
   console.log(JSON.stringify({ result: 'pass', inputFrames: totalFrames, railCenterlineClearance: snap(railDistance(session.player)) }));
 }
 

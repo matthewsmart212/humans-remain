@@ -55,6 +55,7 @@ export const robotYardFixtures:RobotYardFixture[]=[
   // sunken shaft. Keep the furnace doorway and the apron in front passable.
   fixture('ore-foundry','terrace-foundry',867,263,582,241,[
     box(.02,.50,.49,.72),box(.02,.71,.092,.88),box(.167,.7,.38,.985),
+    [[.38,.79],[.502,.79],[.476,.989],[.375,.989]],
     box(.38,.68,.595,.815),box(.534,.798,.61,.9),
     [[.631,.57],[.91,.57],[.995,.99],[.659,.995]],
   ],.775),
@@ -68,6 +69,9 @@ export const robotYardFixtures:RobotYardFixture[]=[
   fixture('loading-jib','terrace-crane',974,609,299,183,[
     [[.59,.819],[.921,.80],[.961,.932],[.735,.994],[.56,.948]],
   ],.963),
+  fixture('rail-buffer','terrace-buffer',970,778,50,49,[
+    [[.06,.82],[.68,.53],[.86,.65],[.83,.96],[.05,.92]],
+  ],.90),
   fixture('rail-wagon','terrace-wagon',1028,766,157,56,[
     box(.021,.275,.977,.87),
   ],.869),

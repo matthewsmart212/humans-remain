@@ -1,23 +1,27 @@
-import {depotBlocked} from './depot-layout';
+import {depotEnabled} from './depot-layout';
+import {stepDepotGates} from './depot-gates';
+import {closeDistantDepotHatches,depotHatches} from './depot-hatches';
+import type {CoopPeer} from './coop-protocol';
 import type {World} from './survival-engine';
 
 export const depotAccessAmount=(w:World,id:string)=>w.gateMotions?.[id]?.amount??0;
-export const depotAccessReady=(w:World,id:string)=>w.gateMotions?.[id]?.target===1&&depotAccessAmount(w,id)>=.98;
+export {depotAccessReady} from './depot-gates';
 export function openDepotAccess(w:World,id:string){
+ if(!depotHatches.some(h=>h.id===id))return false;
  const motion=(w.gateMotions??={})[id];
  if(motion?.target===1)return false;
  w.gateMotions![id]={amount:motion?.amount??0,target:1};w.repairCheckpoint=true;return true;
 }
 /** Access hardware is not an editor placement, but shares saved gate motion state. */
-export function stepDepotAccess(w:World,seconds:number){
+export function stepDepotAccess(w:World,seconds:number,peers:readonly CoopPeer[]=[]){
  const dt=Math.max(0,Math.min(.1,seconds));
- for(const [id,motion] of Object.entries(w.gateMotions??{})){
-  if(id!=='depot-main'&&!id.startsWith('depot-hatch-')||motion.amount===motion.target)continue;
-  if(id==='depot-main'&&motion.target===0){
-   const bodies=[w.player,...(w.patchQuest?.servoInstalled?[w.patchQuest.position]:[]),...w.enemies.filter(e=>e.hp>0),...w.animals.filter(e=>e.hp>0)];
-   if(bodies.some(p=>depotBlocked(p.x,p.y,24,false)&&!depotBlocked(p.x,p.y,24,true))){motion.target=1;continue}
-  }
-  const step=dt/(id==='depot-main'?1.1:.8);
+ if(!w.scene&&depotEnabled(w.layout))stepDepotGates(w,dt,peers);
+ if(!w.gateMotions)return;
+ closeDistantDepotHatches(w);
+ for(const {id} of depotHatches){
+  const motion=w.gateMotions[id];
+  if(!motion||motion.amount===motion.target)continue;
+  const step=dt/.8;
   motion.amount=motion.target===1?Math.min(1,motion.amount+step):Math.max(0,motion.amount-step);
  }
 }

@@ -1,3 +1,4 @@
+import {depotHatchInteractions} from './depot-hatch-interaction';
 import {PATCH_PORTRAIT} from './patch-art';
 import {IRON_MINE_DOOR_ID} from './iron-mine-door';
 import {beginBuildingRepair,holdBuildingRepair,repairProgress,repairAnchor} from './building-repair';
@@ -101,6 +102,7 @@ export function playInteraction(world:World):PlayInteraction|null{
  const candidates:FocusCandidate<PlayInteraction>[]=[],add=(value:PlayInteraction)=>{
   const target=value.target!,available=value.available??!value.disabled;candidates.push({id:target.id!,x:target.x,y:target.y,available,value:{...value,available}});
  };
+ for(const action of depotHatchInteractions(world))add(action);
  const companion=patchInteraction(world);
  if(companion){
   const kind=companion.target;

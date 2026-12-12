@@ -23,6 +23,8 @@ import {seedCampPredators,stepCampPredators} from './camp-predators';
 import {seedCampRabbits,stepCampRabbits} from './camp-rabbits';
 import {isCookedFood,totalCooked,nextRawFood} from './food-items';
 import {stepGates} from './camp-gates';
+import {stepDepotAccess} from './depot-access';
+import type {CoopPeer} from './coop-protocol';
 import {stepPuddles} from './puddle-motion';
 import {stepOnAnimations} from './step-on-animation';
 import {stepCombatEnemies} from './studio-combat';
@@ -69,11 +71,12 @@ export function createCampPlaySession(draft:WorldLayout,from?:{x:number;y:number
  * of the caller's simulation total; they are not GPU or presentation timings. */
 export type SimulationPhase='simMovementMs'|'simProgressionMs'|'simCombatMs'|'simWildlifeMs'|'simEnvironmentMs'|'simSurvivalMs';
 export type SimulationProfiler=(phase:SimulationPhase,ms:number)=>void;
-export function stepCampPlaySession(world:World,input:{x:number;y:number},sprint:boolean,swing:boolean,profile?:SimulationProfiler){
+export function stepCampPlaySession(world:World,input:{x:number;y:number},sprint:boolean,swing:boolean,profile?:SimulationProfiler,peers?:readonly CoopPeer[]){
  if(world.phase==='over')return;
  let phaseStart=profile?performance.now():0;
  const finishPhase=profile?(phase:SimulationPhase)=>{const now=performance.now();profile(phase,now-phaseStart);phaseStart=performance.now()}:undefined;
  stepGates(world,STEP);
+ stepDepotAccess(world,STEP,peers);
  const movement=patchMeetingInput(world,input);
  movePlayer(world,movement,movement===input&&sprint);stepWaypoint(world);
  finishPhase?.('simMovementMs');

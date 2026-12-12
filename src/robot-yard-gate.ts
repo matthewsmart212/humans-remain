@@ -1,26 +1,10 @@
-import type {CoopPeer} from './coop-protocol';
 import {yardPoint,yardUnit} from './depot-space';
 
-const centre=yardPoint(716,980);
 const bounds={...yardPoint(572,874),width:288*yardUnit,height:144*yardUnit};
 export const yardGate={
  key:'robotYardGate',url:'/survival/reclamation-robot-yard/terrace-gate.webp',
  bounds,depth:yardPoint(716,1016).y,
 };
-
-type Position={x:number;y:number};
-/** Both approaches trigger the same gate. Fully retracted before a survivor
- * touches the masonry and held there for the last person through. */
-export function gateOpening(player:Position,peers:readonly CoopPeer[]){
- function approach(p:Position){
-  const side=Math.max(0,Math.abs(p.x-centre.x)/yardUnit-96);
-  return Math.hypot(side*2,(p.y-centre.y)/yardUnit);
- }
- let distance=approach(player);
- for(const peer of peers)if(peer.sceneId==='camp')distance=Math.min(distance,approach(peer));
- const t=Math.min(1,Math.max(0,(135-distance)/68));
- return t*t*(3-2*t);
-}
 
 // Cache the contact shadow and reflected red light with the ground, so
 // boots and passing actors always draw on top of the lit threshold.

@@ -1,3 +1,5 @@
+import {yardRailGate} from './robot-yard-lift';
+import {depotHatches} from './depot-hatches';
 import {yardGate} from './robot-yard-gate';
 import {residentImageSources,visibleResidentImages} from './yard-resident-art';
 import type {YardResident} from './yard-residents';
@@ -18,7 +20,11 @@ export const robotYardOverview={
 // should not page in every full-resolution building and robot at once.
 export const robotYardDetailVisible=(view:FoliageViewport)=>(view.scale??1)*yardUnit>1.8;
 
+const surfaceHatch='/survival/reclamation-depot-v3/shaft-hatch.webp';
+const hatches=depotHatches.map(h=>({...h.surface,width:0,height:0}));
 export const depotImageSources={
+ depotSurfaceHatch:surfaceHatch,
+ [yardRailGate.key]:yardRailGate.url,
  ...yardImageSources,
  [yardGate.key]:yardGate.url,
  ...robotYardImageSources,
@@ -49,6 +55,8 @@ export function createDepotArtStream(warm:(images:Record<string,string>,priority
    if(view&&residents.length)Object.assign(base,visibleResidentImages(residents,view));
    if(visible&&view){
     if(yardOverlaps(view,yardGate.bounds,350))base[yardGate.key]=yardGate.url;
+    if(yardOverlaps(view,yardRailGate.bounds,350))base[yardRailGate.key]=yardRailGate.url;
+    if(hatches.some(p=>yardOverlaps(view,p,450)))base.depotSurfaceHatch=surfaceHatch;
     Object.assign(base,robotYardGroundVisible(view));
     if(detailed){
      Object.assign(nearby,visibleYardTrackDetails(view));

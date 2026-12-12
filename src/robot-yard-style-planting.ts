@@ -17,6 +17,10 @@ const tufts:readonly (readonly [number,number,number,string])[]=[
 // Move the seeded crowns, rocks and tufts to the shoulders of the new
 // railway. Preserve harvest IDs and leave owner-moved placements alone.
 const shoulders=new Map<string,[number,number,number,number]>([
+ // The west hatch needs a clear landing and sightline through the canopy.
+ ['yard-canopy-41',[213,1091,194,1128]],
+ ['yard-canopy-42',[225,1140,202,1157]],
+ ['yard-canopy-43',[290,1133,316,1212]],
  ['yard-canopy-50',[1352,1095,1293,1198]],
  ['yard-canopy-51',[1426,1030,1524,1311]],
  ['yard-canopy-52',[1515,1047,1509,999]],
@@ -42,7 +46,7 @@ function moveToShoulder(p:Placement) {
 // shoulders get the same small plants that grow in the rest of the world.
 // Seed once, after retiring the old yard. An owner can move or delete any tuft.
 export function plantYardWorldStyle(layout:WorldLayout):WorldLayout{
- if(!depotEnabled(layout)||(layout.yardWorldStyleVersion&&layout.yardCanopyVersion&&layout.yardApproachVersion===2))return layout;
+ if(!depotEnabled(layout)||(layout.yardWorldStyleVersion&&layout.yardCanopyVersion&&layout.yardApproachVersion===3))return layout;
  const seen=new Set(layout.items.map(p=>p.id)),items=[...layout.items];
  if(!layout.yardWorldStyleVersion)tufts.forEach(([u,v,scale,assetId],i)=>{
   const id='yard-world-verge-'+(i+1),point=yardPoint(u,v);
@@ -61,7 +65,7 @@ export function plantYardWorldStyle(layout:WorldLayout):WorldLayout{
  }
  if(items.length>MAX_LAYOUT_ITEMS)return layout;
  if(!layout.yardApproachVersion)plantYardApproach(items);
- return {...layout,items:items.map(moveToShoulder),yardWorldStyleVersion:1,yardCanopyVersion:1,yardApproachVersion:2};
+ return {...layout,items:items.map(moveToShoulder),yardWorldStyleVersion:1,yardCanopyVersion:1,yardApproachVersion:3};
 }
 
 // Trunks stand beyond the buttresses. The southern approach and both

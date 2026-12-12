@@ -13,7 +13,18 @@ g.installImportedArt(raw.records);
 const prepared=g.prepareAuthoredWorld(raw.layout);
 assert.equal(prepared.yardWorldStyleVersion,1);
 assert.equal(prepared.yardLocationVersion,1);
-assert.equal(prepared.yardApproachVersion,2);
+assert.equal(prepared.yardApproachVersion,3);
+const priorBirch=prepared.items.find(p=>p.id==='yard-canopy-43');
+const original={...priorBirch,...g.yardPoint(290,1133)};
+const locked={...original,locked:true};
+const withCanopy=items=>g.plantYardWorldStyle({...prepared,yardApproachVersion:2,items}).items;
+assert.deepEqual(withCanopy([original]),[priorBirch],'Clear the west hatch on existing runs');
+assert.deepEqual(withCanopy([locked]),[locked],'Respect editor locks');
+const lid=g.yardPoint(288,1040);
+assert(prepared.items.filter(p=>p.id.startsWith('yard-canopy-')).every(p=>{
+ const b=g.placementBounds(p);
+ return lid.x<b.x-22*g.yardUnit||lid.x>b.x+b.width+22*g.yardUnit||lid.y<b.y||lid.y>b.y+b.height;
+}),'No seeded tree hides the hatch');
 const oldOak=prepared.items.find(p=>p.id==='yard-canopy-51');
 const oldDeadwood=prepared.items.find(p=>p.id==='yard-approach-bend-6-720');
 const olderApproach={...prepared,yardApproachVersion:1,items:[
@@ -69,6 +80,8 @@ assert(plants.length>5&&plants.length<=15,'Only a few quiet pockets get new plan
 const w=g.createCampPlaySession(base,base.spawn);
 w.outdoorReady=new Set(g.OUTDOOR_TILES.map(p=>p.key));
 const rail=g.yardRailSurvey.flat().map(([u,v])=>g.yardPoint(u,v));
+assert(rail.some(q=>q.y>g.yardPoint(0,912).y&&g.worldBlocked(w,q.x,q.y,19)),'Closed grille blocks the railway');
+w.gateMotions={'depot-rail':{amount:1,target:1}};
 for(const q of rail){
  if(q.x>g.yardPoint(1200,0).x&&q.x<rail.at(-1).x-24)
   assert(!g.worldBlocked(w,q.x,q.y,19),'Players can follow the rails through the exit and woods');

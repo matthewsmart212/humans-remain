@@ -21,7 +21,7 @@ export const TERRACES=[
  yardLine([[815,208],[1032,222],[1220,217],[1364,183]]),
 ];
 export const STAIRS=[{x:446,y:301,width:90,depth:47},{x:774,y:208,width:82,depth:43},{x:1008,y:321,width:33,depth:47}];
-export const CULVERT=yardPoint(294,872),YARD_HATCH=yardPoint(196,588);
+export const CULVERT=yardPoint(288,1040),YARD_HATCH=yardPoint(356,750);
 
 // Collision follows the painted mesh at its feet. The passage extends from
 // the inner face of one receiver post to the other.
