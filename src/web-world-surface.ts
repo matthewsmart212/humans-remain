@@ -17,6 +17,10 @@ function cacheBytes(context:GrDirectContext|null,kind:'Usage'|'Limit'):number|nu
 // convenient for a one-off canvas, but creates a new GrDirectContext each call;
 // disposing its returned Surface does not dispose that context or its textures.
 export function createWebWorldSurface(kit:CanvasKit,canvas:HTMLCanvasElement){
+ // Use one budget throughout rotation and toolbar resizes. iPadOS can report a
+ // desktop user agent even though it shares the phone's WebKit memory limits.
+ const mobile=canvas.clientWidth<=1000||globalThis.matchMedia?.('(pointer: coarse)').matches||globalThis.navigator?.maxTouchPoints>1;
+ const cacheLimit=(mobile?192:384)*1024*1024;
  let surface:Surface|null=null,context:GrDirectContext|null=null,handle:WebGLContextHandle=0;
  let initialized=false,disposed=false,active=true,pending:{width:number;height:number;since:number}|undefined;
  const releaseContext=()=>{
@@ -28,17 +32,14 @@ export function createWebWorldSurface(kit:CanvasKit,canvas:HTMLCanvasElement){
   try{
    handle=kit.GetWebGLContext(canvas,{alpha:0,antialias:0,depth:0});
    if(handle>0)context=kit.MakeWebGLContext(handle);
-   // Bound disposable GPU cache separately from the visible streamed artwork.
-   // Visible robot base tiles, camp sprites, terrain chunks and shader fields
-   // can exceed 192 MiB together. Keep a bounded 384 MiB working set so WebGL
-   // does not evict and re-upload visible textures mid-frame.
-   context?.setResourceCacheLimitBytes(active?384*1024*1024:0);
+   context?.setResourceCacheLimitBytes(active?cacheLimit:0);
   }catch{const opened=handle>0;releaseContext();if(opened)throw Error('The graphics context could not open. Please retry loading.')}
   if(!context&&handle>0){releaseContext();throw Error('The graphics context could not open. Please retry loading.')}
   canvas.dataset.skiaBackend=context?'webgl':'software';
  };
  return {
-  setActive(value:boolean){if(disposed||value===active)return;active=value;context?.setResourceCacheLimitBytes(active?384*1024*1024:0)},
+  mobile,
+  setActive(value:boolean){if(disposed||value===active)return;active=value;context?.setResourceCacheLimitBytes(active?cacheLimit:0)},
   stats:()=>({backend:context?'webgl' as const:'software' as const,gpuCacheBytes:cacheBytes(context,'Usage'),gpuCacheLimitBytes:cacheBytes(context,'Limit'),bufferWidth:canvas.width,bufferHeight:canvas.height}),
   ensure(now=performance.now()){
    if(disposed)throw Error('Renderer closed');

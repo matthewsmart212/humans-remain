@@ -3,6 +3,7 @@ import {LOOT_CHEST_IMAGES} from './loot-chest';
 import type {SurvivorRoleId} from './survivor-roles';
 import {requiredImages} from './world-assets';
 import {visiblePlacements} from './layout-views';
+import type {TerrainView} from './outdoor-terrain';
 import {wavePlan} from './camp-siege';
 import {spawnImages,type SpawnKind} from './play-spawns';
 import {RUNNER_AXE_IMAGE_SOURCES} from './runner-axe-art';
@@ -91,15 +92,15 @@ export function gameplayImageSources(w:World):Record<string,string>{
  return out;
 }
 
-/** Stream placed camp art close to the player instead of requiring every
- * distant image before Play. Keep a broad lookahead for sprinting and iOS-like
- * landscape camera framing. The current world layout is not changed.
- */
-export function nearbyPlacedArtwork(w:World,animationFrames=false):Record<string,string>{
+/** Keep just over a second of sprinting space beyond the mobile camera. Bound
+ * the lookahead by the normal play radius when zoomed out or between scenes. */
+export function nearbyPlacedArtwork(w:World,animationFrames=false,view?:TerrainView):Record<string,string>{
  const layout=w.layout;
  if(!layout||w.scene)return {};
  const {x,y}=w.player;
- const ids=visiblePlacements(layout,{x:x-1650,y:y-1650,width:3300,height:3300}).map(p=>p.assetId);
+ const rx=view?Math.min(1650,Math.max(x-view.x,view.x+view.width-x)+500):1650;
+ const ry=view?Math.min(1650,Math.max(y-view.y,view.y+view.height-y)+500):1650;
+ const ids=visiblePlacements(layout,{x:x-rx,y:y-ry,width:2*rx,height:2*ry}).map(p=>p.assetId);
  return requiredImages(ids,layout.terrainImage,{animationFrames});
 }
 
@@ -112,6 +113,11 @@ export class GameplayArtwork{
  private failedUntil=new Map<string,number>();
  private closed=false;
  constructor(private load:(sources:Record<string,string>)=>Promise<void>,private release:(keys:string[])=>void,private pinned:ReadonlySet<string>=new Set(),private graceMs=8000){}
+ /** Transfer already displayed scenery to the stream without queuing a second warm-up. */
+ adopt(keys:string[]){
+  if(this.closed)return;
+  for(const key of keys)if(!this.pinned.has(key))this.resident.add(key);
+ }
  update(sources:Record<string,string>,now=performance.now(),retry=false){
   if(this.closed)return Promise.resolve();
   this.wanted={};

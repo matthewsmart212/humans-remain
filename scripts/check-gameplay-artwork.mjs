@@ -7,10 +7,27 @@ import {build} from 'esbuild';
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'gameplay-art-'));
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 try{
- await build({stdin:{contents:`export * from './src/gameplay-artwork';export * from './src/depot-art-stream';export * from './src/depot-space';export * from './src/yard-shell-art';export * from './src/robot-yard-ground';export * from './src/robot-yard-floors';export * from './src/robot-yard-fixtures';export * from './src/editor-image-sources';export * from './src/play-spawns';export * from './src/studio-play';export * from './src/imported-art';export * from './src/authored-world';export * from './src/ironworks-data';export * from './src/world-assets';`,resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'model.cjs'),logLevel:'error'});
+ await build({stdin:{contents:`export {yardGantryImageSources} from './src/robot-yard-gantry-operations';
+ export {visibleYardWorksSources} from './src/robot-yard-works-art';
+ export {visibleYardRailOperationSources} from './src/robot-yard-rail-operations';
+ export * from './src/gameplay-artwork';export * from './src/depot-art-stream';export * from './src/depot-space';export * from './src/yard-shell-art';export * from './src/robot-yard-ground';export * from './src/robot-yard-floors';export * from './src/robot-yard-fixtures';export * from './src/editor-image-sources';export * from './src/play-spawns';export * from './src/studio-play';export * from './src/imported-art';export * from './src/authored-world';export * from './src/ironworks-data';export * from './src/world-assets';`,resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'model.cjs'),logLevel:'error'});
  const m=createRequire(import.meta.url)(path.join(temp,'model.cjs'));
  const snapshot=JSON.parse(fs.readFileSync('native/assets/world-snapshot.json'));m.installImportedArt(snapshot.records);
  const w=m.createCampPlaySession(m.prepareAuthoredWorld(snapshot.layout),undefined,'survival');w.animals=[];
+ const camp=m.nearbyPlacedArtwork(w);
+ const approach=m.nearbyPlacedArtwork({...w,player:{...w.player,...m.yardPoint(654,1040)}});
+ const campOnly=Object.keys(camp).filter(key=>key.startsWith('placed:')&&!(key in approach));
+ assert(campOnly.length>0);
+ const reloaded=[],retired=[];
+ const scenery=new m.GameplayArtwork(async sources=>reloaded.push(...Object.keys(sources)),keys=>retired.push(...keys),new Set(['homeGround']),1500);
+ scenery.adopt(['homeGround',...Object.keys(camp)]);
+ await scenery.update(camp,0);
+ assert.equal(reloaded.length,0,'Play reuses the camp images from startup');
+ await scenery.update(approach,1600);
+ assert(campOnly.every(key=>retired.includes(key))&&!retired.includes('homeGround'),'The yard approach releases camp scenery and keeps shared terrain');
+ await scenery.update(camp,3200);
+ assert(campOnly.every(key=>reloaded.includes(key)),'Returning to camp prepares the retired scenery again');
+ scenery.dispose();
  // Exercise carried tool prefetch independently of the player's starting inventory.
  Object.assign(w.gear.bag,{woodenAxe:1,woodenPickaxe:1});
  const initial=JSON.stringify(w),first=m.gameplayImageSources(w);
@@ -33,8 +50,9 @@ try{
  const camera={...m.yardPoint(940,300),width:600,height:360,scale:1};
  const distant={...camera,scale:.1/m.yardUnit};
  depotStream.request(true,distant);
- const foreground=[m.yardOverview.key,m.robotYardOverview.key,...Object.keys(m.robotYardGroundVisible(distant))];
- assert.deepEqual([...depotLoads.keys()].sort(),foreground.sort(),'Distant cameras only warm the wall, fixture overview and visible surface materials');
+ const foreground=[m.yardOverview.key,m.robotYardOverview.key,...Object.keys({...m.robotYardGroundVisible(distant),
+  ...m.yardGantryImageSources,...m.visibleYardWorksSources(distant),...m.visibleYardRailOperationSources(distant)})];
+ assert.deepEqual([...depotLoads.keys()].sort(),foreground.sort(),'Distant cameras warm the overviews, visible materials, machinery and workers');
  for(const job of depotLoads.values()){assert.equal(job.priority,'foreground');job.resolve()}
  await depotStream.prepareVisible();
  const fixture=m.robotYardFixtures.find(f=>f.url.endsWith('/engine-house.webp'));

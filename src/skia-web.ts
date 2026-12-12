@@ -9,6 +9,7 @@ import CanvasKitInit from 'canvaskit-wasm/bin/full/canvaskit';
 import {JsiSkApi} from '@shopify/react-native-skia/lib/module/skia/web/JsiSkia';
 import {JsiSkSurface} from '@shopify/react-native-skia/lib/module/skia/web/JsiSkSurface';
 import {JsiSkImage} from '@shopify/react-native-skia/lib/module/skia/web/JsiSkImage';
+import type {CanvasKit,Surface} from 'canvaskit-wasm';
 import {createDialogueFont,createSkiaAdapter} from './skia-adapter';
 import {campLights} from './camp-lighting';
 import type {World} from './survival-engine';
@@ -25,6 +26,23 @@ import type {GamePerformanceRecorder,PerformancePhase} from './performance-recor
 import {observeBrowserPerformance} from './browser-performance';
 import {GameplayArtwork,gameplayImageSources,nearbyPlacedArtwork,PLAYER_MOVEMENT_IMAGES} from './gameplay-artwork';
 type LoadOptions={sources?:Record<string,string>;streamRivers?:boolean;signal?:AbortSignal;diagnostics?:GamePerformanceRecorder;onProgress?:(stage:string,progress?:ArtworkProgress)=>void};
+type WebArtwork={image:SkImage;bitmap?:ImageBitmap;published?:boolean;warmed?:boolean};
+
+// A lazy texture keeps its full decoded ImageBitmap for future uploads. On
+// mobile, put streamed tiles directly on the renderer's shared WebGL context
+// during their warm-up frame, then drop the browser's copy. Published aliases
+// must keep their original image. The lazy path also covers unsupported GPUs.
+function uploadMobileTile(kit:CanvasKit,surface:Surface,art:WebArtwork){
+ if(!art.bitmap||art.published)return;
+ let texture;
+ try{texture=surface.makeImageFromTextureSource(art.bitmap,undefined,false)}catch{return}
+ if(!texture)return;
+ art.image.dispose();
+ art.image=new JsiSkImage(kit,texture);
+ art.bitmap.close();
+ art.bitmap=undefined;
+}
+
 let graphics:Promise<void>|undefined;
 async function loadGraphics(signal?:AbortSignal){
  if((globalThis as any).CanvasKit)return;
@@ -47,8 +65,8 @@ export async function createWebWorld(canvas:HTMLCanvasElement,showcase:WorldDraw
  let adapter:ReturnType<typeof createSkiaAdapter>;
  const diagnostics=options.diagnostics,keyByUrl=new Map<string,string>(),loading=new Map<string,{stage:string;since:number}>();
  const rememberSources=(sources:Record<string,string>)=>{for(const [key,url]of Object.entries(sources))if(!keyByUrl.has(url))keyByUrl.set(url,key)};
- const terrainUrls=new Set([...Object.values(RIVER_DETAIL_IMAGES),...Object.values(CAMP_CHUNK_IMAGES),...Object.values(depotImageSources)]),bitmaps=new WeakMap<SkImage,ImageBitmap>();
- const loader=createArtworkLoader<SkImage>(async(url,signal)=>{
+ const terrainUrls=new Set([...Object.values(RIVER_DETAIL_IMAGES),...Object.values(CAMP_CHUNK_IMAGES),...Object.values(depotImageSources)]);
+ const loader=createArtworkLoader<WebArtwork>(async(url,signal)=>{
   const key=(keyByUrl.get(url)||'unmapped-artwork').slice(0,96),started=performance.now(),session=diagnostics?.session;
   loading.set(key,{stage:'download',since:started});
   if(diagnostics?.recording)diagnostics.trace(started,'download-start',0,{key},session);
@@ -60,15 +78,14 @@ export async function createWebWorld(canvas:HTMLCanvasElement,showcase:WorldDraw
    const data=skia.Data.fromBytes(encoded);
    try{const image=skia.Image.MakeImageFromEncoded(data);if(!image)throw Error('An artwork image could not be opened. Please retry.');return image}finally{data.dispose()}
   },terrainUrls.has(url)&&canvas.dataset.skiaBackend==='webgl'?bitmap=>new JsiSkImage(kit,kit.MakeLazyImageFromTextureSource(bitmap,undefined,false)):undefined);
-  if(decoded.bitmap)bitmaps.set(decoded.image,decoded.bitmap);
   if(diagnostics?.recording)diagnostics.trace(decodeStart,'decode',performance.now()-decodeStart,{key,mode:decoded.mode,fallback:decoded.fallback||'none',width:decoded.image.width(),height:decoded.image.height()},session);
-  return decoded.image;
+  return decoded;
   }catch(error){
    if(!signal.aborted)console.warn('[Artwork] Failed:',key,loading.get(key)?.stage||'unknown',artworkFailureDetails(error));
    if(diagnostics?.recording)diagnostics.trace(started,'artwork-failed',performance.now()-started,{key,stage:loading.get(key)?.stage||'unknown',aborted:signal.aborted,...artworkFailureDetails(error)},session);
    throw error;
   }finally{loading.delete(key)}
- },im=>{adapter?.releaseImage(im);try{im.dispose()}finally{bitmaps.get(im)?.close();bitmaps.delete(im)}});
+ },art=>{adapter?.releaseImage(art.image);try{art.image.dispose()}finally{art.bitmap?.close()}});
  // Decoded images are private until their requested preparation is complete.
  // In particular, streamed detail cannot bypass the one-texture-per-frame queue
  // simply because its download resolved before the next frame.
@@ -81,9 +98,10 @@ export async function createWebWorld(canvas:HTMLCanvasElement,showcase:WorldDraw
  };
  const publishImages=(sources:Record<string,string>)=>{
   for(const key of Object.keys(sources)){
-   const image=loader.images[key];if(!image)continue;
-   if(imgs[key]!==image&&key in depotImageSources)depotRevision++;
-   imgs[key]=image;
+   const art=loader.images[key];if(!art)continue;
+   if(imgs[key]!==art.image&&key in depotImageSources)depotRevision++;
+   imgs[key]=art.image;
+   art.published=true;
   }
   syncResidentFallbacks();
  };
@@ -94,7 +112,7 @@ export async function createWebWorld(canvas:HTMLCanvasElement,showcase:WorldDraw
  const drawingSurface=createWebWorldSurface(kit,canvas);
  let surface:JsiSkSurface|undefined,rawSurface:unknown;
  let disposed=false;
- const warmedImages=new WeakSet<SkImage>(),warming=new Map<string,{resolve:()=>void;reject:(error:Error)=>void}[]>(),urgentWarm=new Set<string>();
+ const warming=new Map<string,{resolve:()=>void;reject:(error:Error)=>void}[]>(),urgentWarm=new Set<string>();
  const warmSince=new Map<string,number>(),preparationPaint=skia.Paint();
  const warmImages=async(sources:Record<string,string>,priority:ArtworkPriority='foreground')=>{
   if(disposed)throw Error('Renderer closed');
@@ -102,7 +120,7 @@ export async function createWebWorld(canvas:HTMLCanvasElement,showcase:WorldDraw
   if(priority==='foreground')for(const key of Object.keys(sources))urgentWarm.add(key);
   try{
   await loader.load(sources,undefined,priority);
-  await Promise.all(Object.keys(sources).map(key=>loader.images[key]&&warmedImages.has(loader.images[key])?Promise.resolve():new Promise<void>((resolve,reject)=>{if(disposed){reject(Error('Renderer closed'));return}if(!warmSince.has(key))warmSince.set(key,performance.now());warming.set(key,[...(warming.get(key)||[]),{resolve,reject}])})));
+  await Promise.all(Object.keys(sources).map(key=>loader.images[key]?.warmed?Promise.resolve():new Promise<void>((resolve,reject)=>{if(disposed){reject(Error('Renderer closed'));return}if(!warmSince.has(key))warmSince.set(key,performance.now());warming.set(key,[...(warming.get(key)||[]),{resolve,reject}])})));
   if(disposed)throw Error('Renderer closed');
   publishImages(sources);
   }finally{for(const key of Object.keys(sources))urgentWarm.delete(key)}
@@ -118,18 +136,34 @@ export async function createWebWorld(canvas:HTMLCanvasElement,showcase:WorldDraw
  const streams=createTerrainArtStreams(warmImages,releaseImages,promote,diagnostics);
  const {camp,rivers}=streams;
  const depotArt=createDepotArtStream(warmImages,releaseImages,unusedResidentFallbacks);
- const gameplay=new GameplayArtwork(sources=>warmImages(sources),releaseImages,new Set(Object.keys({...(options.sources??EDITOR_ENTRY_IMAGES),...PLAYER_MOVEMENT_IMAGES,...extraImages})));
+ // The start screen has already loaded the placed artwork around spawn. Give
+ // it the same lifetime as scenery encountered later on the walk to the yard.
+ const streamPlacement=(key:string)=>drawingSurface.mobile&&key.startsWith('placed:');
+ const pinned=new Set([...Object.keys(options.sources??EDITOR_ENTRY_IMAGES),...Object.keys(PLAYER_MOVEMENT_IMAGES),
+  ...Object.keys(extraImages).filter(key=>!streamPlacement(key))]);
+ let playing=false,mobileView:TerrainView|undefined;
+ const gameplay=new GameplayArtwork(warmImages,keys=>{
+  // Build takes back the visible placements and loads the rest of the layout.
+  // A late Play completion must not evict artwork the editor has just loaded.
+  releaseImages(playing?keys:keys.filter(key=>!streamPlacement(key)));
+ },pinned,drawingSurface.mobile?1500:8000);
+ const updateGameplay=(w:World,active:boolean,prepare=false)=>{
+  if(active&&!playing&&drawingSurface.mobile)gameplay.adopt(Object.keys(imgs).filter(streamPlacement));
+  playing=active;
+  const sources=active?{...gameplayImageSources(w),...nearbyPlacedArtwork(w,!prepare,mobileView)}:{};
+  return gameplay.update(sources,performance.now(),prepare);
+ };
  const stopObserving=diagnostics?observeBrowserPerformance(diagnostics,canvas):undefined;
  return {
   loadImages,
   warmImages,
   releaseImages,
-  prepareGameplay:(w:World)=>gameplay.update({...gameplayImageSources(w),...nearbyPlacedArtwork(w)},performance.now(),true),
+  prepareGameplay:(w:World)=>updateGameplay(w,true,true),
   async prepareTerrain(w:World){
    this.draw(w);
    await Promise.all([streams.settled(),depotArt.prepareVisible()]);
   },
-  updateGameplay:(w:World,active:boolean)=>{void gameplay.update(active?{...gameplayImageSources(w),...nearbyPlacedArtwork(w,true)}:{}).catch(()=>{/* A later update retries interrupted optional artwork. */})},
+  updateGameplay:(w:World,active:boolean)=>{void updateGameplay(w,active).catch(()=>{/* A later update retries interrupted optional artwork. */})},
   setActive(active:boolean){drawingSurface.setActive(active);if(!active)gameplay.clear()},
   textureStats:()=>{const now=performance.now();return {graphics:{...drawingSurface.stats(),shaderFieldBytes:adapter.shaderFieldBytes()},camp:camp.stats(),rivers:rivers.stats(),artwork:{...loader.stats(),warming:warming.size,loading:[...loading].slice(0,12).map(([key,value])=>({key,stage:value.stage,ageMs:Math.round(now-value.since)})),warmQueue:[...warming.keys()].slice(0,12).map(key=>({key,priority:urgentWarm.has(key)?'foreground':'background',ageMs:Math.round(now-(warmSince.get(key)||now))}))}}},
   draw(w:World,overview=false){if(disposed)return;
@@ -145,7 +179,9 @@ export async function createWebWorld(canvas:HTMLCanvasElement,showcase:WorldDraw
    let warmKey=warming.keys().next().value as string|undefined;
    for(const key of warming.keys())if(urgentWarm.has(key)){warmKey=key;break}
    if(warmKey&&loader.images[warmKey]){
-    const im=loader.images[warmKey],started=diagnostics?.recording?performance.now():0;
+    const art=loader.images[warmKey],started=diagnostics?.recording?performance.now():0;
+    if(drawingSurface.mobile)uploadMobileTile(kit,raw,art);
+    const im=art.image;
     surface.getCanvas().drawImageRect(im,skia.XYWHRect(0,0,im.width(),im.height()),skia.XYWHRect(0,0,1,1),preparationPaint);mark('textureDrawMs');surface.flush();mark('textureFlushMs');
     if(diagnostics?.recording)diagnostics.trace(started,'texture-warm',performance.now()-started,{key:warmKey,width:im.width(),height:im.height(),estimatedBytes:im.width()*im.height()*4,queueMs:Math.max(0,started-(warmSince.get(warmKey)||started)),priority:urgentWarm.has(warmKey)?'foreground':'background'});
    }
@@ -154,16 +190,19 @@ export async function createWebWorld(canvas:HTMLCanvasElement,showcase:WorldDraw
    (ctx as unknown as {pixelRatio:number}).pixelRatio=Math.min(2,globalThis.devicePixelRatio||1);
    (ctx as unknown as {requestDepotArtwork:DepotArtworkRequest}).requestDepotArtwork=depotArt.request;
    (ctx as unknown as {drawDepotGroundPicture:DepotGroundPicture}).drawDepotGroundPicture=(area,images,draw)=>depotGround.draw(c,area,depotRevision,images,draw);
-   (ctx as unknown as {requestCampArtwork:(v:TerrainView)=>void}).requestCampArtwork=v=>camp.update(v,width/v.width);
+   (ctx as unknown as {requestCampArtwork:(v:TerrainView)=>void}).requestCampArtwork=v=>{
+    if(drawingSurface.mobile)mobileView=v;
+    camp.update(v,width/v.width);
+   };
    if(options.streamRivers!==false)(ctx as unknown as {requestRiverArtwork:(v:TerrainView)=>void}).requestRiverArtwork=v=>rivers.update(v,width/v.width);
    (ctx as unknown as {riverTime:number}).riverTime=performance.now()/1000;
    try{showcase(ctx as unknown as CanvasRenderingContext2D,atlas,imgs as unknown as Record<string,HTMLImageElement>,w)}finally{c.restore();mark('worldDrawMs');try{surface.flush();mark('submitFlushMs')}finally{ctx.dispose();mark('cleanupMs')}}
    if(warmKey){
-    const im=loader.images[warmKey];
-    if(im){
+    const art=loader.images[warmKey];
+    if(art){
      // Reused ground squares share one decoded image and one GPU upload.
-     warmedImages.add(im);
-     for(const [key,waiters] of warming)if(loader.images[key]===im){for(const waiter of waiters)waiter.resolve();warming.delete(key);urgentWarm.delete(key);warmSince.delete(key)}
+     art.warmed=true;
+     for(const [key,waiters] of warming)if(loader.images[key]===art){for(const waiter of waiters)waiter.resolve();warming.delete(key);urgentWarm.delete(key);warmSince.delete(key)}
     }else{for(const waiter of warming.get(warmKey)||[])waiter.reject(Error('Map artwork is unavailable'));warming.delete(warmKey);warmSince.delete(warmKey)}
    }
   },
