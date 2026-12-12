@@ -7,12 +7,12 @@ export const depotPoint=(x:number,y:number)=>({
  x:depotLength(x-HOME_TERRAIN.border),y:depotLength(y-HOME_TERRAIN.border),
 });
 
-// Positions in the approved 1536 × 1024 yard survey. This expands the land,
-// independently of the world-space dimensions of doors, vehicles and survivors.
-// The original fenced polygon encloses 6,750,052.5 source-pixel².
-const surveyScale=6.38154;
+// Keep the established yard centre fixed while matching the 112-world-unit
+// survivor to the doors in the 1536 × 1024 terrace drawing.
+const centreX=12507.5+(768-1490)*6.38154,centreY=-6190+512*6.38154;
+const surveyScale=3;
 export const yardUnit=depotLength(surveyScale);
-export const yardSource=(u:number,v:number):[number,number]=>[12507.5+(u-1490)*surveyScale,-6190+surveyScale*v];
+export const yardSource=(u:number,v:number):[number,number]=>[centreX+(u-768)*surveyScale,centreY+(v-512)*surveyScale];
 export const previousYardPoint=(u:number,v:number)=>depotPoint(3940+5.75*u,-6190+5.75*v);
 export function previousYardLocation(p:{x:number;y:number}){
  const origin=previousYardPoint(0,0),unit=depotLength(5.75);

@@ -4,10 +4,11 @@ import type {FoliageViewport} from './foliage-renderer';
 
 // Canvas and the shared Skia adapter use the same stone and paving grade.
 export const yardStoneFilter='saturate(0.63) brightness(0.90)';
-const directory='/survival/reclamation-walls-v1/';
-export const yardOverview={key:'reclamationWalls',url:directory+'yard-overview.webp'};
+const directory='/survival/reclamation-robot-yard/';
+export const yardOverview={key:'reclamationWalls',url:directory+'terrace-ground.webp'};
 export const yardBounds={...yardPoint(0,0),width:1536*yardUnit,height:1024*yardUnit};
-const pixel=yardUnit/5;
+export const yardPixelsPerUnit=placement.width/1536;
+const pixel=yardUnit/yardPixelsPerUnit;
 export const yardTiles=placement.tiles.map(tile=>({
  ...tile,key:tile.filename.slice(0,-5),url:directory+tile.filename,
  bounds:{x:yardBounds.x+tile.x*pixel,y:yardBounds.y+tile.y*pixel,width:tile.width*pixel,height:tile.height*pixel},

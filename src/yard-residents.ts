@@ -1,7 +1,6 @@
 import {depotEnabled} from './depot-layout';
 import {yardPoint} from './depot-space';
 import {robotYardRooms} from './robot-yard-rooms';
-import {yardRailOperationAt} from './robot-yard-rail-operations';
 import {outdoorTerrainReadyAt} from './outdoor-terrain';
 import {distance, facing, moveBody, pathTo, STEP, worldBlocked, type Direction, type Vec, type World} from './survival-engine';
 import {yardBounds} from './yard-shell-art';
@@ -23,30 +22,16 @@ const post=(u:number,v:number,direction:Direction='down',seconds=0,activity:Stat
 // Each circuit has a clear apron beside the doorway, staircase or railway it
 // serves. Only the service stops use the raised tool / inspection animations.
 const shifts:Shift[]=[
-  {id:'dispatch-patrol',kind:'scrap-walker',speed:78,patrolling:true,route:[
-    post(633,224,'right'),post(770,218,'down',2.6,'inspect','lookout'),post(812,181,'up-right',1.7,'inspect','lookout'),
-    post(765,179),post(684,183,'left',2.2,'inspect','lookout'),post(665,218),
+  {id:'signal-patrol',kind:'scrap-walker',speed:78,patrolling:true,route:[
+    post(915,240,'right'),post(1136,253,'down',3,'inspect','lookout'),post(1033,250,'left'),
+    post(870,235,'up',2.3,'inspect','lookout'),
   ]},
-  {id:'gate-patrol',kind:'scrap-walker',speed:84,patrolling:true,route:[
-    post(1298,818,'down-left'),post(1243,858,'down-right',2.4,'inspect','lookout'),post(1122,850,'left',3.4,'inspect','lookout'),
-    post(1167,831),post(1249,829),post(1321,824,'down-right',2.0,'inspect','lookout'),
+  {id:'salvage-fitter',kind:'scrap-walker',speed:63,patrolling:false,route:[
+    post(535,461,'left',4,'work','diagnose'),post(553,447),post(535,382,'left',3,'inspect','verify'),post(553,427),
   ]},
-  {id:'bay-fitter',kind:'scrap-walker',speed:63,patrolling:false,route:[
-    post(449,384,'up',5.2,'work','hammer'),post(449,394),post(530,394),
-    post(530,380,'up',4.4,'inspect','diagnose'),post(530,394),post(449,394,'up',1.4,'inspect','verify'),
-  ]},
-  {id:'switchboard-inspector',kind:'skitter',speed:81,patrolling:false,route:[
-    post(1170,380,'up',4.3,'work','controls'),post(1196,379,'up-left',2.5,'inspect','diagnose'),post(1184,380),
-    post(1145,379,'up',3.2,'inspect','diagnose'),post(1152,382),post(1166,381),
-  ]},
-  {id:'shed-mechanic',kind:'scrap-walker',speed:61,patrolling:false,route:[
-    post(406,707,'up-left',4.8,'work','hammer'),post(450,712),post(477,691,'up-left',3.1,'inspect','diagnose'),
-    post(479,652,'left',5.1,'work','hammer'),post(481,690),post(461,704),
-  ]},
-  {id:'gantry-tender',kind:'skitter',speed:85,patrolling:false,route:[
-    // South of the right shoe and below the siding, never in a moving wagon's lane.
-    post(963,730,'up-right',1.8,'inspect','release'),post(953,744),post(923,729,'up-left',3.1,'inspect','verify'),
-    post(916,758),post(962,759,'down-right',5,'inspect','lookout'),post(983,754),
+  {id:'freight-inspector',kind:'skitter',speed:81,patrolling:false,route:[
+    post(1338,737,'left',3,'inspect','verify'),post(1298,716,'left',2.5,'work','controls'),
+    post(1306,771,'down',2.6,'inspect','lookout'),post(1356,766),
   ]},
 ];
 const hall=robotYardRooms.find(room=>room.id==='robot-yard-restoration-hall')!;
@@ -117,26 +102,11 @@ function nextStop(r:YardResident,shift:Shift){
   detours.delete(r);
 }
 
-function stationWork(w:World,r:YardResident,shift:Shift){
-  const stop=shift.route[(r.next+shift.route.length-1)%shift.route.length];
-  if(stop.duty!=='release'||distance(r,stop)>=3||!r.duty)return false;
-  const train=yardRailOperationAt(w.tick*STEP);
-  // A Skitter at the controls watches for an arriving train, works only during
-  // the transfer, then walks to inspect the cradle before resetting its shift.
-  // Do not extend the hold into another cycle after the departure.
-  if(train.phase==='depart'&&train.phaseTime>2)return false;
-  const action=train.phase==='load'&&train.phaseTime>=.65&&train.phaseTime<10.8?'work':'inspect';
-  if(r.activity!==action){r.activity=action;r.activityTime=0}
-  if(train.phase==='depart')return false;
-  return true;
-}
-
 function stepResident(w:World,r:YardResident,shift:Shift) {
   const radius=bodyRadius(r.kind);
   r.moving=false;
   if(!w.scene&&!outdoorTerrainReadyAt(w.outdoorReady,r.x,r.y,radius))return;
   r.activityTime+=STEP;
-  if(stationWork(w,r,shift))return;
   if(r.remaining>0){r.remaining=Math.max(0,r.remaining-STEP);return}
   const goal=shift.route[r.next],gap=distance(r,goal);
   if(gap<3){

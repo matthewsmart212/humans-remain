@@ -4,7 +4,7 @@ type Pin = [number, number];
 type Curve = [Pin, Pin, Pin];
 export const yardRailPerspective=.60;
 export const yardRailGauge=22;
-export const yardShedRailHeads=[[360.1,679.15],[389.7,678.85]] as const;
+export const yardShedRailHeads=[[246,769],[269,765]] as const;
 export const yardBufferRailHeads=[[709.3,594.9],[719.3,589.7]] as const;
 
 // Register both painted ends, not just the middle of a doorway. Their gauge
@@ -43,7 +43,7 @@ function rail(start: Pin, curves: Curve[]) {
 // Both lines follow the survey beneath the machinery. The siding enters from
 // the red buffer and shares the eastbound tangent at the toe of the turnout.
 const switchToe: Pin = [1179, 785];
-export const yardRailSurvey = [
+export const legacyRailSurvey = [
   // Rails meet the two painted railheads just inside the workshop sill.
   rail(railCentre(yardShedRailHeads), [
     [[394.8, 704.8], [408, 729], [420, 753]],
@@ -67,4 +67,11 @@ export const yardRailSurvey = [
     [[1129, 785], [1151, 785], switchToe],
   ]),
 ];
+// The new train is parked. The continuous track curves out from the
+// station sill, crosses the stone walk at grade, and ends behind the culvert.
+export const yardRailSurvey = [rail(railCentre(yardShedRailHeads),[
+  [[315,816],[341,825],[445,825]],
+  [[660,825],[927,825],[1166,825]],
+  [[1270,825],[1303,841],[1345,895]],
+])];
 export const robotYardRails = yardRailSurvey.map(line => line.map(([u,v]) => yardPoint(u,v)));

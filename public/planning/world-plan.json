@@ -1699,7 +1699,7 @@
       ],
       "node": "factory",
       "ground": "Worn cobbles surround the tracks in the lower yard. Stone stairs lead to two paved terraces.",
-      "purpose": "Enter Reclamation Yard through the southeast opening. The tracks connect the engine house and robot gantry below the workshops and Restoration Hall.",
+      "purpose": "Enter Reclamation Yard through the south gate. The track connects the station to the loading crane below the foundry. The central stairs lead to Restoration Hall.",
       "status": "planned",
       "statusLabel": "Reclamation rail yard built",
       "colour": "#8b9c9b",
@@ -2582,7 +2582,7 @@
     {
       "number": 4,
       "name": "Factory and scrap districts",
-      "detail": "The first yard has a walled courtyard and two terraces. The east rail siding, factory buildings and southeast scrap warehouse remain planned."
+      "detail": "The first yard has a walled courtyard and two terraces. The rail depot, foundry, salvage workshop and Restoration Hall surround a central walkway. The southeast scrap warehouse remains planned."
     },
     {
       "number": 5,

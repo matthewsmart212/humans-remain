@@ -7,7 +7,7 @@ import {build} from 'esbuild';
 
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'reclamation-yard-collision-'));
 try {
- const modules=['depot-space','yard-shell-collision','authored-world','world-layout','imported-art','survival-engine','studio-play','robot-yard-fixtures','run-save','scene-travel','world-scenes','robot-yard-track','robot-yard-ground','yard-residents','outdoor-terrain','camp-collision'];
+ const modules=['depot-space','depot-layout','yard-shell-collision','authored-world','world-layout','imported-art','survival-engine','studio-play','robot-yard-fixtures','run-save','scene-travel','world-scenes','robot-yard-track','robot-yard-ground','yard-residents','outdoor-terrain','camp-collision'];
  const outfile=path.join(temp,'model.cjs');
  await build({stdin:{contents:modules.map(name=>`export * from './src/${name}';`).join('\n'),resolveDir:process.cwd()},outfile,bundle:true,platform:'node',format:'cjs',logLevel:'error'});
  const m=createRequire(import.meta.url)(outfile);
@@ -20,73 +20,75 @@ try {
  const point=([u,v])=>m.yardPoint(u,v);
  function checkWall(uv,label){
   const {x,y}=point(uv);
+  assert(m.yardShellBlocked(x,y,19),label+' missing shell at '+uv);
   for(const w of [world,oldGateSave])assert(m.worldBlocked(w,x,y,19),label+' at '+uv);
  }
  function walkLine(a,b,label,radius=19){
   const length=Math.hypot(a.x-b.x,a.y-b.y),n=Math.max(1,Math.ceil(length/8));
+  assert(!m.depotCrossed(a.x,a.y,b.x,b.y,radius),label+' swept through a wall or fixture');
   for(let i=0;i<=n;i++){
    const x=a.x+(b.x-a.x)*i/n,y=a.y+(b.y-a.y)*i/n;
    assert(!m.worldBlocked(world,x,y,radius),label+' blocked at survey '+[(x-point([0,0]).x)/m.yardUnit,(y-point([0,0]).y)/m.yardUnit].map(Math.round));
   }
  }
+ function navigate(start,target,label){
+  const path=m.pathTo(start,target,world,Infinity,19);
+  assert(path.length,label+' is reachable');
+  for(const [i,p] of path.entries())walkLine(i?path[i-1]:start,p,label);
+  walkLine(path.at(-1),target,label);
+ }
+ // Walk straight across the tracks and each stair to catch a blocked flight
+ // even if pathfinding could still reach the target via another staircase.
  const routes=[
-  ['Open east entrance',[[1400,901],[1354,849],[1281,786]]],
-  ['Wide staircase from outer yard',[[504,625],[505,569],[517,493],[535,420],[542,389]]],
-  ['Central upper staircase',[[740,345],[745,309],[751,249],[753,216]]],
-  ['Narrow service staircase',[[1005,535],[1018,502],[1047,470],[1064,448],[1070,407],[1070,385]]],
+  ['Open south gate',[[716,1040],[716,900]]],
+  ['Level crossing',[[716,900],[725,825],[747,684]]],
+  ['Central lower staircase',[[747,684],[747,510]]],
+  ['Upper staircase',[[759,387],[759,245]]],
+  ['West staircase',[[410,510],[410,682]]],
  ];
  for(const [name,uv] of routes){
   const points=uv.map(point);
   for(let i=1;i<points.length;i++)walkLine(points[i-1],points[i],name);
-  const start=points[0],target=points.at(-1);
-  const nav=m.pathTo(start,target,world,Infinity,19);
-  assert(nav.length>0,name+' navigation route exists');
-  const path=[start,...nav,target];
-  for(let i=1;i<path.length;i++)walkLine(path[i-1],path[i],name+' navigation');
+  navigate(points[0],points.at(-1),name+' navigation');
  }
- // A locally clear staircase is only useful when the floors on both sides
- // also connect. Follow actual pathfinding from the entrance to the upper tier.
- for(const [a,b,label] of [
-  [[1354,849],[504,625],'East entrance to the broad staircase'],
-  [[542,389],[740,345],'First landing to the upper staircase'],
-  [[1354,849],[1005,535],'East entrance to the service stair'],
- ]){
-  const start=point(a),end=point(b),path=m.pathTo(start,end,world,Infinity,19);
-  assert(path.length,label+' is reachable');
-  for(const [i,p] of path.entries())walkLine(i?path[i-1]:start,p,label);
-  walkLine(path.at(-1),end,label);
- }
+ const outsideGate=point([716,1040]);
+ navigate(outsideGate,point([410,510]),'Gate to west landing');
+ navigate(outsideGate,point([905,492]),'Gate to foundry apron');
+ navigate(outsideGate,point([1340,735]),'Gate to loading apron');
  for(const [name,uv] of [
-  ['Front gate faces',[[716,960],[743,976],[781,951],[795,982]]],
-  ['Perimeter',[[33,657],[81,501],[399,65],[764,46],[1374,347],[1500,639],[1412,816],[1233,908],[426,958]]],
-  ['Lower retaining walls',[[355,447],[713,455],[943,457],[1165,433],[1295,354],[238,353]]],
-  ['Upper retaining walls',[[352,263],[605,267],[992,272],[1204,263],[1269,220]]],
-  ['Stair cheeks',[[459,523],[577,461],[690,301],[794,304],[1007,495],[1052,490]]],
+  ['Open gate leaves',[[650,950],[780,957]]],
+  ['Perimeter',[[14,567],[99,291],[399,65],[764,46],[1374,243],[1515,639],[1412,856],[1345,913],[426,958]]],
+  ['Lower retaining walls',[[174,561],[518,576],[920,570],[1335,568],[1457,550]]],
+  ['Upper retaining walls',[[352,292],[605,304],[992,295],[1204,293],[1325,284]]],
+  ['Stair cheeks',[[321,610],[484,606],[668,610],[822,570],[689,328],[827,326]]],
  ])for(const sample of uv)checkWall(sample,name);
- // Follow the running line continuously from the switch, through the open
- // gate, and to the end of the registered ground. Include both sleeper ends.
- const outlet=m.yardRailSurvey[0].findIndex(([u])=>u>=1180);
- const runningLine=m.robotYardRails[0];
- for(let i=outlet;i<runningLine.length-1;i++){
-  const a=runningLine[i],b=runningLine[i+1];
-  assert(!m.yardShellCrossed(a.x,a.y,b.x,b.y,24*m.yardUnit),'East gate clears the whole sleeper');
-  assert(m.OUTDOOR_FOOTPRINT.contains(b.x,b.y),'Track remains on registered exterior terrain');
-  if(m.yardRailSurvey[0][i+1][0]<1510)walkLine(a,b,'Eastbound railway');
+ // One continuous static line fades into the culvert at the front wall.
+ assert.equal(m.robotYardRails.length,1);
+ const line=m.robotYardRails[0];
+ const [leftHead,rightHead]=m.yardShedRailHeads;
+ assert.deepEqual(line[0],point([(leftHead[0]+rightHead[0])/2,(leftHead[1]+rightHead[1])/2]));
+ assert.deepEqual(line.at(-1),point([1345,895]));
+ const crossing=point([725,825]);
+ assert(line.some(p=>Math.hypot(p.x-crossing.x,p.y-crossing.y)<4*m.yardUnit),
+  'Railway meets the pedestrian crossing at grade');
+ for(let i=1;i<line.length;i++){
+  const a=line[i-1],b=line[i];
+  assert(m.OUTDOOR_FOOTPRINT.contains(b.x,b.y),'Every rail point lies on registered terrain');
+  assert(Math.hypot(b.x-a.x,b.y-a.y)<9*m.yardUnit,'Track is continuous');
+  if(Math.hypot(b.x-line.at(-1).x,b.y-line.at(-1).y)>50*m.yardUnit){
+   assert(!m.yardShellCrossed(a.x,a.y,b.x,b.y,m.yardRailGauge*.5*m.yardUnit),'Rails clear the masonry until the culvert');
+  }
  }
- const exteriorView={...point([1410,1040]),width:150*m.yardUnit,height:165*m.yardUnit,scale:1};
- assert(m.yardTrackVisible(exteriorView),'An exterior-only walking camera can stream its railway');
- const exteriorMeshes=[];
- m.drawRobotYardGround({drawDepotMaterial:(_image,mesh)=>exteriorMeshes.push(mesh)},{robotYardRails:{}},exteriorView);
- assert(exteriorMeshes.length>0,'The exterior walk draws the continuation');
- for(const mesh of exteriorMeshes)for(const vertex of mesh.positions){
-  assert(m.OUTDOOR_FOOTPRINT.contains(vertex.x,vertex.y),'Even the outer ballast stays on painted ground');
+ const railView={...point([200,745]),width:1200*m.yardUnit,height:190*m.yardUnit,scale:1};
+ assert(m.yardTrackVisible(railView),'Loading yard requests its railway');
+ assert(!m.yardTrackVisible({...railView,...point([1400,1040])}),'No obsolete exterior spur');
+ const meshes=[];
+ m.drawRobotYardGround({drawDepotMaterial:(_image,mesh)=>meshes.push(mesh)},{robotYardRails:{}},railView);
+ assert(meshes.length>0,'Railway draws at walking zoom');
+ for(const mesh of meshes)for(const vertex of mesh.positions){
+  assert(m.OUTDOOR_FOOTPRINT.contains(vertex.x,vertex.y),'Ballast stays on painted ground');
  }
- // These samples were clear before the buildings were installed.
- // Keep the old shell routes available wherever the new fixtures have no footing.
- for(const sample of [[1074,142],[223,527],[690,542],[901,180],[655,891],[1164,159],[465,305],[399,800]]){
-  const p=point(sample);
-  assert.equal(m.worldBlocked(world,p.x,p.y,19),m.robotYardBlocked(p.x,p.y,19),'No retired collision at '+sample);
- }
+ assert(meshes.at(-1).alpha.at(-1)===0,'Rail bed fades behind the wall');
 
  const canopy=point([768,0]),inner=point([780,80]),outside=point([760,-40]);
  assert(!m.yardShellContains(canopy.x,canopy.y));
@@ -103,77 +105,41 @@ try {
   const b=fixture(id).bounds;
   return {x:b.x+u*b.width,y:b.y+v*b.height};
  };
- for(const id of ['dispatch-office','restoration-hall','engine-house','electrical-bay','overhead-gantry']){
+ for(const [index,[u,v]] of [[.480,.89],[.541,.867]].entries()){
+  const tip=artPoint('engine-house',u,v),head=point(m.yardShedRailHeads[index]);
+  assert(Math.hypot(head.x-tip.x,head.y-tip.y)<m.yardUnit,'Track meets painted depot rail '+index);
+ }
+ for(const id of ['dispatch-office','restoration-hall','engine-house','ore-foundry','loading-jib','flywheel-press']){
   const {depth,footprints}=fixture(id);
   assert(footprints.some(foot=>depth>=foot.y-foot.hh&&depth<=foot.y+foot.hh),
    id+' sorts the survivor at its painted foundation');
  }
- // Match both painted railhead tips on the shop sprite, not the old
- // shunter axle in the middle of the doorway.
- const railHeads=[[965/1536,917/991],[1133/1536,915/991]];
- const shedStart=m.yardRailSurvey[0][0],shedNext=m.yardRailSurvey[0][1];
- const normal=m.yardRailNormal(shedNext[0]-shedStart[0],shedNext[1]-shedStart[1],0,0);
- for(const [i,[u,v]] of railHeads.entries()){
-  const painted=artPoint('engine-house',u,v),side=i?1:-1;
-  const head=m.yardPoint(shedStart[0]+normal.nx*m.yardRailGauge*.5*side,shedStart[1]+normal.ny*m.yardRailGauge*.5*side);
-  assert(Math.hypot(head.x-painted.x,head.y-painted.y)<m.yardUnit*.65,
-   'The external running head meets the corresponding painted rail at the service shop');
- }
  const covered=artPoint('engine-house',.28,.74);
  for(const [id,u,v] of [
-  ['engine-house',.28,.74],['dispatch-office',.42,.84],['restoration-hall',.52,.78],
-  ['mechanical-bay',.58,.76],['electrical-bay',.36,.83],['electrical-bay',.71,.84],
-  ['overhead-gantry',.085,.86],['overhead-gantry',.86,.91],['dispatch-board',.17,.932],
-  ['crane-service-arm',.46,.89],['crane-tool-chest',.64,.85],
+  ['engine-house',.28,.74],['dispatch-office',.52,.84],['restoration-hall',.52,.64],
+  ['mechanical-bay',.58,.67],['calibration-annex',.87,.84],['ore-foundry',.29,.90],
+  ['ore-foundry',.82,.81],['ingot-incline',.59,.55],['flywheel-press',.31,.91],
+  ['loading-jib',.77,.89],['rail-wagon',.5,.60],['west-freight',.50,.81],['east-freight',.50,.81],
  ]){
   const p=artPoint(id,u,v);
+  assert(fixture(id).footprints.some(c=>m.hitCollider(c,p.x,p.y,0)),id+' has a painted ground contact');
   assert(m.worldBlocked(world,p.x,p.y,19),id+' blocks the player at its ground contact');
  }
- // The shared power platform blocks only its painted iron and the service
- // kiosk, not the paved east aisle leading from the service stairs.
- for(const [a,b] of [[[1070,385],[1137,385]],[[1137,385],[1208,381]],[[1208,381],[1218,383]]]){
-  walkLine(point(a),point(b),'Electrical service apron');
+ // Approach each open bay from its apron and walk around the production
+ // machinery. A single bounding box for a whole sprite would seal these paths.
+ for(const [label,pins] of [
+  ['Calibration bay',[[1126,250],[1126,214]]],
+  ['Salvage bay',[[440,501],[440,449]]],
+  ['Furnace doorway',[[942,512],[942,448]]],
+  ['Mine approach',[[1120,521],[1350,521]]],
+  ['Press and wagon lane',[[806,805],[1017,805],[1017,747],[1075,747]]],
+  ['Under the crane boom',[[1075,747],[1120,722],[1280,722]]],
+ ]){
+  for(let i=1;i<pins.length;i++)walkLine(point(pins[i-1]),point(pins[i]),label);
  }
- assert(fixture('electrical-bay').depth<point([1170,380]).y,
-  'Worker on the apron sorts in front of its floor');
- const approach=artPoint('mechanical-bay',.54,1.06);
- assert(!m.worldBlocked(world,approach.x,approach.y,19),'Walk along the open repair-bay frontage');
- // Walk from the public apron onto each stall floor at the survivor's real
- // radius. Retain the individual load-bearing piers at the mouths.
- for(const u of [.18,.37,.65,.865]){
-  const occupied=u===.18||u===.865;
-  // The center two stalls are accessible up to the staged metal and rack.
-  walkLine(artPoint('mechanical-bay',u,1.12),artPoint('mechanical-bay',u,occupied?1.055:1.014),'Working stall access '+u);
-  if(occupied){
-   const equipment=point(u===.18?[366,373]:[627,375]);
-   assert(m.worldBlocked(world,equipment.x,equipment.y,19),'The production tool has a solid pedestal '+u);
-  }
- }
- for(const u of [.058,.283,.507,.736,.971]){
-  const p=artPoint('mechanical-bay',u,.955);
-  assert(m.worldBlocked(world,p.x,p.y,19),'Repair shelter front pier at '+u);
- }
- // The gantry tender and survivor use the aisle between the arm and tool chest.
- walkLine(point([1181,757]),point([1181,712]),'Gantry tool aisle');
- // The siding must pass between the two shoes with clearance for both rails.
- const craneFeet=fixture('overhead-gantry').footprints;
- const siding=m.robotYardRails[1];
- for(let i=1;i<siding.length;i++){
-  const a=siding[i-1],b=siding[i];
-  const dx=b.x-a.x,dy=(b.y-a.y)/.60,length=Math.hypot(dx,dy);
-  for(const side of [-24,0,24]){
-   const x=b.x+side*m.yardUnit*dy/length,y=b.y-side*m.yardUnit*dx*.60/length;
-   assert(craneFeet.every(foot=>!m.hitCollider(foot,x,y,2)),'Both gantry feet clear the rails and sleepers');
-  }
- }
- const underBeam=artPoint('overhead-gantry',.43,.86);
- assert(!m.worldBlocked(world,underBeam.x,underBeam.y,19),'Walkway beneath the gantry');
- const craneWest=artPoint('overhead-gantry',-.055,.86),craneEast=artPoint('overhead-gantry',.32,.86);
- assert(m.robotYardCrossed(craneWest.x,craneWest.y,craneEast.x,craneEast.y,19),'Track a whole movement edge through a crane leg');
- const around=m.pathTo(craneWest,craneEast,world,Infinity,19);
- assert(around.length,'Navigation detours around the gantry foot');
- for(const [i,p] of around.entries())walkLine(i?around[i-1]:craneWest,p,'Gantry foot detour');
- walkLine(around.at(-1),craneEast,'Gantry foot approach');
+ const craneWest=point([1110,768]),craneEast=point([1295,768]);
+ assert(m.robotYardCrossed(craneWest.x,craneWest.y,craneEast.x,craneEast.y,19),'Swept movement hits the jib footing');
+ navigate(craneWest,craneEast,'Navigation detours around the jib footing');
  assert(m.robotYardBlocked(covered.x,covered.y,19)&&!m.yardShellBlocked(covered.x,covered.y,19));
  const resources={pin(){},ready:()=>true,prepare:async()=>{}};
  // Walk onto each painted sill, save while indoors, then head straight back
@@ -182,13 +148,23 @@ try {
  assert.equal(yardDoors.length,3);
  const customLayout={...layout,terrainImage:{url:'/custom-map.webp',width:1536,height:1024}};
  assert(!m.scenePortals({...world,layout:customLayout}).some(p=>p.id.startsWith('door:robot-yard-')));
+ const centre=portal=>portal.area.reduce((p,[x,y])=>({x:p.x+x/portal.area.length,y:p.y+y/portal.area.length}),{x:0,y:0});
  function walkThrough(travel,portal,destination){
-  const target=portal.area.reduce((p,[x,y])=>({x:p.x+x/portal.area.length,y:p.y+y/portal.area.length}),{x:0,y:0});
+  const target=centre(portal);
+  let walked=0;
   for(let n=0;n<150;n++){
    const w=travel.current, dx=target.x-w.player.x,dy=target.y-w.player.y,d=Math.hypot(dx,dy);
-   if(!travel.busy&&m.sceneId(w)!==destination&&d>3)m.movePlayer(w,{x:dx/d,y:dy/d});
+   if(!travel.busy&&m.sceneId(w)!==destination&&d>3){
+    const {x,y}=w.player;
+    m.movePlayer(w,{x:dx/d,y:dy/d});
+    walked+=Math.hypot(w.player.x-x,w.player.y-y);
+    assert(!m.worldBlocked(w,w.player.x,w.player.y,19),portal.id+' clear footing');
+   }
    travel.tick(m.STEP);
-   if(!travel.busy&&m.sceneId(travel.current)===destination)return;
+   if(!travel.busy&&m.sceneId(travel.current)===destination){
+    assert(walked>0,portal.id+' requires walking onto the sill');
+    return;
+   }
   }
   assert.fail('Cannot walk through '+portal.id+' to '+destination);
  }
@@ -197,7 +173,10 @@ try {
   'robot-yard-dispatch-office':[756,466],
   'robot-yard-engine-house':[772,427],
  };
+ assert.deepEqual(yardDoors.map(door=>door.destination.sceneId).sort(),Object.keys(roomSolids).sort());
  for(const door of yardDoors){
+  navigate(outsideGate,door.returnSpawn,door.id+' approach from the south gate');
+  walkLine(door.returnSpawn,centre(door),door.id+' exterior threshold');
   const camp=m.createCampPlaySession(layout,undefined,'survival');
   Object.assign(camp.player,door.returnSpawn);
   const travel=new m.SceneTravel(camp,resources),id=door.destination.sceneId;
@@ -222,13 +201,21 @@ try {
    for(let t=0;t<480;t++){inside.tick++;m.stepYardResidents(inside)}
    assert(inside.yardResidents[0].walkDistance>0,'Hall machinist leaves the first workbench');
   }
+  // Save away from the arrival spawn so a forced respawn cannot masquerade
+  // as successful position restoration.
+  const startY=inside.player.y;
+  for(let i=0;i<8;i++)m.movePlayer(inside,{x:0,y:-1});
+  assert(inside.player.y<startY-20,id+' can walk into the room');
   const snapshot=m.decodeRun(m.encodeRun(travel));
   const restoredTravel=new m.SceneTravel(camp,resources);
   await restoredTravel.restore(snapshot);
   assert.equal(m.sceneId(restoredTravel.current),id);
+  assert.equal(restoredTravel.current.player.x,inside.player.x,id+' restores player x');
+  assert.equal(restoredTravel.current.player.y,inside.player.y,id+' restores player y');
   walkThrough(restoredTravel,m.scenePortals(restoredTravel.current)[0],m.CAMP_SCENE_ID);
   const feet=restoredTravel.current.player;
   assert(Math.hypot(feet.x-door.returnSpawn.x,feet.y-door.returnSpawn.y)<1,id+' returns to its own door');
+  assert(!m.worldBlocked(restoredTravel.current,feet.x,feet.y,19),id+' exterior landing is clear after reload');
   if(workingHall){
    walkThrough(restoredTravel,door,id);
    assert.deepEqual(restoredTravel.current.yardResidents,inside.yardResidents,'Visiting after an indoor save resumes the same shift');
@@ -237,7 +224,7 @@ try {
  }
  const saved=JSON.parse(m.encodeRun(new m.SceneTravel(world,resources)));
  const camp=saved.worlds.find(([id])=>id===m.CAMP_SCENE_ID)[1];
- const safe=point([753,216]);
+ const safe=point([753,245]);
  const actor=camp.animals.find(a=>a.deer);
  Object.assign(actor,covered);
  Object.assign(actor.deer.target,covered);
@@ -274,5 +261,5 @@ try {
  assert.deepEqual(fresh.layout.spawn,{x:fresh.player.x,y:fresh.player.y});
  const second=m.decodeRun(m.encodeRun(new m.SceneTravel(restored,resources))).worlds[0][1];
  assert.deepEqual(second.player,restored.player,'Repeated resume preserves clear footing');
- console.log('Yard entrances, stairs, routes, painted foundations, fixture collision and save resumption passed.');
+ console.log('South gate, three stairs, static railway, machinery, three interior round trips and save resumption passed.');
 } finally {fs.rmSync(temp,{recursive:true,force:true});}

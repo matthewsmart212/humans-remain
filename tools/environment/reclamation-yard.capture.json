@@ -1,317 +1,294 @@
 {
   "version": 1,
-  "id": "reclamation-foundry-to-rail",
+  "id": "reclamation-terraces",
   "coordinates": "yard-survey",
   "views": [
     {
       "id": "01-overview-day",
       "focus": [
-        907,
-        553
+        768,
+        518
       ],
       "feet": [
-        880,
-        597
+        535,
+        791
       ],
       "light": "day",
-      "zoom": 0.27,
+      "zoom": 0.298,
       "size": [
-        1280,
-        820
+        1920,
+        1280
       ],
-      "at": 42,
+      "at": 20.63,
+      "show": [
+        "robotYardOverview",
+        "terrace-ground-1-1",
+        "robotYardRails"
+      ],
       "editor": true
     },
     {
       "id": "02-foundry-day",
       "focus": [
-        927,
-        370
+        1151,
+        394
       ],
       "feet": [
-        977,
-        416
-      ],
-      "patch": [
-        990,
-        414
+        911,
+        484
       ],
       "light": "day",
-      "zoom": 0.79,
+      "zoom": 0.8,
       "size": [
-        1280,
-        720
+        1600,
+        928
       ],
       "at": 20.63,
       "show": [
-        "robot-yard:ref-foundry",
-        "robot-yard:works-casting-crucible",
+        "robot-yard:terrace-foundry",
+        "robot-yard:terrace-belt",
         "hunterDownIdle"
+      ],
+      "patch": [
+        944,
+        492
       ]
     },
     {
       "id": "03-foundry-night",
       "focus": [
-        927,
-        370
+        1151,
+        394
       ],
       "feet": [
-        977,
-        416
-      ],
-      "patch": [
-        990,
-        414
+        911,
+        484
       ],
       "light": "night",
-      "zoom": 0.79,
+      "zoom": 0.8,
       "size": [
-        1280,
-        720
+        1600,
+        928
       ],
       "at": 20.63,
       "show": [
-        "robot-yard:ref-foundry",
-        "robot-yard:works-casting-crucible",
+        "robot-yard:terrace-foundry",
+        "robot-yard:terrace-belt",
         "hunterDownIdle"
+      ],
+      "patch": [
+        944,
+        492
       ]
     },
     {
-      "id": "04-belt-landing",
+      "id": "04-salvage",
       "focus": [
-        805,
-        555
+        333,
+        410
       ],
       "feet": [
-        795,
-        608
-      ],
-      "patch": [
-        781,
-        608
+        458,
+        503
       ],
       "light": "day",
-      "zoom": 0.84,
+      "zoom": 0.85,
       "size": [
-        1100,
-        650
+        1600,
+        928
       ],
-      "at": 35.6,
+      "at": 20.63,
       "show": [
-        "robot-yard:works-ingot-down-frame",
-        "robot-yard:works-ingot"
+        "robot-yard:terrace-salvage"
       ]
     },
     {
       "id": "05-rail-at-walk-zoom",
       "focus": [
-        1015,
-        736
+        306,
+        708
       ],
       "feet": [
-        1011,
-        674
+        476,
+        755
       ],
       "light": "day",
-      "zoom": 0.7,
+      "zoom": 0.81,
       "size": [
-        1100,
-        650
+        1600,
+        928
       ],
-      "at": 121.5
-    },
-    {
-      "id": "06-route-collision",
-      "focus": [
-        805,
-        555
-      ],
-      "feet": [
-        795,
-        608
-      ],
-      "light": "day",
-      "zoom": 0.84,
-      "size": [
-        1100,
-        650
-      ],
-      "at": 35.6,
-      "editor": true,
-      "collision": true
-    },
-    {
-      "id": "07-belt-landing-night",
-      "focus": [
-        805,
-        555
-      ],
-      "feet": [
-        795,
-        608
-      ],
-      "patch": [
-        781,
-        608
-      ],
-      "light": "night",
-      "zoom": 0.84,
-      "size": [
-        1100,
-        650
-      ],
-      "at": 35.6,
+      "at": 20.63,
       "show": [
-        "robot-yard:works-ingot-down-frame",
-        "robot-yard:works-ingot"
+        "robot-yard:terrace-depot",
+        "robotYardRails"
       ]
     },
     {
-      "id": "08-receiver-close",
+      "id": "06-loading-bay",
       "focus": [
-        810,
-        550
+        1051,
+        671
       ],
       "feet": [
-        795,
-        608
+        791,
+        753
       ],
-      "patch": [
-        781,
-        608
+      "light": "day",
+      "zoom": 0.76,
+      "size": [
+        1600,
+        928
+      ],
+      "at": 20.63,
+      "show": [
+        "robot-yard:terrace-press",
+        "robot-yard:terrace-crane",
+        "robot-yard:terrace-wagon",
+        "robot-yard:terrace-belt",
+        "robotYardRails"
+      ]
+    },
+    {
+      "id": "07-hall",
+      "focus": [
+        756,
+        154
+      ],
+      "feet": [
+        761,
+        251
+      ],
+      "light": "day",
+      "zoom": 0.76,
+      "size": [
+        1600,
+        928
+      ],
+      "at": 20.63,
+      "show": [
+        "robot-yard:terrace-hall",
+        "robot-yard:terrace-calibration"
+      ]
+    },
+    {
+      "id": "08-signal-cabin",
+      "focus": [
+        389,
+        168
+      ],
+      "feet": [
+        350,
+        249
+      ],
+      "light": "day",
+      "zoom": 0.93,
+      "size": [
+        1600,
+        928
+      ],
+      "at": 20.63,
+      "show": [
+        "robot-yard:terrace-signal"
+      ]
+    },
+    {
+      "id": "09-level-crossing",
+      "focus": [
+        719,
+        892
+      ],
+      "feet": [
+        719,
+        923
+      ],
+      "light": "day",
+      "zoom": 0.85,
+      "size": [
+        1600,
+        928
+      ],
+      "at": 20.63,
+      "show": [
+        "robotYardRails"
+      ]
+    },
+    {
+      "id": "10-stair-collision",
+      "focus": [
+        600,
+        549
+      ],
+      "feet": [
+        747,
+        607
+      ],
+      "light": "day",
+      "zoom": 0.66,
+      "size": [
+        1600,
+        928
+      ],
+      "at": 20.63,
+      "show": [],
+      "collision": true,
+      "editor": true
+    },
+    {
+      "id": "11-rail-joint",
+      "focus": [
+        263,
+        787
+      ],
+      "feet": [
+        304,
+        798
       ],
       "light": "day",
       "zoom": 1,
       "size": [
-        1100,
-        650
+        1600,
+        928
       ],
-      "at": 35.6,
+      "at": 20.63,
       "show": [
-        "robot-yard:works-ingot-down-frame",
-        "robot-yard:works-ingot"
+        "robot-yard:terrace-depot",
+        "robotYardRails"
       ]
     }
   ],
   "motion": [
     {
-      "id": "casting",
+      "id": "loading-apron",
       "focus": [
-        936,
-        382
+        1051,
+        671
       ],
       "feet": [
-        915,
-        411
+        791,
+        753
       ],
       "light": "day",
-      "zoom": 0.94,
+      "zoom": 0.76,
       "size": [
-        1000,
-        600
+        1600,
+        928
       ],
-      "at": 18.8,
-      "duration": 3.2,
-      "fps": 10,
+      "at": 20.63,
       "show": [
-        "robot-yard:works-casting-crucible"
-      ]
-    },
-    {
-      "id": "downhill",
-      "focus": [
-        805,
-        548
+        "robot-yard:terrace-press",
+        "robot-yard:terrace-crane",
+        "robot-yard:terrace-wagon",
+        "robot-yard:terrace-belt",
+        "robotYardRails"
       ],
-      "feet": [
-        795,
-        608
-      ],
-      "light": "day",
-      "zoom": 0.82,
-      "size": [
-        1000,
-        600
-      ],
-      "at": 31.3,
-      "duration": 5.8,
-      "fps": 10,
-      "show": [
-        "robot-yard:works-ingot-down-frame",
-        "robot-yard:works-ingot"
-      ]
-    },
-    {
-      "id": "gantry-load",
-      "focus": [
-        951,
-        690
-      ],
-      "feet": [
-        1011,
-        674
-      ],
-      "light": "day",
-      "zoom": 0.71,
-      "size": [
-        1000,
-        600
-      ],
-      "at": 119.9,
-      "duration": 3.7,
-      "fps": 10,
-      "show": [
-        "robot-yard:rail-flatbed"
-      ]
-    },
-    {
-      "id": "rail-loaded",
-      "focus": [
-        1353,
-        850
-      ],
-      "feet": [
-        1368,
-        905
-      ],
-      "light": "day",
-      "zoom": 0.77,
-      "size": [
-        1000,
-        600
-      ],
-      "at": 137,
-      "duration": 3.2,
-      "fps": 10,
-      "show": [
-        "robot-yard:rail-flatbed",
-        "robot-yard:engine-bogie"
-      ]
-    },
-    {
-      "id": "rail-return",
-      "focus": [
-        1353,
-        850
-      ],
-      "feet": [
-        1368,
-        905
-      ],
-      "light": "day",
-      "zoom": 0.77,
-      "size": [
-        1000,
-        600
-      ],
-      "at": 163,
-      "duration": 3,
-      "fps": 10,
-      "show": [
-        "robot-yard:rail-flatbed"
-      ],
+      "fps": 2,
+      "duration": 1,
       "hide": [
-        "robot-yard:engine-bogie"
+        "robot-yard:engine-bogie",
+        "robot-yard:rail-flatbed",
+        "robot-yard:works-ingot-down-frame",
+        "robot-yard:traction-hood"
       ]
     }
   ]

@@ -12,7 +12,10 @@ const night=approved.views.find(v=>v.id==='03-foundry-night');
 for(const field of ['focus','feet','patch','zoom','size','at'])assert.deepEqual(day[field],night[field],field+' is fixed across light comparison');
 assert.equal(day.light,'day');assert.equal(night.light,'night');
 assert(approved.views.some(v=>v.collision&&v.editor),'include an editor collision check');
-assert(approved.motion.find(v=>v.id==='rail-return').hide.includes('robot-yard:engine-bogie'),'empty return must reject bogie art');
+const loading=approved.motion.find(v=>v.id==='loading-apron');
+assert(loading.hide.includes('robot-yard:rail-flatbed')&&loading.hide.includes('robot-yard:engine-bogie'),
+ 'The static yard must not draw the retired animated train or its cargo');
+for(const key of ['belt','press','crane','wagon'])assert(loading.show.includes('robot-yard:terrace-'+key));
 
 const palette=JSON.parse(readFileSync('tools/environment/asset-palette.json','utf8'));
 const ids=new Set();

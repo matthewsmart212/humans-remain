@@ -1,7 +1,7 @@
 import {drawActorGroundShadow} from './actor-ground-shadow';
 import {yardPoint,yardUnit as U} from './depot-space';
 import {yardOverlaps,type YardBox} from './yard-shell-art';
-import {yardRailGauge,yardRailNormal,yardRailPerspective,yardRailSurvey} from './robot-yard-track';
+import {yardRailGauge,yardRailNormal,yardRailPerspective,legacyRailSurvey as yardRailSurvey} from './robot-yard-track';
 
 const region={...yardPoint(290,535),width:210*U,height:247*U};
 const key='robot-yard:traction-hood'; // the actual painted locomotive, also used for headstock trim

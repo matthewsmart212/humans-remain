@@ -7,18 +7,19 @@ function interpolate(a:YardFaceStation,b:YardFaceStation,t:number){
  return a.map((v,i)=>v+(b[i]-v)*t) as YardFaceStation;
 }
 function face(a:YardFaceStation,b:YardFaceStation){
- const ends=[a,b].map(([x1,y1,x2,y2])=>{
-  // Caps and iron railings rise slightly above the stone contact band.
-  const topFirst=y1<y2,cap=10;
-  return [yardPoint(x1,y1-(topFirst?cap:0)),yardPoint(x2,y2-(topFirst?0:cap))];
- });
- const points=[ends[0][0],ends[1][0],ends[1][1],ends[0][1]];
+ // The ground image includes the paving. Clip to the surveyed wall itself
+ // so its replay cannot paint over a survivor on the adjacent landing.
+ const points=[yardPoint(a[0],a[1]),yardPoint(b[0],b[1]),yardPoint(b[2],b[3]),yardPoint(a[2],a[3])];
  const xs=points.map(p=>p.x),ys=points.map(p=>p.y);
  const x=Math.min(...xs),y=Math.min(...ys);
  return {points,depth:yardPoint(0,(Math.max(a[1],a[3])+Math.max(b[1],b[3]))/2).y,
   bounds:{x,y,width:Math.max(...xs)-x,height:Math.max(...ys)-y}};
 }
 export const yardWallFaces=yardFaceStations.flatMap(run=>run.slice(1).flatMap((b,i)=>{
- const a=run[i],sections=Math.max(1,Math.ceil(Math.max(Math.abs(b[1]-a[1]),Math.abs(b[3]-a[3]))/16));
+ const a=run[i];
+ // Bound the replay area even on long, straight runs of retaining wall.
+ const width=Math.max(Math.abs(b[0]-a[0]),Math.abs(b[2]-a[2]));
+ const depth=Math.max(Math.abs(b[1]-a[1]),Math.abs(b[3]-a[3]));
+ const sections=Math.max(1,Math.ceil(width/80),Math.ceil(depth/16));
  return Array.from({length:sections},(_,j)=>face(interpolate(a,b,j/sections),interpolate(a,b,(j+1)/sections)));
 }));

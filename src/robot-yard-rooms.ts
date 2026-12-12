@@ -22,9 +22,9 @@ function entrance(building:YardBuilding,left:number,top:number,right:number,bott
 }
 
 export const robotYardEntrances=[
-  entrance('restoration-hall',.274,.915,.435,.971,1.045),
-  entrance('dispatch-office',.546,.889,.587,.934,1.013),
-  entrance('engine-house',.55,.903,.582,.944,1.034),
+  entrance('restoration-hall',.405,.76,.595,.895,1.054),
+  entrance('dispatch-office',.244,.85,.363,.974,1.064),
+  entrance('engine-house',.655,.735,.737,.84,1.07),
 ];
 
 type RoomSurvey = {

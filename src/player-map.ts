@@ -182,7 +182,7 @@ export function playerMapFeatures(layout?:WorldLayout,scene?:World['scene']):Pla
   const paving=batch(),rails=batch(),yardsideBuildings=batch(),masonry=batch();
   addShape(paving,YARD_SHELL_WALL_RUNS[0]);
   for(const line of robotYardRails)addShape(rails,line,false);
-  const buildingsOnMap=new Set(['engine-house','restoration-hall','dispatch-office','mechanical-bay','electrical-bay','overhead-gantry']);
+  const buildingsOnMap=new Set(['engine-house','restoration-hall','dispatch-office','mechanical-bay','ore-foundry','calibration-annex','loading-jib','flywheel-press']);
   for(const fixture of robotYardFixtures){
    if(!buildingsOnMap.has(fixture.id))continue;
    for(const body of fixture.footprints)addShape(yardsideBuildings,body.points.map(([x,y])=>({x,y})));

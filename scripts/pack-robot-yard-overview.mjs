@@ -25,5 +25,5 @@ for(const {key,url,width,height} of [...sizes.values()].sort((a,b)=>b.height-a.h
  x+=width+gutter*2;rowHeight=Math.max(rowHeight,height);
 }
 await sharp({create:{width:atlasWidth,height:y+rowHeight+gutter,channels:4,background:'#00000000'}})
- .composite(layers).webp({quality:86,alphaQuality:100}).toFile('public/survival/reclamation-robot-yard/fixtures-overview.webp');
+ .composite(layers).webp({quality:92,alphaQuality:100}).toFile('public/survival/reclamation-robot-yard/terrace-overview.webp');
 await writeFile('src/robot-yard-overview.json',JSON.stringify(frames,null,1)+'\n');

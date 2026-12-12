@@ -970,5 +970,105 @@
       87,
       96
     ]
+  },
+  {
+    "id": "art_tree_yard_oak",
+    "name": "Scarlet oak",
+    "image": "/survival/reclamation-robot-yard/terrace-oak.webp",
+    "size": [
+      1536,
+      1024
+    ],
+    "worldWidth": 310,
+    "hp": 160,
+    "cutHeight": 168,
+    "frames": [
+      {
+        "crop": [
+          0,
+          90,
+          588,
+          880
+        ],
+        "anchor": [
+          311,
+          815
+        ]
+      },
+      {
+        "crop": [
+          588,
+          90,
+          566,
+          880
+        ],
+        "anchor": [
+          299,
+          815
+        ]
+      },
+      {
+        "crop": [
+          1140,
+          700,
+          395,
+          270
+        ],
+        "anchor": [
+          187,
+          205
+        ]
+      }
+    ]
+  },
+  {
+    "id": "art_tree_yard_birch",
+    "name": "Golden birch",
+    "image": "/survival/reclamation-robot-yard/terrace-birch.webp",
+    "size": [
+      1536,
+      1024
+    ],
+    "worldWidth": 250,
+    "hp": 100,
+    "cutHeight": 171,
+    "frames": [
+      {
+        "crop": [
+          70,
+          0,
+          500,
+          1024
+        ],
+        "anchor": [
+          254,
+          935
+        ]
+      },
+      {
+        "crop": [
+          646,
+          0,
+          500,
+          1024
+        ],
+        "anchor": [
+          254,
+          935
+        ]
+      },
+      {
+        "crop": [
+          1139,
+          725,
+          397,
+          299
+        ],
+        "anchor": [
+          196,
+          210
+        ]
+      }
+    ]
   }
 ]

@@ -30,7 +30,7 @@ const distanceToOpening=(p:Point,[a,b]:Point[])=>{
 };
 
 export const DEPOT_POINTS={
- mainGate:yardPoint(654,890),breach:CULVERT,serviceGate:YARD_HATCH,
+ mainGate:yardPoint(716,964),breach:CULVERT,serviceGate:YARD_HATCH,
  searchTower:yardPoint(717,850),
  workshopDoor:frontDoor,scanner:shopSurveyPoint(10060,-2810),cabinet:shopSurveyPoint(10515,-3100),
  cabinetApproach:shopSurveyPoint(10515,-3020),yardkeeper:shopSurveyPoint(10202,-2990),

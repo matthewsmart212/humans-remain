@@ -1,6 +1,6 @@
 import {drawActorGroundShadow} from './actor-ground-shadow';
 import {yardPoint, yardUnit} from './depot-space';
-import {yardRailPerspective,yardRailSurvey} from './robot-yard-track';
+import {yardRailPerspective,legacyRailSurvey as yardRailSurvey} from './robot-yard-track';
 import {yardOverlaps, type YardBox} from './yard-shell-art';
 
 type Point = {x:number;y:number};
