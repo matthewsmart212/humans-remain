@@ -29,7 +29,9 @@ import {chopTree} from './tree-chopping';
 import {getFieldKitTarget} from './field-kit-target';
 import {chooseInteractionFocus} from './interaction-focus';
 import {outdoorTerrainReadyAt} from './outdoor-terrain';
-import {usesPaintedHomeTerrain} from './terrain-art';
+import {HOME_TERRAIN,usesPaintedHomeTerrain} from './terrain-art';
+import {ORIGINAL_GROUND_BOUNDS} from './world-ground';
+import {EAST_TERRAIN_SCALE} from './east-approach';
 import {gateBlockers,gatesBlocked,stepGates} from './camp-gates';
 import {campBounds,originalCampBounds,worldBounds,type WorldBounds} from './world-bounds';
 import {stepPuddles} from './puddle-motion';
@@ -222,8 +224,21 @@ export function pathTo(start:Vec,target:Vec,w?:World,maxVisited=Infinity,bodyRad
  }
  return gridPathTo(start,target,w,maxVisited,bodyRadius);
 }
+// Extending the frontier must add whole navigation cells, or every old
+// centre will move relative to narrow doorways, bridges and fence openings.
+const gridAnchor={
+ x:(ORIGINAL_GROUND_BOUNDS.x-HOME_TERRAIN.border)*EAST_TERRAIN_SCALE,
+ y:(ORIGINAL_GROUND_BOUNDS.y-HOME_TERRAIN.border)*EAST_TERRAIN_SCALE,
+};
+function navigationBounds(w?:World){
+ const b=worldBounds(w);
+ if(!w?.layout||w.scene||!usesPaintedHomeTerrain(w.layout.terrainImage))return b;
+ const left=gridAnchor.x-Math.ceil((gridAnchor.x-b.left)/PATH_CELL)*PATH_CELL;
+ const top=gridAnchor.y-Math.ceil((gridAnchor.y-b.top)/PATH_CELL)*PATH_CELL;
+ return {...b,left,top,width:b.right-left,height:b.bottom-top};
+}
 function gridPathTo(start:Vec,target:Vec,w?:World,maxVisited=Infinity,bodyRadius=21):Vec[]{
- const size=PATH_CELL,bounds=worldBounds(w),cols=Math.ceil(bounds.width/size),rows=Math.ceil(bounds.height/size),count=cols*rows,key=(x:number,y:number)=>y*cols+x;
+ const size=PATH_CELL,bounds=navigationBounds(w),cols=Math.ceil(bounds.width/size),rows=Math.ceil(bounds.height/size),count=cols*rows,key=(x:number,y:number)=>y*cols+x;
  const cell=(p:Vec)=>({x:Math.max(0,Math.min(cols-1,Math.floor((p.x-bounds.left)/size))),y:Math.max(0,Math.min(rows-1,Math.floor((p.y-bounds.top)/size)))});
  const generation=beginSearch(count),layout=w?.layout,cached=w&&layout&&w.editorPreview?navigationCells(layout,w.scene,bounds,cols,count,bodyRadius):undefined;
  const gates=cached?gateBlockers(w!):[],painted=!!cached&&!w!.scene&&usesPaintedHomeTerrain(layout!.terrainImage);
