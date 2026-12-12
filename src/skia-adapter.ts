@@ -1,3 +1,4 @@
+import {vergeGrades,vergeGradeIndex} from './yard-approach';
 import {yardSteelFilter,yardSteelGrade,yardStructureFilter,yardStructureGrade} from './robot-yard-world-style';
 import {yardStoneFilter} from './yard-shell-art';
 import type {DepotGroundMesh} from './depot-ground';
@@ -54,7 +55,7 @@ const waterfallEffect=(()=>{const effect=Skia.RuntimeEffect.Make(WATERFALL_SHADE
 const waterfallSectionEffect=(()=>{const effect=Skia.RuntimeEffect.Make(WATERFALL_SECTION_SHADER);if(!effect)throw Error('The waterfall section shader could not compile.');return effect})();
 const fieldSize=TERRAIN_COLOUR_FIELD_SIZE;
 const colourData=Skia.Data.fromBytes(terrainColourPixels());
-const colourImage=Skia.Image.MakeImage({width:fieldSize,height:fieldSize,colorType:ColorType.RGBA_8888,alphaType:AlphaType.Opaque},colourData,fieldSize*4);
+const colourImage=Skia.Image.MakeImage({width:fieldSize,height:fieldSize,colorType:ColorType.RGBA_8888,alphaType:AlphaType.Premul},colourData,fieldSize*4);
 colourData.dispose();
 if(!colourImage)throw Error('The terrain colour field could not open.');
 const colourSamplers=new Map<number,SkShader>();
@@ -241,7 +242,8 @@ function materialGradeMatrix({saturation:s,brightness:b}:{saturation:number;brig
 }
 const spritePaints:SkPaint[]=[],spriteAlpha:number[]=[],spriteResources:Resource[]=[];
 const spritePaint=(style:string,alpha:number)=>{
- const index=style==='brightness(2)'?1:style===yardStoneFilter?2:style===yardStructureFilter?3:style===yardSteelFilter?4:0;
+ const index=style==='brightness(2)'?1:style===yardStoneFilter?2:style===yardStructureFilter?3:style===yardSteelFilter?4:
+  style==='none'?0:vergeGradeIndex.has(style)?5+vergeGradeIndex.get(style)!:0;
  let paint=spritePaints[index];
  if(paint){
   if(spriteAlpha[index]!==alpha){paint.setAlphaf(alpha);spriteAlpha[index]=alpha}
@@ -252,7 +254,7 @@ const spritePaint=(style:string,alpha:number)=>{
   // Rec. 709 luminance contributions for 63% saturation at 90% brightness.
   const matrix=index===1?[2,0,0,0,0,0,2,0,0,0,0,0,2,0,0,0,0,0,1,0]:
    index===2?[.6379,.2382,.0239,0,0,.0709,.8052,.0239,0,0,.0709,.2382,.5909,0,0,0,0,0,1,0]:
-   materialGradeMatrix(index===3?yardStructureGrade:yardSteelGrade);
+   index>=5?vergeGrades[index-5].matrix:materialGradeMatrix(index===3?yardStructureGrade:yardSteelGrade);
   const filter=Skia.ColorFilter.MakeMatrix(matrix);spriteResources.push(filter);paint.setColorFilter(filter);
  }
  paint.setAlphaf(alpha);spriteAlpha[index]=alpha;return spritePaints[index]=paint;
@@ -344,8 +346,10 @@ class SkiaContext extends DrawingState{
     }
    }else this.keep(verts);
   }
-  const paint=cachedPaint('spriteMesh',[image],null,keep=>{
+  const grade=vergeGradeIndex.get(this.filter);
+  const paint=cachedPaint('spriteMesh',[image],grade??null,keep=>{
    const paint=keep(Skia.Paint());paint.setAntiAlias(true);
+   if(grade!==undefined)paint.setColorFilter(keep(Skia.ColorFilter.MakeMatrix(vergeGrades[grade].matrix)));
    paint.setShader(keep(image.makeShaderOptions(TileMode.Clamp,TileMode.Clamp,FilterMode.Linear,MipmapMode.None)));return paint;
   });paint.setAlphaf(this.globalAlpha);
   this.c.drawVertices(verts,BlendMode.SrcOver,paint);
@@ -361,10 +365,13 @@ class SkiaContext extends DrawingState{
   this.c.drawRect({x:0,y:0,width:1,height:1},paint);this.c.restore();
  }
  drawRockSurface(image:SkImage,crop:readonly number[],b:RockBounds,material:RockMaterial,loose:boolean){
-  const paint=cachedPaint('rock',[image],[material,crop,loose],keep=>{
+  const grade=vergeGradeIndex.get(this.filter);
+  const paint=cachedPaint('rock',[image],[material,crop,loose,grade],keep=>{
    const art=keep(image.makeShaderOptions(TileMode.Clamp,TileMode.Clamp,FilterMode.Linear,MipmapMode.None));
    const shader=keep(rockEffect.makeShaderWithChildren([...crop,...rockGrades[material],loose ? .90 : .53],[art]));
-   const paint=keep(Skia.Paint());paint.setShader(shader);return paint;
+   const paint=keep(Skia.Paint());paint.setShader(shader);
+   if(grade!==undefined)paint.setColorFilter(keep(Skia.ColorFilter.MakeMatrix(vergeGrades[grade].matrix)));
+   return paint;
   });
   paint.setAlphaf(this.globalAlpha);
   this.c.save();this.c.translate(b.x,b.y);this.c.scale(b.width,b.height);

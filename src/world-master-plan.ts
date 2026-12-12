@@ -1,3 +1,5 @@
+import {WORLD_GROUND_BOUNDS,YARD_GATE_SOURCE} from './world-ground';
+import {yardTrail} from './yard-approach';
 /** Authoritative design coordinates, in original camp source pixels.
  * Ground covers the blueprint. District build status includes room for later sites.
  * Playable bounds still derive from installed terrain, not this planning file.
@@ -7,7 +9,7 @@ export type PlanRect={x:number;y:number;width:number;height:number};
 export type PlanRoute={id:string;from:string;to:string;via?:readonly PlanPoint[];kind:'stone'|'lane'|'trail'|'bridge'|'access';status:'built'|'planned';width:number};
 export type PlanDistrict={id:string;number:number;name:string;direction:string;centre:PlanPoint;outline:readonly PlanPoint[];node:string;ground:string;purpose:string;status:'built'|'planned';statusLabel?:string;colour:string};
 export const districtStatusLabel=(district:PlanDistrict)=>district.statusLabel??(district.status==='built'?'Existing home base':'Ground built · content planned');
-export const WORLD_PLAN_BOUNDS:PlanRect={x:-7200,y:-6200,width:20000,height:20000};
+export const WORLD_PLAN_BOUNDS:PlanRect=WORLD_GROUND_BOUNDS;
 // The revision-68 saved hearth, converted without rounding or moving anything.
 export const WORLD_PLAN_CAMP:PlanPoint=[2422.3919283440346,2268.9620145056724];
 export const WORLD_PLAN_NODES:Record<string,PlanPoint>={
@@ -16,7 +18,7 @@ export const WORLD_PLAN_NODES:Record<string,PlanPoint>={
  campNW:[230,90],campNE:[4440,110],campW:[80,2720],campSW:[100,4530],campSouthEdge:[2700,4730],campS:[1770,6170],
  westFrontier:[-1528,2860],southwestFrontier:[-1528,5520],
  approach:[6600,4240],villageEdge:[5736,456],worksEdge:[8000,456],worksJunction:[8100,1350],scrapEdge:[9410,6206],
- villageGate:[5100,-500],village:[4300,-2100],factoryGate:[8400,-450],factory:[10000,-2300],scrapGate:[9200,6900],scrap:[8100,8400],
+ villageGate:[5100,-500],village:[4300,-2100],worksTrail:[8400,-450],factoryGate:[YARD_GATE_SOURCE.x,YARD_GATE_SOURCE.y],factory:[12956,-7379],scrapGate:[9200,6900],scrap:[8100,8400],
  logging:[-5300,-2500],waterworks:[-3900,8000],meadow:[2200,11200],southJunction:[2100,7900],
  b1e:[-2500,-1100],b1w:[-3700,-1100],b2e:[-4000,2800],b2w:[-4850,2800],
  b3e:[-1900,5900],b3w:[-2900,5900],b4n:[2100,8300],b4s:[1900,9100],
@@ -25,7 +27,7 @@ export const WORLD_PLAN_NODES:Record<string,PlanPoint>={
 export const WORLD_PLAN_DISTRICTS:readonly PlanDistrict[]=[
  {id:'camp',number:1,name:'Your camp',direction:'Centre',centre:WORLD_PLAN_CAMP,outline:[[950,1150],[2700,750],[3850,1750],[3850,2850],[2850,3700],[1300,3500],[750,2450]],node:'camp',ground:'Existing warm camp earth and stone paths.',purpose:'The fixed home base. Keep all placed buildings, walls, foliage and camp exits in place.',status:'built',colour:'#cfa562'},
  {id:'village',number:2,name:'Overgrown village',direction:'North',centre:[4300,-2100],outline:[[2500,-3600],[4300,-4200],[6000,-3300],[6200,-1700],[5500,-500],[3500,-400],[2300,-1700]],node:'village',ground:'Deeper woodland brown, muted grass and small pockets of old paving.',purpose:'A substantial exploration district with streets, enterable buildings, courtyards and wooded gaps. Explore it from the camp or eastern woodland.',status:'planned',colour:'#9ba86c'},
- {id:'factory',number:3,name:'Factory & rail yard',direction:'Northeast',centre:[10000,-2300],outline:[[8000,-4000],[10000,-4700],[11700,-3300],[11900,-1400],[10800,-400],[8400,-450],[7700,-2000]],node:'factory',ground:'Worn cobbles surround the tracks in the lower yard. Stone stairs lead to two paved terraces.',purpose:'Enter Reclamation Yard through the south gate. The track connects the station to the loading crane below the foundry. The central stairs lead to Restoration Hall.',status:'planned',statusLabel:'Reclamation rail yard built',colour:'#8b9c9b'},
+ {id:'factory',number:3,name:'Factory & rail yard',direction:'Northeast',centre:WORLD_PLAN_NODES.factory,outline:[[10000,-6400],[10500,-9000],[11900,-9500],[15000,-9450],[15800,-8000],[15300,-5800],[12800,-5500],[10550,-5900]],node:'factory',ground:'Worn cobbles surround the tracks in the lower yard. Stone stairs lead to two paved terraces.',purpose:'Follow the fading woodland northeast to the south gate of Reclamation Yard. The track connects the station to the loading crane below the foundry. The central stairs lead to Restoration Hall.',status:'planned',statusLabel:'Reclamation rail yard built',colour:'#8b9c9b'},
  {id:'scrap',number:4,name:'Scrap warehouse',direction:'Southeast',centre:[8100,8400],outline:[[6500,7100],[8300,6600],[10100,7300],[10400,9000],[9200,10100],[7200,10100],[6200,8600]],node:'scrap',ground:'Brown dirt yards, muted rust-coloured fines and patches of encroaching grass.',purpose:'A full warehouse district with salvage yards and room to explore around the buildings. Separate from the small storage building near camp.',status:'planned',colour:'#b18b65'},
  {id:'waterworks',number:5,name:'Waterworks',direction:'Southwest',centre:[-3900,8000],outline:[[-5100,6800],[-3500,6500],[-2700,7400],[-2900,8900],[-4100,9400],[-5300,8500]],node:'waterworks',ground:'Darker damp soil, brown-grey silt and gravel around structures.',purpose:'Treatment buildings, tanks, channels and future bridge assets. Keep the river course and crossings clear before placing terrain or buildings.',status:'planned',colour:'#729da0'},
  {id:'logging',number:6,name:'Logging ground',direction:'Northwest',centre:[-5300,-2500],outline:[[-6500,-3500],[-5400,-4100],[-4300,-3000],[-4300,-1500],[-5600,-1000],[-6600,-1900]],node:'logging',ground:'Deep woodland browns, worn loam and sparse leaf litter.',purpose:'Forest clearings and logging structures across the river, reached by two different approaches. Trees and harvestable resources remain separate assets.',status:'planned',colour:'#709276'},
@@ -52,9 +54,10 @@ export const WORLD_PLAN_ROUTES:readonly PlanRoute[]=[
  {id:'camp-village',from:'campNE',to:'villageGate',via:[[4400,-500]],kind:'trail',status:'planned',width:90},
  {id:'village-arrival',from:'villageEdge',to:'villageGate',via:[[5600,-250]],kind:'lane',status:'planned',width:160},
  {id:'village-main',from:'villageGate',to:'village',via:[[4900,-1200]],kind:'lane',status:'planned',width:180},
- {id:'factory-arrival',from:'worksEdge',to:'factoryGate',via:[[8000,0]],kind:'lane',status:'planned',width:180},
- {id:'factory-main',from:'factoryGate',to:'factory',via:[[9300,-1100]],kind:'lane',status:'planned',width:220},
- {id:'village-factory',from:'village',to:'factoryGate',via:[[5900,-1900],[6900,-1400],[7600,-900]],kind:'lane',status:'planned',width:170},
+ {id:'factory-arrival',from:'worksEdge',to:'worksTrail',via:[[8000,0]],kind:'lane',status:'planned',width:180},
+ {id:'yard-approach',from:'worksTrail',to:'factoryGate',via:[[9300,-1100],...yardTrail.slice(0,-1)],kind:'trail',status:'planned',width:180},
+ {id:'factory-main',from:'factoryGate',to:'factory',via:[[12800,-6750]],kind:'lane',status:'planned',width:220},
+ {id:'village-factory',from:'village',to:'worksTrail',via:[[5900,-1900],[6900,-1400],[7600,-900]],kind:'lane',status:'planned',width:170},
  {id:'scrap-arrival',from:'scrapEdge',to:'scrapGate',kind:'trail',status:'planned',width:100},
  {id:'scrap-main',from:'scrapGate',to:'scrap',via:[[8800,7600]],kind:'lane',status:'planned',width:210},
  {id:'northwest-river-approach',from:'campNW',to:'b1e',via:[[-800,-500],[-1600,-700]],kind:'trail',status:'planned',width:100},
@@ -83,7 +86,7 @@ export const WORLD_PLAN_ROUTES:readonly PlanRoute[]=[
 ];
 export const WORLD_PLAN_RAIL=[
  {id:'main-rail',points:[[10200,-6100],[10000,-5200],[11100,-4300],[12200,-3000],[12400,-1000],[12100,1500],[12300,3500],[11500,5400],[11300,7400],[12100,9400],[12400,11000],[11600,12600],[10500,13300]] as readonly PlanPoint[]},
- {id:'factory-siding',points:[[12400,-1000],[11300,-1200],[10500,-1200]] as readonly PlanPoint[]},
+ {id:'factory-siding',points:[[12400,-1000],[14000,-2800],[15000,-5060],[14687,-6554],[11700,-6800]] as readonly PlanPoint[]},
  {id:'scrap-siding',points:[[11300,7400],[10300,8000],[9200,8400]] as readonly PlanPoint[]},
 ];
 export const WORLD_PLAN_QUIET=[

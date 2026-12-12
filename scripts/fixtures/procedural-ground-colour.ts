@@ -59,9 +59,8 @@ half4 main(float2 xy){
  float distanceBrown=clamp((length(p-float2(2400.0))-3240.0)/8760.0,0.0,1.0)*0.8;
  bare*=mix(float3(1.0),float3(0.82,0.86,0.94),distanceBrown);
  float3 original=mix(float3(ground.rgb),bare,clearAmount);
- float light=dot(original,float3(0.2126,0.7152,0.0722));
- float3 earth=mix(original,light*float3(1.05,0.82,0.61),0.82)*0.82;
- float3 colour=mix(original,earth,brown);
+ // Match the painted woodland shade used outside the yard approach.
+ float3 colour=original*mix(float3(1.0),float3(0.84,0.88,0.92),brown);
  return half4(clamp(colour,0.0,1.0),ground.a);
 }
 `;

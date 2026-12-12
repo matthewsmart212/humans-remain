@@ -1,5 +1,5 @@
 import type {Vec,World} from './survival-engine';
-import {worldBounds} from './world-bounds';
+import {campContains,worldBounds} from './world-bounds';
 
 export type Waypoint=Vec&{sceneId:string};
 export const WAYPOINT_PIN='M0 16C-3 10-12 2-12-6A12 12 0 1 1 12-6C12 2 3 10 0 16Z';
@@ -12,6 +12,7 @@ export const currentWaypoint=(world:World)=>world.waypoint?.sceneId===waypointSc
 export function placeWaypoint(world:World,point:Vec){
  const b=worldBounds(world);
  if(!Number.isFinite(point.x)||!Number.isFinite(point.y)||point.x<b.left||point.x>b.right||point.y<b.top||point.y>b.bottom)return false;
+ if(!world.scene&&world.layout&&!campContains(world.layout,point.x,point.y))return false;
  world.waypoint={x:point.x,y:point.y,sceneId:waypointScene(world)};return true;
 }
 export function clearWaypoint(world:World){world.waypoint=undefined}

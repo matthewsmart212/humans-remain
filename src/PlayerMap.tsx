@@ -19,7 +19,7 @@ type Position={world:World;layout:World['layout'];scene:World['scene'];x:number;
 const readPosition=(world:World):Position=>({world,layout:world.layout,scene:world.scene,x:world.player.x,y:world.player.y,direction:world.player.direction,waypoint:world.waypoint,lead:patchMapLead(world),night:playerMapNightAmount(world),fireLit:world.camp.hearth.fuel>0});
 const clampZoom=(zoom:number)=>Math.max(1,Math.min(12,zoom));
 const headingName=(direction:Direction)=>({'up':'N','up-right':'NE','right':'E','down-right':'SE','down':'S','down-left':'SW','left':'W','up-left':'NW'}[direction]);
-export function preloadPlayerMap(world:World){prefetchPlayerMapImages([...playerMapScene(world).images.map(image=>image.url),...(!world.scene?[PLAYER_MAP_ART_URL]:[]),PLAYER_MAP_PORTRAIT_URL])}
+export function preloadPlayerMap(world:World){prefetchPlayerMapImages([...new Set(playerMapScene(world).images.map(image=>image.url)),...(!world.scene?[PLAYER_MAP_ART_URL]:[]),PLAYER_MAP_PORTRAIT_URL])}
 
 /** The map owns its camera. Its terrain and marker share the game's world units. */
 export default function PlayerMap({world,open,onClose,continuous}:Props){
@@ -69,7 +69,17 @@ function PlayerMapContent({world,onClose,continuous}:Props&{titleId:string}){
   ctx.fillStyle='#252b19';ctx.fillRect(0,0,size.width,size.height);
   ctx.save();ctx.scale(view.scale,view.scale);ctx.translate(-view.x,-view.y);
   ctx.fillStyle='#c3ad79';ctx.fill(footprint);ctx.save();ctx.clip(footprint);
-  for(const item of model.images){const img=images.current.get(item.id);if(img){ctx.save();ctx.globalAlpha*=item.opacity??1;if(item.crop)ctx.drawImage(img,...item.crop,item.x,item.y,item.width,item.height);else ctx.drawImage(img,item.x,item.y,item.width,item.height);ctx.restore()}}
+  for(const item of model.images){
+   const img=images.current.get(item.id);if(!img)continue;
+   ctx.save();ctx.globalAlpha*=item.opacity??1;
+   if(item.flipX||item.flipY){
+    ctx.translate(item.flipX?2*item.x+item.width:0,item.flipY?2*item.y+item.height:0);
+    ctx.scale(item.flipX?-1:1,item.flipY?-1:1);
+   }
+   if(item.crop)ctx.drawImage(img,...item.crop,item.x,item.y,item.width,item.height);
+   else ctx.drawImage(img,item.x,item.y,item.width,item.height);
+   ctx.restore();
+  }
   // Engraved symbols follow the live placements over the illustrated atlas.
   for(const item of paths){ctx.fillStyle=item.fill;ctx.fill(item.shape);if(item.stroke){ctx.strokeStyle=item.stroke;ctx.lineWidth=item.strokeWidth??1;ctx.stroke(item.shape)}}
   const art=images.current.get('camp-art');

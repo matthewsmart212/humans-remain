@@ -1,3 +1,7 @@
+import {vergeGrades,yardAsh} from './yard-approach';
+import {EAST_TERRAIN_SCALE} from './east-approach';
+import {HOME_TERRAIN} from './terrain-art';
+import {depotEnabled} from './depot-layout';
 import {yardPlayerCover} from './railworks-cover';
 import {landmarkFrame} from './railworks-landmarks';
 import {railworksSprite} from './railworks-terrain';
@@ -309,7 +313,18 @@ export function placedDrawables(ctx:CanvasRenderingContext2D,imgs:Record<string,
   for(let i=first;i<out.length;i++){
    out[i].layer??=p.layer??0;
   }
-  if(p.rotation||p.flipX||p.flipY)for(let i=first;i<out.length;i++){const draw=out[i].draw;out[i].draw=()=>{ctx.save();rotatePlacement(ctx,p);draw();ctx.restore()}}
+  const ash=!w.scene&&depotEnabled(w.layout)&&(rock||isFoliageAsset(a))
+   ?yardAsh(p.x/EAST_TERRAIN_SCALE+HOME_TERRAIN.border,p.y/EAST_TERRAIN_SCALE+HOME_TERRAIN.border):0;
+  const grade=vergeGrades[Math.round(ash*vergeGrades.length)-1];
+  if(grade||p.rotation||p.flipX||p.flipY)for(let i=first;i<out.length;i++){
+   const draw=out[i].draw;
+   out[i].draw=()=>{
+    ctx.save();
+    if(p.rotation||p.flipX||p.flipY)rotatePlacement(ctx,p);
+    if(grade)ctx.filter=grade.filter;
+    draw();ctx.restore();
+   };
+  }
  }
  orderCircularWallDraws(circular);
  return out;

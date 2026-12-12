@@ -1,6 +1,6 @@
 import {EAST_TERRAIN_SCALE} from './east-approach';
 import {HOME_TERRAIN} from './terrain-art';
-import {WORLD_GROUND_TILES} from './world-ground';
+import {WORLD_GROUND_BOUNDS,WORLD_GROUND_TILES} from './world-ground';
 import {groundFootprint} from './terrain-footprint';
 
 export type TerrainView={x:number;y:number;width:number;height:number};
@@ -27,8 +27,9 @@ export const terrainIntersects=(a:TerrainView,b:TerrainView,pad=0)=>a.x<=b.x+b.w
 const inRect=(t:TerrainView,x:number,y:number)=>x>=t.x&&x<=t.x+t.width&&y>=t.y&&y<=t.y+t.height;
 const base={x:-HOME_TERRAIN.border*EAST_TERRAIN_SCALE,y:-HOME_TERRAIN.border*EAST_TERRAIN_SCALE,width:HOME_TERRAIN.fullSize*EAST_TERRAIN_SCALE,height:HOME_TERRAIN.fullSize*EAST_TERRAIN_SCALE};
 export const OUTDOOR_FOOTPRINT=groundFootprint([base,...OUTDOOR_TILES.map(t=>({...t,width:t.width-t.paintRight,height:t.height-t.paintBottom}))]);
-export const OUTDOOR_SOURCE_SIZE={width:Math.round(OUTDOOR_FOOTPRINT.bounds.width/EAST_TERRAIN_SCALE),height:Math.round(OUTDOOR_FOOTPRINT.bounds.height/EAST_TERRAIN_SCALE)};
-export const OUTDOOR_SOURCE_BOUNDS={x:Math.round(OUTDOOR_FOOTPRINT.bounds.x/EAST_TERRAIN_SCALE+HOME_TERRAIN.border),y:Math.round(OUTDOOR_FOOTPRINT.bounds.y/EAST_TERRAIN_SCALE+HOME_TERRAIN.border),...OUTDOOR_SOURCE_SIZE};
+// The new northern row begins on a half pixel. Keep its precise registration.
+export const OUTDOOR_SOURCE_BOUNDS=WORLD_GROUND_BOUNDS;
+export const OUTDOOR_SOURCE_SIZE={width:WORLD_GROUND_BOUNDS.width,height:WORLD_GROUND_BOUNDS.height};
 // The ground manifest is in paint order. Group consecutive tiles with the
 // same vertical extent so view and collision queries can skip whole rows.
 const rows:{top:number;bottom:number;tiles:OutdoorTile[]}[]=[];

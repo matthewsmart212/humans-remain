@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import {build} from 'esbuild';
 
 const exports=['robot-yard-world-style','robot-yard-style-planting','depot-space','robot-yard-track',
- 'authored-world','studio-play','survival-engine','outdoor-terrain','imported-art','world-layout','world-assets','foliage-display'];
+ 'authored-world','studio-play','survival-engine','outdoor-terrain','imported-art','world-layout','world-assets','foliage-display','railworks-placement'];
 const b=await build({stdin:{contents:exports.map(id=>"export * from './src/"+id+"';").join('\n'),resolveDir:process.cwd()},
  bundle:true,write:false,format:'esm',platform:'node'});
 const g=await import('data:text/javascript;base64,'+Buffer.from(b.outputFiles[0].text).toString('base64'));
@@ -12,6 +12,48 @@ const raw=JSON.parse(readFileSync(file,'utf8'));
 g.installImportedArt(raw.records);
 const prepared=g.prepareAuthoredWorld(raw.layout);
 assert.equal(prepared.yardWorldStyleVersion,1);
+assert.equal(prepared.yardLocationVersion,1);
+assert.equal(prepared.yardApproachVersion,1);
+const woodland=prepared.items.filter(p=>p.id.startsWith('yard-approach-'));
+assert(woodland.some(p=>p.assetId.startsWith('art_tree_deadwood')));
+assert(woodland.some(p=>p.assetId.startsWith('art_foliage_world_')));
+assert(woodland.every(p=>g.OUTDOOR_FOOTPRINT.contains(p.x,p.y,19)));
+const thinned=g.validateLayout({...prepared,items:prepared.items.filter(p=>p!==woodland[0])}).layout;
+assert(!g.prepareAuthoredWorld(thinned).items.some(p=>p.id===woodland[0].id),'Keep owner edits to the approach');
+assert.deepEqual(g.validateLayout(prepared).errors,[]);
+
+// Simulate a v5 owner save containing an edited tree, a deleted verge, an
+// interior prop and a tree growing outside the old enclosure's curved edge.
+const canopy=prepared.items.find(p=>p.id.startsWith('yard-canopy-'));
+const owner={...canopy,id:'owner-crate',assetId:'railworks-spares',...g.previousTerracePoint(613,730),
+ tierPositions:{base:g.previousTerracePoint(613,730),2:g.previousTerracePoint(620,722)}};
+const oldTree={...canopy,...g.previousTerracePoint(124,45),scale:1.24};
+const untouched={...oldTree,id:'woodland-tree'};
+const legacy={...prepared,spawn:g.previousTerracePoint(718,797),items:[owner,oldTree,untouched]};
+delete legacy.yardLocationVersion;
+const migrated=g.placeRailworks(legacy);
+const at=(p,expected)=>assert(Math.hypot(p.x-expected.x,p.y-expected.y)<1e-6);
+at(migrated.spawn,g.yardPoint(718,797));
+at(migrated.items[0],g.yardPoint(613,730));
+at(migrated.items[0].tierPositions[2],g.yardPoint(620,722));
+at(migrated.items[1],g.yardPoint(124,45));
+assert.equal(migrated.items[1].scale,oldTree.scale);
+assert.equal(migrated.items[2],untouched);
+at(owner,g.previousTerracePoint(613,730));
+assert.equal(g.placeRailworks(migrated),migrated);
+assert.equal(g.validateLayout(migrated).layout?.yardLocationVersion,1);
+assert(!g.plantYardWorldStyle(migrated).items.some(p=>p.id.startsWith('yard-world-verge-')));
+const older=g.placeRailworks({...legacy,railworksVersion:4});
+assert.equal(older.items[0],owner,'No relocation of unrelated pre-terrace woodland');
+const recovered=migrated.items.filter(p=>p.id.startsWith('world-plant-v1-'));
+assert(recovered.some(p=>p.assetId.startsWith('art_tree_pine'))&&
+ recovered.some(p=>p.assetId.startsWith('art_tree_oak')),'Original forest groups return to the clearing');
+assert(!recovered.some(p=>Math.abs(p.y+3500)<100&&p.solid),'Open east-west route through the clearing');
+const removed=recovered[0],edited={...removed,x:removed.x+25};
+const withEdit=g.placeRailworks({...legacy,items:[...legacy.items,edited]});
+assert.deepEqual(withEdit.items.filter(p=>p.id===edited.id),[edited],'A retained woodland ID belongs to the owner');
+const pruned={...migrated,items:migrated.items.filter(p=>p.id!==removed.id)};
+assert.equal(g.placeRailworks(pruned),pruned,'Deleting a restored tree does not reseed the clearing');
 const base={...prepared,items:prepared.items.filter(p=>!p.id.startsWith('yard-world-verge-'))};
 const plants=prepared.items.filter(p=>p.id.startsWith('yard-world-verge-'));
 assert(plants.length>5&&plants.length<=15,'Only a few quiet pockets get new plants');

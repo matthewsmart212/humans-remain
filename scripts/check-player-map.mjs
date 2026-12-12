@@ -7,16 +7,55 @@ import {build} from 'esbuild';
 const require=createRequire(import.meta.url),temp=fs.mkdtempSync(path.join(os.tmpdir(),'player-map-check-'));
 const near=(actual,expected,message)=>assert(Math.abs(actual-expected)<1e-7,`${message}: ${actual} != ${expected}`);
 try{
- await build({stdin:{contents:"export * from './src/player-map';export * from './src/player-map-labels';export * from './src/player-map-art';export * from './src/player-map-camp-wall';export * from './src/world-layout';export * from './src/factory-map';export * from './src/survival-engine';export * from './src/world-scenes';export * from './src/imported-art';export * from './src/authored-world';export * from './src/world-assets';export {yardPoint} from './src/depot-space';export {robotYardRails} from './src/robot-yard-track';export {YARD_SHELL_WALL_RUNS} from './src/yard-shell-collision';export {nativeMapLabel} from './native/map-presentation';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'model.cjs'),logLevel:'error'});
+ await build({stdin:{contents:"export * from './src/player-map';export * from './src/player-map-labels';export * from './src/player-map-art';export * from './src/player-map-camp-wall';export * from './src/world-layout';export * from './src/factory-map';export * from './src/survival-engine';export * from './src/world-scenes';export * from './src/imported-art';export * from './src/authored-world';export * from './src/world-assets';export {yardPoint} from './src/depot-space';export {YARD_GROUND_BOUNDS,WORLD_GROUND_BOUNDS} from './src/world-ground';export {OUTDOOR_FOOTPRINT} from './src/outdoor-terrain';export {placeWaypoint} from './src/waypoint';export {robotYardRails} from './src/robot-yard-track';export {YARD_SHELL_WALL_RUNS} from './src/yard-shell-collision';export {nativeMapLabel} from './native/map-presentation';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'model.cjs'),logLevel:'error'});
  const m=require(path.join(temp,'model.cjs')),saved=JSON.parse(fs.readFileSync('native/assets/world-snapshot.json','utf8'));
  m.installImportedArt(saved.records);const layout=m.prepareAuthoredWorld(saved.layout),world=m.createWorld(layout),scene=m.playerMapScene(world);
  const scale=2400*Math.SQRT2/3600;
- near(scene.bounds.left,-7800*scale,'Outdoor west includes the original 600 px origin offset');
- near(scene.bounds.top,-6800*scale,'Outdoor north includes the original 600 px origin offset');
- near(scene.bounds.width,20000*scale,'Full outdoor width');near(scene.bounds.height,20000*scale,'Full outdoor height');
- const full=m.playerMapView(scene.bounds,2048,2048),base=scene.images[0];
- const samples=[[-7200,-6200],[0,0],[600,600],[2422.3919283440346,2268.9620145056724],[12800,13800]];
- for(const [x,y] of samples){const p=m.projectMapPoint({x:(x-600)*scale,y:(y-600)*scale},full);near(p.x,32+(x+7200)/20000*(2048-64),'Source/world/map X registration with fit inset');near(p.y,32+(y+6200)/20000*(2048-64),'Source/world/map Y registration with fit inset');}
+ const original={x:-7200,y:-6200,width:20000,height:20000};
+ const source=m.WORLD_GROUND_BOUNDS,spur=m.YARD_GROUND_BOUNDS;
+ const full=m.playerMapView(scene.bounds,2048,2048),base=scene.images.find(im=>im.id==='world-terrain');
+ near(scene.bounds.left,(source.x-600)*scale,'Outdoor west');
+ near(scene.bounds.top,(source.y-600)*scale,'Outdoor north');
+ near(scene.bounds.width,source.width*scale,'Full outdoor width');near(scene.bounds.height,source.height*scale,'Full outdoor height');
+ near(base.x,(original.x-600)*scale,'Registered paper west');near(base.y,(original.y-600)*scale,'Registered paper north');
+ near(base.width,original.width*scale,'Registered paper width');near(base.height,original.height*scale,'Registered paper height');
+ assert.equal(scene.images.length,4);
+ for(const paper of scene.images.slice(1)){
+  assert.equal(paper.url,base.url,'Extension reuses the engraved atlas texture');
+  near(paper.x,base.x+(paper.flipX?base.width:0),'Paper joins along the eastern edge');
+  near(paper.y,base.y-(paper.flipY?base.height:0),'Paper joins along the northern edge');
+ }
+ assert.equal(scene.footprint.length,1);assert.equal(scene.footprint[0].length,8,'Map traces only the joined playable areas');
+ const samples=[[-7200,-6200],[0,0],[600,600],[2422.3919283440346,2268.9620145056724],[12800,13800],[spur.x,spur.y],[spur.x+spur.width,spur.y]];
+ const pixels=(2048-64)/Math.max(source.width,source.height);
+ for(const [x,y] of samples){
+  const p=m.projectMapPoint({x:(x-600)*scale,y:(y-600)*scale},full);
+  near(p.x,1024+(x-source.x-source.width/2)*pixels,'Source/world/map X registration with fit inset');
+  near(p.y,1024+(y-source.y-source.height/2)*pixels,'Source/world/map Y registration with fit inset');
+ }
+ const ring=scene.footprint[0];
+ for(let ix=0;ix<41;ix++)for(let iy=0;iy<41;iy++){
+  const x=scene.bounds.left+scene.bounds.width*(ix+.5)/41,y=scene.bounds.top+scene.bounds.height*(iy+.5)/41;
+  let inside=false;
+  for(let k=0;k<ring.length;k++){
+   const a=ring[k],b=ring[(k+1)%ring.length];
+   if((a.y>y)!==(b.y>y)&&x<a.x)inside=!inside;
+  }
+  assert.equal(inside,m.OUTDOOR_FOOTPRINT.contains(x,y),'Atlas footprint matches the walkable spur and its two outside corners');
+ }
+ const gate=m.yardPoint(716,1013);
+ near(gate.x,(original.x+original.width-600)*scale,'Yard starts at the original eastern boundary');
+ near(gate.y,(original.y-600)*scale,'South gate sits at the previous north edge');
+ const taps={...world};
+ for(const [width,height] of [[390,844],[844,390]])for(const zoom of [1,4,12])for(const target of [gate,m.yardPoint(768,620)]){
+  const view=m.playerMapView(scene.bounds,width,height,zoom,target),tap=m.projectMapPoint(target,view);
+  assert(m.placeWaypoint(taps,m.unprojectMapPoint(tap,view)),'Taps can set a waypoint at the gate and inside the yard');
+  near(taps.waypoint.x,target.x,'Destination x');near(taps.waypoint.y,target.y,'Destination y');
+ }
+ const previous=taps.waypoint;
+ assert(!m.placeWaypoint(taps,{x:scene.bounds.left+100,y:scene.bounds.top+100}),'No marker in the empty northwest corner');
+ assert(!m.placeWaypoint(taps,{x:scene.bounds.right-100,y:scene.bounds.bottom-100}),'No marker in the empty southeast corner');
+ assert.equal(taps.waypoint,previous,'Failed placement does not remove the existing waypoint');
  for(const [direction,degrees] of Object.entries({up:0,'up-right':45,right:90,'down-right':135,down:180,'down-left':225,left:270,'up-left':315})){
   assert.equal(m.playerMapHeading(direction),degrees);
   assert.equal(m.facing(Math.sin(degrees*Math.PI/180),-Math.cos(degrees*Math.PI/180)),direction,'Map heading follows the same direction as player movement');
@@ -62,7 +101,7 @@ try{
  const before=JSON.stringify(layout),features=m.playerMapFeatures(layout);assert.equal(m.playerMapFeatures(layout),features,'Static geometry cached by actual layout identity');
  const terrainBatches=['woodland','foliage','treeShadows','trees','treeInk','rocks','rockInk','puddles'];
  const wallBatches=['circular-camp-stone-base','circular-camp-spiked-timber','circular-camp-timber-shade'];
- const expectedBatches=[...terrainBatches,...wallBatches,'depot-paving','depot-rail','depot-buildings','depot-walls'];
+ const expectedBatches=[...terrainBatches,...wallBatches,...Array.from({length:9},(_,i)=>'depot-wash-'+(6200-i*400)),'depot-trail-edge','depot-trail','depot-paving','depot-paths','depot-steps','depot-rail','depot-buildings','depot-walls'];
  assert.deepEqual(features.paths.map(p=>p.id).sort(),expectedBatches.sort(),'One drawing batch for each installed atlas layer');
  for(const path of features.paths){
   assert(path.parts.length>0);
@@ -73,6 +112,8 @@ try{
  assert.deepEqual(depot,{id:'reclamation-depot',kind:'depot',label:'Reclamation Yard',...m.yardPoint(768,620)});
  assert.equal(features.landmarks.filter(p=>p.kind==='depot').length,1,'One destination pin marks the yard');
  assert(features.paths.find(p=>p.id==='depot-buildings').parts.length>=7,'Major yard buildings appear on the atlas');
+ const trail=features.paths.find(p=>p.id==='depot-trail');
+ assert(trail.path.endsWith('L'+Number(gate.x.toFixed(2))+' '+Number(gate.y.toFixed(2))),'Approach meets the entrance');
  const railPath=features.paths.find(p=>p.id==='depot-rail');
  assert.deepEqual(railPath.parts,m.robotYardRails.map(line=>'M'+line.map(p=>[+p.x.toFixed(2),+p.y.toFixed(2)].join(' ')).join('L')),'Map tracks follow the yard railway');
  const wallPath=features.paths.find(p=>p.id==='depot-walls');

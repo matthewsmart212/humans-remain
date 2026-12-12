@@ -146,6 +146,11 @@ try {
  // to the exit. A newly restored character can reach it during the cooldown.
  const yardDoors=m.scenePortals(world).filter(p=>p.id.startsWith('door:robot-yard-'));
  assert.equal(yardDoors.length,3);
+ const oldOrigin=m.previousTerracePoint(0,0),origin=point([0,0]);
+ assert(Math.hypot(oldOrigin.x-origin.x,oldOrigin.y-origin.y)>m.yardUnit*1024);
+ const prior=p=>({...p,x:p.x-origin.x+oldOrigin.x,y:p.y-origin.y+oldOrigin.y});
+ const sameSpot=(actual,expected,label)=>assert(Math.hypot(actual.x-expected.x,actual.y-expected.y)<.001,label);
+ const campIn=save=>save.worlds.find(([id])=>id===m.CAMP_SCENE_ID)[1];
  const customLayout={...layout,terrainImage:{url:'/custom-map.webp',width:1536,height:1024}};
  assert(!m.scenePortals({...world,layout:customLayout}).some(p=>p.id.startsWith('door:robot-yard-')));
  const centre=portal=>portal.area.reduce((p,[x,y])=>({x:p.x+x/portal.area.length,y:p.y+y/portal.area.length}),{x:0,y:0});
@@ -206,7 +211,17 @@ try {
   const startY=inside.player.y;
   for(let i=0;i<8;i++)m.movePlayer(inside,{x:0,y:-1});
   assert(inside.player.y<startY-20,id+' can walk into the room');
-  const snapshot=m.decodeRun(m.encodeRun(travel));
+  const encoded=m.encodeRun(travel);
+  const snapshot=m.decodeRun(encoded);
+  const legacy=JSON.parse(encoded),outside=campIn(legacy);
+  delete outside.layout.yardLocationVersion;
+  outside.player=prior(outside.player);
+  legacy.route[0].spawn=prior(legacy.route[0].spawn);
+  const migrated=m.decodeRun(JSON.stringify(legacy));
+  assert.deepEqual(migrated.worlds.find(([scene])=>scene===id)[1].player,
+   snapshot.worlds.find(([scene])=>scene===id)[1].player,'Interior positions stay scene-local');
+  sameSpot(migrated.route[0].spawn,door.returnSpawn,id+' old return route follows the entrance');
+  assert.equal(migrated.route[0].spawn.direction,door.returnSpawn.direction);
   const restoredTravel=new m.SceneTravel(camp,resources);
   await restoredTravel.restore(snapshot);
   assert.equal(m.sceneId(restoredTravel.current),id);
@@ -225,6 +240,37 @@ try {
  const saved=JSON.parse(m.encodeRun(new m.SceneTravel(world,resources)));
  const camp=saved.worlds.find(([id])=>id===m.CAMP_SCENE_ID)[1];
  const safe=point([753,245]);
+ // Previous expeditions may have been saved outdoors with living characters,
+ // player-dropped resources, a destination pin and an active patrol.
+ const former=structuredClone(saved),outdoor=campIn(former);
+ delete outdoor.layout.yardLocationVersion;
+ const gate=point([716,964]),unrelated={...outdoor.layout.spawn};
+ Object.assign(outdoor.player,prior(safe),{hp:71});
+ outdoor.layout.spawn=prior(gate);
+ outdoor.waypoint={sceneId:m.CAMP_SCENE_ID,...prior(crossing)};
+ Object.assign(outdoor.patchQuest,{discovered:true,servoClaimed:true,servoInstalled:true,recruited:true,
+  position:prior(crossing),followTrail:[prior(gate)],homeTrail:[unrelated,prior(crossing)]});
+ const patrol=outdoor.yardResidents[0];
+ Object.assign(patrol,prior(patrol),{walkDistance:443});
+ const scrap={id:outdoor.serial++,kind:'scrap',amount:4,...prior(crossing)};
+ outdoor.loot.push(scrap);
+ const moved=campIn(m.decodeRun(JSON.stringify(former)));
+ assert.equal(moved.layout.yardLocationVersion,1);
+ assert.equal(moved.player.hp,71);
+ sameSpot(moved.player,safe,'Survivor keeps the same terrace');
+ sameSpot(moved.layout.spawn,gate,'Player spawn follows the gate');
+ sameSpot(moved.waypoint,crossing,'Waypoint follows the railway');
+ sameSpot(moved.patchQuest.position,crossing,'Companion moves with the yard');
+ sameSpot(moved.patchQuest.followTrail[0],gate,'Follow trail moves with the yard');
+ sameSpot(moved.patchQuest.homeTrail[0],unrelated,'Breadcrumb outside the yard stays put');
+ sameSpot(moved.patchQuest.homeTrail[1],crossing,'Breadcrumb inside the yard moves');
+ sameSpot(moved.loot.find(l=>l.id===scrap.id),crossing,'Dropped scrap moves with the yard');
+ const crew=moved.yardResidents.find(r=>r.id===patrol.id);
+ assert.equal(crew.walkDistance,443,'An active patrol is preserved');
+ sameSpot(crew,camp.yardResidents[0],'Patrol follows the yard');
+ moved.waypoint=outdoor.waypoint;
+ const reloaded=campIn(m.decodeRun(m.encodeRun(new m.SceneTravel(moved,resources))));
+ sameSpot(reloaded.waypoint,prior(crossing),'A new pin on the old site stays where the player put it');
  const actor=camp.animals.find(a=>a.deer);
  Object.assign(actor,covered);
  Object.assign(actor.deer.target,covered);

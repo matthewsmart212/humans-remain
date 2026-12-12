@@ -1,20 +1,33 @@
-// Ground only. District structures, rivers and road overlays remain separate.
-export const WORLD_GROUND_BOUNDS={x:-7200,y:-6200,width:20000,height:20000} as const;
+// Original tile positions, saved object coordinates and texture phases stay fixed.
+export const ORIGINAL_GROUND_BOUNDS={x:-7200,y:-6200,width:20000,height:20000} as const;
 export const WORLD_GROUND_OVERLAP=200;
 export const WORLD_GROUND_MATERIAL_SOURCES={worldGroundWarm:'/survival/world-ground-v2/warm.webp',worldGroundBrown:'/survival/world-ground-v2/brown.webp',worldGroundClear:'/survival/world-ground-v3/clear-earth.webp'};
-// Packaging overlaps 176 pixels of each original 1254px painting at the wrap.
-// Scale the 1078px repeat to keep one-to-one detail with the original painting.
 export const WORLD_GROUND_TEXTURE_SPAN=1078/1254;
-// Keep the approved warm/brown detail scale and original 1437.5px footprints.
-// The new clear-earth material shares that footprint, blended by world position;
-// the existing grid, overlaps and saved world coordinates stay unchanged.
-const count=16,stride=(WORLD_GROUND_BOUNDS.width-WORLD_GROUND_OVERLAP)/count,size=stride+WORLD_GROUND_OVERLAP;
+const base=ORIGINAL_GROUND_BOUNDS,count=16,reach=3;
+const stride=(base.width-WORLD_GROUND_OVERLAP)/count,size=stride+WORLD_GROUND_OVERLAP;
+const side=2*reach*stride+WORLD_GROUND_OVERLAP;
+export const YARD_GATE_SOURCE={x:base.x+base.width,y:base.y};
+// A short wing astride the old corner. Only this part of the frontier opens.
+export const YARD_GROUND_BOUNDS={x:base.x+(count-reach)*stride,y:base.y-reach*stride,width:side,height:side};
+export const WORLD_GROUND_BOUNDS={x:base.x,y:YARD_GROUND_BOUNDS.y,width:base.width+reach*stride,height:base.height+reach*stride};
 const key=(row:number,col:number)=>`world-ground:v1:${row}:${col}`;
-export const WORLD_GROUND_TILES=Array.from({length:count*count},(_,i)=>{
- const row=Math.floor(i/count),col=i%count,x=WORLD_GROUND_BOUNDS.x+col*stride,y=WORLD_GROUND_BOUNDS.y+row*stride;
- // Vary the starting point of the upright painting so nearby squares do not
- // repeat the same clusters of grass, leaves and exposed soil.
+const onMap=(r:number,c:number)=>r>=0&&r<count&&c>=0&&c<count ||
+ r>=-reach&&r<reach&&c>=count-reach&&c<count+reach;
+
+function tile(row:number,col:number){
+ const x=base.x+col*stride,y=base.y+row*stride;
+ // Keep the original 256 noise seeds. Give new tiles distinct seeds, even
+ // where a new column would otherwise wrap onto the next original row.
+ const i=row>=0&&col<count?row*count+col:count*count+(row+reach)*(2*reach)+col-count+reach;
  const seed=Math.imul(i+1,0x45d9f3b),hash=Math.imul(seed^(seed>>>16),0x45d9f3b)>>>0;
  const texturePhase=[(hash&0xffff)/65536,(hash>>>16)/65536] as const;
- return {key:key(row,col),image:WORLD_GROUND_MATERIAL_SOURCES.worldGroundWarm,x,y,width:size,height:size,paintRight:0,paintBottom:0,fadeTop:row?200:100,fadeLeft:col?200:100,fadeRight:col===count-1?100:0,fadeBottom:row===count-1?100:0,northBlendKey:row?key(row-1,col):undefined,westKey:col?key(row,col-1):undefined,texturePhase};
-});
+ const north=onMap(row-1,col),west=onMap(row,col-1);
+ return {key:key(row,col),image:WORLD_GROUND_MATERIAL_SOURCES.worldGroundWarm,x,y,width:size,height:size,
+  paintRight:0,paintBottom:0,fadeTop:north?WORLD_GROUND_OVERLAP:100,fadeLeft:west?WORLD_GROUND_OVERLAP:100,
+  fadeRight:onMap(row,col+1)?0:100,fadeBottom:onMap(row+1,col)?0:100,
+  northBlendKey:north?key(row-1,col):undefined,westKey:west?key(row,col-1):undefined,texturePhase};
+}
+export const WORLD_GROUND_TILES:ReturnType<typeof tile>[]=[];
+for(let row=-reach;row<count;row++)for(let col=0;col<count+reach;col++){
+ if(onMap(row,col))WORLD_GROUND_TILES.push(tile(row,col));
+}

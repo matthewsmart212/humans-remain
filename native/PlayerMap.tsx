@@ -135,6 +135,9 @@ function NativePlayerMap({world,width,height,safe,onClose,active=true,fullZoom=f
  const [placingWaypoint,setPlacingWaypoint]=useState(false),waypointTap=useRef(new WaypointTap());
  useEffect(()=>{setPlacingWaypoint(false);waypointTap.current.cancel()},[sample.world,sample.scene]);
  const scene=useMemo(()=>playerMapScene(sample.world),[sample.world,sample.layout,sample.scene]);
+ // The mirrored extension and the original atlas share one decoded texture.
+ const sources=useMemo(()=>Array.from(new Set(scene.images.map(image=>image.url))),[scene]);
+ const footprint=useMemo(()=>scene.footprint.map(points=>'M'+points.map(p=>p.x+' '+p.y).join('L')+'Z').join(''),[scene]);
  const features=useMemo(()=>measureMapBuild(diagnostics,'native-map-features',()=>playerMapFeatures(sample.layout,sample.scene)),[sample.layout,sample.scene]);
  const tiles=useMemo(()=>createMapTiles(Skia,features.paths,scene.bounds,diagnostics),[features,scene.bounds,diagnostics]);
  useEffect(()=>()=>tiles.dispose(),[tiles]);
@@ -246,23 +249,24 @@ function NativePlayerMap({world,width,height,safe,onClose,active=true,fullZoom=f
  const removeDestination=()=>{if(world.current){clearWaypoint(world.current);setPlacingWaypoint(false);setSample(sampleWorld(world.current))}};
  const finishWaypoint=(event:GestureResponderEvent)=>{const t=event.nativeEvent.changedTouches[0];if(placingWaypoint&&t&&!event.nativeEvent.touches.length&&waypointTap.current.end(t.identifier,t.pageX,t.pageY)&&world.current&&placeWaypoint(world.current,unprojectMapPoint({x:t.pageX-origin.current.x,y:t.pageY-origin.current.y},presentationView.value))){setPlacingWaypoint(false);setSample(sampleWorld(world.current))}waypointTap.current.cancel();gesture.current=null};
  const artReady=!!textures['camp-art'];
- const anyError=scene.images.some(image=>textures[image.id+'|'+image.url]===null)||features.illustrations.length>0&&textures['camp-art']===null,loading=scene.images.some(image=>!textures[image.id+'|'+image.url])||features.illustrations.length>0&&!textures['camp-art'];
+ const anyError=scene.images.some(image=>textures[image.url]===null)||features.illustrations.length>0&&textures['camp-art']===null,loading=scene.images.some(image=>!textures[image.url])||features.illustrations.length>0&&!textures['camp-art'];
  useEffect(()=>{const ready=!loading&&!anyError;onReady?.(ready);diagnostics?.trace(performance.now(),'native-map-ready',0,{ready,active});return()=>onReady?.(false)},[loading,anyError,onReady]);
  const compact=height<440;
  const mapButton=(label:string,action:()=>void,kind:'location'|'fit',active=false)=><Pressable accessibilityRole="button" accessibilityLabel={label} onPress={action} style={({pressed})=>[s.control,active&&s.primary,pressed&&s.pressed]}><ControlSymbol kind={kind}/><Text style={[s.controlText,active&&s.primaryText]}>{label}</Text></Pressable>;
 
  return <Animated.View pointerEvents={active?'auto':'none'} style={[s.overlay,{opacity:continuous?1:progress,backgroundColor:'transparent'}]}>
-  {scene.images.map(image=><MapTextureLoader key={image.id+'|'+image.url+'|'+retry} textureKey={image.id+'|'+image.url} source={image.url===PLAYER_MAP_TERRAIN_URL?require('../public/maps/world-illustrated.webp'):BUNDLED_ART[image.url]??(image.url.startsWith('/')?WORLD_URL+image.url:image.url)} onImage={reportTexture} diagnostics={diagnostics}/>)}
+  {sources.map(url=><MapTextureLoader key={url+'|'+retry} textureKey={url} source={url===PLAYER_MAP_TERRAIN_URL?require('../public/maps/world-illustrated.webp'):BUNDLED_ART[url]??(url.startsWith('/')?WORLD_URL+url:url)} onImage={reportTexture} diagnostics={diagnostics}/>)}
   {features.illustrations.length>0&&<MapTextureLoader key={'camp-art|'+retry} textureKey="camp-art" source={require('../public/maps/camp-atlas-v2.webp')} onImage={reportTexture} diagnostics={diagnostics}/>}
   <AnimatedUI.View style={[s.panel,{borderWidth:0,borderRadius:0},mapOpacity]}>
    <View ref={body} style={s.map} onLayout={event=>{const {width,height}=event.nativeEvent.layout;gesture.current=null;setSize({width:Math.max(1,width),height:Math.max(1,height)});body.current?.measureInWindow((x,y)=>{origin.current={x,y}})}}>
     {/* Kept mounted while closed: creating the native canvas at the open threshold stalls a pinch. */}
     <Canvas pointerEvents="none" style={StyleSheet.absoluteFill}>
      <Rect x={0} y={0} width={size.width} height={size.height} color="#252b19"/>
-     <Group transform={cameraTransform} clip={{x:scene.bounds.left,y:scene.bounds.top,width:scene.bounds.width,height:scene.bounds.height}}>
+     <Group transform={cameraTransform} clip={footprint}>
       {scene.images.map(image=>{
-       const decoded=textures[image.id+'|'+image.url];if(!decoded)return null;
-       if(!image.crop)return <SkiaImage key={image.id} image={decoded} x={image.x} y={image.y} width={image.width} height={image.height} fit="fill"/>;
+       const decoded=textures[image.url];if(!decoded)return null;
+       if(!image.crop)return <SkiaImage key={image.id} image={decoded} x={image.x} y={image.y} width={image.width} height={image.height} fit="fill"
+        antiAlias={false} origin={{x:image.x+image.width/2,y:image.y+image.height/2}} transform={[{scaleX:image.flipX?-1:1},{scaleY:image.flipY?-1:1}]}/>;
        const [sx,sy,sw,sh]=image.crop,scaleX=image.width/sw,scaleY=image.height/sh;
        return <Group key={image.id} opacity={image.opacity??1} clip={{x:image.x,y:image.y,width:image.width,height:image.height}}><SkiaImage image={decoded} x={image.x-sx*scaleX} y={image.y-sy*scaleY} width={decoded.width()*scaleX} height={decoded.height()*scaleY} fit="fill"/></Group>;
       })}

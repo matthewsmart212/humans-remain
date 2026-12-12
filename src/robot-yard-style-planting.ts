@@ -1,3 +1,4 @@
+import {plantYardApproach} from './yard-approach-planting';
 import {MAX_LAYOUT_ITEMS} from './layout-limits';
 import {yardShellContains} from './yard-shell-collision';
 import {yardPoint} from './depot-space';
@@ -17,7 +18,7 @@ const tufts:readonly (readonly [number,number,number,string])[]=[
 // shoulders get the same small plants that grow in the rest of the world.
 // Seed once, after retiring the old yard. An owner can move or delete any tuft.
 export function plantYardWorldStyle(layout:WorldLayout):WorldLayout{
- if(!depotEnabled(layout)||(layout.yardWorldStyleVersion&&layout.yardCanopyVersion))return layout;
+ if(!depotEnabled(layout)||(layout.yardWorldStyleVersion&&layout.yardCanopyVersion&&layout.yardApproachVersion))return layout;
  const seen=new Set(layout.items.map(p=>p.id)),items=[...layout.items];
  if(!layout.yardWorldStyleVersion)tufts.forEach(([u,v,scale,assetId],i)=>{
   const id='yard-world-verge-'+(i+1),point=yardPoint(u,v);
@@ -35,7 +36,8 @@ export function plantYardWorldStyle(layout:WorldLayout):WorldLayout{
   }
  }
  if(items.length>MAX_LAYOUT_ITEMS)return layout;
- return {...layout,items,yardWorldStyleVersion:1,yardCanopyVersion:1};
+ if(!layout.yardApproachVersion)plantYardApproach(items);
+ return {...layout,items,yardWorldStyleVersion:1,yardCanopyVersion:1,yardApproachVersion:1};
 }
 
 // Trunks stand beyond the buttresses. The southern approach and both

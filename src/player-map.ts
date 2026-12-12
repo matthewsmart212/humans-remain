@@ -1,5 +1,7 @@
 import {depotEnabled} from './depot-layout';
-import {yardPoint} from './depot-space';
+import {depotLength,depotPoint,yardPoint} from './depot-space';
+import {ORIGINAL_GROUND_BOUNDS,YARD_GROUND_BOUNDS} from './world-ground';
+import {yardTrail} from './yard-approach';
 import {robotYardRails} from './robot-yard-track';
 import {robotYardFixtures} from './robot-yard-fixtures';
 import {YARD_SHELL_WALL_RUNS} from './yard-shell-collision';
@@ -24,7 +26,7 @@ import type {Direction,Vec,World} from './survival-engine';
  * Only ground is baked: engraved objects and landmarks follow the live layout. */
 export const PLAYER_MAP_TERRAIN_URL='/maps/world-illustrated.webp';
 export const PLAYER_MAP_MAX_ZOOM=12;
-export type PlayerMapImage={id:string;url:string;x:number;y:number;width:number;height:number;crop?:readonly [number,number,number,number];opacity?:number};
+export type PlayerMapImage={id:string;url:string;x:number;y:number;width:number;height:number;flipX?:boolean;flipY?:boolean;crop?:readonly [number,number,number,number];opacity?:number};
 export type PlayerMapScene={id:string;name:string;bounds:WorldBounds;images:PlayerMapImage[];footprint:Vec[][]};
 /** `parts` joined is `path`; `bounds` holds [left,top,right,bottom] for each
  * part so a region can be drawn from only the subpaths that reach it. */
@@ -39,6 +41,30 @@ const HEADINGS:Record<Direction,number>={up:0,'up-right':45,right:90,'down-right
 export const playerMapHeading=(direction:Direction):number=>HEADINGS[direction]??0;
 const clamp=(n:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,n));
 const rectangle=(x:number,y:number,width:number,height:number):Vec[]=>[{x,y},{x:x+width,y},{x:x+width,y:y+height},{x,y:y+height}];
+
+// The engraved river, bridges and camp are registered to the original map.
+// Reflect its unmarked corner along each edge to continue the grain without
+// a hard seam. Both clients clip these draws to the joined terrain outline.
+function atlasRect(r:{x:number;y:number;width:number;height:number}){
+ return {...depotPoint(r.x,r.y),width:depotLength(r.width),height:depotLength(r.height)};
+}
+const home=atlasRect(ORIGINAL_GROUND_BOUNDS),wing=atlasRect(YARD_GROUND_BOUNDS);
+function atlasPaper():PlayerMapImage[]{
+ const base={id:'world-terrain',url:PLAYER_MAP_TERRAIN_URL,...home};
+ const side=home.x+(wing.x>home.x?home.width:-home.width),north=home.y-home.height;
+ return [base,{...base,id:'yard-paper-north',y:north,flipY:true},
+  {...base,id:'yard-paper-side',x:side,flipX:true},
+  {...base,id:'yard-paper-corner',x:side,y:north,flipX:true,flipY:true}];
+}
+function atlasOutline(){
+ // Trace the union once so the inside corner has no overlapping border lines.
+ const east=wing.x>home.x;
+ const [far,near]=east?[home.x,home.x+home.width]:[home.x+home.width,home.x];
+ const [inner,outer]=east?[wing.x,wing.x+wing.width]:[wing.x+wing.width,wing.x];
+ return [{x:far,y:home.y},{x:inner,y:home.y},{x:inner,y:wing.y},{x:outer,y:wing.y},
+  {x:outer,y:wing.y+wing.height},{x:near,y:wing.y+wing.height},
+  {x:near,y:home.y+home.height},{x:far,y:home.y+home.height}];
+}
 
 /** Scene-local coordinates stay local. In particular, a bunker player must
  * never be plotted at those same numbers on the outdoor world. */
@@ -58,8 +84,7 @@ export function playerMapScene(world:World):PlayerMapScene{
   const sy=border>0?MAP_HEIGHT/(custom.height-border*2):MAP_HEIGHT/custom.height;
   return{id:'camp',name:'World map',bounds,images:[{id:'custom-terrain:'+custom.id,url:custom.url,x:-border*sx,y:-border*sy,width:custom.width*sx,height:custom.height*sy}],footprint:[rectangle(bounds.left,bounds.top,bounds.width,bounds.height)]};
  }
- const ground=OUTDOOR_FOOTPRINT.bounds;
- return{id:'camp',name:'World map',bounds,images:[{id:'world-terrain',url:PLAYER_MAP_TERRAIN_URL,...ground}],footprint:[rectangle(ground.x,ground.y,ground.width,ground.height)]};
+ return{id:'camp',name:'World map',bounds,images:atlasPaper(),footprint:[atlasOutline()]};
 }
 
 /** A single isotropic transform is shared by art, pins, touch input and player.
@@ -115,6 +140,26 @@ function landmark(p:Placement,a:WorldAsset):PlayerMapLandmark|undefined{
  if(b.width>170&&/warehouse|workshop|treatment centre/i.test(a.name))return{id:p.id,kind:'building',label:/workshop/i.test(a.name)?'Workshop':/treatment/i.test(a.name)?'Treatment':a.name,...centre()};
  return undefined;
 }
+// A few overlapping ink washes keep the parchment grain visible and fade
+// back into the old woodland. The map footprint clips them at the frontier.
+function yardMapInk():PlayerMapPath[]{
+ const paths:PlayerMapPath[]=[];
+ const centre=yardPoint(716,815);
+ for(let radius=6200;radius>=3000;radius-=400){
+  const wash=batch();
+  addShape(wash,Array.from({length:64},(_,i)=>{
+   const a=Math.PI*i/32,r=radius*(1+.046*Math.cos(a*7)+.028*Math.sin(a*11));
+   return {x:centre.x+Math.cos(a)*r,y:centre.y+Math.sin(a)*r};
+  }));
+  paths.push({id:'depot-wash-'+radius,...wash,path:wash.parts[0],fill:'#293e5114'});
+ }
+ const trail=batch();
+ addShape(trail,yardTrail.map(([x,y])=>depotPoint(x,y)),false);
+ paths.push({id:'depot-trail-edge',...trail,path:trail.parts[0],fill:'transparent',stroke:'#514b3e',strokeWidth:58});
+ paths.push({id:'depot-trail',...trail,path:trail.parts[0],fill:'transparent',stroke:'#b5a381',strokeWidth:34});
+ return paths;
+}
+
 const outdoorFeatures=new WeakMap<WorldLayout,PlayerMapFeatures>();
 const interiorFeatures=new WeakMap<WorldLayout,PlayerMapFeatures>();
 const emptyFeatures:PlayerMapFeatures={paths:[],landmarks:[],illustrations:[]};
@@ -179,7 +224,13 @@ export function playerMapFeatures(layout?:WorldLayout,scene?:World['scene']):Pla
  };
  const paths:PlayerMapPath[]=(Object.keys(batches) as (keyof typeof batches)[]).filter(id=>batches[id].parts.length).map(id=>({id,path:batches[id].parts.join(''),parts:batches[id].parts,bounds:batches[id].bounds,...styles[id]}));
  if(!scene&&depotEnabled(layout)){
-  const paving=batch(),rails=batch(),yardsideBuildings=batch(),masonry=batch();
+  paths.push(...yardMapInk());
+  const paving=batch(),rails=batch(),yardsideBuildings=batch(),masonry=batch(),walks=batch(),steps=batch();
+  addShape(walks,[yardPoint(716,1013),yardPoint(716,849),yardPoint(748,682),yardPoint(750,399),yardPoint(760,211)],false);
+  addShape(walks,[yardPoint(716,849),yardPoint(538,767),yardPoint(399,675)],false);
+  for(const [x,y] of [[403,580],[746,580],[762,284]]){
+   for(let i=0;i<6;i++)addShape(steps,[yardPoint(x-55,y+12*i),yardPoint(x+55,y+12*i)],false);
+  }
   addShape(paving,YARD_SHELL_WALL_RUNS[0]);
   for(const line of robotYardRails)addShape(rails,line,false);
   const buildingsOnMap=new Set(['engine-house','restoration-hall','dispatch-office','mechanical-bay','ore-foundry','calibration-annex','loading-jib','flywheel-press']);
@@ -188,10 +239,12 @@ export function playerMapFeatures(layout?:WorldLayout,scene?:World['scene']):Pla
    for(const body of fixture.footprints)addShape(yardsideBuildings,body.points.map(([x,y])=>({x,y})));
   }
   for(const run of YARD_SHELL_WALL_RUNS)addShape(masonry,run,false);
-  paths.push({id:'depot-paving',...paving,path:paving.parts.join(''),fill:'#9e9686'});
-  paths.push({id:'depot-rail',...rails,path:rails.parts.join(''),fill:'transparent',stroke:'#665a4d',strokeWidth:9});
-  paths.push({id:'depot-buildings',...yardsideBuildings,path:yardsideBuildings.parts.join(''),fill:'#826d55',stroke:'#5e503f',strokeWidth:6});
-  paths.push({id:'depot-walls',...masonry,path:masonry.parts.join(''),fill:'transparent',stroke:'#64523e',strokeWidth:18});
+  paths.push({id:'depot-paving',...paving,path:paving.parts.join(''),fill:'#8e9289'});
+  paths.push({id:'depot-paths',...walks,path:walks.parts.join(''),fill:'transparent',stroke:'#c5b794',strokeWidth:66});
+  paths.push({id:'depot-steps',...steps,path:steps.parts.join(''),fill:'transparent',stroke:'#50595c',strokeWidth:11});
+  paths.push({id:'depot-rail',...rails,path:rails.parts.join(''),fill:'transparent',stroke:'#584a3a',strokeWidth:11});
+  paths.push({id:'depot-buildings',...yardsideBuildings,path:yardsideBuildings.parts.join(''),fill:'#5f6462',stroke:'#343d3c',strokeWidth:8});
+  paths.push({id:'depot-walls',...masonry,path:masonry.parts.join(''),fill:'transparent',stroke:'#303e42',strokeWidth:30});
   landmarks.push({id:'reclamation-depot',kind:'depot',label:'Reclamation Yard',...yardPoint(768,620)});
  }
  const campWall=!scene&&usesPaintedHomeTerrain(layout.terrainImage)&&walls.filter(w=>isCampMapWall(w.a.name)).length>=6;

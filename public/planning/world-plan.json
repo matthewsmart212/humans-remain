@@ -1,16 +1,16 @@
 {
   "bounds": {
     "x": -7200,
-    "y": -6200,
-    "width": 20000,
-    "height": 20000
+    "y": -9912.5,
+    "width": 23712.5,
+    "height": 23712.5
   },
   "originalCampSize": 4800,
-  "plannedAreaVsCamp": 17.4,
+  "plannedAreaVsCamp": 19.2,
   "groundStatus": "complete",
-  "groundColour": "Mossy grass and warm, worn loam with gently blended woodland and clearings.",
-  "builtArea": 400000000,
-  "builtTextureCount": 256,
+  "groundColour": "Warm woodland gives way to grey soil and dead trees near Reclamation Yard.",
+  "builtArea": 442832968.75,
+  "builtTextureCount": 283,
   "uniqueGroundImages": 3,
   "builtRectangles": [
     {
@@ -20,6 +20,114 @@
       "height": 4800
     },
     {
+      "x": 8887.5,
+      "y": -9912.5,
+      "width": 1437.5,
+      "height": 1437.5
+    },
+    {
+      "x": 10125,
+      "y": -9912.5,
+      "width": 1437.5,
+      "height": 1437.5
+    },
+    {
+      "x": 11362.5,
+      "y": -9912.5,
+      "width": 1437.5,
+      "height": 1437.5
+    },
+    {
+      "x": 12600,
+      "y": -9912.5,
+      "width": 1437.5,
+      "height": 1437.5
+    },
+    {
+      "x": 13837.5,
+      "y": -9912.5,
+      "width": 1437.5,
+      "height": 1437.5
+    },
+    {
+      "x": 15075,
+      "y": -9912.5,
+      "width": 1437.5,
+      "height": 1437.5
+    },
+    {
+      "x": 8887.5,
+      "y": -8675,
+      "width": 1437.5,
+      "height": 1437.5
+    },
+    {
+      "x": 10125,
+      "y": -8675,
+      "width": 1437.5,
+      "height": 1437.5
+    },
+    {
+      "x": 11362.5,
+      "y": -8675,
+      "width": 1437.5,
+      "height": 1437.5
+    },
+    {
+      "x": 12600,
+      "y": -8675,
+      "width": 1437.5,
+      "height": 1437.5
+    },
+    {
+      "x": 13837.5,
+      "y": -8675,
+      "width": 1437.5,
+      "height": 1437.5
+    },
+    {
+      "x": 15075,
+      "y": -8675,
+      "width": 1437.5,
+      "height": 1437.5
+    },
+    {
+      "x": 8887.5,
+      "y": -7437.5,
+      "width": 1437.5,
+      "height": 1437.5
+    },
+    {
+      "x": 10125,
+      "y": -7437.5,
+      "width": 1437.5,
+      "height": 1437.5
+    },
+    {
+      "x": 11362.5,
+      "y": -7437.5,
+      "width": 1437.5,
+      "height": 1437.5
+    },
+    {
+      "x": 12600,
+      "y": -7437.5,
+      "width": 1437.5,
+      "height": 1437.5
+    },
+    {
+      "x": 13837.5,
+      "y": -7437.5,
+      "width": 1437.5,
+      "height": 1437.5
+    },
+    {
+      "x": 15075,
+      "y": -7437.5,
+      "width": 1437.5,
+      "height": 1437.5
+    },
+    {
       "x": -7200,
       "y": -6200,
       "width": 1437.5,
@@ -116,6 +224,24 @@
       "height": 1437.5
     },
     {
+      "x": 12600,
+      "y": -6200,
+      "width": 1437.5,
+      "height": 1437.5
+    },
+    {
+      "x": 13837.5,
+      "y": -6200,
+      "width": 1437.5,
+      "height": 1437.5
+    },
+    {
+      "x": 15075,
+      "y": -6200,
+      "width": 1437.5,
+      "height": 1437.5
+    },
+    {
       "x": -7200,
       "y": -4962.5,
       "width": 1437.5,
@@ -212,6 +338,24 @@
       "height": 1437.5
     },
     {
+      "x": 12600,
+      "y": -4962.5,
+      "width": 1437.5,
+      "height": 1437.5
+    },
+    {
+      "x": 13837.5,
+      "y": -4962.5,
+      "width": 1437.5,
+      "height": 1437.5
+    },
+    {
+      "x": 15075,
+      "y": -4962.5,
+      "width": 1437.5,
+      "height": 1437.5
+    },
+    {
       "x": -7200,
       "y": -3725,
       "width": 1437.5,
@@ -303,6 +447,24 @@
     },
     {
       "x": 11362.5,
+      "y": -3725,
+      "width": 1437.5,
+      "height": 1437.5
+    },
+    {
+      "x": 12600,
+      "y": -3725,
+      "width": 1437.5,
+      "height": 1437.5
+    },
+    {
+      "x": 13837.5,
+      "y": -3725,
+      "width": 1437.5,
+      "height": 1437.5
+    },
+    {
+      "x": 15075,
       "y": -3725,
       "width": 1437.5,
       "height": 1437.5
@@ -1664,42 +1826,46 @@
       "name": "Factory & rail yard",
       "direction": "Northeast",
       "centre": [
-        10000,
-        -2300
+        12956,
+        -7379
       ],
       "outline": [
         [
-          8000,
-          -4000
-        ],
-        [
           10000,
-          -4700
+          -6400
         ],
         [
-          11700,
-          -3300
+          10500,
+          -9000
         ],
         [
           11900,
-          -1400
+          -9500
         ],
         [
-          10800,
-          -400
+          15000,
+          -9450
         ],
         [
-          8400,
-          -450
+          15800,
+          -8000
         ],
         [
-          7700,
-          -2000
+          15300,
+          -5800
+        ],
+        [
+          12800,
+          -5500
+        ],
+        [
+          10550,
+          -5900
         ]
       ],
       "node": "factory",
       "ground": "Worn cobbles surround the tracks in the lower yard. Stone stairs lead to two paved terraces.",
-      "purpose": "Enter Reclamation Yard through the south gate. The track connects the station to the loading crane below the foundry. The central stairs lead to Restoration Hall.",
+      "purpose": "Follow the fading woodland northeast to the south gate of Reclamation Yard. The track connects the station to the loading crane below the foundry. The central stairs lead to Restoration Hall.",
       "status": "planned",
       "statusLabel": "Reclamation rail yard built",
       "colour": "#8b9c9b",
@@ -1971,13 +2137,17 @@
       4300,
       -2100
     ],
-    "factoryGate": [
+    "worksTrail": [
       8400,
       -450
     ],
+    "factoryGate": [
+      12800,
+      -6200
+    ],
     "factory": [
-      10000,
-      -2300
+      12956,
+      -7379
     ],
     "scrapGate": [
       9200,
@@ -2285,12 +2455,20 @@
           -1000
         ],
         [
-          11300,
-          -1200
+          14000,
+          -2800
         ],
         [
-          10500,
-          -1200
+          15000,
+          -5060
+        ],
+        [
+          14687,
+          -6554
+        ],
+        [
+          11700,
+          -6800
         ]
       ]
     },

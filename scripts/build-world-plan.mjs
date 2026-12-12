@@ -7,7 +7,7 @@ import {createRequire} from 'node:module';
 import {build} from 'esbuild';
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'world-plan-build-'));
 try{
- await build({stdin:{contents:"export * from './src/world-master-plan';export * from './src/world-plan-geometry';export * from './src/outdoor-terrain';export * from './src/terrain-art';export * from './src/river-art';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'plan.cjs')});
+ await build({stdin:{contents:"export * from './src/world-master-plan';export {ORIGINAL_GROUND_BOUNDS,YARD_GROUND_BOUNDS} from './src/world-ground';export * from './src/world-plan-geometry';export * from './src/outdoor-terrain';export * from './src/terrain-art';export * from './src/river-art';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'plan.cjs')});
  const p=createRequire(import.meta.url)(path.join(temp,'plan.cjs'));
  const errors=p.validateWorldPlan();if(errors.length)throw Error(errors.join('\n'));
  const bounds=p.WORLD_PLAN_BOUNDS,unit=bounds.width/1000;
@@ -38,7 +38,7 @@ try{
  <defs><radialGradient id="ground"><stop stop-color="#344c42"/><stop offset="1" stop-color="#152d2d"/></radialGradient><pattern id="quiet-hatch" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><path d="M0 0V12" stroke="#b5bd88" stroke-width="2" opacity=".26"/></pattern><pattern id="map-grid" width="100" height="100" patternUnits="userSpaceOnUse"><path d="M100 0H0V100" fill="none" stroke="#9eaea0" stroke-width="1" opacity=".08"/></pattern></defs>
  <rect width="1000" height="1000" fill="url(#ground)"/><rect width="1000" height="1000" fill="url(#map-grid)"/>
  <g class="districts">${districtShapes}</g>
- <g id="existing-ground"><image href="/planning/built-river-features-v4.webp" ${rect(p.OUTDOOR_SOURCE_BOUNDS)} preserveAspectRatio="none"/></g>
+ <g id="existing-ground"><rect ${rect(p.YARD_GROUND_BOUNDS)} fill="#49515a"/><image href="/planning/built-river-features-v4.webp" ${rect(p.ORIGINAL_GROUND_BOUNDS)} preserveAspectRatio="none"/></g>
  <g class="quiet-areas">${quiet}</g>
  <g id="planned-routes" class="planned-routes"><g class="waterways">${river}</g>${p.WORLD_PLAN_RAIL.map(r=>`<path class="rail-base" d="${line(r.points)}"/><path class="rail-ties" d="${line(r.points)}"/>`).join('')}</g>
  <g class="built-outline">${edges.map(e=>`<path d="${line(e)}"/>`).join('')}</g>
@@ -47,9 +47,9 @@ try{
  const list=p.WORLD_PLAN_DISTRICTS.map(d=>`<button type="button" data-select="${d.id}" aria-pressed="${d.id==='camp'}"><span class="district-index" style="--district:${d.colour}">${d.number}</span><span>${escape(d.name)}<small>${escape(d.direction)} · ${escape(p.districtStatusLabel(d))}</small></span><span class="list-arrow" aria-hidden="true">↗</span></button>`).join('');
  const phases=p.WORLD_PLAN_PHASES.map(f=>`<li><span>${String(f.number).padStart(2,'0')}</span><div><strong>${escape(f.name)}</strong><p>${escape(f.detail)}</p></div></li>`).join('');
  const batchList=p.WORLD_PLAN_BATCHES.map(b=>`<button type="button" data-select-batch="${b.id}"><b>${b.id}</b><span>${escape(b.name)}<small>Ground complete</small></span><span aria-hidden="true">↗</span></button>`).join('');
- const ratio=(bounds.width*bounds.height/p.HOME_TERRAIN.fullSize**2).toFixed(1);
+ const ratio=(builtArea/p.HOME_TERRAIN.fullSize**2).toFixed(1);
  fs.mkdirSync('public/planning',{recursive:true});
- const metadata={bounds,originalCampSize:p.HOME_TERRAIN.fullSize,plannedAreaVsCamp:Number(ratio),groundStatus:'complete',groundColour:'Mossy grass and warm, worn loam with gently blended woodland and clearings.',builtArea,builtTextureCount:p.OUTDOOR_SOURCE_TILES.length,uniqueGroundImages:3,builtRectangles:built,builtOverview:{path:'/planning/built-river-features-v4.webp',sourceBounds:p.OUTDOOR_SOURCE_BOUNDS},districts:p.WORLD_PLAN_DISTRICTS.map(d=>({...d,groundStatus:'built'})),nodes:p.WORLD_PLAN_NODES,rivers:p.WORLD_PLAN_RIVERS,rail:p.WORLD_PLAN_RAIL,quietAreas:p.WORLD_PLAN_QUIET,batches:p.WORLD_PLAN_BATCHES.map(({routes,...batch})=>batch),phases:p.WORLD_PLAN_PHASES,bridgeCrossings:p.riverRouteCrossings()};
+ const metadata={bounds,originalCampSize:p.HOME_TERRAIN.fullSize,plannedAreaVsCamp:Number(ratio),groundStatus:'complete',groundColour:'Warm woodland gives way to grey soil and dead trees near Reclamation Yard.',builtArea,builtTextureCount:p.OUTDOOR_SOURCE_TILES.length,uniqueGroundImages:3,builtRectangles:built,builtOverview:{path:'/planning/built-river-features-v4.webp',sourceBounds:p.ORIGINAL_GROUND_BOUNDS},districts:p.WORLD_PLAN_DISTRICTS.map(d=>({...d,groundStatus:'built'})),nodes:p.WORLD_PLAN_NODES,rivers:p.WORLD_PLAN_RIVERS,rail:p.WORLD_PLAN_RAIL,quietAreas:p.WORLD_PLAN_QUIET,batches:p.WORLD_PLAN_BATCHES.map(({routes,...batch})=>batch),phases:p.WORLD_PLAN_PHASES,bridgeCrossings:p.riverRouteCrossings()};
  metadata.riverArtwork={stage:'western-river-features-v4',sideFeatures:p.RIVER_SIDE_FEATURES,whitewaterAreas:10,previousWhitewaterAreas:31,sections:p.RIVER_SECTIONS,bounds:p.RIVER_SOURCE,animated:true,frames:12,remainingRiver:'Meadow channel and eastern creek planned',builtCrossings:JSON.parse(fs.readFileSync('src/river-bridges.json','utf8'))};
  metadata.roadLayout={stage:'camp-paving',sections:6};
  fs.writeFileSync('public/planning/world-plan.json',JSON.stringify(metadata,null,2)+'\n');

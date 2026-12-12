@@ -4,7 +4,8 @@ import {clearDepotLanding,depotBlocked,depotEnabled,DEPOT_POINTS} from './depot-
 import {robotYardBlocked} from './robot-yard-fixtures';
 import {combatEnemyBody} from './enemy-types';
 import {yardShellContains} from './yard-shell-collision';
-import {placeRailworks} from './railworks-placement';
+import {placeRailworks,relocatedYardPoint} from './railworks-placement';
+import {plantYardWorldStyle} from './robot-yard-style-planting';
 import {validDepotRaid,validDepotEnemies} from './depot-raid-state';
 import {placeStillwaterFishingSite} from './fishing-site-placement';
 import {validFishingProgress} from './fishing-save';
@@ -61,6 +62,36 @@ function validateNumbers(value:unknown,depth=0):boolean{if(depth>35)return false
 const point=(p:any)=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y);
 const counters=(p:any)=>p&&typeof p==='object'&&!Array.isArray(p)&&Object.values(p).every(v=>typeof v==='number'&&Number.isFinite(v)&&v>=0);
 type SavedPoint={x:number;y:number};
+
+// The saved outdoor world owns the return landings even while a survivor is
+// indoors. Only move coordinates within the former perimeter. Interior scenes
+// have their own local coordinates, and the layout migrates its own spawn.
+function relocateSavedYard(w:World,route:TravelSnapshot['route']){
+ const move=(p?:SavedPoint)=>{
+  if(!p||!point(p))return;
+  const next=relocatedYardPoint(p);
+  if(next!==p)Object.assign(p,next);
+ };
+ move(w.player);
+ for(const landing of route)if(landing?.sceneId===CAMP_SCENE_ID)move(landing.spawn);
+ if(w.waypoint?.sceneId===CAMP_SCENE_ID)move(w.waypoint);
+ if(w.patchQuest?.servoInstalled){
+  move(w.patchQuest.position);
+  w.patchQuest.followTrail.forEach(move);
+  w.patchQuest.homeTrail.forEach(move);
+ }
+ if(Array.isArray(w.yardResidents))w.yardResidents.forEach(move);
+ w.enemies.forEach(move);
+ for(const item of [...w.loot,...w.breakables]){
+  move(item);move(item.flight?.from);
+ }
+ for(const animal of w.animals){
+  const motion=animal.predator??animal.deer??animal.rabbit??animal.chicken;
+  move(animal);move(motion?.home);move(motion?.target);
+ }
+ for(const slot of w.ecology?.slots??[])move(slot.home);
+}
+
 /** Continued expeditions own their own layout snapshots. Upgrade only their
  * perimeter, retaining all run state and safe camp return points. */
 export function migrateSavedCampPerimeter(w:World,route:{sceneId:string;spawn:SavedPoint}[]){
@@ -142,16 +173,22 @@ export function decodeRun(text:string):TravelSnapshot{
    const next=addNorthwestTestCrops(addWildCarrots(addWildPotatoes(addApprovedCampGarden(w.layout)))),garden=next.items.find(p=>p.id===GARDEN_PLACEMENT_ID);
    // A returning player standing on the new lot keeps their position. Add it on
    // a later load once clear rather than trapping or teleporting the player.
-   const landings=[w.player,next.spawn,...data.route.filter((r:any)=>r?.sceneId===CAMP_SCENE_ID&&point(r.spawn)).map((r:any)=>r.spawn)];
-   if(!garden||!placementBodies(garden).some(c=>landings.some(landing=>hitCollider(c,landing.x,landing.y,19))))w.layout=next;
+   const landings=[w.player,...data.route.filter((r:any)=>r?.sceneId===CAMP_SCENE_ID&&point(r.spawn)).map((r:any)=>r.spawn)];
+   if(!garden||!placementBodies(garden).some(c=>[...landings,next.spawn].some(landing=>hitCollider(c,landing.x,landing.y,19))))w.layout=next;
    const oldLayout=w.layout;
    w.layout=placeRailworks(refineCampVegetation(oldLayout));
+   if(w.layout.railworksVersion===5||w.layout.yardCanopyVersion||w.layout.yardWorldStyleVersion){
+    w.layout=plantYardWorldStyle(w.layout);
+   }
    if(depotEnabled(w.layout)&&w.layout!==oldLayout){
     const activeIds=new Set(w.layout.items.map(p=>p.id));
     const removedIds=new Set(oldLayout.items.filter(p=>!activeIds.has(p.id)).map(p=>p.id));
     w.breakables=w.breakables.filter(b=>!b.placementId||!removedIds.has(b.placementId));
     w.loot=w.loot.filter(l=>(!l.placementId||!removedIds.has(l.placementId))&&
      !(l.salvageVariant!==undefined&&yardShellContains(l.x,l.y,80)));
+    if(oldLayout.railworksVersion===5&&!oldLayout.yardLocationVersion&&w.layout.yardLocationVersion){
+     relocateSavedYard(w,data.route);
+    }
    }
    for(const key of Object.keys(w.gateMotions??{}))if(key==='depot-main'||key.startsWith('depot-hatch-'))delete w.gateMotions![key];
    const companion=w.patchQuest;
@@ -179,7 +216,7 @@ export function decodeRun(text:string):TravelSnapshot{
     const clear=yard?clearDepotLanding(target,radius,blocked):nearbyClearGround(target,blocked);
     if(clear&&clear!==target)Object.assign(target,clear);
    }
-   for(const target of landings)restoreLanding(target,19);
+   for(const target of [...landings,w.layout.spawn])restoreLanding(target,19);
    if(yard){
     if(companion?.servoInstalled)restoreLanding(companion.position,15);
     for(const item of w.loot){

@@ -1,4 +1,5 @@
 import {EAST_TERRAIN_SCALE} from './east-approach';
+import {YARD_GATE_SOURCE} from './world-ground';
 import {HOME_TERRAIN} from './terrain-art';
 
 /** The depot survey uses the camp master plan's source pixels. */
@@ -7,12 +8,15 @@ export const depotPoint=(x:number,y:number)=>({
  x:depotLength(x-HOME_TERRAIN.border),y:depotLength(y-HOME_TERRAIN.border),
 });
 
-// Keep the established yard centre fixed while matching the 112-world-unit
-// survivor to the doors in the 1536 × 1024 terrace drawing.
+// Reference for migrating saves from the first three-terrace layout.
 const centreX=12507.5+(768-1490)*6.38154,centreY=-6190+512*6.38154;
 const surveyScale=3;
 export const yardUnit=depotLength(surveyScale);
-export const yardSource=(u:number,v:number):[number,number]=>[centreX+(u-768)*surveyScale,centreY+(v-512)*surveyScale];
+export const previousTerracePoint=(u:number,v:number)=>depotPoint(centreX+(u-768)*surveyScale,centreY+(v-512)*surveyScale);
+// The bottom of the south gate is exactly on the former northeast corner.
+export const yardSource=(u:number,v:number):[number,number]=>[
+ YARD_GATE_SOURCE.x+(u-716)*surveyScale,YARD_GATE_SOURCE.y+(v-1013)*surveyScale,
+];
 export const previousYardPoint=(u:number,v:number)=>depotPoint(3940+5.75*u,-6190+5.75*v);
 export function previousYardLocation(p:{x:number;y:number}){
  const origin=previousYardPoint(0,0),unit=depotLength(5.75);

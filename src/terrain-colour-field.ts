@@ -1,3 +1,4 @@
+import {yardAsh,trailDistance} from './yard-approach';
 import {WORLD_GROUND_BOUNDS} from './world-ground';
 
 /** The colour masks vary over hundreds of world units, independently of the
@@ -26,7 +27,11 @@ export function terrainColourAt(x:number,y:number){
  const brown=Math.max(meadow*.36,lowland*.52,village*.28,woodland*.95,industry*.94,scrapyard*.88)*away;
  const cx=x+260*Math.sin(y*.0017)+180*Math.sin(x*.0011),cy=y+230*Math.sin(x*.0014)-170*Math.sin(y*.0019);
  const field=.72*noise(cx/1900+12.3,cy/1900+5.7)+.28*noise(cx/780+31.4,cy/780+19.2);
- return [smooth(.44,.61,field),brown,clamp((Math.hypot(x-2400,y-2400)-3240)/8760)*.8] as const;
+ const ash=yardAsh(x,y);
+ const trail=ash>0&&y>=-6310&&x>9100&&x<13200
+  ?(1-smooth(55,170,trailDistance(x,y)+25*Math.sin(y*.032+x*.017)))*smooth(0,.44,ash):0;
+ const dark=clamp((Math.hypot(x-2400,y-2400)-3240)/8760)*.8;
+ return [Math.max(smooth(.44,.61,field),trail),brown,dark*(1-trail*.95),ash] as const;
 }
 let field:Uint8Array|undefined;
 export function terrainColourPixels(){
@@ -34,7 +39,11 @@ export function terrainColourPixels(){
  const size=TERRAIN_COLOUR_FIELD_SIZE,b=WORLD_GROUND_BOUNDS,pixels=new Uint8Array(size*size*4);
  for(let row=0;row<size;row++)for(let col=0;col<size;col++){
   const values=terrainColourAt(b.x+(col+.5)*b.width/size,b.y+(row+.5)*b.height/size),at=(row*size+col)*4;
-  pixels[at]=Math.round(values[0]*255);pixels[at+1]=Math.round(values[1]*255);pixels[at+2]=Math.round(values[2]*255);pixels[at+3]=255;
+  // Store ash in the unused alpha channel, reserving at least half the
+  // range for the premultiplied ground masks. No extra texture sampler.
+  const alpha=Math.round(255-127*values[3]);
+  pixels[at]=Math.round(values[0]*alpha);pixels[at+1]=Math.round(values[1]*alpha);
+  pixels[at+2]=Math.round(values[2]*alpha);pixels[at+3]=alpha;
  }
  return field=pixels;
 }

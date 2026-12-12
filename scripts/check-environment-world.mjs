@@ -4,6 +4,8 @@ import {execFileSync,spawnSync} from 'node:child_process';
 import {mkdtempSync,readFileSync,rmSync,writeFileSync,existsSync,symlinkSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {build} from 'esbuild';
 
 const scratch=mkdtempSync(join(tmpdir(),'environment-world-'));
 const authoritative=new URL('../native/assets/world-snapshot.json',import.meta.url);
@@ -161,8 +163,12 @@ try{
  const legacyPath=join(scratch,'legacy-yard.json'),preparedPath=join(scratch,'prepared-yard.json');
  const legacy=structuredClone(published);
  delete legacy.layout.railworksVersion;
+ delete legacy.layout.yardLocationVersion;
+ const survey=await build({entryPoints:[fileURLToPath(new URL('../src/depot-space.ts',import.meta.url))],
+  bundle:true,write:false,format:'esm',platform:'node'});
+ const {yardPoint}=await import('data:text/javascript;base64,'+Buffer.from(survey.outputFiles[0].contents).toString('base64'));
  const yardProp={id:'workflow-yard-runtime-prop',assetId:'railworks-spares',
-  set:{x:7797.051704244386,y:-3934.8782117429946,scale:.65,solid:false}};
+  set:{...yardPoint(1080,315),scale:.65,solid:false}};
  legacy.layout.items.push({id:yardProp.id,assetId:yardProp.assetId,...yardProp.set,role:'prop',roof:'auto'});
  const legacyBytes=JSON.stringify(legacy);writeFileSync(legacyPath,legacyBytes);
  const rawPatchOutput=join(scratch,'legacy-patch-should-not-exist.json');

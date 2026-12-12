@@ -25,11 +25,11 @@ try{
  assert.equal(p.patchRouteContacts(p.WORLD_PLAN_BATCHES.find(b=>b.id==='A4').bounds).length,0,'The reserved western woodland patch must stay road-free');
  // The shipped grid replaced the directional sector paintings and now spans the full plan.
  const tiles=new Map(p.OUTDOOR_SOURCE_TILES.map(tile=>[tile.key,tile]));
- assert.equal(tiles.size,16*16);assert.deepEqual(p.OUTDOOR_SOURCE_BOUNDS,p.WORLD_PLAN_BOUNDS);
+ assert.equal(tiles.size,16*16+27);assert.deepEqual(p.OUTDOOR_SOURCE_BOUNDS,p.WORLD_PLAN_BOUNDS);
  for(const tile of tiles.values()){
   assert(p.insideRect([tile.x,tile.y],p.WORLD_PLAN_BOUNDS)&&p.insideRect([tile.x+tile.width,tile.y+tile.height],p.WORLD_PLAN_BOUNDS),'Ground tile extends outside the blueprint');
-  if(tile.x>p.WORLD_PLAN_BOUNDS.x)assert.equal(overlap(tile,tiles.get(tile.westKey)).width,p.WORLD_GROUND_OVERLAP,'East/west tiles overlap at their painted seam');
-  if(tile.y>p.WORLD_PLAN_BOUNDS.y)assert.equal(overlap(tile,tiles.get(tile.northBlendKey)).height,p.WORLD_GROUND_OVERLAP,'North/south tiles overlap at their painted seam');
+  if(tile.westKey)assert.equal(overlap(tile,tiles.get(tile.westKey)).width,p.WORLD_GROUND_OVERLAP,'East/west tiles overlap at their painted seam');
+  if(tile.northBlendKey)assert.equal(overlap(tile,tiles.get(tile.northBlendKey)).height,p.WORLD_GROUND_OVERLAP,'North/south tiles overlap at their painted seam');
  }
  for(const batch of p.WORLD_PLAN_BATCHES.filter(b=>b.status==='built')){const [x,y]=p.sourcePointToWorld([batch.bounds.x+batch.bounds.width/2,batch.bounds.y+batch.bounds.height/2],p.EAST_TERRAIN_SCALE);assert(p.OUTDOOR_FOOTPRINT.contains(x,y),batch.id+' is marked built outside playable ground')}
  const [hx,hy]=p.sourcePointToWorld(p.WORLD_PLAN_CAMP,p.EAST_TERRAIN_SCALE);

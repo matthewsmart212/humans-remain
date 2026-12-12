@@ -53,7 +53,7 @@ async function rehearse({ world, at }) {
   const saved = JSON.parse(text);
   assert((Number.isSafeInteger(saved.revision) && saved.revision >= 0 || saved.schemaVersion === 1 && typeof saved.updatedAt === 'string') && Array.isArray(saved.layout?.items)
     && Array.isArray(saved.records), 'Use a bundled or downloaded published snapshot with layout.items and artwork records.');
-  const modules = ['depot-space', 'studio-play', 'survival-engine', 'authored-world', 'imported-art', 'outdoor-terrain',
+  const modules = ['depot-space', 'yard-approach', 'studio-play', 'survival-engine', 'authored-world', 'imported-art', 'outdoor-terrain',
     'yard-residents', 'camp-lighting', 'robot-yard-track', 'yard-shell-collision', 'depot-layout', 'world-layout'];
   const result = await build({
     stdin: { contents: modules.map(name => "export * from './src/" + name + "';").join('\n'),
@@ -73,7 +73,13 @@ async function rehearse({ world, at }) {
     layoutRevision: saved.revision ?? null, layoutUpdatedAt: saved.updatedAt ?? saved.layout.updatedAt ?? null,
     mode: 'day, survival movement from outside the south gate', startSeconds: snap(session.tick * game.STEP),
   }));
-  const [start, ...targets] = route.map(([name, u, v, leg]) => ({ name, leg, ...game.yardPoint(u, v) }));
+  const stops = route.map(([name, u, v, leg]) => ({ name, leg, ...game.yardPoint(u, v) }));
+  const [start, ...approach] = game.yardTrail.slice(0,-1).map(([x,y],i)=>({
+    name:'Approach '+(i+1),leg:'direct',...game.depotPoint(x,y),
+  }));
+  const targets = [...approach, ...stops];
+  const gate = game.yardPoint(716,1013), corner = game.depotPoint(12800,-6200);
+  assert(distance(gate,corner)<1e-6,'The south gate must meet the original northeast corner');
   const crossing = targets.find(target => target.leg === 'crossing');
   const blocked = ({ x, y }) => game.worldBlocked(session, x, y, playerRadius);
   const crossed = (a, b) => game.depotCrossed(a.x, a.y, b.x, b.y, playerRadius);
