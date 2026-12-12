@@ -1,3 +1,4 @@
+import {trainBlocked,trainCrossed} from './terrace-cycle';
 import {depotGateBlocked,depotGatesCrossed} from './depot-gates';
 export {depotMainGateOpen} from './depot-gates';
 import type {World} from './survival-engine';
@@ -74,10 +75,10 @@ export function depotTerrainBlocked(x:number,y:number,radius:number){
  return yardShellBlocked(x,y,radius)||robotYardBlocked(x,y,radius);
 }
 export function depotBlocked(x:number,y:number,radius:number,w?:World){
- return depotTerrainBlocked(x,y,radius)||depotGateBlocked(w,x,y,radius);
+ return depotTerrainBlocked(x,y,radius)||depotGateBlocked(w,x,y,radius)||trainBlocked(w,x,y,radius);
 }
 export function depotCrossed(ax:number,ay:number,bx:number,by:number,radius:number,w?:World){
- return yardShellCrossed(ax,ay,bx,by,radius)||robotYardCrossed(ax,ay,bx,by,radius)||depotGatesCrossed(w,ax,ay,bx,by,radius);
+ return yardShellCrossed(ax,ay,bx,by,radius)||robotYardCrossed(ax,ay,bx,by,radius)||depotGatesCrossed(w,ax,ay,bx,by,radius)||trainCrossed(w,ax,ay,bx,by,radius);
 }
 /** A fixture can cover a saved position on either terrace. Resolve on that
  * side of the masonry, even if the opposite landing is closer in screen space. */

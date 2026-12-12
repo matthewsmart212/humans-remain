@@ -80,8 +80,12 @@ export const robotYardFixtures:RobotYardFixture[]=[
 ];
 
 export const robotYardImageSources=Object.fromEntries(robotYardFixtures.map(f=>[f.key,f.url]));
-const bodies=robotYardFixtures.flatMap(f=>f.footprints);
-const topLeft = yardPoint(0,0), bottomRight = yardPoint(1536,1201);
+// The wagon sprite remains registered in the atlas, but its body travels
+// with the wheels. Only fixed contacts belong in the cached navigation grid.
+const receiver={...yardPoint(1600,1134),width:127*yardUnit,height:50*yardUnit};
+const bodies=robotYardFixtures.filter(f=>f.id!=='rail-wagon').flatMap(f=>f.footprints);
+bodies.push(...footprints('receiving-bins',receiver,[box(0,0,1,1)]));
+const topLeft = yardPoint(0,0), bottomRight = yardPoint(1727,1201);
 function outside(l:number,t:number,r:number,b:number) {
   return r<topLeft.x || l>bottomRight.x || b<topLeft.y || t>bottomRight.y;
 }

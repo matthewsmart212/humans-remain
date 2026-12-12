@@ -84,7 +84,10 @@ assert(rail.some(q=>q.y>g.yardPoint(0,912).y&&g.worldBlocked(w,q.x,q.y,19)),'Clo
 w.gateMotions={'depot-rail':{amount:1,target:1}};
 for(const q of rail){
  if(q.x>g.yardPoint(1200,0).x&&q.x<rail.at(-1).x-24)
-  assert(!g.worldBlocked(w,q.x,q.y,19),'Players can follow the rails through the exit and woods');
+  // Cross the platform once the train is outside, and the receiving end
+  // while the shunter is parked at the crane.
+  assert(!g.worldBlocked({...w,terraceSeconds:q.x<g.yardPoint(1400,0).x?35:0},q.x,q.y,19),
+   'Players can follow the rails through the exit and woods after the train clears');
 }
 for(const p of prepared.items.filter(p=>/^yard-(canopy|approach)-/.test(p.id))){
  const b=g.placementBounds(p),pad=25*g.yardUnit;

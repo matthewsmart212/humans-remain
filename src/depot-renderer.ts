@@ -1,3 +1,5 @@
+import {addTerraceFreight,animatedMachine} from './terrace-renderer';
+import {terraceCycle} from './terrace-cycle';
 import {drawYardRailGate,yardRailGate} from './robot-yard-lift';
 import {depotAccessAmount,depotAccessReady} from './depot-access';
 import {nightStrength} from './camp-lighting';
@@ -85,7 +87,7 @@ function drawFixtureContacts(ctx:CanvasRenderingContext2D,images:Images,view:Fol
  ctx.fillStyle='#20170f45';
  ctx.strokeStyle='#21180f12';
  for(const f of robotYardFixtures){
-  if(!yardOverlaps(view,f.bounds)||!(overview||images[f.key]))continue;
+  if(f.id==='rail-wagon'||!yardOverlaps(view,f.bounds)||!(overview||images[f.key]))continue;
   for(const footprint of f.footprints){
    if(footprint.shape!=='polygon')continue;
    const offset=Math.min(5*yardUnit,footprint.hw*.16,footprint.hh*.28);
@@ -121,7 +123,7 @@ const drawStaticDepotGround:DrawStaticDepotGround=(ctx,images,view)=>{
 
 export function drawDepotGround(ctx:CanvasRenderingContext2D,images:Images,w:World,view:FoliageViewport){
  const shellVisible=yardOverlaps(view,yardBounds,150);
- const visible=!w.scene&&depotEnabled(w.layout)&&(shellVisible||yardTrackVisible(view,150));
+ const visible=!w.scene&&depotEnabled(w.layout)&&(shellVisible||yardTrackVisible(view,430));
  const residents=w.scene?[...yardResidentsForWorld(w),...yardWorksRoomResidentsAt(w.scene.id,w.tick*STEP,!!w.weather?.reducedMotion)]
   :visible?yardResidentsForWorld(w):[];
  const depot=ctx as CanvasRenderingContext2D&{requestDepotArtwork?:DepotArtworkRequest;drawDepotGroundPicture?:DepotGroundPicture};
@@ -152,20 +154,25 @@ export function addDepotDrawables(ctx:CanvasRenderingContext2D,images:Images,w:W
  const shellVisible=yardOverlaps(view,yardBounds,150);
  const reducedMotion=!!w.weather?.reducedMotion;
  const clock=w.tick*STEP;
- if(!w.scene&&(!depotEnabled(w.layout)||!shellVisible))return;
+ if(!w.scene&&(!depotEnabled(w.layout)||!shellVisible&&!yardTrackVisible(view,430)))return;
  const residents=yardResidentsForWorld(w);
  const visibleResidents=residentDrawables(ctx,images,w.scene?[...residents,...yardWorksRoomResidentsAt(w.scene.id,clock,reducedMotion)]
   :residents,view,reducedMotion);
  draws.push(...visibleResidents);
  for(const resident of visibleResidents)cover?.(resident,resident.bounds);
  if(w.scene)return;
+ addTerraceFreight(ctx,images,w,view,draws,cover);
+ if(!shellVisible)return;
+ const cycle=terraceCycle(w);
  // Only narrow faces are painted over actors. The decks, landings and stair treads are walked on.
  const depths=draws.map(drawable=>drawable.y);
  const fixtureDetail=robotYardDetailVisible(view);
  const overview=images[robotYardOverview.key];
  for(const fixture of robotYardFixtures){
   const b=fixture.bounds;
-  if(!yardOverlaps(view,b))continue;
+  if(!yardOverlaps(view,b,fixture.id==='loading-jib'?55*yardUnit:0))continue;
+  if(fixture.id==='rail-wagon'&&(cycle.distance||images.terraceShunter&&images[fixture.key]))continue;
+  if(!reducedMotion&&animatedMachine(ctx,images,fixture,cycle,draws,cover))continue;
   const image=fixtureDetail||!overview?images[fixture.key]:undefined;
   const frame=overviewFrames[fixture.key];
   if(!image&&(!overview||!frame))continue;

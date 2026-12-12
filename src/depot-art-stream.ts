@@ -3,12 +3,14 @@ import {depotHatches} from './depot-hatches';
 import {yardGate} from './robot-yard-gate';
 import {residentImageSources,visibleResidentImages} from './yard-resident-art';
 import type {YardResident} from './yard-residents';
-import {yardUnit} from './depot-space';
+import {terraceTrainSources} from './terrace-train-art';
+import {terraceReceiverSources} from './terrace-receiver';
+import {yardPoint,yardUnit} from './depot-space';
 import type {ArtworkPriority} from './artwork-loading';
 import type {FoliageViewport} from './foliage-renderer';
 import {GameplayArtwork} from './gameplay-artwork';
 import {robotYardFixtures,robotYardImageSources} from './robot-yard-fixtures';
-import {robotYardGroundSources,robotYardGroundVisible,visibleYardTrackDetails} from './robot-yard-ground';
+import {yardTrackVisible,robotYardGroundSources,robotYardGroundVisible,visibleYardTrackDetails} from './robot-yard-ground';
 import {yardBounds,yardDetailVisible,yardImageSources,yardOverlaps,yardOverview,yardTiles} from './yard-shell-art';
 
 export const robotYardOverview={
@@ -27,11 +29,15 @@ export const depotImageSources={
  [yardRailGate.key]:yardRailGate.url,
  ...yardImageSources,
  [yardGate.key]:yardGate.url,
- ...robotYardImageSources,
+ ...robotYardImageSources,...terraceTrainSources,...terraceReceiverSources,
  ...robotYardGroundSources,
  ...residentImageSources,
  [robotYardOverview.key]:robotYardOverview.url,
 };
+
+const machineDetail=(view:FoliageViewport)=>(view.scale??1)*yardUnit>=.35;
+const works=robotYardFixtures.filter(f=>['ore-foundry','ingot-incline','loading-jib','flywheel-press','rail-wagon'].includes(f.id));
+const receiver={...yardPoint(1575,1010),width:175*yardUnit,height:185*yardUnit};
 
 export function createDepotArtStream(warm:(images:Record<string,string>,priority:ArtworkPriority)=>Promise<void>,release:(keys:string[])=>void,unusedFallbacks?:ReadonlySet<string>){
  const overview=new GameplayArtwork(sources=>warm(sources,'foreground'),release,unusedFallbacks);
@@ -46,6 +52,7 @@ export function createDepotArtStream(warm:(images:Record<string,string>,priority
    const sameView=view&&lastView
     ?Math.abs(view.x-lastView.x)+Math.abs(view.width-lastView.width)<64
      &&Math.abs(view.y-lastView.y)+Math.abs(view.height-lastView.height)<64
+     &&machineDetail(view)===machineDetail(lastView)
      &&detailed===yardDetailVisible(lastView)&&robotYardDetailVisible(view)===robotYardDetailVisible(lastView)
     :view===lastView;
    if(visible===lastVisible&&residents.length===lastCrewSize&&(!visible&&!residents.length||sameView)&&now-lastRefresh<750)return;
@@ -58,12 +65,24 @@ export function createDepotArtStream(warm:(images:Record<string,string>,priority
     if(yardOverlaps(view,yardRailGate.bounds,350))base[yardRailGate.key]=yardRailGate.url;
     if(hatches.some(p=>yardOverlaps(view,p,450)))base.depotSurfaceHatch=surfaceHatch;
     Object.assign(base,robotYardGroundVisible(view));
+    // Moving parts use cropped source pixels even on a zoomed-out phone.
+    // Keep one owner per key so detail eviction never drops a live car.
+    const freight=yardTrackVisible(view,430);
+    if(freight)Object.assign(base,terraceTrainSources);
+    if(yardOverlaps(view,receiver,240))Object.assign(base,terraceReceiverSources);
+    const active=machineDetail(view);
+    const transfer=active&&works.some(f=>(f.id==='loading-jib'||f.id==='flywheel-press')&&yardOverlaps(view,f.bounds,270));
+    for(const f of works){
+     const wanted=f.id==='rail-wagon'?freight:f.id==='loading-jib'?freight||transfer:
+      f.id==='flywheel-press'?transfer:active&&yardOverlaps(view,f.bounds,220);
+     if(wanted)base[f.key]=f.url;
+    }
     if(detailed){
      Object.assign(nearby,visibleYardTrackDetails(view));
      for(const tile of yardTiles)if(yardOverlaps(view,tile.bounds,150))nearby[tile.key]=tile.url;
     }
     if(robotYardDetailVisible(view)){
-     for(const fixture of robotYardFixtures)if(yardOverlaps(view,fixture.bounds,150))nearby[fixture.key]=fixture.url;
+     for(const fixture of robotYardFixtures)if(!works.includes(fixture)&&yardOverlaps(view,fixture.bounds,150))nearby[fixture.key]=fixture.url;
     }
    }
    lastVisible=visible;lastCrewSize=residents.length;lastView=view?{...view}:undefined;lastRefresh=now;

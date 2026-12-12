@@ -1,3 +1,4 @@
+import {stepTerrace,terraceCycle} from './terrace-cycle';
 import {hitCollider,type Collider} from './camp-collision';
 import type {CoopPeer} from './coop-protocol';
 import {yardPoint,yardUnit} from './depot-space';
@@ -55,9 +56,9 @@ function occupied(g:Gate,w:World,peers:readonly CoopPeer[]){
   w.enemies.some(e=>e.hp>0&&near(e))||w.animals.some(a=>a.hp>0&&near(a))||w.yardResidents?.some(near);
 }
 function stepGate(g:Gate,w:World,dt:number,peers:readonly CoopPeer[]){
- // Only a survivor on the yard side can request release. Occupancy may
+ // The siding also accepts the shunter’s approach. Occupancy may
  // hold an already open gate, never open a closed one from the outside.
- const release=approaches(g,w.player)||peers.some(p=>p.sceneId==='camp'&&approaches(g,p));
+ const release=(g===rail&&terraceCycle(w).requestGate)||approaches(g,w.player)||peers.some(p=>p.sceneId==='camp'&&approaches(g,p));
  let motion=w.gateMotions?.[g.id];
  if(!motion){
   if(!release)return;
@@ -77,4 +78,5 @@ function stepGate(g:Gate,w:World,dt:number,peers:readonly CoopPeer[]){
 export function stepDepotGates(w:World,dt:number,peers:readonly CoopPeer[]){
  stepGate(main,w,dt,peers);
  stepGate(rail,w,dt,peers);
+ stepTerrace(w,dt,peers,depotAccessReady(w,rail.id));
 }

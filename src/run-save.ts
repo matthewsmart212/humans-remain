@@ -1,3 +1,4 @@
+import {terraceCycle,terracePeriod,trainBlocked} from './terrace-cycle';
 import {restoreYardResidents} from './yard-residents';
 import {patchDriveSite} from './patch-drive-site';
 import {clearDepotLanding,depotBlocked,depotEnabled,DEPOT_POINTS} from './depot-layout';
@@ -202,6 +203,10 @@ export function decodeRun(text:string):TravelSnapshot{
     delete w.gateMotions['depot-rail'];
     if(retiredRooms.has(SHAFT_ID))for(const {id} of depotHatches)delete w.gateMotions[id];
    }
+   if(w.terraceSeconds!==undefined){
+    if(!Number.isFinite(w.terraceSeconds)||w.terraceSeconds<0||w.terraceSeconds>=terracePeriod)delete w.terraceSeconds;
+    if(terraceCycle(w).needsClearance)(w.gateMotions??={})['depot-rail']={amount:1,target:1};
+   }
    const companion=w.patchQuest;
    // The notebook pins exact destinations. Preserve all other player-placed waypoints.
    const pin=w.waypoint;
@@ -222,7 +227,7 @@ export function decodeRun(text:string):TravelSnapshot{
    // The same saved layout can acquire new shared art outlines. Check actual
    // gameplay collision after restoring mined rocks, gates and building state.
    const yard=depotEnabled(w.layout);
-   const covered=(x:number,y:number,r:number)=>robotYardBlocked(x,y,r)||depotGateBlocked(w,x,y,r);
+   const covered=(x:number,y:number,r:number)=>robotYardBlocked(x,y,r)||depotGateBlocked(w,x,y,r)||trainBlocked(w,x,y,r);
    function restoreLanding(target:SavedPoint,radius:number){
     const blocked=(x:number,y:number)=>worldBlocked(w,x,y,radius);
     const clear=yard?clearDepotLanding(target,radius,blocked):nearbyClearGround(target,blocked);
