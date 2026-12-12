@@ -1,3 +1,5 @@
+import {bakeYardNight} from './yard-night-mask';
+import type {YardLights} from './robot-yard-works-lighting';
 import {PATCH_SCAN_FEATHER} from './patch-scan-light';
 import type {PatchScanFrame} from './patch-scanner';
 import type {TorchBeam} from './torch';
@@ -22,6 +24,8 @@ export function createNightLighting(Skia:Pick<typeof SkiaApi,'Paint'|'Shader'|'S
  uniform float4 warning0;
  uniform float4 warning1;
  uniform float4 rescue;
+ uniform float4 engine;
+ uniform float4 steel;
  uniform float2 scanOrigin;
  uniform float2 scanAxis;
  uniform float scanHalfAngle;
@@ -46,7 +50,8 @@ export function createNightLighting(Skia:Pick<typeof SkiaApi,'Paint'|'Shader'|'S
   float red=max(warningLight(p,warning0),warningLight(p,warning1));
   float amber=warningLight(p,rescue);
   float uv=ultraviolet(p);
-  float light=max(uv,max(amber,max(torchLight,red)));
+  float freight=max(warningLight(p,engine),warningLight(p,steel));
+  float light=max(freight,max(uv,max(amber,max(torchLight,red))));
   half4 night=field.eval(p)*darkness*(1.0-light*0.96);
   float glow=max(amber*darkness*0.11,torchLight*(0.035+darkness*0.025));
   half4 shaded=half4(half3(1.0,0.77,0.39)*glow,glow)+night*(1.0-glow);
@@ -58,9 +63,20 @@ export function createNightLighting(Skia:Pick<typeof SkiaApi,'Paint'|'Shader'|'S
  let field:SkShader;
  const paint=Skia.Paint();paint.setAntiAlias(false);
  let resources:Disposable[]=[],previous:number[]=[],disposed=false,builds=0;
- const prepare=(lights:CampLight[])=>{
+ let previousPools:YardLights['pools']|undefined;
+ const prepare=(lights:CampLight[],yard?:YardLights)=>{
+  if(resources.length&&previousPools===yard?.pools&&!previous.length&&!lights.length)return;
   const values=lights.slice(0,MAX_NIGHT_LIGHTS).flatMap(l=>[l.x,l.y,l.radius,l.strength]);
-  if(resources.length&&values.length===previous.length&&values.every((n,i)=>n===previous[i]))return;
+  if(resources.length&&previousPools===yard?.pools&&values.length===previous.length&&values.every((n,i)=>n===previous[i]))return;
+  previousPools=yard?.pools;
+  if(yard){
+   const baked=bakeYardNight(Skia,yard.pools,lights);
+   if(baked){
+    field=baked.shader;paint.setShader(field);
+    resources.forEach(s=>s.dispose());resources=[baked.image,field];
+    previous=values;builds++;return;
+   }
+  }
   const next:Disposable[]=[],keep=(shader:SkShader)=>{next.push(shader);return shader};
   const night=keep(Skia.Shader.MakeColor(new Float32Array([.018,.032,.062,.88])));
   let shader=night,mask:SkShader|undefined;
@@ -95,13 +111,13 @@ export function createNightLighting(Skia:Pick<typeof SkiaApi,'Paint'|'Shader'|'S
  return{
   // Upload the small cached mask to the actual surface before the first frame.
   warm(canvas:SkCanvas,lights:CampLight[]){if(disposed)return;prepare(lights);paint.setAlphaf(1);canvas.drawRect(Skia.XYWHRect(0,0,1,1),paint)},
-  draw(canvas:SkCanvas,lights:CampLight[],amount:number,view:LightViewport,torch?:TorchBeam,warningLights:CampLight[]=[],rescueLight?:CampLight,scan?:PatchScanFrame){
-   if(disposed||(amount<=0&&!torch))return;prepare(lights);
+  draw(canvas:SkCanvas,lights:CampLight[],amount:number,view:LightViewport,torch?:TorchBeam,warningLights:CampLight[]=[],rescueLight?:CampLight,scan?:PatchScanFrame,yard?:YardLights){
+   if(disposed||(amount<=0&&!torch))return;prepare(lights,yard);
    const warningUniforms=[0,1].flatMap(i=>{const l=warningLights[i];return l?[l.x,l.y,Math.max(1,l.radius),Math.max(0,Math.min(1,l.strength))]:[0,0,1,0]});
-   const rescueUniforms=rescueLight?[rescueLight.x,rescueLight.y,rescueLight.radius,rescueLight.strength]:[0,0,1,0];
-   const shader=torch||warningLights.length||rescueLight||scan?effect.makeShaderWithChildren([
+   const lamp=(l?:CampLight)=>l?[l.x,l.y,l.radius,l.strength]:[0,0,1,0];
+   const shader=torch||warningLights.length||rescueLight||scan||yard?.engine||yard?.steel?effect.makeShaderWithChildren([
     torch?.x??0,torch?.y??0,torch?.dx??1,torch?.dy??0,torch?.range??1,
-    Math.max(0,Math.min(1,amount)),torch?1:0,...warningUniforms,...rescueUniforms,
+    Math.max(0,Math.min(1,amount)),torch?1:0,...warningUniforms,...lamp(rescueLight),...lamp(yard?.engine),...lamp(yard?.steel),
     (scan?.aperture??scan?.origin)?.x??0,(scan?.aperture??scan?.origin)?.y??0,Math.cos(scan?.angle??0),Math.sin(scan?.angle??0),
     scan?.halfAngle??1,scan?.radius??1,scan?.opacity??0,
    ],[field]):undefined;

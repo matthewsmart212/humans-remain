@@ -1,3 +1,4 @@
+import {addTerraceEffects,terraceContacts,terraceReflections} from './terrace-effects';
 import {addTerraceFreight,animatedMachine} from './terrace-renderer';
 import {terraceCycle} from './terrace-cycle';
 import {drawYardRailGate,yardRailGate} from './robot-yard-lift';
@@ -118,7 +119,7 @@ const drawStaticDepotGround:DrawStaticDepotGround=(ctx,images,view)=>{
   if(yardOverlaps(view,yardGate.bounds,190))drawGateFooting(ctx);
  }
  drawRobotYardGround(ctx,images,view);
- if(inYard)drawFixtureContacts(ctx,images,view);
+ if(inYard){drawFixtureContacts(ctx,images,view);terraceContacts(ctx,view)}
 };
 
 export function drawDepotGround(ctx:CanvasRenderingContext2D,images:Images,w:World,view:FoliageViewport){
@@ -131,6 +132,7 @@ export function drawDepotGround(ctx:CanvasRenderingContext2D,images:Images,w:Wor
  if(!visible)return;
  if(depot.drawDepotGroundPicture)depot.drawDepotGroundPicture(view,images,drawStaticDepotGround);
  else drawStaticDepotGround(ctx,images,view);
+ if(shellVisible)terraceReflections(ctx,w,view);
 }
 
 const placedBounds=new WeakMap<ReturnType<typeof layoutViews>,YardBox[]>();
@@ -172,7 +174,7 @@ export function addDepotDrawables(ctx:CanvasRenderingContext2D,images:Images,w:W
   const b=fixture.bounds;
   if(!yardOverlaps(view,b,fixture.id==='loading-jib'?55*yardUnit:0))continue;
   if(fixture.id==='rail-wagon'&&(cycle.distance||images.terraceShunter&&images[fixture.key]))continue;
-  if(!reducedMotion&&animatedMachine(ctx,images,fixture,cycle,draws,cover))continue;
+  if(!reducedMotion&&animatedMachine(ctx,images,fixture,cycle,draws,nightStrength(w),cover))continue;
   const image=fixtureDetail||!overview?images[fixture.key]:undefined;
   const frame=overviewFrames[fixture.key];
   if(!image&&(!overview||!frame))continue;
@@ -184,6 +186,7 @@ export function addDepotDrawables(ctx:CanvasRenderingContext2D,images:Images,w:W
   draws.push(drawable);
   cover?.(drawable,b);
  }
+ addTerraceEffects(ctx,images,w,view,draws);
  const gate=images[yardGate.key];
  if(gate&&yardOverlaps(view,yardGate.bounds)){
   const opening=depotAccessAmount(w,'depot-main');

@@ -36,7 +36,7 @@ export const depotImageSources={
 };
 
 const machineDetail=(view:FoliageViewport)=>(view.scale??1)*yardUnit>=.35;
-const works=robotYardFixtures.filter(f=>['ore-foundry','ingot-incline','loading-jib','flywheel-press','rail-wagon'].includes(f.id));
+const works=robotYardFixtures.filter(f=>['dispatch-office','calibration-annex','ore-foundry','ingot-incline','loading-jib','flywheel-press','rail-wagon'].includes(f.id));
 const receiver={...yardPoint(1575,1010),width:175*yardUnit,height:185*yardUnit};
 
 export function createDepotArtStream(warm:(images:Record<string,string>,priority:ArtworkPriority)=>Promise<void>,release:(keys:string[])=>void,unusedFallbacks?:ReadonlySet<string>){

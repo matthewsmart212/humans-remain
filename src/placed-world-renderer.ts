@@ -1,3 +1,4 @@
+import {yardBounds,yardOverlaps} from './yard-shell-art';
 import {vergeGrades,yardAsh} from './yard-approach';
 import {EAST_TERRAIN_SCALE} from './east-approach';
 import {HOME_TERRAIN} from './terrain-art';
@@ -358,7 +359,8 @@ export function editorCamera(width:number,height:number,w:World,view:EditorView,
 }
 function drawGroundedWorker(ctx:CanvasRenderingContext2D,imgs:Record<string,HTMLImageElement>,w:World,atlas:Atlas){
  // Keep the footprint at the ground point, outside gait, held-sprite and outline transforms.
- if(w.survivorRole==='hunter')drawActorGroundShadow(ctx,w.player.x,w.player.y+2,26,7.5);
+ const yard=!w.scene&&depotEnabled(w.layout)&&yardOverlaps({x:w.player.x,y:w.player.y,width:1,height:1},yardBounds,650);
+ if(w.survivorRole==='hunter'||yard)drawActorGroundShadow(ctx,w.player.x,w.player.y+2,26,7.5);
  drawWorker(ctx,imgs,w,atlas);
 }
 export function drawWorldEditor(ctx:CanvasRenderingContext2D,atlas:Atlas,imgs:Record<string,HTMLImageElement>,w:World,view:EditorView,fade=0,peers:readonly import('./coop-protocol').CoopPeer[]=[]){

@@ -1,3 +1,5 @@
+import {hotBillet} from './terrace-belt';
+
 // Local coordinates in terrace-foundry.webp (1868 × 776). Reuse the painted
 // chain, ore, hoist wheel and cast as moving sprites without a second atlas.
 type Context=CanvasRenderingContext2D;
@@ -24,7 +26,7 @@ function glow(ctx:Context,x:number,y:number,r:number,alpha:number){
 }
 function ore(ctx:Context,image:Art,x:number,y:number,scale:number,angle:number){
  ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.scale(scale,scale);
- ctx.drawImage(image,1038,401,37,35,-18.5,-17.5,37,35);
+ oval(ctx,0,0,14,16);ctx.clip();ctx.drawImage(image,1038,401,37,35,-18.5,-17.5,37,35);
  ctx.restore();
 }
 function drawHoist(ctx:Context,image:Art,t:number){
@@ -35,14 +37,19 @@ function drawHoist(ctx:Context,image:Art,t:number){
  const tip=ramp(t,3,3.4)-ramp(t,4.26,4.74);
  const load=1-ramp(t,3.36,4.16)+ramp(t,7.9,8);
  const anchor=1393-350*overHopper;
- const shift=overHopper*(1-overHopper)*38*(t<4?1:-1);
+ // Deflect the cable as the trolley accelerates. A short damped swing
+ // as it brakes settles before the first piece of ore rolls over the lip.
+ const phase=t<4?overHopper:1-overHopper;
+ const shift=Math.sin(phase*Math.PI*2)*(t<4?11:-9);
  const x=anchor+shift,y=207+567*paidOut;
  ctx.save();ctx.translate(1650,97);ctx.scale(.86,1);oval(ctx,0,0,66,66);ctx.clip();
  ctx.rotate(paidOut*8.55-overHopper*5.4);ctx.scale(1/.86,1);
  ctx.drawImage(image,1591,28,118,138,-59,-69,118,138);ctx.restore();
- // The entire bucket retracts behind the near edge of the opening.
+ // The foreground rail and the ball atop its middle post cover the dipper
+ // as the cable follows it into the dark.
  ctx.save();
- path(ctx,[972,60,1560,60,1560,674,1250,674,972,500]);ctx.clip();
+ path(ctx,[972,60,1560,60,1560,674,1424,674,1424,662,1419,655,
+  1408,655,1402,662,1402,674,1250,674,972,500]);ctx.clip();
  ctx.beginPath();ctx.moveTo(anchor,122);ctx.lineTo(x,y-14);
  ctx.lineWidth=9;ctx.strokeStyle='#090d13';ctx.stroke();
  ctx.lineWidth=4;ctx.strokeStyle='#5c6266';ctx.stroke();
@@ -81,9 +88,24 @@ function drawHoist(ctx:Context,image:Art,t:number){
  // Each stone leaves the rim once, accelerates and lands in the bin.
  for(let i=0;i<9;i++){
   const u=(t-3.34-i*.095)/.35;
-  if(u<0||u>1)continue;
-  const dx=(i*23%63)-6;
-  ore(ctx,image,1037+dx*u,347+18*u+116*u*u,.67+(i%3)*.12,i+u*3);
+  if(u<0||u>1.41)continue;
+  const dx=(i*23%63)-6,bounce=Math.max(0,(u-1)/.41);
+  const y=u<1?347+18*u+116*u*u:481-56*bounce*(1-bounce);
+  ore(ctx,image,1037+dx*u,y,.67+(i%3)*.12,i+u*3);
+ }
+ // A brief cloud of ore dust comes away from the impact, never the lip.
+ if(t>3.69&&t<5.16){
+  ctx.save();
+  const dust=ctx.createRadialGradient(0,0,0,0,0,1);
+  dust.addColorStop(0,'#d8c1a77c');dust.addColorStop(1,'#96857400');ctx.fillStyle=dust;
+  for(let i=0;i<5;i++){
+   const a=(t-3.69-i*.19)/.7;
+   if(a<0||a>1)continue;
+   const r=22+a*33;
+   ctx.save();ctx.translate(1060+(i%2?1:-1)*(19+52*a),471-61*a);
+   ctx.globalAlpha*=.75*Math.sin(a*Math.PI);ctx.scale(r,r*.72);ctx.fillRect(-1,-1,2,2);ctx.restore();
+  }
+  ctx.restore();
  }
 }
 
@@ -103,6 +125,16 @@ function drawCast(ctx:Context,image:Art,t:number,seconds:number){
  const heat=ramp(t,4.56,5.73)*(1-ramp(t,7.26,8));
  const fire=.24+.08*Math.sin(seconds*Math.PI*6.75)+.05*Math.sin(seconds*Math.PI*11.25)+heat*.35;
  glow(ctx,586,433,170,fire);
+ // Brief cinders trail the draught back under the arch.
+ ctx.save();
+ const alpha=ctx.globalAlpha;
+ for(let i=0;i<5;i++){
+  const a=(seconds*(.875+i*.125)+i*.37)%1;
+  const x=558+i*13+9*Math.sin(a*5+i),y=435-a*(45+i*7);
+  ctx.fillStyle=a<.55?'#fff8bd':'#ff9b31';
+  ctx.globalAlpha=alpha*fire*1.2*Math.sin(Math.PI*a);ctx.fillRect(x,y,4-2*a,6-3*a);
+ }
+ ctx.restore();
  // Rebuild the small parts of the stone and receiving deck hidden behind
  // the painted stream. All sampling stays inside the original texture.
  // Sample one course of bricks and mask its edges at mortar joints.
@@ -116,33 +148,33 @@ function drawCast(ctx:Context,image:Art,t:number,seconds:number){
  // At the distal end, the same cast leaves the mould and enters the
  // incline. Its front intersects the seam at y=740 after 15/46 seconds.
  const fill=ramp(t,5.8,7.31);
- const offset=t<2.65?46*t:-113*(1-ramp(t,2.65,3.46));
- ctx.save();
- path(ctx,[746,615,851,615,774,740,661,740]);ctx.clip();
+ // Convert the belt's 72 px/s and 0.541 slope to the scale of this sprite.
+ const offset=t<2.65?46.14*t:-113*(1-ramp(t,2.65,3.46));
  // The roller throat is offset slightly to the left of the pour. The
  // short transfer puts both ends at x≈715, matching belt centre x=732.
- const transfer=offset>0?18*ramp(offset,0,15):0;
- ctx.translate(-.56*offset-transfer,offset);
+ const transfer=offset>0?16.8*ramp(offset,0,15):0;
+ const hot=t<2.65?1-ramp(t,.25,2.45):fill;
+ if(hot>0)glow(ctx,770-offset*.68-transfer,676+offset,118,.42*hot);
+ ctx.save();
+ path(ctx,[746,615,851,615,774,740,661,740]);ctx.clip();
+ ctx.translate(-.681*offset-transfer,offset);
  // An empty mould advances under the lip as the previous one leaves.
  if(t>=2.65&&fill<1){
-  ctx.save();ctx.translate(773,622);ctx.transform(.64,0,-.2,1.065,0,0);
+  ctx.save();ctx.translate(783,622);ctx.transform(.64,0,-.32,1.065,0,0);
   ctx.translate(-495,-622);
   path(ctx,[494,621,578,621,578,635,534,720,431,720,435,699]);ctx.clip();
   ctx.drawImage(image,428,620,152,102,428,620,152,102);ctx.restore();
  }
  if(t<2.65||fill>0){
-  ctx.save();
-  path(ctx,[773,622,824,622,769,711,768,726,715,726,722,706]);ctx.clip();
-  const hot=t<2.65?1:fill;
-  ctx.save();ctx.globalAlpha*=hot*hot;
-  ctx.drawImage(image,714,621,111,106,714,621,111,106);ctx.restore();
-  // Replace the painted highlight so the billet can slide away cleanly.
-  ctx.translate(780,659);ctx.transform(1,0,-.61,1,0,0);
-  const steel=ctx.createLinearGradient(-23,0,19,0);
-  steel.addColorStop(0,'#eb490e');steel.addColorStop(.23,'#ffb309');
-  steel.addColorStop(.55,'#ffd723');steel.addColorStop(.95,'#fa7209');steel.addColorStop(1,'#d94012');
-  ctx.fillStyle=steel;ctx.fillRect(-23*hot,-34*hot,43*hot,79*hot);
-  ctx.restore();
+  // The liquid spreads from the impact under the runner to both ends
+  // of the mould. Retain the painted iron at the edge until completely full.
+  const level=t<2.65?1:fill;
+  ctx.save();ctx.translate(742,726);ctx.scale(1.055,.732);
+  if(level<1){
+   oval(ctx,36,-91,92*level,114*level);ctx.clip();
+   ctx.globalAlpha*=Math.min(1,level*3);
+  }
+  hotBillet(ctx,1);ctx.restore();
  }
  ctx.restore();
  // Close the tap between batches while leaving the runner incandescent.
@@ -155,17 +187,31 @@ function drawCast(ctx:Context,image:Art,t:number,seconds:number){
  glow(ctx,642,480,78,fire*.98);
  glow(ctx,779,553,52,fire*.73);
  if(flow<=0)return;
+ // Highlights travel down the runner, then break into sparks where
+ // the thin stream hits the mould.
+ ctx.save();
+ ctx.globalAlpha*=flow;
+ ctx.lineWidth=3;ctx.strokeStyle='#fff59798';ctx.beginPath();
+ for(let i=0;i<3;i++){
+  const a=(t*1.65+i/3)%1;
+  const x=643+106*a,y=477+54*a+(i-1)*3;
+  ctx.moveTo(x,y);ctx.lineTo(x+13,y+6.7);
+ }
+ ctx.stroke();ctx.restore();
  const bottom=568+92*flow;
  ctx.save();ctx.translate(779,568);ctx.scale(.88+.12*Math.sin(t*32),flow);
  path(ctx,[-12,-5,11,-5,7,37,4,94,-4,94,-7,35]);ctx.clip();
  ctx.drawImage(image,764,567,30,96,-15,-1,30,96);ctx.restore();
  glow(ctx,779,bottom,58,.78*flow);
  if(flow>.95){
-  ctx.fillStyle='#fff496';
-  for(let i=0;i<7;i++){
-   const p=(t*2.6+i*.36)%1,dx=(i%2?1:-1)*(18+i*6);
-   ctx.fillRect(779+p*dx,bottom-128*p*(1-p),4-3*p,4-2*p);
+  ctx.save();ctx.globalAlpha*=ramp(flow,.95,1);
+  for(let i=0;i<9;i++){
+   const p=(t*(2.25+i*.076)+i*.36)%1,dx=(i%2?1:-1)*(16+i*6);
+   const x=779+p*dx,y=bottom-(98+19*(i%4))*p*(1-p);
+   ctx.fillStyle=p<.56?'#fff9b7':'#ff841d';
+   ctx.fillRect(x,y,4-2*p,(6-4*p)*(p>.5?1:-1));
   }
+  ctx.restore();
  }
 }
 

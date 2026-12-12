@@ -1,4 +1,3 @@
-import {drawTerraceIngot} from './terrace-press';
 import {yardRailPerspective as perspective} from './robot-yard-track';
 
 export const terraceTrainSources:Record<string,string>={
@@ -45,8 +44,8 @@ function stroke(ctx:Surface,a:Pt,b:Pt,width:number,colour:string){
 function disc(ctx:Surface,p:Pt,r:number,colour:string){
  ctx.fillStyle=colour;ctx.beginPath();ctx.arc(p.x,p.y,r,0,2*Math.PI);ctx.fill();
 }
-function glow(ctx:Surface,p:Pt,r:number,colour:string,alpha:number){
- ctx.save();ctx.translate(p.x,p.y);ctx.scale(r,r);ctx.globalAlpha*=alpha;
+function glow(ctx:Surface,p:Pt,r:number,colour:string,alpha:number,ry=r){
+ ctx.save();ctx.translate(p.x,p.y);ctx.scale(r,ry);ctx.globalAlpha*=alpha;
  const g=ctx.createRadialGradient(0,0,0,0,0,1);
  g.addColorStop(0,colour);g.addColorStop(1,colour+'00');ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore();
 }
@@ -110,14 +109,25 @@ function wagon(ctx:Surface,art:HTMLImageElement,p:Pose){
  // visible wheel line never narrows the wooden deck to zero at the gate.
  // Retain the slight foreshortening of the painted deck when facing east.
  const back=67+10*p.ty;
+ // The steel underframe continues behind both axles. Its ends ride
+ // just below each corner of the deck even when seen almost end-on.
+ face(m,at(-77,13,26),at(77,13,26),at(77,13,21),at(-77,13,21),241,118,373,118,373,150,241,150);
+ face(m,at(77,13,26),at(77,-13,26),at(77,-13,21),at(77,13,21),241,118,373,118,373,150,241,150);
  face(m,at(-back,-15,40),at(back,-15,40),at(78,15,40),at(-78,15,40),43,2,554,2,593,68,5,68);
+ for(const side of [-1,1]){
+  face(m,at((back-7)*side,-15,40),at(back*side,-15,40),at(78*side,15,40),at(71*side,15,40),60,4,40,4,2,68,27,68);
+ }
  face(m,at(-78,15,40),at(78,15,40),at(78,15,26),at(-78,15,26),4,68,593,68,593,119,4,119);
  if(p.ty*30>(78-back)*p.tx)face(m,at(78,15,40),at(back,-15,40),at(back,-15,26),at(78,15,26),198,68,406,68,406,119,198,119);
- face(m,at(-38,14,26),at(38,14,26),at(38,14,19),at(-38,14,19),161,119,434,119,434,145,161,145);
+ for(const x of [-21,20]){
+  face(m,at(x,15,38),at(x+5,15,38),at(x+5,15,24),at(x,15,24),219,78,238,78,238,133,219,133);
+ }
  for(const x of [-78,71]){
   face(m,at(x,15,40),at(x+7,15,40),at(x+7,15,19),at(x,15,19),4,66,29,66,29,146,11,146);
  }
  paint(ctx,art,m);
+ // A thin lip along the deck keeps the load seated on the planks.
+ stroke(ctx,at(-71,14,40),at(71,14,40),.72,'#a6aaab9e');
 }
 function cargo(ctx:Surface,image:HTMLImageElement,p:Pose,bars:number){
  const m=surface();
@@ -126,45 +136,74 @@ function cargo(ctx:Surface,image:HTMLImageElement,p:Pose,bars:number){
  ctx.fillStyle='#0c0b0b82';
  for(let i=0;i<bars;i++)ctx.fillRect(42*(i-1)-20,-6,41,14);
  ctx.restore();
- if(Math.abs(p.ty)<.01){
-  // At either transfer, use the exact cutout still in the gripping jaws.
-  for(let i=0;i<bars;i++)drawTerraceIngot(ctx,image,p.x+42*(i-1),p.y-34);
-  return;
- }
  for(let i=0;i<bars;i++){
   const pos=42*(i-1),at=(x:number,y:number,z:number)=>project(p,pos+x,y,37.6+z);
   // Same top and side bevels as the bar in the hoist. At the loading stop
   // the near edge lands precisely at survey y=781 on the wagon.
-  const left=at(-16,6,9.8),right=at(16,6,9.8),back=at(16,-6,9.8),heel=at(19,6,0);
-  face(m,at(-16,-6,9.8),back,right,left,46,435,151,435,157,459,39,459);
+  const left=at(-16,6,10.75),right=at(16,6,10.75),back=at(14.5,-6,9.55),heel=at(19,6,0);
+  face(m,at(-14.5,-6,9.55),back,right,left,46,435,151,435,157,459,39,459);
   face(m,left,right,heel,at(-19,6,0),39,459,157,459,166,500,30,500);
   face(m,right,back,at(19,-6,0),heel,42,459,97,459,97,500,31,500);
  }
  paint(ctx,image,m);
 }
 
-function shunter(ctx:Surface,art:HTMLImageElement,p:Pose,t:number,returning:boolean,reduced:boolean){
+// Project a graded light onto each pane using its actual upright axes.
+// Paint only the glass, leaving the door, windscreen frame and wipers dark.
+function cabLight(ctx:Surface,a:Pt,b:Pt,night:number,split:boolean){
+ if(b.x-a.x<.02)return;
+ ctx.save();ctx.transform(b.x-a.x,b.y-a.y,0,13,a.x,a.y);
+ ctx.globalCompositeOperation='screen';
+ ctx.globalAlpha*=night;
+ const g=ctx.createLinearGradient(0,0,0,1);
+ g.addColorStop(0,'#ffad408f');g.addColorStop(.32,'#ffd778ca');g.addColorStop(1,'#e1771270');
+ ctx.fillStyle=g;
+ if(split){
+  ctx.fillRect(0,0,.46,1);ctx.fillRect(.54,0,.46,1);
+  ctx.strokeStyle='#302215be';ctx.lineWidth=.045;
+  ctx.beginPath();ctx.moveTo(.02,.12);ctx.lineTo(.3,.73);ctx.moveTo(.56,.12);ctx.lineTo(.84,.73);ctx.stroke();
+ }else ctx.fillRect(0,0,1,1);
+ ctx.restore();
+}
+
+function shunter(ctx:Surface,art:HTMLImageElement,p:Pose,t:number,returning:boolean,reduced:boolean,night:number){
+ // The cab rides the suspension, while the wheels and rods remain on
+ // the rails. Keep the vibration below a pixel at ordinary play zoom.
+ const bounce=reduced?0:.22*Math.sin(t*17)+.10*Math.sin(t*31);
+ ctx.save();ctx.translate(0,bounce);
  // Rectify the yellow shunter's hand-painted 3/4 panels once per frame.
  // They remain a single textured draw on both Skia renderers.
  const m=surface(),at=(x:number,y:number,z:number)=>project(p,x,y,z);
- face(m,at(-46,-16,24),at(46,-16,24),at(46,16,24),at(-46,16,24),945,548,511,721,546,745,956,568);
- face(m,at(-46,16,24),at(46,16,24),at(46,16,16),at(-46,16,16),956,560,538,745,537,834,957,653);
+ face(m,at(-46,-16,24),at(46,-16,24),at(46,16,24),at(-46,16,24),749,642,536,718,545,746,773,649);
+ face(m,at(-46,16,24),at(46,16,24),at(46,16,16),at(-46,16,16),773,649,545,746,548,786,776,696);
  // Cab side, windscreen, rounded eaves, ribbed roof.
  face(m,at(-43,14,64),at(-10,14,64),at(-10,14,24),at(-43,14,24),928,151,811,198,811,589,928,542);
  face(m,at(-10,14,64),at(-10,-14,64),at(-10,-14,24),at(-10,14,24),782,146,349,118,328,443,770,474);
  face(m,at(-46,16,66),at(-7,16,66),at(-7,17,60),at(-46,17,60),905,93,763,155,794,207,946,145);
  face(m,at(-7,16,66),at(-7,-16,66),at(-9,-15,61),at(-9,15,61),760,155,368,107,359,142,774,183);
- face(m,at(-46,-16,66),at(-7,-16,66),at(-7,16,66),at(-46,16,66),730,66,646,103,754,125,856,90);
+ face(m,at(-46,-16,66),at(-7,-16,66),at(-7,16,66),at(-46,16,66),526,89,425,104,731,135,828,97);
  // The front of the hood naturally hides the lower cab window on the bend.
  face(m,at(-10,12,42),at(39,12,42),at(39,12,24),at(-10,12,24),678,430,470,526,470,704,678,620);
  face(m,at(-10,10,45),at(39,10,45),at(39,12,42),at(-10,12,42),683,374,466,474,470,520,679,429);
- face(m,at(-10,-10,45),at(39,-10,45),at(39,10,45),at(-10,10,45),337,329,177,435,462,475,677,375);
+ face(m,at(-10,-10,45),at(39,-10,45),at(39,10,45),at(-10,10,45),277,380,193,430,455,464,577,394);
  face(m,at(39,10,45),at(39,-10,45),at(39,-12,42),at(39,12,42),462,475,177,435,131,501,427,533);
  face(m,at(39,12,42),at(39,-12,42),at(39,-12,24),at(39,12,24),429,530,129,499,129,702,426,723);
  face(m,at(40,16,24),at(46,16,24),at(46,16,4),at(40,16,5),874,617,904,609,904,686,874,696);
  face(m,at(46,16,24),at(46,-16,24),at(46,-16,4),at(46,16,4),492,716,22,679,24,919,474,961);
  face(m,at(39,11,45),at(43,11,42),at(43,11,24),at(39,11,24),464,476,426,499,425,714,469,706);
  paint(ctx,art,m);
+ // Dark weatherstrip and a picked-out eave define the roof at grazing angles.
+ stroke(ctx,at(-46,16,66),at(-7,16,66),1.2,'#f1bd75c0');
+ stroke(ctx,at(-46,16,60),at(-7,16,60),1.75,'#29181095');
+ stroke(ctx,at(-7,16,66),at(-7,-16,66),1,'#ffe0acb0');
+ if(night>0){
+  cabLight(ctx,at(-35,14,59),at(-19,14,59),night,false);
+  cabLight(ctx,at(-10,12,59),at(-10,-12,59),night,true);
+ }
+ // The filler cap stands up from the hood on the same axis as the
+ // chimney, so neither flattens into the bonnet as the train turns.
+ const cap=at(7,0,45);
+ ctx.drawImage(art,405,335,57,47,cap.x-3.3,cap.y-4.4,6.6,5.4);
  // A small side step and roof vent use the existing shunter trim.
  stroke(ctx,at(-40,18,23),at(-12,18,23),3.4,'#271e18');
  stroke(ctx,at(-40,18,24),at(-12,18,24),1.8,'#927c66');
@@ -179,7 +218,8 @@ function shunter(ctx:Surface,art:HTMLImageElement,p:Pose,t:number,returning:bool
  for(const [a,b] of [[at(-9,14,24),rail1],[rail1,rail2],[rail2,at(38,14,24)]]){
   stroke(ctx,a,b,1.55,'#482c18');stroke(ctx,a,b,.85,'#cf9346');
  }
- glow(ctx,at(-26,14,51),10,'#ffc274',.31);
+ glow(ctx,at(-26,14,51),11+9*night,'#ffc274',.16+.21*night);
+ if(night>0)glow(ctx,at(-5,0,49),14,'#ffb450',.23*night);
  for(const y of [12,-12]){
   const light=at(46,y,19);
   // The far marker is hidden by the hood at shallow viewing angles.
@@ -187,36 +227,57 @@ function shunter(ctx:Surface,art:HTMLImageElement,p:Pose,t:number,returning:bool
   ctx.save();if(y<0)ctx.globalAlpha*=Math.min(1,(p.ty-.29)*7);
   const tint=returning?'#fa553a':'#ffd885';
   disc(ctx,light,3.0,'#372314');disc(ctx,light,2.35,'#866440');
-  glow(ctx,light,10,tint,.52);
+  glow(ctx,light,10+5*night,tint,.55+.20*night);
   disc(ctx,light,1.55,returning?tint:'#fff4c1');ctx.restore();
  }
- if(!returning)glow(ctx,at(74,0,0),31,'#ffd391',.17);
  if(!reduced){
-  for(let i=0;i<5;i++){
-   const age=(t+i/5)%1;
-   const drift=age*(returning?17:-17);
-   const centre={x:chimney.x+drift*p.tx+Math.sin(age*6+t*1.15)*age*4,y:chimney.y+drift*p.ty*perspective-14-age*31};
-   glow(ctx,centre,3+age*11,'#c9d2d0',Math.sin(Math.PI*age)*.34);
+  // Small fresh exhaust pulses expand into several slower, overlapping
+  // eddies. A common crosswind prevents the plume flipping in reverse.
+  for(let i=0;i<6;i++){
+   const age=(t*.85+i/6)%1;
+   const drift=age*(15+8*Math.sin(t*1.5-age*2+i*.39));
+   const centre={x:chimney.x-drift,y:chimney.y-11-37*age+age*2*Math.sin(t*2+i)};
+   const r=4+12*age;
+   glow(ctx,centre,r,'#c1c9cc',Math.sin(Math.PI*Math.sqrt(age))*.31,r*1.22);
   }
  }
+ ctx.restore();
 }
 
-export function drawTerraceCar(ctx:Surface,images:Art,pose:Pose,engine:boolean,bars:number,distance:number,seconds:number,returning:boolean,reduced:boolean){
+// Chassis shade and pools of lamplight live in the ground plane. The
+// shadow stays attached to the sleepers while the cab vibrates above.
+function ground(ctx:Surface,p:Pose,engine:boolean,returning:boolean,night:number){
+ ctx.save();ctx.transform(p.tx,p.ty*perspective,-p.ty,p.tx*perspective,p.x,p.y+1);
+ const half=engine?29:48.5;
+ const shadow=ctx.createRadialGradient(0,0,0,0,0,1);
+ shadow.addColorStop(0,'#04070acb');shadow.addColorStop(.67,'#05090b95');shadow.addColorStop(1,'#080d1200');
+ ctx.fillStyle=shadow;
+ ctx.save();ctx.translate(4,3);ctx.scale(engine?66:104,29);
+ ctx.fillRect(-1,-1,2,2);ctx.restore();
+ for(const axle of [-half,half]){
+  ctx.save();ctx.translate(axle,0);ctx.scale(14,19);ctx.fillRect(-1,-1,2,2);ctx.restore();
+ }
+ if(engine){
+  ctx.globalCompositeOperation='screen';
+  if(returning)glow(ctx,{x:54,y:0},28,'#ff5032',.07*night,24);
+  else{
+   glow(ctx,{x:87,y:0},60,'#ffb24c',.07+.20*night,38);
+   if(night>0)for(const y of [-12,12])glow(ctx,{x:72,y},36,'#ffdd98',.22*night,17);
+  }
+ }
+ ctx.restore();
+}
+
+export function drawTerraceCar(ctx:Surface,images:Art,pose:Pose,engine:boolean,bars:number,distance:number,seconds:number,returning:boolean,reduced:boolean,night=0){
  const bed=images['robot-yard:terrace-wagon'],crane=images['robot-yard:terrace-crane'],hood=images.terraceShunter;
  if(!bed||engine&&!hood)return;
  ctx.save();
- ctx.save();ctx.transform(pose.tx,pose.ty*perspective,-pose.ty,pose.tx*perspective,pose.x,pose.y+1);
- ctx.scale(engine?58:94,21);
- const shadow=ctx.createRadialGradient(0,0,0,0,0,1);
- shadow.addColorStop(0,'#070810d0');shadow.addColorStop(.72,'#07081085');shadow.addColorStop(1,'#07081000');
- ctx.fillStyle=shadow;ctx.fillRect(-1,-1,2,2);ctx.restore();
- if(!engine&&Math.abs(pose.ty)<.01){
-  ctx.drawImage(bed,pose.x-78,pose.y-49,157,56);
- }else{
-  runningGear(ctx,pose,bed,engine,distance);
-  if(engine)shunter(ctx,hood,pose,seconds,returning,reduced);
-  else wagon(ctx,bed,pose);
- }
+ ground(ctx,pose,engine,returning,night);
+ // Share one projected running gear, deck and cargo on the straights
+ // and bends. Swapping in a still wagon would make wheel details jump.
+ runningGear(ctx,pose,bed,engine,distance);
+ if(engine)shunter(ctx,hood,pose,seconds,returning,reduced,night);
+ else wagon(ctx,bed,pose);
  crank(ctx,pose,engine,distance);
  if(!engine&&bars>0&&crane)cargo(ctx,crane,pose,bars);
  ctx.restore();
