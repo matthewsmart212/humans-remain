@@ -24,6 +24,7 @@ import {RABBIT_FOOD_IMAGES,VENISON_FOOD_IMAGES,FISH_FOOD_IMAGES} from './food-it
 import {FISHING_ART} from './fishing-art';
 import {PATCH_IMAGES} from './patch-art';
 import {PATCH_SCENERY_IMAGE,patchScenerySprites} from './patch-scenery';
+import {RESTORATION_HALL_ID} from './robot-yard-rooms';
 
 // The pinned food sprites serve the spit, thrown food and ground pickups in every role.
 const campfireFoodImages={...BONFIRE_FOOD_IMAGES,...RABBIT_FOOD_IMAGES,...VENISON_FOOD_IMAGES,...FISH_FOOD_IMAGES};
@@ -43,6 +44,8 @@ export function playerMovementImagesForRole(role:SurvivorRoleId):Record<string,s
 /** One local prop atlas serves the landmarks and the borrowed scanner on both platforms. */
 export function patchGameplayImages(w:World):Record<string,string>{
  const out:Record<string,string>={};
+ // Keep the scanner sprite while it is still in hand on the return trip.
+ if(w.player.equipped==='scanner'||(w.scene?.id===RESTORATION_HALL_ID&&!w.patchQuest?.servoClaimed))out.patchScenery=PATCH_SCENERY_IMAGE;
  if(w.scene||!w.layout)return out;
  const q=w.patchQuest,p=w.player;
  if(q&&Math.hypot(q.position.x-p.x,q.position.y-p.y)<2100){

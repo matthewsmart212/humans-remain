@@ -1,7 +1,9 @@
 import {patchChat} from './patch-chat';
-import {patchDriveSite} from './patch-drive-site';
+import {patchDriveLead,patchDriveSite} from './patch-drive-site';
+import {yardkeeperDefeated} from './depot-raid-state';
+import {RESTORATION_HALL_ID} from './robot-yard-rooms';
 import {canTalkToPatch,type PatchQuestState} from './patch-quest';
-import {patchScannerTrail,type PatchTrack,type PatchTrailStage} from './patch-scanner-trail';
+import {patchScannerTrail,yardScannerTrail,type PatchTrack,type PatchTrailStage} from './patch-scanner-trail';
 import {DIRECTION_ANGLES,STEP,timeOf,type Vec,type World} from './survival-engine';
 
 const RADIUS=410,HALF_ANGLE=52*Math.PI/180;
@@ -11,7 +13,7 @@ type Ray={angle:number;radius:number};
 export type PatchScanFrame={origin:Vec;angle:number;halfAngle:number;radius:number;rays:readonly Ray[];
  sweep:number;opacity:number;prints:readonly PatchScanPrint[];aperture?:Vec;equipped?:boolean};
 type RevealedPrint={mark:PatchTrack;seen:number};
-type Scan={tick:number;stage:PatchTrailStage;prints:Map<PatchTrack,RevealedPrint>;hint:string};
+type Scan={room?:string;tick:number;stage:PatchTrailStage;prints:Map<PatchTrack,RevealedPrint>;hint:string};
 const scans=new WeakMap<PatchQuestState,Scan>();
 
 export function canBorrowPatchScanner(w:World){
@@ -21,12 +23,12 @@ export function canBorrowPatchScanner(w:World){
 export function borrowPatchScanner(w:World){
  if(!patchChat(w)||!canBorrowPatchScanner(w))return false;
  w.patchQuest!.scannerLoaned=true;w.patchQuest!.scannerOn=true;w.player.equipped='scanner';w.repairCheckpoint=true;
- w.notice='Scanner equipped · '+(patchDriveSite(w)?.label??'W-6 drive')+' marked on the map.';w.noticeUntil=timeOf(w)+5;
+ w.notice='Scanner equipped · '+(patchDriveLead(w)?.label??'W-6 drive')+' marked on the map.';w.noticeUntil=timeOf(w)+5;
  return true;
 }
 export function patchScannerAvailable(w:World){
  const q=w.patchQuest;
- return !!q?.scannerLoaned&&!!q.diagnosed&&!!w.layout&&!!w.progression&&!w.scene&&w.phase!=='over'&&
+ return !!q?.scannerLoaned&&!!q.diagnosed&&!!w.layout&&!!w.progression&&(!w.scene||w.scene.id===RESTORATION_HALL_ID)&&w.phase!=='over'&&
   w.player.hp>0&&!w.player.downedUntil&&!patchChat(w)&&!w.stationPanel&&!w.patchRepair&&!w.buildingRepair&&!w.fishingSession&&!w.bruteGrab;
 }
 const stageFor=(q:PatchQuestState):PatchTrailStage=>q.dispatchRead?'haulage':'footprints';
@@ -52,7 +54,11 @@ export function togglePatchScanner(w:World){
 function reading(w:World,prints:readonly PatchTrack[]){
  const q=w.patchQuest!;
  if(q.servoClaimed)return 'W-6 drive secure.';
- if(q.driveLocated||q.depotCabinetScanned)return 'W-6 matched. Take the drive.';
+ const lead=patchDriveLead(w);
+ if(lead?.kind==='hatch')return 'Maintenance hatch · Southwest wall';
+ if(lead?.kind==='door')return 'Restoration Hall · Top of the stairs';
+ if(lead?.kind==='bench'&&!yardkeeperDefeated(w))return 'Defeat the Yardkeeper to unlock the W-6.';
+ if(q.depotCabinetScanned||q.driveLocated&&lead?.kind!=='bench')return 'W-6 matched. Take the drive.';
  if(!prints.length)return 'W-6 search · '+(patchDriveSite(w)?.label??'Rescue equipment');
  const has=(kind:PatchTrack['kind'])=>prints.some(mark=>mark.kind===kind);
  if(has('crawler'))return 'Broad crawler cleats pressed into the ground.';
@@ -65,26 +71,31 @@ export function stepPatchScanner(w:World,force=false){
  const q=w.patchQuest;if(!q)return false;
  const stage=stageFor(q),now=timeOf(w);
  let scan=scans.get(q);
- if(scan&&(stage!==scan.stage||w.tick<scan.tick)){scans.delete(q);scan=undefined}
+ if(scan&&(scan.room!==w.scene?.id||stage!==scan.stage||w.tick<scan.tick)){scans.delete(q);scan=undefined}
  if(scan)for(const [key,print] of scan.prints)if(now-print.seen>=PRINT_HOLD+PRINT_FADE)scan.prints.delete(key);
  if(!emitting(w))return false;
  if(!force&&scan&&(w.tick-scan.tick)*STEP<UPDATE_SECONDS)return true;
- if(!scan){scan={tick:w.tick,stage,prints:new Map(),hint:''};scans.set(q,scan)}
+ if(!scan){scan={room:w.scene?.id,tick:w.tick,stage,prints:new Map(),hint:''};scans.set(q,scan)}
  scan.tick=w.tick;
  const angle=DIRECTION_ANGLES[w.player.direction],origin=w.player;
- const trail=patchScannerTrail(w.layout!,stage,!q.servoClaimed);
+ const trail=w.scene?[]:yardScannerTrail(w)??patchScannerTrail(w.layout!,stage,!q.servoClaimed);
  const visible=trail.filter(mark=>{
   const dx=mark.x-origin.x,dy=mark.y-origin.y;
   return dx*dx+dy*dy<=RADIUS*RADIUS&&Math.cos(Math.atan2(dy,dx)-angle)>=Math.cos(HALF_ANGLE);
  });
  for(const mark of visible)scan.prints.set(mark,{mark,seen:now});
- if(!q.driveLocated&&!q.depotCabinetScanned&&!q.servoClaimed){
+ if((!q.driveLocated||w.scene)&&!q.depotCabinetScanned&&!q.servoClaimed){
   const site=patchDriveSite(w);
   if(site){
    const dx=site.x-origin.x,dy=site.y-origin.y,distance=Math.hypot(dx,dy);
    if(distance<24||(distance<=RADIUS&&Math.cos(Math.atan2(dy,dx)-angle)>=Math.cos(HALF_ANGLE))){
-    q.driveLocated=true;w.repairCheckpoint=true;
-    w.notice='W-6 signal matched · Take the drive.';w.noticeUntil=now+5;
+    if(site.kind==='bench'){
+     q.depotCabinetScanned=true;
+     (w.depotRaid??={bayActive:false,defeated:[]}).bayActive=true;
+    }else q.driveLocated=true;
+    w.repairCheckpoint=true;
+    w.notice=site.kind==='bench'&&!yardkeeperDefeated(w)?'W-6 located · Defeat the Yardkeeper.':'W-6 signal matched · Take the drive.';
+    w.noticeUntil=now+3;
    }
   }
  }
@@ -95,12 +106,12 @@ export function stepPatchScanner(w:World,force=false){
 export function pulsePatchScanner(w:World){return stepPatchScanner(w,true)}
 export function patchScannerHint(w:World){
  const scan=w.patchQuest&&scans.get(w.patchQuest);
- return emitting(w)&&scan?.stage===stageFor(w.patchQuest!)?scan.hint:undefined;
+ return emitting(w)&&scan?.room===w.scene?.id&&scan?.stage===stageFor(w.patchQuest!)?scan.hint:undefined;
 }
 export function samplePatchScan(w:World):PatchScanFrame|undefined{
  if(!patchScannerAvailable(w))return;
  const equipped=holding(w),active=equipped&&isPatchScannerOn(w),q=w.patchQuest!,scan=scans.get(q),now=timeOf(w);
- const prints=scan?.stage===stageFor(q)&&w.tick>=scan.tick?[...scan.prints.values()].flatMap(({mark,seen})=>{
+ const prints=scan?.room===w.scene?.id&&scan?.stage===stageFor(q)&&w.tick>=scan.tick?[...scan.prints.values()].flatMap(({mark,seen})=>{
   const opacity=Math.max(0,Math.min(1,1-(now-seen-PRINT_HOLD)/PRINT_FADE));
   return opacity>0?[{...mark,opacity}]:[];
  }):[];

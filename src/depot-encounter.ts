@@ -1,3 +1,4 @@
+import {RESTORATION_HALL_ID} from './robot-yard-rooms';
 import {angleDelta,COMBAT_DODGE} from './combat-model';
 import {BRUTE} from './brute-model';
 import {combatEnemyBody} from './enemy-types';
@@ -151,10 +152,12 @@ function yardkeeperStep(w:World,e:Enemy){
   m.phase=phase==='stalk'?'chase':phase==='melee-windup'?'windup':phase==='melee-strike'?'strike':'recover';
   m.since=t;m.direction=b.direction;m.angle=b.angle;m.resolved=false;e.moving=false;
  }
- const inside=inDepotWorkshop(p)&&p.hp>0&&!p.downedUntil;
+ const hall=w.scene?.id===RESTORATION_HALL_ID;
+ const inside=(hall||inDepotWorkshop(p))&&p.hp>0&&!p.downedUntil;
  if(!inside){
   if(b.phase!=='stalk')pose('stalk');
   if(e.depotAlert){e.path=[];e.depotAlert=false;e.attackAt=t+.65}
+  if(hall)return;
   patrolStep(w,e,DEPOT_POINTS.yardkeeper,65,BRUTE.body);
   if(e.moving){b.direction=m.direction;b.angle=m.angle}
   else faceWorkshopDoor(e);
@@ -182,12 +185,13 @@ function yardkeeperStep(w:World,e:Enemy){
   pose('stalk');e.attackAt=Math.max(e.attackAt,t+.25);
  }
  if(distance(e,p)<=press.trigger&&lineClear(e,p,w)){
-  if(t<e.attackAt)return;
+  if(t<e.attackAt){b.direction=m.direction=facing(p.x-e.x,p.y-e.y);return;}
   b.direction=facing(p.x-e.x,p.y-e.y);b.angle=Math.atan2(p.y-e.y,p.x-e.x);b.last='melee';b.poise=0;
   pose('melee-windup');
   w.effects.push({x:e.x,y:e.y,id:w.serial++,born:t,type:'brute-windup',label:'',angle:b.angle,direction:b.direction,enemyKind:'iron-brute'});
   return;
  }
+ if(hall&&lineClear(e,p,w))e.path=[];
  patrolStep(w,e,p,89,BRUTE.body);b.direction=m.direction;b.angle=m.angle;
 }
 

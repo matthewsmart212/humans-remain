@@ -26,28 +26,6 @@ export function stepDepotAccess(w:World,seconds:number,peers:readonly CoopPeer[]
  }
 }
 
-/** Separate the painted collar from its lid so it really hinges up off the hole. */
-export function drawDepotHatch(ctx:CanvasRenderingContext2D,image:HTMLImageElement,p:{x:number;y:number},width:number,amount:number){
- const height=width*2/3,x=p.x-width*.5,y=p.y-height*.74;
- const clamped=Math.max(0,Math.min(1,amount)),t=clamped*clamped*(3-2*clamped),angle=t*Math.PI/2;
- ctx.save();
- // The collar and ladder remain fixed to the ground throughout the motion.
- ctx.drawImage(image,0,500,1536,524,x,y+height*500/1024,width,height*524/1024);
- // Project the disc about its rear hinges. It passes edge-on as it rises;
- // its hinge edge never floats away from the collar during the swing.
- const projection=height*(.40*Math.cos(angle)-.52*Math.sin(angle));
- const lidWidth=width*(.51-.12*Math.sin(angle)),lidHeight=Math.max(width*.004,Math.abs(projection));
- ctx.save();ctx.translate(p.x,y+height*.535);
- if(projection>0)ctx.scale(1,-1);
- const cy=-lidHeight*.5;
- ctx.beginPath();ctx.ellipse(0,cy,lidWidth*.5,lidHeight*.5,0,0,Math.PI*2);ctx.clip();
- ctx.drawImage(image,462,10,590,510,-lidWidth*.5,-lidHeight,lidWidth,lidHeight);
- ctx.strokeStyle='#5a3823';ctx.lineWidth=width*.003;
- ctx.beginPath();ctx.ellipse(0,cy,lidWidth*.5-width*.001,lidHeight*.5,0,0,Math.PI*2);ctx.stroke();
- ctx.restore();
- ctx.restore();
-}
-
 /** Covers align with the painted stair mouth and the hatch over the ladder. */
 export function drawDepotShaftAccess(ctx:CanvasRenderingContext2D,w:World,images:Record<string,HTMLImageElement>){
  if(w.scene?.id!=='depot-escape-shaft')return;

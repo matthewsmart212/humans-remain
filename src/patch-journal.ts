@@ -1,5 +1,5 @@
 import {yardkeeperDefeated} from './depot-raid-state';
-import {patchDriveSite} from './patch-drive-site';
+import {patchDriveLead,patchDriveSite,usesHallDrive} from './patch-drive-site';
 import type {World} from './survival-engine';
 
 export const PATCH_QUEST_TITLE='A Light Left On';
@@ -13,7 +13,7 @@ function patchStage(world:World):PatchStage{
  if(q.recruited)return 'escort';
  if(q.servoInstalled)return 'invite';
  if(q.servoClaimed)return 'repair';
- if(q.scannerLoaned)return q.driveLocated||q.depotCabinetScanned?'recover':'search';
+ if(q.scannerLoaned)return q.depotCabinetScanned||q.driveLocated&&!usesHallDrive(world)?'recover':'search';
  if(q.diagnosed)return 'scanner';
  if(q.discovered)return 'diagnose';
  return 'letter';
@@ -26,6 +26,16 @@ export function patchJournalStage(world:World):PatchStage|undefined{
 
 export function patchObjective(world:World):string{
  const q=world.patchQuest!;
+ if(q.scannerLoaned&&!q.servoClaimed){
+  const lead=patchDriveLead(world);
+  if(lead?.kind==='hatch')return 'Head northeast to Reclamation Yard. Scan the ground by its southwest wall for tracks leading to a hidden hatch.';
+  if(lead?.kind==='ladder')return 'Follow the maintenance tunnel to the yard ladder. Climb both flights of stairs to Restoration Hall.';
+  if(lead?.kind==='door')return 'Climb the stairs to Restoration Hall. A Brute guards the W-6 on the back workbench.';
+  if(lead?.kind==='bench'){
+   if(!yardkeeperDefeated(world))return 'Defeat the Yardkeeper. Dodge its press, then strike while it recovers.';
+   return q.depotCabinetScanned?'Take the W-6 from the back workbench.':'Equip the field scanner and face the back workbench under the blue lights.';
+  }
+ }
  switch(patchStage(world)){
   case 'letter':return 'Cross Stillwater’s southern bridge. Follow the west bank south to the shelter with the flashing lamp.';
   case 'diagnose':return 'Talk to P-04 at the shelter and take his field scanner.';
@@ -48,14 +58,16 @@ export function patchJournal(world:World):PatchJournal|undefined{
  if(q.noteRead)entries.push({id:'note',title:'The folded letter',text:'I found tools and a letter in the camp chest. P-04 says his knee is failing. He’s gone to the old hoist on Stillwater’s west bank. Three amber flashes will tell me I’ve found him.'});
  if(q.discovered)entries.push({id:'shelter',title:'The light in the shelter',text:'I spoke to P-04 under the old hoist. His left knee has given out, and he needs help getting back on his feet.'});
  if(q.diagnosed)entries.push({id:'drive',title:'The W-6 drive',text:'The three-pin drive in P-04’s left knee slips under load. The old evacuation workshop stocked this model.'});
- if(q.scannerLoaned)entries.push({id:'scanner',title:'His field scanner',text:'P-04 lent me his scanner to identify the W-6 by its three-pin connector.'});
+ if(q.scannerLoaned)entries.push({id:'scanner',title:'His field scanner',text:usesHallDrive(world)
+  ? 'P-04 marked the old maintenance hatch. It leads under the yard wall. The Yardkeeper guards the spare drives in Restoration Hall. His scanner can pick out the W-6.'
+  : 'P-04 lent me his scanner to identify the W-6 by its three-pin connector.'});
  // These earlier discoveries remain part of an existing survivor’s notebook.
  if(q.footprintsFound)entries.push({id:'prints',title:'Tracks on the west bank',text:'I found a deep right tread beside a scrape where P-04’s left knee dragged.'});
  if(q.dispatchRead)entries.push({id:'dispatch',title:'Last dispatch',text:'A transfer slip records a W-6 that once powered a rescue-sled winch at the cable works.'});
  if(q.haulerInspected)entries.push({id:'plate',title:'The hauler’s load plate',text:'The old load plate bears the same three-pin W-6 stamp as P-04’s knee.'});
  if(q.receiverBankInspected)entries.push({id:'receivers',title:'Three spliced receivers',text:'The old cuts are still visible under the clamps. Someone spliced all three rescue units back into the depot receiver line.'+(q.discovered?' P-04 cut his own lead. This is what was waiting for him.':'')});
- if(q.depotCabinetScanned)entries.push({id:'bay',title:'A match in the repair bay',text:'The scanner picked up the W-6 behind a green cabinet door. The service bay powered its lock.'});
- if(world.depotRaid?.bayActive||yardkeeperDefeated(world))entries.push({id:'yardkeeper',title:'Yardkeeper interlock',text:yardkeeperDefeated(world)?'The Yardkeeper guarding the workshop is down.':'I powered the old service bay and tripped its Yardkeeper interlock.'});
+ if(q.depotCabinetScanned)entries.push({id:'bay',title:'A match in the repair bay',text:'The scanner matched the three pins on a W-6 drive at the back workbench in Restoration Hall.'});
+ if(world.depotRaid?.bayActive||yardkeeperDefeated(world))entries.push({id:'yardkeeper',title:'Yardkeeper interlock',text:yardkeeperDefeated(world)?'The Yardkeeper is down. The parts lock on the back workbench is open.':'The lock is wired to the Yardkeeper. I need to bring it down before I can take the drive.'});
  if(q.servoClaimed)entries.push({id:'recovered',title:'A drive to carry back',text:'I have the spare W-6. I’ll take it back to P-04 under the hoist and help him fit it.'});
  if(q.servoInstalled)entries.push({id:'repair',title:'Back on his feet',text:'The replacement held. He tested the bad leg once, then stood up on his own.'});
  if(q.recruited)entries.push({id:'invitation',title:'The way home',text:'P-04 knows where the tools came from. This is his first walk back with someone beside him.'});

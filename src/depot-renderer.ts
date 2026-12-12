@@ -1,4 +1,6 @@
+import {drawWatchGround,addWatchTower} from './terrace-watch';
 import {addTerraceEffects,terraceContacts,terraceReflections} from './terrace-effects';
+import {addHallBench} from './terrace-hall';
 import {addTerraceFreight,animatedMachine} from './terrace-renderer';
 import {terraceCycle} from './terrace-cycle';
 import {drawYardRailGate,yardRailGate} from './robot-yard-lift';
@@ -133,6 +135,7 @@ export function drawDepotGround(ctx:CanvasRenderingContext2D,images:Images,w:Wor
  if(depot.drawDepotGroundPicture)depot.drawDepotGroundPicture(view,images,drawStaticDepotGround);
  else drawStaticDepotGround(ctx,images,view);
  if(shellVisible)terraceReflections(ctx,w,view);
+ if(shellVisible)drawWatchGround(ctx,images,w,view,nightStrength(w));
 }
 
 const placedBounds=new WeakMap<ReturnType<typeof layoutViews>,YardBox[]>();
@@ -162,7 +165,7 @@ export function addDepotDrawables(ctx:CanvasRenderingContext2D,images:Images,w:W
   :residents,view,reducedMotion);
  draws.push(...visibleResidents);
  for(const resident of visibleResidents)cover?.(resident,resident.bounds);
- if(w.scene)return;
+ if(w.scene){addHallBench(ctx,images,w,draws);return}
  addTerraceFreight(ctx,images,w,view,draws,cover);
  if(!shellVisible)return;
  const cycle=terraceCycle(w);
@@ -187,6 +190,7 @@ export function addDepotDrawables(ctx:CanvasRenderingContext2D,images:Images,w:W
   cover?.(drawable,b);
  }
  addTerraceEffects(ctx,images,w,view,draws);
+ addWatchTower(ctx,images,w,view,draws,nightStrength(w),cover);
  const gate=images[yardGate.key];
  if(gate&&yardOverlaps(view,yardGate.bounds)){
   const opening=depotAccessAmount(w,'depot-main');

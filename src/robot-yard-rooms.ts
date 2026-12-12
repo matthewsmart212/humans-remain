@@ -1,3 +1,4 @@
+import {BRUTE_IMAGE_SOURCES} from './brute-sprites';
 import type {CollisionPoint} from './asset-collision';
 import {robotYardFixtures} from './robot-yard-fixtures';
 import type {SceneDefinition, ScenePortal} from './scene-model';
@@ -26,6 +27,14 @@ export const robotYardEntrances=[
   entrance('dispatch-office',.244,.85,.363,.974,1.064),
 ];
 
+export const RESTORATION_HALL_ID=sceneId('restoration-hall');
+const approach=robotYardEntrances[0].returnSpawn;
+export const hallDoor={x:approach.x,y:approach.y,label:'Restoration Hall',kind:'door' as const};
+const hallWidth=1792;
+// Feet stay on the floor immediately below the centre drawer of the lit bench.
+export const hallBench={x:hallWidth/2,y:542*hallWidth/1536,label:'W-6 workbench',kind:'bench' as const};
+export const hallGuardPost={x:hallWidth/2,y:633*hallWidth/1536};
+
 type RoomSurvey = {
   building:YardBuilding; art:string; worldWidth:number;
   floor:CollisionPoint[]; blockers:CollisionPoint[][]; foreground:CollisionPoint[][];
@@ -41,7 +50,10 @@ function room(survey:RoomSurvey):SceneDefinition {
   const x=survey.entryX, half=survey.exitWidth/2;
   const spawn={x:x*scale,y:804*scale,direction:'up' as const};
   return {
-    id,name:names[survey.building],width:survey.worldWidth,height:1024*scale,
+    id,name:names[survey.building],
+    // Warm the five facing atlases with the room, before the first combat tick.
+    images:id===RESTORATION_HALL_ID?Object.fromEntries(Object.entries(BRUTE_IMAGE_SOURCES).filter(([key])=>key.startsWith('brute-')&&!key.includes('claw'))):undefined,
+    width:survey.worldWidth,height:1024*scale,
     lighting:'baked',weather:'sheltered',background:'#29231e',
     terrain:{key:'scene:'+id+':interior',url:'/survival/reclamation-robot-yard/'+survey.art+'-interior.webp'},
     walkable:project(survey.floor),blockers:survey.blockers.map(project),foreground:survey.foreground.map(project),
@@ -54,7 +66,7 @@ function room(survey:RoomSurvey):SceneDefinition {
 
 export const robotYardRooms:SceneDefinition[]=[
   room({
-    building:'restoration-hall',art:'restoration-hall',worldWidth:1792,
+    building:'restoration-hall',art:'restoration-hall',worldWidth:hallWidth,
     floor:[[216,505],[1312,505],[1468,958],[58,958]],
     blockers:[
       [[534,484],[1006,484],[1006,508],[534,508]],

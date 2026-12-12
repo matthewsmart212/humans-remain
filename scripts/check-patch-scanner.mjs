@@ -26,7 +26,7 @@ try{
  assert(!m.validPatchQuest({...q,diagnosed:false}));assert(!m.validPatchQuest({...q,scannerLoaned:'yes'}));
  assert(m.isPatchScannerOn(w)&&q.scannerOn===true,'Borrowing powers on the equipped scanner');
  assert(!m.validPatchQuest({...q,scannerOn:'yes'}),'Saved power must be a boolean');
- assert(m.patchScannerAvailable(w));assert.equal(m.patchMapLead(w).label,'Logging road cable-hauler');
+ assert(m.patchScannerAvailable(w));assert.equal(m.patchMapLead(w).kind,'hatch');
  const tracks=m.patchScannerTrail(layout,'footprints'),work=m.patchScannerTrail(layout,'haulage');
  assert(tracks.length>50&&work.length>50);
  assert(tracks.every(t=>!m.onPatchBridge(t)&&['right-tread','left-skid'].includes(t.kind)));
@@ -126,7 +126,11 @@ try{
  Object.assign(without.player,post.approach);assert(!m.claimPatchServo(without));
  const progress=structuredClone(q);delete progress.footprintsFound;delete progress.scannerLoaned;assert(m.validPatchQuest(progress));
  assert.equal(m.patchMapLead({...w,patchQuest:progress}).label,'Field scanner','Older diagnosed runs can find the loan again');
- const drive=m.patchDriveSite(w);
+ // Directional scan and legacy rescue hardware still work on custom terrain
+ // where no robot yard exists. The normal survival map uses the guarded hall.
+ const originalLayout=w.layout;
+ w.layout={...w.layout,terrainImage:{...w.layout.terrainImage,url:'/custom/woodland.webp'}};
+ const drive=m.patchDriveSite(w);assert.equal(drive.kind,'hauler');
  const cableApproach={x:drive.x,y:drive.y+100};
  sample(cableApproach,'down');assert(!q.driveLocated,'Facing away cannot match the W-6');
  q.scannerOn=false;sample(cableApproach,'up');assert(!q.driveLocated,'The scanner must be powered');
@@ -145,9 +149,10 @@ try{
  assert(fallback.patchQuest.driveLocated&&m.claimPatchServo(fallback),'Layouts without a cable-hauler use the camp chest');
  delete q.driveLocated;
  Object.assign(w.player,site.approach);
- // Old survey evidence survives, but an unfinished W-6 search points to the existing cable works.
+ w.layout=originalLayout;
+ // Old survey evidence survives, but unfinished searches point to the yard.
  delete q.footprintsFound;q.dispatchRead=true;
- assert.equal(m.patchMapLead(w).label,'Logging road cable-hauler');const drag=sample(post.approach,'left');assert(drag.prints.some(p=>p.kind==='rope'));
+ assert.equal(m.patchMapLead(w).kind,'hatch');const drag=sample(post.approach,'left');assert(drag.prints.some(p=>p.kind==='rope'));
  const cleat=work.find(p=>p.kind==='crawler');const near={x:cleat.x-45*Math.cos(cleat.angle),y:cleat.y-45*Math.sin(cleat.angle)};
  assert(sample(near,m.facing(cleat.x-near.x,cleat.y-near.y)).prints.some(p=>p.kind==='crawler'));
  assert(!q.haulerInspected&&!q.servoClaimed);

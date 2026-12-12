@@ -1,7 +1,10 @@
 import {EAST_TERRAIN_SCALE} from './east-approach';
 import {patchRescueSite,patchRouteSite} from './patch-placement';
 import {RIVER_BRIDGES} from './river-collision';
-import type {Vec} from './survival-engine';
+import type {Vec,World} from './survival-engine';
+import {depotHatches} from './depot-hatches';
+import {yardLine,yardUnit} from './depot-space';
+import {yardShellContains} from './yard-shell-collision';
 import type {WorldLayout} from './world-layout';
 
 export type PatchTrackKind='right-tread'|'left-skid'|'crawler'|'rope';
@@ -85,4 +88,16 @@ export function patchScannerTrail(layout:WorldLayout,stage:PatchTrailStage,compl
 export function nextPatchFootprints(layout:WorldLayout,found:number){
  const marks=patchScannerTrail(layout,'footprints');
  return marks.find(mark=>mark.section===found+1);
+}
+
+// Short service tracks on either side of the ladder. No prints through
+// masonry, across the level change or along an imaginary straight route.
+const outside=depotHatches[0].surface,inside=depotHatches[1].surface;
+const approachTracks=layTracks([...[260,136,75].map((n,i)=>({x:outside.x+n*yardUnit,y:outside.y+[130,75,36][i]*yardUnit})),outside],'footprints');
+const yardTracks=layTracks([inside,...yardLine([[237,684],[401,683],[405,521],[582,505],[757,485],[757,343],[758,240]])],'footprints');
+export function yardScannerTrail(w:World){
+ if(w.patchQuest?.servoClaimed)return;
+ const {x,y}=w.player;
+ if(yardShellContains(x,y))return yardTracks;
+ if(Math.hypot(x-outside.x,y-outside.y)<520*yardUnit)return approachTracks;
 }

@@ -27,16 +27,63 @@ export function yardAsh(x:number,y:number){
  return 1-smooth((d+warp-2110)/3850);
 }
 
-// One shared set of colour matrices for stationary and wind-bent plants.
-export const vergeGrades=Array.from({length:16},(_,i)=>{
- const t=(i+1)/16,grey=.88*t,light=1-.23*t;
- const channel=(weight:number,k:number,offset:number)=>[
-  light*(.27*grey+(k===0?1-grey:0))*weight,
-  light*(.61*grey+(k===1?1-grey:0))*weight,
-  light*(.12*grey+(k===2?1-grey:0))*weight,0,offset*t,
- ];
+// Slate stays on stone and on the outskirts of the forest. Close to the
+// wall, allow bark, lichen and autumn leaves to show through in patches.
+// Each row is desaturation, exposure and the three channel multipliers.
+const palettes=[
+ [.88,.77,.86,1,1.14], // slate
+ [.79,.67,.85,1,1.17], // deep blue shade
+ [.79,.81,.87,1.055,1.11], // evergreen
+ [.67,.84,.93,1.04,1.025], // sage
+ [.62,.82,1.04,1,.98], // weathered copper
+ [.82,.92,.91,1,1.15], // silver
+] as const;
+
+// Keep filters finite and shared between the static sprite and animated mesh.
+const levels=16,half=levels/2;
+export const vergeGrades=palettes.flatMap((palette,band)=>Array.from({length:band?half:levels},(_,i)=>{
+ const t=(i+1+(band?half:0))/levels,blend=smooth(2*t-1);
+ const [loss,exposure,red,green,blue]=palette.map((v,j)=>palettes[0][j]+(v-palettes[0][j])*blend);
+ const grey=t*loss,light=1+t*(exposure-1);
+ function channel(weight:number,k:number,offset:number){
+  const gain=light*(1+t*(weight-1));
+  return [
+   gain*(.27*grey+(k===0?1-grey:0)),
+   gain*(.61*grey+(k===1?1-grey:0)),
+   gain*(.12*grey+(k===2?1-grey:0)),0,offset*t,
+  ];
+ }
  return {filter:`saturate(${1-grey}) brightness(${light})`,matrix:[
-  ...channel(1-.14*t,0,.008),...channel(1,1,.022),...channel(1+.14*t,2,.049),0,0,0,1,0,
+  ...channel(red,0,.008),...channel(green,1,.022),...channel(blue,2,.049),0,0,0,1,0,
  ]};
-});
+}));
 export const vergeGradeIndex=new Map(vergeGrades.map((grade,i)=>[grade.filter,i]));
+
+type Root={assetId:string};
+type Grade=typeof vergeGrades[number];
+const roots=new WeakMap<Root,{x:number;y:number;asset:string;grade:Grade}>();
+
+// Sample the stationary root, never a vertex displaced by wind or by the
+// camera. Neighbours share a cool or warm lean without all matching.
+function canopyBand(asset:string,x:number,y:number){
+ const patch=.5+.14*Math.sin(.0041*x+.0025*y)+.11*Math.sin(.0068*y-.0017*x);
+ const h=Math.imul(Math.round(x),374761393)^Math.imul(Math.round(y),668265263);
+ const seed=(Math.imul(h^(h>>>13),1274126177)>>>0)/4294967296;
+ const n=patch+(seed-.5)*.78;
+ if(asset.includes('deadwood'))return n<.33?1:n<.8?0:5;
+ if(/pine|juniper|fern|moss/.test(asset))return n<.26?1:n<.68?2:3;
+ if(/oak|rowan|heather|bracken/.test(asset))return n<.26?1:n<.47?0:n<.75?4:5;
+ return n<.22?0:n<.44?2:n<.71?3:n<.89?5:4;
+}
+
+export function yardVergeGrade(p:Root,x:number,y:number,rock:boolean){
+ if(rock)return vergeGrades[Math.round(yardAsh(x,y)*levels)-1];
+ const cached=roots.get(p);
+ if(cached&&cached.x===x&&cached.y===y&&cached.asset===p.assetId)return cached.grade;
+ const level=Math.round(yardAsh(x,y)*levels);
+ if(!level)return;
+ const band=level>half?canopyBand(p.assetId,x,y):0;
+ const grade=vergeGrades[level+band*half-1];
+ roots.set(p,{x,y,asset:p.assetId,grade});
+ return grade;
+}

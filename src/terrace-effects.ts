@@ -3,6 +3,7 @@ import {nightStrength} from './camp-lighting';
 import {yardPoint,yardUnit} from './depot-space';
 import {stairLamps,worksLamps} from './robot-yard-works-lighting';
 import {terraceCycle} from './terrace-cycle';
+import {drawHallView} from './terrace-hall';
 import {STEP,type World} from './survival-engine';
 import {type YardBox} from './yard-shell-art';
 import frames from './robot-yard-overview.json';
@@ -150,14 +151,15 @@ export function addTerraceEffects(ctx:Context,images:Art,w:World,view:YardBox,dr
   });
  }
  if(near(v,760,136,293,160)){
+  // Just behind the actor reaching the doorway, immediately over the hall.
+  if(near(v,758,170,82,56))add(177,()=>drawHallView(ctx,images,w,v.x+v.width/2,t,night));
   add(202,()=>{
    const warm=.14+.39*night;
    for(const x of [540,903,964])feather(ctx,x,175,20,37,amber,warm);
    for(const x of [539,898])feather(ctx,x,x===539?137:118,35,18,amber,warm*.78);
    for(const x of [715,803])feather(ctx,x,64,35,22,amber,warm*.63);
    for(const side of [-1,1]){
-    // The tunnel lamps run away from the spectator in perspective.
-    for(const d of [48,33,24,17,12]){
+    for(const d of images.terraceHallView?[48]:[48,33,24,17,12]){
      const x=758+side*d;
      feather(ctx,x,167-d*.23,d*.29,d*.39,'#ffc35a',.23+.37*night);
     }

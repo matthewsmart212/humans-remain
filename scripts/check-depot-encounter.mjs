@@ -50,7 +50,7 @@ try{
   assert(!action||!/^depot-|^patch:(bay|cabinet|receivers)/.test(action.key));
  }
  assert(!w.depotRaid);
- assert.match(m.patchMapLead(w).label,/cable-hauler/);
+ assert.equal(m.patchMapLead(w).kind,'door');
  // A previous save can contain both a streamed guard and an unrelated walker.
  const snapshotWithGuard=JSON.parse(save());
  const home=snapshotWithGuard.worlds.find(([id])=>id===m.CAMP_SCENE_ID)[1];
@@ -66,5 +66,5 @@ try{
  assert(continued.enemies.some(e=>e.id===regularId&&e.hp===20));
  for(let n=0;n<60;n++){continued.tick++;m.stepCombatEnemies(continued)}
  assert(!continued.enemies.some(e=>e.depot));
- console.log('Verified encounter retirement, legacy guard removal, preserved unrelated enemies and wildlife, and no obsolete yard actions.');
+ console.log('Verified outdoor patrol retirement, legacy guard removal, preserved unrelated enemies and wildlife, and no obsolete yard actions.');
 }finally{fs.rmSync(temp,{recursive:true,force:true})}

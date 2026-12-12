@@ -1,4 +1,5 @@
-import {patchDriveSite} from './patch-drive-site';
+import {yardkeeperDefeated} from './depot-raid-state';
+import {patchDriveLead} from './patch-drive-site';
 import {PATCH_PORTRAIT} from './patch-art';
 import {patchMapLead} from './patch-map';
 import {placeWaypoint,WAYPOINT_ARRIVAL_RADIUS} from './waypoint';
@@ -38,7 +39,14 @@ export function fieldNoteTrackerCopy(w:World){
  if(stage==='home'&&w.patchQuest?.nameIntroduced===false)return {action:'Speak with P-04',location:'Camp chest'};
  if(stage==='home')return {action:'Quest complete',location:'Camp'};
  if(!stage)return;
- if(stage==='search'||stage==='recover')return {action:stage==='search'?'Scan for the W-6':'Take the W-6',location:patchDriveSite(w)?.label??'Rescue equipment'};
+ if(stage==='search'||stage==='recover'){
+  const lead=patchDriveLead(w);
+  if(lead?.kind==='hatch')return {action:'Find the hidden hatch',location:'Reclamation Yard · SW wall'};
+  if(lead?.kind==='ladder')return {action:'Climb the yard ladder',location:'Far end of the tunnel'};
+  if(lead?.kind==='door')return {action:'Enter Restoration Hall',location:'Top of the stairs'};
+  if(lead?.kind==='bench'&&!yardkeeperDefeated(w))return {action:'Defeat the Yardkeeper',location:'Restoration Hall'};
+  return {action:stage==='search'?'Scan for the W-6':'Take the W-6',location:lead?.label??'Rescue equipment'};
+ }
  if(stage==='repair'&&w.patchQuest&&withinActionReach(w,w.patchQuest.position,80)){
   return patchRepairOffered(w)||w.patchRepair?{action:'Hold REPAIR',location:'Fit the W-6'}:{action:'Talk to P-04',location:'Give him the W-6'};
  }

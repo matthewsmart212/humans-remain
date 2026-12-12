@@ -1,4 +1,7 @@
+import {watchSources,watchBounds} from './terrace-watch';
 import {yardRailGate} from './robot-yard-lift';
+import {PATCH_SCENERY_IMAGE} from './patch-art';
+import {RESTORATION_HALL_ID,robotYardRooms} from './robot-yard-rooms';
 import {depotHatches} from './depot-hatches';
 import {yardGate} from './robot-yard-gate';
 import {residentImageSources,visibleResidentImages} from './yard-resident-art';
@@ -24,12 +27,20 @@ export const robotYardDetailVisible=(view:FoliageViewport)=>(view.scale??1)*yard
 
 const surfaceHatch='/survival/reclamation-depot-v3/shaft-hatch.webp';
 const hatches=depotHatches.map(h=>({...h.surface,width:0,height:0}));
+// URL ownership is shared with the interior scene cache and the scanner.
+// Independent keys allow the outdoor camera to release only its own view.
+const hallArt={
+ terraceHallView:robotYardRooms.find(room=>room.id===RESTORATION_HALL_ID)!.terrain.url,
+ terraceHallServo:PATCH_SCENERY_IMAGE,
+};
+const hallOpening={...yardPoint(684,119),width:149*yardUnit,height:102*yardUnit};
 export const depotImageSources={
+ ...hallArt,
  depotSurfaceHatch:surfaceHatch,
  [yardRailGate.key]:yardRailGate.url,
  ...yardImageSources,
  [yardGate.key]:yardGate.url,
- ...robotYardImageSources,...terraceTrainSources,...terraceReceiverSources,
+ ...watchSources,...robotYardImageSources,...terraceTrainSources,...terraceReceiverSources,
  ...robotYardGroundSources,
  ...residentImageSources,
  [robotYardOverview.key]:robotYardOverview.url,
@@ -69,8 +80,10 @@ export function createDepotArtStream(warm:(images:Record<string,string>,priority
     // Keep one owner per key so detail eviction never drops a live car.
     const freight=yardTrackVisible(view,430);
     if(freight)Object.assign(base,terraceTrainSources);
+    if(yardOverlaps(view,watchBounds,240))Object.assign(base,watchSources);
     if(yardOverlaps(view,receiver,240))Object.assign(base,terraceReceiverSources);
     const active=machineDetail(view);
+    if(active&&yardOverlaps(view,hallOpening,260))Object.assign(base,hallArt);
     const transfer=active&&works.some(f=>(f.id==='loading-jib'||f.id==='flywheel-press')&&yardOverlaps(view,f.bounds,270));
     for(const f of works){
      const wanted=f.id==='rail-wagon'?freight:f.id==='loading-jib'?freight||transfer:

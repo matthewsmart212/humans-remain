@@ -8,7 +8,7 @@ import {build} from 'esbuild';
 const temporary=fs.mkdtempSync(path.join(os.tmpdir(),'patch-quest-'));
 try{
  await build({stdin:{contents:[
-  ...['patch-drive-site','player-presentation','patch-scanner','patch-scanner-trail','patch-quest','patch-chat','patch-map','patch-journal','patch-placement','studio-play','survival-engine','imported-art','loot-chest','run-save','scene-travel','world-scenes','world-layout','world-assets','layout-views','field-kit','station-access','camp-gates','wildlife-population','patch-evidence'].map(id=>`export * from './src/${id}';`),
+  ...['patch-drive-site','quick-items','depot-space','depot-hatches','depot-access','robot-yard-rooms','depot-raid-state','patch-field-notes','play-interaction','player-presentation','patch-scanner','patch-scanner-trail','patch-quest','patch-chat','patch-map','patch-journal','patch-placement','studio-play','survival-engine','imported-art','loot-chest','run-save','scene-travel','world-scenes','world-layout','world-assets','layout-views','field-kit','station-access','camp-gates','wildlife-population','patch-evidence'].map(id=>`export * from './src/${id}';`),
   "export * from './native/run-save-store';",
  ].join('\n'),resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temporary,'model.cjs'),logLevel:'error'});
  const m=createRequire(import.meta.url)(path.join(temporary,'model.cjs'));
@@ -81,19 +81,133 @@ try{
  assert(!m.patchChat(world).choices.some(choice=>choice.id==='borrow-scanner'),'An earned milestone survives dismissing and reopening');
  m.closePatchChat(world);
  assert(world.repairCheckpoint);world.repairCheckpoint=false;
- const drive=m.patchDriveSite(world);
+ const hatch=m.patchDriveLead(world);
  const sweep=(w,mark)=>{
   w.player.equipped='scanner';
   w.player.direction=m.facing(mark.x-w.player.x,mark.y-w.player.y);w.tick+=25;
   assert(m.pulsePatchScanner(w));
  };
- assert.deepEqual(m.patchMapLead(world),drive);
+ assert.deepEqual(m.patchMapLead(world),hatch);assert.equal(hatch.kind,'hatch');
  playerAt(world,post.approach);assert(!m.claimPatchServo(world),'The dispatch post cannot award the W-6');
- playerAt(world,{x:drive.x,y:drive.y+96});walkSearchLeg(drive);
- assert(!m.claimPatchServo(world),'The scanner identifies the component before collection');
- sweep(world,drive);assert(q.driveLocated);assert.equal(m.patchJournal(world).stage,'recover');
- assert(m.examinePatchSite(world,'drive'));assert(!m.examinePatchSite(world,'drive'));
- assert.deepEqual(m.patchJournal(world).entries.map(e=>e.id),['shelter','drive','scanner','recovered']);
+ playerAt(world,hauler.approach);sweep(world,hauler.approach);
+ assert(!q.driveLocated&&!m.claimPatchServo(world),'The old cable winch cannot bypass the hall');
+ playerAt(world,{x:hatch.x,y:hatch.y+96});walkSearchLeg(hatch);
+ sweep(world,hatch);assert(!q.depotCabinetScanned&&!m.claimPatchServo(world));
+ const resources={pin(){},prepare:async()=>{},ready:()=>true};
+ const travelTo=(travel,id)=>{
+  for(let n=0;n<120&&(travel.current.scene?.id!==id||travel.busy);n++){
+   if(!travel.busy)m.stepDepotAccess(travel.current,m.STEP);
+   travel.tick(m.STEP);assert(!travel.error,travel.error);
+  }
+  assert(!travel.busy);assert.equal(travel.current.scene?.id,id);
+  return travel.current;
+ };
+ function walkTo(w,to){
+  for(let n=0;n<2400;n++){
+   const dx=to.x-w.player.x,dy=to.y-w.player.y,d=Math.hypot(dx,dy);
+   if(d<4)return;
+   const direction={x:dx/d,y:dy/d};
+   m.movePlayer(w,direction);step(w,1,direction);
+  }
+  assert.fail('Blocked on the way to '+JSON.stringify(to)+' at '+w.player.x+','+w.player.y);
+ }
+ function visitHall(camp){
+  const travel=new m.SceneTravel(camp,resources);
+  playerAt(camp,hatch);assert(m.playInteraction(camp).perform());
+  const tunnel=travelTo(travel,m.SHAFT_ID);
+  const ladder=m.patchMapLead(tunnel);assert.equal(ladder.kind,'ladder');
+  walkTo(tunnel,ladder);assert(m.playInteraction(tunnel).perform());
+  travelTo(travel,undefined);
+  assert.equal(m.patchMapLead(camp).kind,'door');
+  // Follow the scanner tracks up both flights, using ordinary survivor movement.
+  for(const point of m.yardLine([[237,684],[401,683],[405,521],[582,505],[757,485],[757,343],[758,240]]))walkTo(camp,point);
+  return enterHall(travel);
+ }
+ function enterHall(travel){
+  const camp=travel.current;
+  const entrance=m.scenePortals(camp).find(p=>p.destination.sceneId===m.RESTORATION_HALL_ID);
+  const [left,right]=[entrance.area[0],entrance.area[2]];
+  walkTo(camp,{x:(left[0]+right[0])/2,y:(left[1]+right[1])/2});
+  travelTo(travel,m.RESTORATION_HALL_ID);
+  return travel;
+ }
+ function defeatGuardian(hall,scanFirst=true){
+  const keeper=hall.enemies.find(e=>e.depot==='yardkeeper');
+  assert(keeper&&keeper.kind==='iron-brute');assert(!m.yardkeeperDefeated(hall));
+  assert.match(m.fieldNoteTracker(hall),/Yardkeeper/);
+  const drive=m.patchDriveSite(hall);assert.equal(drive.kind,'bench');
+  if(scanFirst){
+   playerAt(hall,drive);sweep(hall,drive);
+   assert(hall.patchQuest.depotCabinetScanned);
+   assert(!m.claimPatchServo(hall)&&!m.patchInteraction(hall),'A matched servo is still locked while guarded');
+  }
+  const oldGear=hall.player.equipped;
+  hall.gear.bag.metalSword=1;
+  Object.assign(hall.player,{x:keeper.x,y:keeper.y+111,direction:'up',equipped:'metalSword'});
+  for(let i=0;i<540&&!m.yardkeeperDefeated(hall);i++)m.stepCampPlaySession(hall,{x:0,y:0},false,true);
+  assert(m.yardkeeperDefeated(hall),'Real combat opens the parts lock');
+  assert.equal(hall.enemies.filter(e=>e.depot).length,0);
+  hall.player.equipped=oldGear;
+  for(let i=0;i<125;i++)m.stepCampPlaySession(hall,{x:0,y:0},false,false);
+  walkTo(hall,drive);
+  if(!scanFirst){
+   assert(!m.claimPatchServo(hall),'A defeated guard does not identify the W-6');
+   assert.equal(m.patchInteraction(hall).shortLabel,'SCAN');
+   assert(m.selectQuickItem(hall,'scanner'));
+   for(let n=0;n<24;n++)m.stepCampPlaySession(hall,{x:0,y:0},false,false);
+   assert(hall.patchQuest.depotCabinetScanned);
+   assert.equal(m.patchInteraction(hall).shortLabel,'TAKE');
+  }
+  assert.equal(m.patchJournal(hall).stage,'recover');
+ }
+ function exitHall(travel){
+  const hall=travel.current;
+  const portal=hall.scene.portals[0].area;
+  walkTo(hall,{x:(portal[0][0]+portal[2][0])/2,y:(portal[0][1]+portal[2][1])/2});
+  return travelTo(travel,undefined);
+ }
+ // Test a partial fight separately. Leaving or saving must never
+ // spawn a second guard, reset earned damage or unlock the bench early.
+ {
+  const camp=fresh(),quest=m.ensurePatchQuest(camp);
+  Object.assign(quest,{discovered:true,diagnosed:true,scannerLoaned:true,scannerOn:true});
+  const attempt=visitHall(camp),room=attempt.current,guard=room.enemies.find(e=>e.depot==='yardkeeper');
+  assert.equal(room.yardResidents.length,0);
+  const nativeArt=fs.readFileSync('native/brute-art.ts','utf8');
+  const views=Object.values(room.scene.images);
+  assert.equal(views.length,5);
+  for(const src of views)assert(nativeArt.includes(src)&&fs.existsSync('public'+src),'Missing preloaded view '+src);
+  room.gear.bag.metalSword=1;
+  Object.assign(room.player,{x:guard.x,y:guard.y+111,direction:'up',equipped:'metalSword'});
+  assert(m.thrustSword(room));
+  for(let i=0;i<28;i++)m.stepCampPlaySession(room,{x:0,y:0},false,false);
+  assert(guard.hp>0&&guard.hp<guard.maxHp);
+  const restored=new m.SceneTravel(fresh(),resources);
+  await restored.restore(m.decodeRun(m.encodeRun(attempt)));
+  const verifyKeeper=()=>{
+   const enemies=restored.current.enemies.filter(e=>e.depot==='yardkeeper');
+   assert.equal(enemies.length,1);assert.equal(enemies[0].hp,guard.hp);assert.equal(enemies[0].id,guard.id);
+   assert.equal(restored.current.gear.bag.metalSword,1);
+   assert(!m.claimPatchServo(restored.current));
+  };
+  verifyKeeper();
+  const outside=exitHall(restored);
+  assert(!outside.enemies.some(e=>e.depot==='yardkeeper')&&!outside.patchQuest.servoClaimed);
+  enterHall(restored);verifyKeeper();
+  defeatGuardian(restored.current,false);
+  const cleared=new m.SceneTravel(fresh(),resources);
+  await cleared.restore(m.decodeRun(m.encodeRun(restored)));
+  assert(m.yardkeeperDefeated(cleared.current)&&!cleared.current.enemies.some(e=>e.depot==='yardkeeper'));
+  assert(m.claimPatchServo(cleared.current));
+  assert(exitHall(cleared).patchQuest.servoClaimed);
+  enterHall(cleared);
+  assert(!cleared.current.enemies.some(e=>e.depot==='yardkeeper')&&!m.claimPatchServo(cleared.current));
+ }
+ const questTrip=visitHall(world);
+ const hall=questTrip.current;defeatGuardian(hall);
+ assert(m.examinePatchSite(hall,'drive'));assert(!m.examinePatchSite(hall,'drive'));
+ assert.equal(exitHall(questTrip),world);
+ assert.deepEqual(m.patchJournal(world).entries.map(e=>e.id),['shelter','drive','scanner','bay','yardkeeper','recovered']);
  assert.equal(m.patchJournal(world).stage,'repair');assert.equal(world.bag.pallets,999);
  playerAt(world,robotDock);
  assert(m.beginPatchRepair(world),'No hammer or workshop is required');m.holdPatchRepair(world,true);step(world,120);
@@ -347,10 +461,11 @@ try{
  integrated.player.x+=300;liveStep();assert(!m.patchChat(integrated),'Walking away ends the live exchange');
  playerAt(integrated,robotDock);assert(m.inspectPatch(integrated));finishLine(integrated);
  assert(m.choosePatchChat(integrated,'borrow-scanner'));assert(!m.patchChat(integrated));
- playerAt(integrated,drive);sweep(integrated,drive);
- assert(integrated.patchQuest.driveLocated);
- shown=controller.sample(integrated).action;
- assert.equal(shown.key,'patch:drive');assert(controller.press(integrated,shown));controller.release();
+ const journey=visitHall(integrated),room=journey.current;defeatGuardian(room);
+ assert(integrated.patchQuest.depotCabinetScanned);
+ shown=controller.sample(room).action;
+ assert.equal(shown.key,'patch:drive');assert(controller.press(room,shown));controller.release();
+ assert.equal(exitHall(journey),integrated);
  assert(integrated.patchQuest.servoClaimed);assert(!integrated.stationPanel);
  playerAt(integrated,robotDock);shown=controller.sample(integrated).action;
  assert.equal(shown.label,'TALK');assert(controller.press(integrated,shown));controller.release();
@@ -422,5 +537,5 @@ try{
   v=>v.recruited=false,v=>v.returnedToCamp=false,v=>v.command='fly',v=>v.dispatchRead='true',v=>v.diagnosed=false,v=>v.footprintsFound=4,v=>v.scannerLoaned=false,v=>v.homeTrail=[{x:1e9,y:0}],v=>v.followTrail=null,
  ]){const bad=structuredClone(raw);corrupt(active(bad).patchQuest);assert.throws(()=>m.decodeRun(JSON.stringify(bad)),/Patch|patch|companion|incomplete|supported/)}
  const newRun=fresh(),newState=m.ensurePatchQuest(newRun);assert(!newState.noteRead&&!newState.servoClaimed&&!newState.suppliesDelivered);assert(!newRun.lootChests?.[m.LOOT_CHEST_ID]);
- console.log(`PASS: stage-aware atlas leads, separate conversation and repair controls, staged feedback, homecoming, journal evidence, scanner handoff, cable-hauler scan and unique W-6 pickup (${searchSteps} movement ticks), late note discovery, full-bag unique claims, movement/damage/release cancellation, exact six-second repair, authored bridge journey (${walked} movement ticks), physical follow/stay/return, wall-corner approach, smooth catch-up and stable tool-safe stopping, shared footfalls at both gait transitions, legacy stride migration, travel-driven gait, conversation pause/resume, once-only chest parcel, owner-removal paper, actual FieldKit/controller/studio-loop repair and range guards, companion gate occupancy, fresh-run reset, strict web/native round trips and transient-input omission.`);
+ console.log(`PASS: stage-aware atlas leads, separate conversation and repair controls, staged feedback, homecoming, journal evidence, scanner handoff, maintenance tunnel, guarded hall scan and unique W-6 pickup (${searchSteps} movement ticks), late note discovery, full-bag unique claims, movement/damage/release cancellation, exact six-second repair, authored bridge journey (${walked} movement ticks), physical follow/stay/return, wall-corner approach, smooth catch-up and stable tool-safe stopping, shared footfalls at both gait transitions, legacy stride migration, travel-driven gait, conversation pause/resume, once-only chest parcel, owner-removal paper, actual FieldKit/controller/studio-loop repair and range guards, companion gate occupancy, fresh-run reset, strict web/native round trips and transient-input omission.`);
 }finally{fs.rmSync(temporary,{recursive:true,force:true})}

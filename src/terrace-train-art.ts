@@ -1,7 +1,7 @@
 import {yardRailPerspective as perspective} from './robot-yard-track';
 
 export const terraceTrainSources:Record<string,string>={
- terraceShunter:'/survival/reclamation-robot-yard/shunter.webp',
+ terraceShunter:'/survival/reclamation-robot-yard/terrace-tug.webp',
 };
 
 type Pt={x:number;y:number};
@@ -147,105 +147,86 @@ function cargo(ctx:Surface,image:HTMLImageElement,p:Pose,bars:number){
  }
  paint(ctx,image,m);
 }
-
-// Project a graded light onto each pane using its actual upright axes.
-// Paint only the glass, leaving the door, windscreen frame and wipers dark.
-function cabLight(ctx:Surface,a:Pt,b:Pt,night:number,split:boolean){
- if(b.x-a.x<.02)return;
- ctx.save();ctx.transform(b.x-a.x,b.y-a.y,0,13,a.x,a.y);
- ctx.globalCompositeOperation='screen';
- ctx.globalAlpha*=night;
- const g=ctx.createLinearGradient(0,0,0,1);
- g.addColorStop(0,'#ffad408f');g.addColorStop(.32,'#ffd778ca');g.addColorStop(1,'#e1771270');
- ctx.fillStyle=g;
- if(split){
-  ctx.fillRect(0,0,.46,1);ctx.fillRect(.54,0,.46,1);
-  ctx.strokeStyle='#302215be';ctx.lineWidth=.045;
-  ctx.beginPath();ctx.moveTo(.02,.12);ctx.lineTo(.3,.73);ctx.moveTo(.56,.12);ctx.lineTo(.84,.73);ctx.stroke();
- }else ctx.fillRect(0,0,1,1);
- ctx.restore();
-}
-
+// Three matched orthographic paintings of the driverless rail tug. All pins
+// are in the original 1254² survey; only the 768² runtime atlas is loaded.
+const uvScale=768/1254;
 function shunter(ctx:Surface,art:HTMLImageElement,p:Pose,t:number,returning:boolean,reduced:boolean,night:number){
- // The cab rides the suspension, while the wheels and rods remain on
- // the rails. Keep the vibration below a pixel at ordinary play zoom.
- const bounce=reduced?0:.22*Math.sin(t*17)+.10*Math.sin(t*31);
- ctx.save();ctx.translate(0,bounce);
- // Rectify the yellow shunter's hand-painted 3/4 panels once per frame.
- // They remain a single textured draw on both Skia renderers.
- const m=surface(),at=(x:number,y:number,z:number)=>project(p,x,y,z);
- face(m,at(-46,-16,24),at(46,-16,24),at(46,16,24),at(-46,16,24),749,642,536,718,545,746,773,649);
- face(m,at(-46,16,24),at(46,16,24),at(46,16,16),at(-46,16,16),773,649,545,746,548,786,776,696);
- // Cab side, windscreen, rounded eaves, ribbed roof.
- face(m,at(-43,14,64),at(-10,14,64),at(-10,14,24),at(-43,14,24),928,151,811,198,811,589,928,542);
- face(m,at(-10,14,64),at(-10,-14,64),at(-10,-14,24),at(-10,14,24),782,146,349,118,328,443,770,474);
- face(m,at(-46,16,66),at(-7,16,66),at(-7,17,60),at(-46,17,60),905,93,763,155,794,207,946,145);
- face(m,at(-7,16,66),at(-7,-16,66),at(-9,-15,61),at(-9,15,61),760,155,368,107,359,142,774,183);
- face(m,at(-46,-16,66),at(-7,-16,66),at(-7,16,66),at(-46,16,66),526,89,425,104,731,135,828,97);
- // The front of the hood naturally hides the lower cab window on the bend.
- face(m,at(-10,12,42),at(39,12,42),at(39,12,24),at(-10,12,24),678,430,470,526,470,704,678,620);
- face(m,at(-10,10,45),at(39,10,45),at(39,12,42),at(-10,12,42),683,374,466,474,470,520,679,429);
- face(m,at(-10,-10,45),at(39,-10,45),at(39,10,45),at(-10,10,45),277,380,193,430,455,464,577,394);
- face(m,at(39,10,45),at(39,-10,45),at(39,-12,42),at(39,12,42),462,475,177,435,131,501,427,533);
- face(m,at(39,12,42),at(39,-12,42),at(39,-12,24),at(39,12,24),429,530,129,499,129,702,426,723);
- face(m,at(40,16,24),at(46,16,24),at(46,16,4),at(40,16,5),874,617,904,609,904,686,874,696);
- face(m,at(46,16,24),at(46,-16,24),at(46,-16,4),at(46,16,4),492,716,22,679,24,919,474,961);
- face(m,at(39,11,45),at(43,11,42),at(43,11,24),at(39,11,24),464,476,426,499,425,714,469,706);
+ const bob=reduced?0:.12*Math.sin(t*15)+.075*Math.sin(t*29);
+ const at=(x:number,y:number,z:number)=>project(p,x,y,z+bob),m=surface();
+ // The sill sits over the axles. A dark core under the overhanging armour
+ // keeps light from leaking through panel seams at oblique angles.
+ const outline=[at(-46,17,15),at(43,17,15),at(47,13,15),at(47,-17,15),
+  at(47,-17,43),at(41,-17,50),at(-41,-17,50),at(-46,-12,44)];
+ ctx.beginPath();ctx.moveTo(outline[0].x,outline[0].y);
+ for(let i=1;i<outline.length;i++)ctx.lineTo(outline[i].x,outline[i].y);
+ ctx.closePath();ctx.fillStyle='#201d20';ctx.fill();
+ // Recessed underframe visible below the bumper over the wheelsets.
+ face(m,at(-45,15,20),at(45,15,20),at(45,15,13),at(-45,15,13),100,458,737,458,737,523,100,523);
+ face(m,at(45,15,20),at(45,-15,20),at(45,-15,12),at(45,15,12),857,481,1221,481,1221,522,857,522);
+ // Cast corners have real thickness. Select the far chamfer only when its
+ // outward normal faces the camera. The long side contains a second lens.
+ face(m,at(-43,19,43),at(43,19,43),at(43,19,16),at(-43,19,16),37,299,795,299,795,524,37,524);
+ face(m,at(47,15,43),at(47,-15,43),at(47,-15,16),at(47,15,16),857,299,1226,299,1226,524,857,524);
+ face(m,at(43,19,43),at(47,15,43),at(47,15,16),at(43,19,16),756,304,800,304,800,512,756,512);
+ if(p.tx>p.ty)face(m,at(-47,15,43),at(-43,19,43),at(-43,19,16),at(-47,15,16),34,316,75,316,75,517,34,517);
+ else face(m,at(47,-15,43),at(43,-19,43),at(43,-19,16),at(47,-15,16),1184,310,1224,310,1224,512,1184,512);
+ // Angled shoulders and upper lip. Keep the raised copper pipe aligned
+ // with the main panel and the central sensor brow over the front lens.
+ face(m,at(-41,16,50),at(41,16,50),at(43,19,43),at(-43,19,43),121,232,706,232,795,300,37,300);
+ face(m,at(44,13,50),at(44,-13,50),at(47,-15,43),at(47,15,43),911,241,1175,241,1226,300,857,300);
+ face(m,at(41,16,50),at(44,13,50),at(47,15,43),at(43,19,43),703,243,762,268,790,308,751,314);
+ face(m,at(-44,13,50),at(-41,16,50),at(-43,19,43),at(-47,15,43),90,260,126,254,72,312,35,307);
+ face(m,at(44,-13,50),at(41,-16,50),at(43,-19,43),at(47,-15,43),1170,249,1196,266,1226,312,1200,316);
+ // Roof. The projecting panels at the back are battery covers, far enough
+ // from the intake to keep the spinning blades visible from every angle.
+ const top=(x:number,y:number)=>at(x,y,50);
+ face(m,top(-44,-13),top(44,-13),top(44,13),top(-44,13),58,699,1190,699,1190,1046,58,1046);
+ face(m,top(-41,-16),top(41,-16),top(44,-13),top(-44,-13),119,645,1126,645,1190,700,58,700);
+ face(m,top(-44,13),top(44,13),top(41,16),top(-41,16),58,1045,1190,1045,1126,1101,119,1101);
+ for(const [x,u] of [[-37,161],[-18,410]]){
+  face(m,at(x,10,55),at(x+17,10,55),top(x+18,11),top(x-1,11),199,188,355,188,371,228,181,228);
+  face(m,at(x+17,10,55),at(x+17,-10,55),top(x+18,-11),top(x+18,11),948,192,1131,192,1148,233,925,233);
+  face(m,at(x,-10,55),at(x+17,-10,55),at(x+17,10,55),at(x,10,55),u,726,u+235,726,u+235,1017,u,1017);
+ }
+ for(const q of m.uv){q.x*=uvScale;q.y*=uvScale}
  paint(ctx,art,m);
- // Dark weatherstrip and a picked-out eave define the roof at grazing angles.
- stroke(ctx,at(-46,16,66),at(-7,16,66),1.2,'#f1bd75c0');
- stroke(ctx,at(-46,16,60),at(-7,16,60),1.75,'#29181095');
- stroke(ctx,at(-7,16,66),at(-7,-16,66),1,'#ffe0acb0');
- if(night>0){
-  cabLight(ctx,at(-35,14,59),at(-19,14,59),night,false);
-  cabLight(ctx,at(-10,12,59),at(-10,-12,59),night,true);
- }
- // The filler cap stands up from the hood on the same axis as the
- // chimney, so neither flattens into the bonnet as the train turns.
- const cap=at(7,0,45);
- ctx.drawImage(art,405,335,57,47,cap.x-3.3,cap.y-4.4,6.6,5.4);
- // A small side step and roof vent use the existing shunter trim.
- stroke(ctx,at(-40,18,23),at(-12,18,23),3.4,'#271e18');
- stroke(ctx,at(-40,18,24),at(-12,18,24),1.8,'#927c66');
- const chimney=at(-27,-1,66);
- ctx.save();
- ctx.translate(chimney.x,chimney.y);
- ctx.beginPath();ctx.moveTo(-6,0);ctx.lineTo(-6,-11);ctx.lineTo(-3,-14);ctx.lineTo(3,-14);ctx.lineTo(6,-11);ctx.lineTo(6,0);ctx.closePath();ctx.clip();
- ctx.drawImage(art,600,3,99,86,-6,-14,12,14);
+ // The fan axis is normal to the roof plane. Its brass housing stays fixed.
+ const fan=top(19.55,0);
+ ctx.save();ctx.transform(p.tx,p.ty*perspective,-p.ty,p.tx*perspective,fan.x,fan.y);
+ ctx.beginPath();ctx.arc(0,0,9.1,0,Math.PI*2);ctx.clip();
+ if(!reduced)ctx.rotate(t*2.55);
+ ctx.drawImage(art,750*uvScale,749*uvScale,250*uvScale,250*uvScale,-9.65,-9.65,19.3,19.3);
  ctx.restore();
- // Handrail in front of the engine controls and warm light inside the cab.
- const rail1=at(-9,14,46),rail2=at(38,14,46);
- for(const [a,b] of [[at(-9,14,24),rail1],[rail1,rail2],[rail2,at(38,14,24)]]){
-  stroke(ctx,a,b,1.55,'#482c18');stroke(ctx,a,b,.85,'#cf9346');
+ // Indicator light follows the azimuth of the visible sensor, with a
+ // moving reflection behind the glass and steady light in reduced motion.
+ const scan=reduced?0:Math.sin(t*2.25),pulse=.47+.15*scan;
+ ctx.save();ctx.globalCompositeOperation='screen';
+ for(const side of [true,false]){
+  const width=side?p.tx:p.ty;
+  if(width<.04)continue;
+  const glass=side?at(29.5,19,36.2):at(47,0,34.1);
+  const pos=side?at(29.5+scan*1.5,19,36.2):at(47,scan*1.6,34.1);
+  glow(ctx,glass,14+6*night,'#ff4605',width*(.18+pulse*night));
+  glow(ctx,pos,(side?2.9:4)*width,'#ffdd53',pulse+.26,side?3:4.5);
  }
- glow(ctx,at(-26,14,51),11+9*night,'#ffc274',.16+.21*night);
- if(night>0)glow(ctx,at(-5,0,49),14,'#ffb450',.23*night);
- for(const y of [12,-12]){
-  const light=at(46,y,19);
-  // The far marker is hidden by the hood at shallow viewing angles.
-  if(y<0&&p.ty<.29)continue;
-  ctx.save();if(y<0)ctx.globalAlpha*=Math.min(1,(p.ty-.29)*7);
-  const tint=returning?'#fa553a':'#ffd885';
-  disc(ctx,light,3.0,'#372314');disc(ctx,light,2.35,'#866440');
-  glow(ctx,light,10+5*night,tint,.55+.20*night);
-  disc(ctx,light,1.55,returning?tint:'#fff4c1');ctx.restore();
+ const tint=returning?'#ff4628':'#ffdf92';
+ for(const side of [-1,1]){
+  if(side<0&&p.ty<.12)continue;
+  const light=at(47,side*10.7,23);
+  glow(ctx,light,9+6*night,tint,(.43+.29*night)*(side<0?Math.min(1,p.ty*3):1));
+  disc(ctx,light,1.15,returning?'#fd603b':'#fff7cf');
  }
+ ctx.restore();
+ // Cool steam escapes through the rear grille in short pressure releases.
  if(!reduced){
-  // Small fresh exhaust pulses expand into several slower, overlapping
-  // eddies. A common crosswind prevents the plume flipping in reverse.
-  for(let i=0;i<6;i++){
-   const age=(t*.85+i/6)%1;
-   const drift=age*(15+8*Math.sin(t*1.5-age*2+i*.39));
-   const centre={x:chimney.x-drift,y:chimney.y-11-37*age+age*2*Math.sin(t*2+i)};
-   const r=4+12*age;
-   glow(ctx,centre,r,'#c1c9cc',Math.sin(Math.PI*Math.sqrt(age))*.31,r*1.22);
+  for(let i=0;i<4;i++){
+   const age=((t+i*.13)%3.7)/1.05;
+   if(age>=1)continue;
+   const a=at(-27,19,34);
+   glow(ctx,{x:a.x-age*(10*p.tx+5),y:a.y-age*(17+6*p.ty)},3+age*9,'#bccde3',Math.sin(Math.PI*age)*.25);
   }
  }
- ctx.restore();
 }
-
-// Chassis shade and pools of lamplight live in the ground plane. The
-// shadow stays attached to the sleepers while the cab vibrates above.
 function ground(ctx:Surface,p:Pose,engine:boolean,returning:boolean,night:number){
  ctx.save();ctx.transform(p.tx,p.ty*perspective,-p.ty,p.tx*perspective,p.x,p.y+1);
  const half=engine?29:48.5;

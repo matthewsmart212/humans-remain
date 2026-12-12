@@ -1,3 +1,4 @@
+import {RESTORATION_HALL_ID} from './robot-yard-rooms';
 import {patchChat} from './patch-chat';
 import {timeOf,type World} from './survival-engine';
 import {patchRescueSite} from './patch-placement';
@@ -18,14 +19,15 @@ export class PatchCueTracker{
  private pulse=-1;
  update(w:World,active:boolean):{cue:PatchCue;volume:number}|undefined{
   const q=w.patchQuest;
-  if(!active||!q||w.scene||w.phase==='over'){this.owner=undefined;return}
+  if(!active||!q||w.scene&&w.scene.id!==RESTORATION_HALL_ID||w.phase==='over'){this.owner=undefined;return}
   const t=timeOf(w),beat=Math.floor(t/.9+1e-7),same=this.owner===q;
   const arrived=same&&q.suppliesDelivered&&!this.delivered;
   const repaired=same&&q.servoInstalled&&!this.installed;
   const released=same&&q.servoClaimed&&!this.servoClaimed;
-  const opened=same&&q.driveLocated&&!this.matched;
+  const match=!!(q.driveLocated||q.depotCabinetScanned);
+  const opened=same&&match&&!this.matched;
   const ping=same&&beat!==this.pulse&&beat%6<3;
-  this.matched=!!q.driveLocated;this.servoClaimed=q.servoClaimed;
+  this.matched=match;this.servoClaimed=q.servoClaimed;
   this.owner=q;this.installed=q.servoInstalled;this.delivered=q.suppliesDelivered;this.pulse=beat;
   if(arrived)return{cue:'home',volume:.85};
   if(repaired)return{cue:'servo',volume:.8};

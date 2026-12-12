@@ -1,7 +1,8 @@
 import {depotHatches,HATCH_REACH,SHAFT_ID} from './depot-hatches';
 import {yardOverlaps} from './yard-shell-art';
 import type {FoliageViewport} from './foliage-renderer';
-import {drawDepotHatch,depotAccessAmount} from './depot-access';
+import {drawDepotHatch} from './depot-hatch-art';
+import {depotAccessAmount} from './depot-access';
 import {depotLength,depotEnabled} from './depot-layout';
 import type {SceneDefinition,ScenePortal,SceneTerrainTile} from './scene-model';
 import type {World} from './survival-engine';
@@ -59,9 +60,9 @@ export function depotShaftPortals(w:World):ScenePortal[]{
 export function drawDepotHatches(ctx:CanvasRenderingContext2D,w:World,images:Record<string,HTMLImageElement>,view:FoliageViewport){
  const image=images.depotSurfaceHatch??images.depotShaftHatch;
  if(!image)return;
- const width=depotLength(228);
- for(const {surface,id} of depotHatches){
+ const width=depotLength(306);
+ for(const {surface,id,spawn} of depotHatches){
   if(!yardOverlaps(view,{x:surface.x-width/2,y:surface.y-width/2,width,height:width}))continue;
-  drawDepotHatch(ctx,image,surface,width,depotAccessAmount(w,id));
+  drawDepotHatch(ctx,image,surface,width,depotAccessAmount(w,id),spawn==='outside');
  }
 }

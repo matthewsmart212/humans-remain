@@ -1,3 +1,4 @@
+import {RESTORATION_HALL_ID} from './robot-yard-rooms';
 import {YARDKEEPER_PRESS} from './depot-raid-state';
 import {inDepotWorkshop} from './depot-layout';
 import {timeOf,DIRECTION_ANGLES,type World,type Enemy,type Direction} from './survival-engine';
@@ -71,7 +72,7 @@ export function drawBruteGround(ctx:CanvasRenderingContext2D,w:World,imgs:Record
  drawBruteLandingWarning(ctx,w,imgs);
  const t=timeOf(w);ctx.save();
  for(const e of w.enemies){const b=e.brute;if(e.hp<=0||!b)continue;
-  if(e.depot==='yardkeeper'&&imgs.depotYardkeeper)drawActorGroundShadow(ctx,e.x+9,e.y-13,116,29);
+  if(e.depot==='yardkeeper')drawActorGroundShadow(ctx,e.x,e.y-6,imgs.depotYardkeeper?116:82,21);
   if(e.depot==='yardkeeper'&&b.phase==='melee-windup'){
    const press=YARDKEEPER_PRESS,progress=clamp((t-b.since)/press.windup);
    const start=b.angle-press.halfArc,span=press.halfArc*2;
@@ -108,7 +109,7 @@ export function drawBruteEffects(ctx:CanvasRenderingContext2D,imgs:Record<string
  for(const e of w.enemies){const b=e.brute;if(e.hp<=0||e.kind!=='iron-brute'||!b)continue;
   // Overlay effects render above scenery. Keep a wounded resident's health
   // bar behind the opaque workshop roof when the survivor is outside.
-  if(e.depot==='yardkeeper'&&!inDepotWorkshop(w.player))continue;
+  if(e.depot==='yardkeeper'&&w.scene?.id!==RESTORATION_HALL_ID&&!inDepotWorkshop(w.player))continue;
   const frame=bruteFrame(e,t),lift=bruteLift(e,t,reduced),view=bruteView(b.direction),hand=bruteHand(e,frame),offset=bruteBodyOffset(e,t,reduced);
   if(b.hook&&['hook-out','hook-return','pull'].includes(b.phase)){
    const end=b.phase==='pull'?{x:w.player.x,y:w.player.y-BRUTE.hookHeight-(w.bruteGrab?.lift??0)}: {x:b.hook.head.x,y:b.hook.head.y-BRUTE.hookHeight};
@@ -130,7 +131,7 @@ export function drawBruteEffects(ctx:CanvasRenderingContext2D,imgs:Record<string
    if(w.bruteGrab?.enemyId===e.id&&bruteCarrying(b)&&!b.direction.startsWith('up')){const held=bruteHeldPose(w,e);if(Math.abs(x-held.x)<34&&y>held.y-119&&y<held.y-62)continue}
    const halo=ctx.createRadialGradient(x,y,0,x,y,r*3);halo.addColorStop(0,'#ff3824ae');halo.addColorStop(1,'#ff241900');ctx.fillStyle=halo;circle(ctx,x,y,r*3);ctx.fill();ctx.fillStyle=b.phase==='crush'?'#fff0b2':'#ff7c5c';circle(ctx,x,y,r*.68);ctx.fill();
   }
-  if(e.hp<e.maxHp||b.phase!=='stalk'){
+  if(e.depot==='yardkeeper'||e.hp<e.maxHp||b.phase!=='stalk'){
    const hp=clamp(e.hp/e.maxHp),lag=e.motion?clamp((e.motion.healthFrom+(e.hp-e.motion.healthFrom)*clamp((t-e.motion.hitAt-.1)/.5))/e.maxHp):hp,x=e.x-49,y=e.y-(e.depot==='yardkeeper'&&imgs.depotYardkeeper?316:245)-lift;ctx.fillStyle='#122226ee';ctx.fillRect(x,y,98,9);ctx.fillStyle='#ffd299';ctx.fillRect(x+2,y+2,94*Math.max(hp,lag),5);ctx.fillStyle='#d95d3e';ctx.fillRect(x+2,y+2,94*hp,5);
    if(e.depot==='yardkeeper'){
     ctx.save();ctx.font="800 13px 'Barlow Condensed'";ctx.textAlign='center';ctx.strokeStyle='#192322';ctx.lineWidth=3;ctx.fillStyle='#edd5a0';

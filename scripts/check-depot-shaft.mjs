@@ -7,7 +7,7 @@ import {build} from 'esbuild';
 
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'depot-shaft-'));
 try{
- const modules=['studio-play','scene-travel','run-save','world-scenes','survival-engine','imported-art','depot-layout','depot-hatches','field-kit','play-interaction','authored-world','outdoor-terrain'];
+ const modules=['studio-play','scene-travel','run-save','world-scenes','survival-engine','imported-art','depot-layout','depot-hatches','field-kit','play-interaction','authored-world','outdoor-terrain','depot-space','yard-shell-collision','depot-hatch-interaction'];
  const outfile=path.join(temp,'model.cjs');
  await build({stdin:{contents:modules.map(name=>"export * from './src/"+name+"';").join('\n'),resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile,logLevel:'error'});
  const m=createRequire(import.meta.url)(outfile),snapshot=JSON.parse(fs.readFileSync('native/assets/world-snapshot.json','utf8'));
@@ -20,6 +20,19 @@ try{
  assert.equal(entrances.length,2);
  for(const src of Object.values(m.sceneImages(m.SCENES.get(shaft))))assert(fs.existsSync('public'+src));
  home.outdoorReady=new Set(m.OUTDOOR_TILES.map(t=>t.key));
+ // The CLIMB interaction and return footing must stay on the same side
+ // of the wall, with no lingering triggers at the former lids.
+ for(const [hatch,old] of [[west,m.yardPoint(288,1040)],[yard,m.yardPoint(356,750)]]){
+  const portal=entrances.find(p=>p.accessMotionId===hatch.id);
+  assert(portal);
+  for(const p of [hatch.surface,portal.returnSpawn]){
+   assert.equal(m.yardShellContains(p.x,p.y),hatch===yard);
+   assert(!m.worldBlocked(home,p.x,p.y,19),'Clear access and landing');
+   const nearby={...home,player:{...home.player,x:p.x,y:p.y}};
+   assert.deepEqual(m.depotHatchInteractions(nearby).map(a=>a.key),[hatch.id]);
+  }
+  assert.deepEqual(m.depotHatchInteractions({...home,player:{...home.player,...old}}),[],'No invisible interaction at the previous lid');
+ }
  const kit=new m.FieldKitController();
  const step=(x=0,y=0)=>{
   if(!travel.busy)m.stepCampPlaySession(travel.current,{x,y},false,false);

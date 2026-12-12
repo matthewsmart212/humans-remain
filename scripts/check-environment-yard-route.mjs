@@ -27,7 +27,7 @@ const loadingLane = [
 const route = [
   ['South approach', 716, 1040, 'locked'],
   ['Past the west Brute', 585, 1090],
-  ['Outside hatch', 288, 1040, 'shaft'],
+  ['Outside hatch', 207, 978, 'shaft'],
   ['West courtyard', 545, 820, 'direct'],
   ['Main road', 725, 825, 'direct'],
   ['Central stair foot', 747, 685, 'direct'],
@@ -159,7 +159,7 @@ async function rehearse({ world, at }) {
     assert(distance(shaft.player, ladder) <= 12, 'Could not reach the yard ladder');
     throughHatch('depot-hatch-inside');
     assert(travel.current === session, 'Did not return to the same expedition');
-    assert(distance(session.player, game.yardPoint(356, 750)) < game.HATCH_REACH && !blocked(session.player), 'Wrong yard landing');
+    assert(distance(session.player, game.depotHatches[1].surface) < game.HATCH_REACH && !blocked(session.player), 'Wrong yard landing');
     console.log(JSON.stringify({waypoint: 'Maintenance shaft to west yard', inputFrames: frames, at: snap(session.tick * game.STEP)}));
     travel.dispose();
     return frames;

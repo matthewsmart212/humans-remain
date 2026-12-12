@@ -1,4 +1,4 @@
-import {patchDriveSite} from './patch-drive-site';
+import {patchDriveSite,usesHallDrive} from './patch-drive-site';
 import {patchRouteSite} from './patch-placement';
 import type {World} from './survival-engine';
 import {patchSpeakerName,patchStatus} from './patch-quest';
@@ -83,6 +83,7 @@ export function patchDialogueFollowup(world:World,id:PatchTopicId):Followup|unde
 }
 
 function patchSearchReminder(world:World){
+ if(usesHallDrive(world))return 'Use the hatch by the southwest wall of Reclamation Yard. A Brute guards the back bench in Restoration Hall. Scan it for the W-6.';
  return patchDriveSite(world)?.kind==='chest'
   ?'Check the spare parts by the camp chest. My scanner will pick out the three-pin connector.'
   :'The cable-hauler on the logging road uses the same three-pin drive. Scan its winch and bring the W-6 back here.';

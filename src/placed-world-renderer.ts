@@ -1,5 +1,5 @@
 import {yardBounds,yardOverlaps} from './yard-shell-art';
-import {vergeGrades,yardAsh} from './yard-approach';
+import {yardVergeGrade} from './yard-approach';
 import {EAST_TERRAIN_SCALE} from './east-approach';
 import {HOME_TERRAIN} from './terrain-art';
 import {drawDepotHatches} from './depot-shaft';
@@ -316,9 +316,8 @@ export function placedDrawables(ctx:CanvasRenderingContext2D,imgs:Record<string,
   for(let i=first;i<out.length;i++){
    out[i].layer??=p.layer??0;
   }
-  const ash=!w.scene&&depotEnabled(w.layout)&&(rock||isFoliageAsset(a))
-   ?yardAsh(p.x/EAST_TERRAIN_SCALE+HOME_TERRAIN.border,p.y/EAST_TERRAIN_SCALE+HOME_TERRAIN.border):0;
-  const grade=vergeGrades[Math.round(ash*vergeGrades.length)-1];
+  const grade=!w.scene&&depotEnabled(w.layout)&&(rock||isFoliageAsset(a))
+   ?yardVergeGrade(p,p.x/EAST_TERRAIN_SCALE+HOME_TERRAIN.border,p.y/EAST_TERRAIN_SCALE+HOME_TERRAIN.border,!!rock):undefined;
   if(grade||p.rotation||p.flipX||p.flipY)for(let i=first;i<out.length;i++){
    const draw=out[i].draw;
    out[i].draw=()=>{

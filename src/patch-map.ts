@@ -1,4 +1,4 @@
-import {patchDriveSite} from './patch-drive-site';
+import {patchDriveLead} from './patch-drive-site';
 import {patchSpeakerName} from './patch-quest';
 import {campLootChest} from './loot-chest';
 import {patchRescueSite} from './patch-placement';
@@ -10,7 +10,8 @@ export type PatchMapLead=Vec&{label:string};
  * Use actual placements so an edited station, or a waiting Patch, can be found. */
 export function patchMapLead(world:World):PatchMapLead|undefined{
  const state=world.patchQuest;
- if(world.scene||!world.progression||!state)return;
+ if(!world.progression||!state)return;
+ if(world.scene)return state.scannerLoaned&&!state.servoClaimed?patchDriveLead(world):undefined;
  if(state.suppliesDelivered){
   const separated=Math.hypot(state.position.x-world.player.x,state.position.y-world.player.y)>450;
   if(state.command==='stay'||separated)return {...state.position,label:patchSpeakerName(state)};
@@ -28,7 +29,7 @@ export function patchMapLead(world:World):PatchMapLead|undefined{
  if(!state.discovered)return {...site.approach,label:'Rescue shelter'};
  if(state.servoClaimed||!state.diagnosed)return {...site.robot,label:'P-04'};
  if(!state.scannerLoaned)return {...site.robot,label:'Field scanner'};
- return patchDriveSite(world);
+ return patchDriveLead(world);
 }
 
 export function samePatchMapLead(a:PatchMapLead|undefined,b:PatchMapLead|undefined){

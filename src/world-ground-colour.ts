@@ -29,7 +29,9 @@ half4 main(float2 xy){
  // Keep the leaf litter and soil grain, with a little rust left in the shadows.
  float stone=dot(colour,float3(.29,.59,.12));
  float3 slate=stone*float3(.81,.95,1.08)+float3(.008,.023,.048);
- colour=mix(colour,slate,.92*ash);
+ // Leave a trace of the original leaf litter in the wooded pockets.
+ // The clear soil mask is already world-aligned across tile boundaries.
+ colour=mix(colour,slate,ash*(.92-.12*ash*(1.0-field.r)));
  // The route wears through the litter. Keep the painted grain underneath.
  float worn=ash*(1.0-smoothstep(.02,.75,field.b));
  colour=mix(colour,colour*1.23+float3(.039,.036,.031),worn);

@@ -1,3 +1,4 @@
+import {stepDepotEnemy} from './depot-encounter';
 import type {DepotMember} from './depot-raid-state';
 import {stepSiegeWalker} from './camp-siege';
 import {stepScrapBomber} from './scrap-bomber';
@@ -65,6 +66,7 @@ export function stepCombatEnemies(w:World){
  for(const e of w.enemies){
   e.moving=false;if(e.hp<=0)continue;
   if(stepSiegeWalker(w,e))continue;
+  if(e.depot==='yardkeeper'&&stepDepotEnemy(w,e))continue;
   const spec=ENEMY_TYPES[e.kind||'scrap-walker'],d=distance(e,p);
   const motion=e.motion??(e.motion={phase:'chase',since:t,direction:facing(p.x-e.x,p.y-e.y),angle:Math.atan2(p.y-e.y,p.x-e.x),resolved:false,hitAt:-10,hitAngle:0,healthFrom:e.hp});
   if(e.kind==='scrap-bomber'&&stepScrapBomber(w,e))continue;

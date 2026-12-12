@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {build} from 'esbuild';
 
-const exports=['robot-yard-world-style','robot-yard-style-planting','depot-space','robot-yard-track',
+const exports=['railworks-survey','robot-yard-world-style','robot-yard-style-planting','depot-space','robot-yard-track','yard-approach','tree-shade',
  'authored-world','studio-play','survival-engine','outdoor-terrain','imported-art','world-layout','world-assets','foliage-display','railworks-placement'];
 const b=await build({stdin:{contents:exports.map(id=>"export * from './src/"+id+"';").join('\n'),resolveDir:process.cwd()},
  bundle:true,write:false,format:'esm',platform:'node'});
@@ -20,7 +20,7 @@ const locked={...original,locked:true};
 const withCanopy=items=>g.plantYardWorldStyle({...prepared,yardApproachVersion:2,items}).items;
 assert.deepEqual(withCanopy([original]),[priorBirch],'Clear the west hatch on existing runs');
 assert.deepEqual(withCanopy([locked]),[locked],'Respect editor locks');
-const lid=g.yardPoint(288,1040);
+const lid=g.CULVERT;
 assert(prepared.items.filter(p=>p.id.startsWith('yard-canopy-')).every(p=>{
  const b=g.placementBounds(p);
  return lid.x<b.x-22*g.yardUnit||lid.x>b.x+b.width+22*g.yardUnit||lid.y<b.y||lid.y>b.y+b.height;
@@ -38,6 +38,22 @@ const woodland=prepared.items.filter(p=>p.id.startsWith('yard-approach-'));
 assert(woodland.some(p=>p.assetId.startsWith('art_tree_deadwood')));
 assert(woodland.some(p=>p.assetId.startsWith('art_foliage_world_')));
 assert(woodland.every(p=>g.OUTDOOR_FOOTPRINT.contains(p.x,p.y,19)));
+assert.equal(g.vergeGradeIndex.size,g.vergeGrades.length,'Every grade has its own Skia paint key');
+for(const assetId of ['art_tree_yard_oak','art_tree_yard_birch','art_foliage_world_silver_sage']){
+ const p={assetId},colours=new Set();
+ for(let u=50;u<=1450;u+=50){
+  const [x,y]=g.yardSource(u,115);
+  const grade=g.yardVergeGrade(p,x,y,false);
+  assert.equal(grade,g.yardVergeGrade({...p},x,y,false),'Reloading keeps the colour anchored to the same roots');
+  if(g.yardAsh(x,y)===1)colours.add(grade.filter);
+ }
+ assert(colours.size>=3,'Even the deepest ash zone retains variation within a species');
+ assert.equal(g.yardVergeGrade(p,2400,2400,false),undefined,'Moving a tree to camp removes the yard grade');
+ if(assetId.startsWith('art_tree_')){
+  const images=g.requiredImages([assetId]);
+  assert.equal(images.treeCanopyShade,g.TREE_SHADE_IMAGE,'Yard trees independently request the shared canopy shadows');
+ }
+}
 const thinned=g.validateLayout({...prepared,items:prepared.items.filter(p=>p!==woodland[0])}).layout;
 assert(!g.prepareAuthoredWorld(thinned).items.some(p=>p.id===woodland[0].id),'Keep owner edits to the approach');
 assert.deepEqual(g.validateLayout(prepared).errors,[]);

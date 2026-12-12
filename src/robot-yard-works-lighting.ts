@@ -1,3 +1,4 @@
+import {watchBeam,watchBounds} from './terrace-watch';
 import {ingotFront} from './terrace-belt';
 import {yardPoint,yardUnit} from './depot-space';
 import {yardOverlaps} from './yard-shell-art';
@@ -27,7 +28,8 @@ const spots:Pool[]=[
  [1328,395,163,110,.37],[1201,419,76,52,.42],[1294,321,191,66,.3],
  [1042,565,51,85,.49],[971,665,68,82,.43],
  [901,725,116,110,.69],[1080,737,160,112,.56],[1192,729,99,109,.51],
- [1126,802,206,62,.42],[400,763,50,34,.42],
+ [1126,802,206,62,.42],[139,660,81,65,.55],[207,978,80,70,.6],
+ [949,822,75,90,.85],[949,897,60,43,.37],
  [610,959,119,124,.86],[821,959,119,124,.86],[717,1012,156,74,.4],
  [1342,912,116,118,.75],[1439,1048,176,98,.15],[1674,1115,206,116,.47],
  [1621,1133,57,47,.48],[1708,1133,58,47,.48],
@@ -40,7 +42,7 @@ export function visibleYardWorksLightField(view:LightViewport){
  return yardOverlaps(view,bounds)?field:undefined;
 }
 
-export type YardLights={pools:typeof field;engine?:CampLight;steel?:CampLight};
+export type YardLights={pools:typeof field;engine?:CampLight;steel?:CampLight;watch?:CampLight};
 export function yardLights(w:World,view:LightViewport):YardLights|undefined{
  const pools=visibleYardWorksLightField(view);
  if(!pools)return;
@@ -51,6 +53,10 @@ export function yardLights(w:World,view:LightViewport):YardLights|undefined{
   if(yardOverlaps(view,{...p,width:0,height:0},radius))return {...p,radius,strength};
  }
  result.engine=local(engine.x+32*engine.tx,engine.y+19*engine.ty-24,143,.89);
+ if(yardOverlaps(view,watchBounds,240)){
+  const target=watchBeam(w);
+  result.watch=local(target.x,target.y,target.radius,target.strength);
+ }
  if(!w.weather?.reducedMotion){
   // The inclined belt moves 72 source pixels/s. The die discharges three
   // times per delivery. Fade the reflected heat as the billet turns grey.

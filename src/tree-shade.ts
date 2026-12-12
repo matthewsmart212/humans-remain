@@ -5,6 +5,13 @@ import {placementBounds,placementPoint,type Placement} from './world-layout';
 
 export const TREE_SHADE_IMAGE='/survival/woodland-canopy-v1/shade.webp';
 export const treeShadeFrames=new Map(Object.entries(frames));
+// The yard trees use the same standing crowns and root anchors as the
+// woodland oak and birch. Reuse their canopy shadows through felling/regrowth.
+for(const species of ['oak','birch']){
+ const yard='/survival/reclamation-robot-yard/terrace-'+species+'.webp';
+ const frame=treeShadeFrames.get('/survival/trees-v2/'+species+'.webp');
+ if(frame!==undefined&&!treeShadeFrames.has(yard))treeShadeFrames.set(yard,frame);
+}
 
 /** Project each crown onto the soil at its own root. The sun direction stays in
  * world space when an editor flips a tree, and the shade fades with a falling crown. */

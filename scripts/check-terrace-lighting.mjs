@@ -8,7 +8,7 @@ import {build} from 'esbuild';
 
 const require=createRequire(import.meta.url),temp=mkdtempSync(join(tmpdir(),'terrace-lighting-'));
 try{
- const modules=['camp-lighting','night-lighting-skia','robot-yard-works-lighting','terrace-cycle',
+ const modules=['camp-lighting','night-lighting-skia','robot-yard-works-lighting','terrace-cycle','terrace-watch',
   'depot-space','world-layout','survival-engine','weather-model'];
  const outfile=join(temp,'game.cjs');
  const contents=modules.map(id=>"export * from './src/"+id+"';").join('\n')+
@@ -53,13 +53,28 @@ try{
   assert(hot>brightness(belt,10)+20,'Reflected heat fades after the ingot passes');
   world.weather.reducedMotion=true;
   assert(hot>brightness(belt,3)+20,'Reduced motion omits moving ingot glow');
+  const parked=game.watchBeam(world);
+  world.tick+=173;
+  assert.deepEqual(game.watchBeam(world),parked,'Reduced motion parks the searchlight');
   world.weather.reducedMotion=false;
+
+  // Keep the train at the distant unloading dock while the beam travels.
+  // Both the warm reflection and the night mask use this exact target.
+  world.tick=0;
+  const near=game.watchBeam(world),apron=camera(near.x,near.y);
+  const bright=brightness(apron,35);
+  world.tick=Math.round(7/game.STEP);
+  const far=game.watchBeam(world);
+  assert(far.x-near.x>200&&far.y<near.y,'Light reaches the curve from the buffer');
+  assert(bright>brightness(apron,35)+40,'The lit patch moves off the ground below the tower');
+  const lamp=game.yardLights(world,camera(far.x,far.y)).watch;
+  assert.deepEqual({x:lamp.x,y:lamp.y},game.yardPoint(far.x,far.y));
 
   // Check registration every simulation step. Rasterise a sample every
   // quarter second while the moving beam and scanner share the shader.
   world.tools.torch=true;world.player.equipped='torch';
   for(let i=0;i<game.terracePeriod/game.STEP;i++){
-   world.terraceSeconds=i*game.STEP;
+   world.tick=i;world.terraceSeconds=i*game.STEP;
    const {engine}=game.terraceCycle(world),view=camera(engine.x,engine.y);
    const {x,y}=game.yardPoint(engine.x,engine.y);
    const lamp=game.yardLights(world,view).engine;
@@ -74,6 +89,6 @@ try{
   assert.equal(game.yardLights(world,camp),undefined);
   draw(camp);
   assert.equal(lighting.shaderBuilds,start+2,'Leaving the yard restores the ordinary camp light field');
-  console.log('Terrace lighting passed. Train and ingot pixels, reduced motion, full rail circuit, cache reuse and camp return.');
+  console.log('Terrace lighting passed. Tower sweep, train and ingot pixels, reduced motion, full rail circuit, cache reuse and camp return.');
  }finally{lighting.dispose();surface.dispose()}
 }finally{rmSync(temp,{recursive:true,force:true})}

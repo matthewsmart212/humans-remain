@@ -4,6 +4,8 @@ import {PATCH_ROBOT_FRAMES,PATCH_WALK_CYCLE_DISTANCE} from './patch-art';
 import {nearbyCombatThreat} from './combat-model';
 import {closePatchChat,openPatchChat,openPatchBedChat,patchChat,stepPatchChat} from './patch-chat';
 import {patchSupportSpeech} from './patch-awareness';
+import {RESTORATION_HALL_ID} from './robot-yard-rooms';
+import {yardkeeperDefeated} from './depot-raid-state';
 import {patchDriveSite} from './patch-drive-site';
 import {patchRescueSite} from './patch-placement';
 import {patchObjective} from './patch-journal';
@@ -85,10 +87,10 @@ export function patchBeacon(w:World){
  const envelope=Math.min(1,on/.055,(.42-on)/.13);
  return .1+.85*envelope;
 }
-function active(w:World){return !w.scene&&!!w.progression&&!!w.layout&&w.phase!=='over'&&w.player.hp>0&&!w.player.downedUntil}
+function active(w:World){return (!w.scene||w.scene.id===RESTORATION_HALL_ID)&&!!w.progression&&!!w.layout&&w.phase!=='over'&&w.player.hp>0&&!w.player.downedUntil}
 function available(w:World){return active(w)&&!w.bruteGrab&&!w.dodge&&!w.buildingRepair&&!w.fishingSession&&!w.axeSwing&&!w.spearThrust&&!w.swordThrust&&!w.bowShot&&timeOf(w)>=w.attackUntil}
 function robotPresent(w:World,state:PatchQuestState){return state.servoInstalled||!!patchRescueSite(w.layout)}
-function nearRobot(w:World,state:PatchQuestState){return robotPresent(w,state)&&withinActionReach(w,state.position,INTERACT_REACH)}
+function nearRobot(w:World,state:PatchQuestState){return !w.scene&&robotPresent(w,state)&&withinActionReach(w,state.position,INTERACT_REACH)}
 
 /** The paper remains readable even if an owner deliberately removes the site. */
 export function ensurePatchQuest(w:World):PatchQuestState|undefined{
@@ -141,8 +143,11 @@ export function diagnosePatch(w:World){
 /** The W-6 is a single quest item and does not use backpack capacity. */
 export function claimPatchServo(w:World){
  const q=w.patchQuest,site=patchDriveSite(w);
- if(!q?.scannerLoaned||!(q.driveLocated||q.depotCabinetScanned)||q.servoClaimed||!site||!available(w)||
+ if(!q?.scannerLoaned||q.servoClaimed||!site||!available(w)||
     w.stationPanel||patchChat(w)||!withinActionReach(w,site,INTERACT_REACH))return false;
+ if(site.kind==='bench'){
+  if(!q.depotCabinetScanned||!yardkeeperDefeated(w)||w.enemies.some(e=>e.depot==='yardkeeper'&&e.hp>0))return false;
+ }else if(!(q.driveLocated||q.depotCabinetScanned))return false;
  q.servoClaimed=true;w.repairCheckpoint=true;
  w.notice='W-6 recovered · Return to P-04.';w.noticeUntil=timeOf(w)+6;
  return true;
@@ -161,7 +166,8 @@ export function patchSpeakerName(state:PatchQuestState|undefined){
  return state?.suppliesDelivered&&state.nameIntroduced!==false?'Patch':'P-04';
 }
 export function patchInteraction(w:World):PatchInteraction|null{
- const state=ensurePatchQuest(w);if(!state||!active(w)||w.stationPanel||patchChat(w))return null;
+ const state=w.scene?.id===RESTORATION_HALL_ID?w.patchQuest:ensurePatchQuest(w);
+ if(!state||!active(w)||w.stationPanel||patchChat(w))return null;
  const choices:PatchInteraction[]=[];
  if(nearRobot(w,state)){
   const repair=state.discovered&&state.servoClaimed&&!state.servoInstalled;
@@ -178,7 +184,10 @@ export function patchInteraction(w:World):PatchInteraction|null{
  if(state.scannerLoaned&&!state.servoClaimed){
   const site=patchDriveSite(w);
   if(site&&withinActionReach(w,site,INTERACT_REACH)){
-   const found=state.driveLocated||state.depotCabinetScanned;
+   // The attack and scanner power buttons stay usable right beside a locked drawer.
+   if(site.kind==='bench'&&!yardkeeperDefeated(w))return null;
+   const found=state.depotCabinetScanned||site.kind!=='bench'&&state.driveLocated;
+   if(!found&&w.player.equipped==='scanner')return null;
    choices.push({key:'patch:drive',action:'patch',target:'drive',x:site.x,y:site.y,
     label:found?'Take the W-6 drive':'Sweep here with the field scanner',shortLabel:found?'TAKE':'SCAN',
     disabled:!available(w)||!found});

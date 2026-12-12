@@ -1,3 +1,4 @@
+import {linkPatchYard,prepareHallGuardian} from './restoration-guardian';
 import {depotAccessReady} from './depot-access';
 import {SHAFT_ID} from './depot-hatches';
 import {closePatchChat} from './patch-chat';
@@ -122,7 +123,9 @@ export class SceneTravel{
   next.effects=next.effects.filter(e=>!e.type.startsWith('hound-'));
   for(const animal of next.animals){const m=animal.predator;if(!m||animal.hp<=0)continue;m.engaged=false;m.state='return';m.since=timeOf(next);m.readyAt=timeOf(next)+.75;m.contactAt=undefined;m.wolf=undefined;m.boar=undefined;m.hitAt=undefined;m.reactedHitAt=undefined;animal.moving=false}
   this.current=next;this.cooldown=.75;
-  const camp=this.worlds.get(CAMP_SCENE_ID);if(camp)setCampThreatSource(next,camp);
+  const camp=this.worlds.get(CAMP_SCENE_ID);
+  if(camp){setCampThreatSource(next,camp);linkPatchYard(camp,next)}
+  prepareHallGuardian(next);
   this.suppressOccupiedPortals();
   this.changed(next);
  }
@@ -177,7 +180,11 @@ export class SceneTravel{
   if(this.disposed)return;
   this.worlds=new Map(snapshot.worlds);this.route=snapshot.route;this.current=this.worlds.get(snapshot.currentId)!;
   const camp=this.worlds.get(CAMP_SCENE_ID);
-  for(const w of this.worlds.values()){shareRun(this.current,w);if(camp)setCampThreatSource(w,camp)}
+  for(const w of this.worlds.values()){
+   shareRun(this.current,w);
+   if(camp){setCampThreatSource(w,camp);linkPatchYard(camp,w)}
+  }
+  prepareHallGuardian(this.current);
   this.phase='idle';this.opacity=0;this.trip=undefined;this.elapsed=0;this.cooldown=.75;
   this.suppressOccupiedPortals();this.changed(this.current);this.prefetch();
  }

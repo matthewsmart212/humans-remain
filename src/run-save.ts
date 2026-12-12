@@ -1,6 +1,8 @@
 import {terraceCycle,terracePeriod,trainBlocked} from './terrace-cycle';
 import {restoreYardResidents} from './yard-residents';
-import {patchDriveSite} from './patch-drive-site';
+import {patchDriveLead} from './patch-drive-site';
+import {patchRouteSite} from './patch-placement';
+import {RESTORATION_HALL_ID} from './robot-yard-rooms';
 import {clearDepotLanding,depotBlocked,depotEnabled,DEPOT_POINTS} from './depot-layout';
 import {depotGateBlocked} from './depot-gates';
 import {depotHatches,SHAFT_ID} from './depot-hatches';
@@ -168,7 +170,8 @@ export function decodeRun(text:string):TravelSnapshot{
   w.minedRockColliders=new Set(Array.isArray(set)?set.filter((v):v is string=>typeof v==='string'):[]);
   w.fire.queue??=[];w.fire.rack??=[];w.effects=[];w.patchRepair=undefined;w.fishingSession=undefined;w.buildingRepair=undefined;w.buildingHits=undefined;w.repairCheckpoint=undefined;w.stationPanel=undefined;w.attackUntil=0;w.attackQueuedUntil=undefined;w.axeSwing=undefined;w.spearThrust=undefined;w.swordThrust=undefined;w.bowShot=undefined;w.dodge=undefined;w.bruteGrab=undefined;
   w.player.moving=false;w.player.sprinting=false;w.player.hurtUntil=Math.max(w.player.hurtUntil,w.tick/60+1);
-  w.enemies=w.enemies.filter(e=>!e.depot);
+  // Retire the old outdoor patrols only. A live Yardkeeper in the hall keeps its HP and identity.
+  w.enemies=w.enemies.filter(e=>!e.depot||id===RESTORATION_HALL_ID&&e.depot==='yardkeeper');
   for(const e of w.enemies){resetHound(w,e);e.path=[];e.repathAt=w.tick/60+.3;e.attackAt=w.tick/60+1;if(e.motion){e.motion.phase='recover';e.motion.since=w.tick/60;e.motion.resolved=true}if(e.brute){e.brute.phase='stalk';e.brute.since=w.tick/60;e.brute.hook=undefined;e.brute.jump=undefined;e.brute.recovery=undefined;e.brute.meleeAt=w.tick/60+1}}
   w.scene=id===CAMP_SCENE_ID?undefined:SCENES.get(id);
   if(id===CAMP_SCENE_ID){
@@ -212,7 +215,9 @@ export function decodeRun(text:string):TravelSnapshot{
    const pin=w.waypoint;
    if(companion?.scannerLoaned&&!companion.servoClaimed&&pin?.sceneId===CAMP_SCENE_ID){
     const oldLeads=[DEPOT_POINTS.cabinetApproach,DEPOT_POINTS.yardkeeper,DEPOT_POINTS.scanner,DEPOT_POINTS.workshopDoor,DEPOT_POINTS.mainGate];
-    const nextLead=oldLeads.some(p=>p.x===pin.x&&p.y===pin.y)&&patchDriveSite(w);
+    const previous=patchRouteSite(w.layout,'hauler')?.approach;
+    if(previous)oldLeads.push(previous);
+    const nextLead=oldLeads.some(p=>p.x===pin.x&&p.y===pin.y)&&patchDriveLead(w);
     if(nextLead)w.waypoint={sceneId:CAMP_SCENE_ID,x:nextLead.x,y:nextLead.y};
    }
    if(companion?.servoInstalled&&depotEnabled(w.layout)){

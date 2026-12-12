@@ -85,6 +85,12 @@ export const robotYardImageSources=Object.fromEntries(robotYardFixtures.map(f=>[
 const receiver={...yardPoint(1600,1134),width:127*yardUnit,height:50*yardUnit};
 const bodies=robotYardFixtures.filter(f=>f.id!=='rail-wagon').flatMap(f=>f.footprints);
 bodies.push(...footprints('receiving-bins',receiver,[box(0,0,1,1)]));
+// The moving beam has no collision. Only the braced trestle occupies ground.
+export const watchFoot={u:949,v:916};
+const trestle={...yardPoint(watchFoot.u-25,watchFoot.v-17),width:51*yardUnit,height:17*yardUnit};
+bodies.push(...footprints('freight-lookout',trestle,[
+  [[.04,0],[.95,0],[1,.67],[.88,1],[.12,1],[0,.55]],
+]));
 const topLeft = yardPoint(0,0), bottomRight = yardPoint(1727,1201);
 function outside(l:number,t:number,r:number,b:number) {
   return r<topLeft.x || l>bottomRight.x || b<topLeft.y || t>bottomRight.y;

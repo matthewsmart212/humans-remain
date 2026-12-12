@@ -38,7 +38,7 @@ export function recordDepotDefeat(w:World,e:Enemy){
  if(raid.health)delete raid.health[id];
  w.repairCheckpoint=true;
  if(id==='yardkeeper'){
-  w.notice=raid.bayActive?'Yardkeeper offline · W-6 cabinet unlocked':'Yardkeeper offline';
+  w.notice=w.patchQuest?.depotCabinetScanned?'Yardkeeper down · Take the W-6 at the back bench.':'Yardkeeper down · Scan the back bench for the W-6.';
   w.noticeUntil=w.tick/60+4;
  }
 }
