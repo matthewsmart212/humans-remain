@@ -17,7 +17,7 @@ export function drawDoorwaySign(ctx:CanvasRenderingContext2D,world:World,scale:n
   ctx.save();
   ctx.globalAlpha*=Math.min(1,(230-distance)/65);
   // Sit on the high arch of the hall, clear of the visible workbench.
-  ctx.translate((left+right)/2,top-(portal.id==='door:'+RESTORATION_HALL_ID?112:60));
+  ctx.translate((left+right)/2,world.scene?.id===RESTORATION_HALL_ID?bottom:top-(portal.id==='door:'+RESTORATION_HALL_ID?112:60));
   ctx.scale(1/scale,1/scale);
   ctx.font="600 14px 'Barlow Condensed'";
   const width=Math.ceil(ctx.measureText(portal.approachLabel).width)+22;

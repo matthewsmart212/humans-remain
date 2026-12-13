@@ -12,6 +12,7 @@ export class PatchAudio{
  private context?:AudioContext;
  private buffers=new Map<PatchCue,AudioBuffer>();
  private sources=new Set<AudioBufferSourceNode>();
+ private alarm?:AudioBufferSourceNode;
  enabled=patchSoundEnabled();
  unlock(){
   if(!this.enabled)return;
@@ -28,15 +29,22 @@ export class PatchAudio{
   }catch{}
  }
  update(w:World,active:boolean){
-  const c=this.context,cue=this.tracker.update(w,active&&this.enabled&&c?.state==='running');
+  const c=this.context;
+  // Resuming a run in the yard can race the initial Web Audio decode.
+  const ready=!w.yardScan?.locked||!!w.scene||this.buffers.has('yard-alarm');
+  const cue=this.tracker.update(w,active&&this.enabled&&c?.state==='running'&&ready);
   if(!active||!this.enabled){this.stop();return}
+  if(this.alarm&&(!this.tracker.alarming||cue?.cue==='yard-alarm')){
+   this.alarm.stop();this.alarm=undefined;
+  }
   const buffer=cue&&this.buffers.get(cue.cue);
   if(!c||!cue||!buffer)return;
   const source=c.createBufferSource(),gain=c.createGain();
   source.buffer=buffer;gain.gain.value=cue.volume;
   source.connect(gain);gain.connect(c.destination);this.sources.add(source);
-  source.onended=()=>{this.sources.delete(source);source.disconnect();gain.disconnect()};source.start();
+  if(cue.cue==='yard-alarm')this.alarm=source;
+  source.onended=()=>{if(this.alarm===source)this.alarm=undefined;this.sources.delete(source);source.disconnect();gain.disconnect()};source.start();
  }
- stop(){for(const s of this.sources)s.stop();this.sources.clear()}
+ stop(){for(const s of this.sources)s.stop();this.sources.clear();this.alarm=undefined}
  dispose(){this.stop();if(this.context)void this.context.close().catch(()=>{});this.context=undefined;this.buffers.clear()}
 }

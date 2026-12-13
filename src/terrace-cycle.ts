@@ -113,7 +113,7 @@ export function stepTerrace(w:World,dt:number,peers:readonly CoopPeer[],gateClea
   // must not hold a departing train when its side moves parallel to you.
   const inPath=(p:Vec,r=19)=>p.x>start.x&&p.x<end.x&&p.y>start.y&&p.y<end.y&&touches(next,p.x,p.y,r);
   if(inPath(w.player)||peers.some(p=>p.sceneId==='camp'&&inPath(p))||
-   w.patchQuest?.servoInstalled&&inPath(w.patchQuest.position,15)||w.yardResidents?.some(p=>inPath(p,22))||
+   w.patchQuest?.servoInstalled&&inPath(w.patchQuest.position,15)||w.yardResidents?.some(p=>!p.responding&&p.disabledRound!==w.round&&inPath(p,22))||
    w.animals.some(a=>a.hp>0&&inPath(a,23))||w.enemies.some(e=>e.hp>0&&inPath(e,23)))return;
  }
  w.terraceSeconds=t;

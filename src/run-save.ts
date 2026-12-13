@@ -1,8 +1,9 @@
 import {terraceCycle,terracePeriod,trainBlocked} from './terrace-cycle';
+import {scanReach} from './yard-scan';
 import {restoreYardResidents} from './yard-residents';
 import {patchDriveLead} from './patch-drive-site';
 import {patchRouteSite} from './patch-placement';
-import {RESTORATION_HALL_ID} from './robot-yard-rooms';
+import {hallBench,RESTORATION_HALL_ID} from './robot-yard-rooms';
 import {clearDepotLanding,depotBlocked,depotEnabled,DEPOT_POINTS} from './depot-layout';
 import {depotGateBlocked} from './depot-gates';
 import {depotHatches,SHAFT_ID} from './depot-hatches';
@@ -66,6 +67,34 @@ function validateNumbers(value:unknown,depth=0):boolean{if(depth>35)return false
 const point=(p:any)=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y);
 const counters=(p:any)=>p&&typeof p==='object'&&!Array.isArray(p)&&Object.values(p).every(v=>typeof v==='number'&&Number.isFinite(v)&&v>=0);
 type SavedPoint={x:number;y:number};
+
+// SceneTravel saves the room's centred doorway as the layout spawn. Updating
+// that marker makes this migration run only once on both web and native.
+function resizeSavedHall(w:World){
+ const scene=w.scene,oldWidth=1792;
+ if(!scene||!w.layout||w.layout.spawn?.x!==oldWidth/2||scene.width===oldWidth)return;
+ const scale=scene.width/oldWidth,door=scene.spawns.door;
+ const move=(p?:SavedPoint,radius?:number)=>{
+  if(!p||!point(p))return;
+  p.x*=scale;p.y*=scale;
+  if(radius){
+   const clear=nearbyClearGround(p,(x,y)=>worldBlocked(w,x,y,radius),180)??door;
+   p.x=clear.x;p.y=clear.y;
+  }
+ };
+ move(w.player,19);
+ for(const e of w.enemies)move(e,combatEnemyBody(e.kind));
+ // restoreYardResidents checks projected positions against the new stations.
+ if(Array.isArray(w.yardResidents))for(const resident of w.yardResidents)move(resident);
+ for(const item of w.loot){move(item,12);move(item.flight?.from)}
+ if(Array.isArray(w.bowArrows))for(const arrow of w.bowArrows)move(arrow);
+ const pin=w.waypoint;
+ if(pin?.sceneId===RESTORATION_HALL_ID){
+  if(pin.x===oldWidth/2&&pin.y===542*oldWidth/1536){pin.x=hallBench.x;pin.y=hallBench.y}
+  else move(pin);
+ }
+ w.layout.spawn={x:door.x,y:door.y};
+}
 
 // The saved outdoor world owns the return landings even while a survivor is
 // indoors. Only move coordinates within the former perimeter. Interior scenes
@@ -174,6 +203,7 @@ export function decodeRun(text:string):TravelSnapshot{
   w.enemies=w.enemies.filter(e=>!e.depot||id===RESTORATION_HALL_ID&&e.depot==='yardkeeper');
   for(const e of w.enemies){resetHound(w,e);e.path=[];e.repathAt=w.tick/60+.3;e.attackAt=w.tick/60+1;if(e.motion){e.motion.phase='recover';e.motion.since=w.tick/60;e.motion.resolved=true}if(e.brute){e.brute.phase='stalk';e.brute.since=w.tick/60;e.brute.hook=undefined;e.brute.jump=undefined;e.brute.recovery=undefined;e.brute.meleeAt=w.tick/60+1}}
   w.scene=id===CAMP_SCENE_ID?undefined:SCENES.get(id);
+  if(id===RESTORATION_HALL_ID)resizeSavedHall(w);
   if(id===CAMP_SCENE_ID){
    // Older expeditions added a separate furniture chest for the furnace bellows.
    const items=w.layout.items.filter(p=>p.id!=='expedition-repair-cache'||p.assetId!=='art_hq_storage_chest');
@@ -206,6 +236,9 @@ export function decodeRun(text:string):TravelSnapshot{
     delete w.gateMotions['depot-rail'];
     if(retiredRooms.has(SHAFT_ID))for(const {id} of depotHatches)delete w.gateMotions[id];
    }
+   const scan=w.yardScan;
+   if(scan&&(typeof scan.locked!=='boolean'||![scan.since,scan.lastSeen].every(t=>Number.isInteger(t)&&t>=0&&t<=w.tick)||
+     !Number.isFinite(scan.angle)||!Number.isFinite(scan.distance)||scan.distance<0||scan.distance>scanReach))delete w.yardScan;
    if(w.terraceSeconds!==undefined){
     if(!Number.isFinite(w.terraceSeconds)||w.terraceSeconds<0||w.terraceSeconds>=terracePeriod)delete w.terraceSeconds;
     if(terraceCycle(w).needsClearance)(w.gateMotions??={})['depot-rail']={amount:1,target:1};

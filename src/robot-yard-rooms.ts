@@ -30,10 +30,11 @@ export const robotYardEntrances=[
 export const RESTORATION_HALL_ID=sceneId('restoration-hall');
 const approach=robotYardEntrances[0].returnSpawn;
 export const hallDoor={x:approach.x,y:approach.y,label:'Restoration Hall',kind:'door' as const};
-const hallWidth=1792;
+// Double the walkable area, accounting for the deeper repair cradles.
+const hallWidth=2544;
 // Feet stay on the floor immediately below the centre drawer of the lit bench.
 export const hallBench={x:hallWidth/2,y:542*hallWidth/1536,label:'W-6 workbench',kind:'bench' as const};
-export const hallGuardPost={x:hallWidth/2,y:633*hallWidth/1536};
+export const hallGuardPost={x:hallWidth/2,y:650*hallWidth/1536};
 
 type RoomSurvey = {
   building:YardBuilding; art:string; worldWidth:number;
@@ -67,11 +68,10 @@ function room(survey:RoomSurvey):SceneDefinition {
 export const robotYardRooms:SceneDefinition[]=[
   room({
     building:'restoration-hall',art:'restoration-hall',worldWidth:hallWidth,
-    floor:[[216,505],[1312,505],[1468,958],[58,958]],
+    floor:[[204,520],[1331,520],[1468,953],[65,953]],
     blockers:[
-      [[534,484],[1006,484],[1006,508],[534,508]],
-      [[189,544],[226,520],[259,550],[241,616],[189,617]],
-      [[1224,488],[1296,488],[1301,537],[1278,546],[1228,536]],
+      [[201,502],[538,502],[538,535],[201,535]],
+      [[997,502],[1334,502],[1334,537],[997,537]],
     ],
     foreground:[[[48,952],[396,952],[396,995],[48,995]],
       [[1122,952],[1487,952],[1487,996],[1122,996]]],

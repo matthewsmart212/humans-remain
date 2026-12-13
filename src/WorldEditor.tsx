@@ -412,7 +412,7 @@ export default function WorldEditor({externalStart=false,onExternalStartState,on
  },[]);
  useEffect(()=>{let previous:PlayerSample|undefined;let alive=true,raf=0,last=0,acc=0;const localAt=layoutRef.current.updatedAt,controller=new AbortController();
   const local=draftHydrated.current?{layout:layoutRef.current,raw:JSON.stringify(layoutRef.current),unconfirmedEmpty:false}:initialDraft;
-  const resetMeter=()=>{frameMeter.current.reset();gamePerformance.setActivity(document.hidden?'background':gameActivity.current,performance.now());renderer.current?.setActive(!document.hidden);last=0;acc=0};document.addEventListener('visibilitychange',resetMeter);resetMeter();
+  const resetMeter=()=>{if(document.hidden)patchAudio.current?.stop();frameMeter.current.reset();gamePerformance.setActivity(document.hidden?'background':gameActivity.current,performance.now());renderer.current?.setActive(!document.hidden);last=0;acc=0};document.addEventListener('visibilitychange',resetMeter);resetMeter();
   const startupTimeout=setTimeout(()=>controller.abort(new Error('Loading took too long. Your draft is safe; please retry.')),90000);
   (async()=>{
    // Fetch renderer code while resolving the saved draft, without editing it.

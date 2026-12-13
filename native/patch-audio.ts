@@ -8,6 +8,7 @@ const sounds:Record<PatchCue,number>={
  brake:require('../public/audio/patch/brake.wav'),
  servo:require('../public/audio/patch/servo.wav'),
  home:require('../public/audio/patch/home.wav'),
+ 'yard-alarm':require('../public/audio/patch/yard-alarm.wav'),
 };
 export class NativePatchAudio{
  private tracker=new PatchCueTracker();
@@ -18,6 +19,7 @@ export class NativePatchAudio{
  update(w:World,active:boolean){
   const cue=this.tracker.update(w,active&&this.enabled);
   if(!active||!this.enabled){this.stop();return}
+  if(this.cue==='yard-alarm'&&!this.tracker.alarming)this.stop();
   if(!cue)return;
   try{
    if(!this.player||cue.cue!==this.cue){
@@ -29,5 +31,5 @@ export class NativePatchAudio{
    void player.seekTo(0).then(()=>{if(epoch===this.epoch&&this.enabled)player.play()}).catch(()=>{});
   }catch{}
  }
- stop(){if(this.player){this.epoch++;try{this.player.remove()}catch{}this.player=undefined}}
+ stop(){if(this.player){this.epoch++;try{this.player.remove()}catch{}this.player=undefined;this.cue=undefined}}
 }

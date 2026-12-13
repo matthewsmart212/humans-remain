@@ -27,6 +27,8 @@ import {stepDepotAccess} from './depot-access';
 import type {CoopPeer} from './coop-protocol';
 import {stepPuddles} from './puddle-motion';
 import {stepOnAnimations} from './step-on-animation';
+import {stepYardScan} from './yard-scan';
+import {stepYardResponse} from './yard-response';
 import {stepCombatEnemies} from './studio-combat';
 import {emptyCombatStats} from './combat-model';
 import {stepFoliage} from './foliage-motion';
@@ -89,7 +91,9 @@ export function stepCampPlaySession(world:World,input:{x:number;y:number},sprint
  const tapped=(world.attackQueuedUntil??0)>=world.tick*STEP;
  if(swing||tapped){if(attack(world,!tapped))world.attackQueuedUntil=undefined}
  if(world.attackQueuedUntil&&world.attackQueuedUntil<world.tick*STEP)world.attackQueuedUntil=undefined;
- stepAxe(world);stepSpear(world);stepSword(world);stepBow(world);stepCombatEnemies(world);
+ stepAxe(world);stepSpear(world);stepSword(world);stepBow(world);
+ if(!world.scene)stepYardResponse(world,stepYardScan(world));
+ stepCombatEnemies(world);
  finishPhase?.('simCombatMs');
  stepWildlife(world);stepCampChickens(world,STEP);stepCampRabbits(world,STEP);stepCampDeer(world,STEP);stepCampPredators(world,STEP);
  finishPhase?.('simWildlifeMs');

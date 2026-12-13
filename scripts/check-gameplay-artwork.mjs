@@ -77,6 +77,7 @@ try{
  depotStream.request(true,{...camera,...m.DEPOT_SHAFT_HATCH});
  assert.equal(depotLoads.get('terraceWatch')?.priority,'foreground','The scanner streams on the west hatch approach');
  assert.equal(m.depotImageSources.terraceWatch,'/survival/reclamation-robot-yard/terrace-scanner.webp');
+ assert.equal(depotLoads.get('terraceOptics')?.priority,'foreground','Rotation atlas arrives with the tower');
  assert(!depotLoads.has('yardResidentBrute'),'A distant camera does not preload gate guards');
  const gateCamera={...camera,...m.yardPoint(605,965)};
  depotStream.request(true,gateCamera,[{...m.yardPoint(622,1043),kind:'iron-brute'},{...m.yardPoint(810,1043),kind:'iron-brute'}]);

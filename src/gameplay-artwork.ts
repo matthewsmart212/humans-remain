@@ -47,6 +47,10 @@ export function patchGameplayImages(w:World):Record<string,string>{
  // Keep the scanner sprite while it is still in hand on the return trip.
  if(w.player.equipped==='scanner'||(w.scene?.id===RESTORATION_HALL_ID&&!w.patchQuest?.servoClaimed))out.patchScenery=PATCH_SCENERY_IMAGE;
  if(w.scene||!w.layout)return out;
+ // Native keeps the raid Walkers resident. The yard Skitter uses its own
+ // combat pages once mobilised, separate from its compact inspector sheet.
+ if(w.enemies.some(e=>e.yardPatrol&&e.kind==='skitter')||w.effects.some(fx=>fx.enemyKind==='skitter'))
+  Object.assign(out,spawnImages('skitter'));
  const q=w.patchQuest,p=w.player;
  if(q&&Math.hypot(q.position.x-p.x,q.position.y-p.y)<2100){
   // Warm both gaits for the hand-off. A first visit to his shelter just
@@ -83,6 +87,9 @@ export function gameplayImageSources(w:World):Record<string,string>{
  const kinds=new Set<SpawnKind>();
  // Load the approaching wave before it spawns, never every future night.
  if(w.progression&&!w.scene&&w.phase!=='over')for(const kind of wavePlan(w.round))kinds.add(kind as SpawnKind);
+ // Warm the patrol before it can switch from its work animation to a chase.
+ if(!w.scene&&w.yardResidents?.some(r=>r.id==='signal-patrol'&&r.disabledRound!==w.round&&
+  Math.hypot(r.x-w.player.x,r.y-w.player.y)<1500))kinds.add('scrap-walker');
  for(const e of w.enemies)if(e.kind)kinds.add(e.kind as SpawnKind);
  for(const effect of w.effects)if(effect.enemyKind)kinds.add(effect.enemyKind as SpawnKind);
  for(const a of w.animals){

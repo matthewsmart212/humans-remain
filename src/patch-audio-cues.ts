@@ -1,11 +1,11 @@
 import {RESTORATION_HALL_ID} from './robot-yard-rooms';
 import {patchChat} from './patch-chat';
-import {timeOf,type World} from './survival-engine';
+import {STEP,timeOf,type World} from './survival-engine';
 import {patchRescueSite} from './patch-placement';
 import type {PatchQuestState} from './patch-quest';
 
 export const PATCH_SOUND_KEY='humans-remain-patch-sounds';
-export const PATCH_CUES=['beacon','ledger','brake','servo','home'] as const;
+export const PATCH_CUES=['beacon','ledger','brake','servo','home','yard-alarm'] as const;
 export type PatchCue=typeof PATCH_CUES[number];
 
 /** Observe field discoveries, the homecoming and the local distress transmitter.
@@ -17,7 +17,19 @@ export class PatchCueTracker{
  private installed=false;
  private delivered=false;
  private pulse=-1;
+ private alarmTick?:number;
+ get alarming(){return this.alarmTick!==undefined}
  update(w:World,active:boolean):{cue:PatchCue;volume:number}|undefined{
+  // Use simulation time for short, non-overlapping bursts. A stalled frame
+  // cannot leave a siren looping, and a skipped beat never queues a backlog.
+  if(active&&w.yardScan?.locked&&!w.scene&&w.phase!=='over'&&w.player.hp>0){
+   this.owner=undefined;
+   const last=this.alarmTick;
+   if(last!==undefined&&w.tick>=last&&w.tick-last<Math.round(1.8/STEP))return;
+   this.alarmTick=w.tick;
+   return {cue:'yard-alarm',volume:last===undefined||w.tick<last ? .72 : .48};
+  }
+  this.alarmTick=undefined;
   const q=w.patchQuest;
   if(!active||!q||w.scene&&w.scene.id!==RESTORATION_HALL_ID||w.phase==='over'){this.owner=undefined;return}
   const t=timeOf(w),beat=Math.floor(t/.9+1e-7),same=this.owner===q;

@@ -31,30 +31,21 @@ function clip(ctx:Context,path:ReturnType<typeof contour>){
  ctx.closePath();ctx.clip();
 }
 
-// The steel sleeve and contact probe are cut from the room painting. The
-// sleeve rotates at the fixed elbow, the feed travels independently inside it.
-const probe=contour([902,349],[915,349],[916,354],[921,358],[920,369],[914,375],
- [913,382],[910,394],[907,394],[904,381],[903,374],[897,370],[897,359],[902,355]);
-const probeWell=contour([901,341],[915,341],[917,353],[922,357],[922,370],[916,376],
- [914,383],[911,396],[905,396],[902,383],[901,375],[895,370],[895,357],[900,353]);
-function calibrate(ctx:Context,room:HTMLImageElement,t:number){
+// The contact slides out of the painted copper sleeve until it reaches
+// the worktop. No parts of the old bench or its silhouette are replayed.
+function calibrate(ctx:Context,t:number){
  const phase=t%6,engaged=smooth((phase-.25)/1.12)-smooth((phase-2.45)/1.15);
  if(engaged<=0)return;
- // Blend both sides of the recess so the blue light continues behind the probe.
- ctx.save();clip(ctx,probeWell);ctx.drawImage(room,886,341,10,57,895,340,28,57);
- ctx.globalAlpha*=.37;ctx.drawImage(room,922,341,8,57,895,340,28,57);ctx.restore();
- ctx.save();ctx.translate(908,334);ctx.rotate(.36*engaged);
- const travel=14*engaged;
- ctx.drawImage(room,903,339,10,13,-5,5,10,13+travel);
- ctx.translate(-908,travel-334);clip(ctx,probe);
- ctx.drawImage(room,895,349,27,46,895,349,27,46);
+ ctx.save();ctx.translate(884,411);ctx.rotate(.26);
+ ctx.fillStyle='#1c2026';ctx.fillRect(-1.9,0,3.8,14*engaged);
+ ctx.fillStyle='#ffdc84';ctx.fillRect(-.9,0,1.4,14*engaged);
  ctx.restore();
  const test=phase-1.44;
  if(test<=0||test>=.94)return;
  const pulse=Math.sin(test*Math.PI/.94)*(.74+.26*Math.sin(test*47));
- light(ctx,882,403,62,53,'#4bc4ff',.56*pulse);
- light(ctx,882,403,17,14,'#d7ffff',pulse);
- ctx.save();ctx.translate(882,403);ctx.lineWidth=1.7;ctx.strokeStyle='#f5ffff';
+ light(ctx,880,424,62,53,'#4bc4ff',.56*pulse);
+ light(ctx,880,424,17,14,'#d7ffff',pulse);
+ ctx.save();ctx.translate(880,424);ctx.lineWidth=1.7;ctx.strokeStyle='#f5ffff';
  for(let i=0;i<7;i++){
   const age=(test*2.8+i/7)%1;
   const dx=Math.cos(i*13.4)*22,dy=-9-i%4*6;
@@ -98,9 +89,15 @@ function servo(ctx:Context,sheet:HTMLImageElement,w:World,t:number){
  ctx.restore();
 }
 
-function bench(ctx:Context,room:HTMLImageElement,sheet:HTMLImageElement|undefined,w:World,t:number){
- calibrate(ctx,room,t);
- for(const x of [676,870]){
+function bench(ctx:Context,sheet:HTMLImageElement|undefined,w:World,t:number){
+ calibrate(ctx,t);
+ // Slow, offset diagnostics along the repair queue. The visors stay dark.
+ for(const x of [348,469,1081,1167,1224,1302]){
+  const power=.5+.5*Math.sin(t*1.9+x*.03);
+  light(ctx,x,521,15,15,'#ff8f30',.23+.55*power);
+  light(ctx,x,546,15,22,'#ff902a',.19*power);
+ }
+ for(const x of [672,864]){
   light(ctx,x,305,46,23,'#8feaff',.61);
   light(ctx,x,380,85,102,'#47caff',.18+.04*Math.sin(t*2+x));
  }
@@ -115,7 +112,7 @@ export function addHallBench(ctx:Context,images:Images,w:World,draws:Draw[]){
  if(!room)return;
  const scale=w.scene.width/1536,t=w.weather?.reducedMotion?0:w.tick*STEP;
  draws.push({y:scale*503,draw:()=>{
-  ctx.save();ctx.scale(scale,scale);bench(ctx,room,images.patchScenery,w,t);ctx.restore();
+  ctx.save();ctx.scale(scale,scale);bench(ctx,images.patchScenery,w,t);ctx.restore();
  }});
 }
 
@@ -139,7 +136,7 @@ export function drawHallView(ctx:Context,images:Images,w:World,cameraX:number,t:
  const zoom=.396,horizon=220;
  ctx.save();ctx.translate(300+shift,horizon);ctx.scale(zoom,zoom);ctx.translate(-768,-510);
  ctx.drawImage(room,220,68,1096,444,220,68,1096,444);
- bench(ctx,room,images.terraceHallServo,w,t);
+ bench(ctx,images.terraceHallServo,w,t);
  ctx.restore();
  ctx.save();ctx.translate(300+shift,horizon);
  ctx.transform(1,0,-shift/124,1,0,0);

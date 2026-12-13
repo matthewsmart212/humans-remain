@@ -132,7 +132,7 @@ export function drawBruteEffects(ctx:CanvasRenderingContext2D,imgs:Record<string
    const halo=ctx.createRadialGradient(x,y,0,x,y,r*3);halo.addColorStop(0,'#ff3824ae');halo.addColorStop(1,'#ff241900');ctx.fillStyle=halo;circle(ctx,x,y,r*3);ctx.fill();ctx.fillStyle=b.phase==='crush'?'#fff0b2':'#ff7c5c';circle(ctx,x,y,r*.68);ctx.fill();
   }
   if(e.depot==='yardkeeper'||e.hp<e.maxHp||b.phase!=='stalk'){
-   const hp=clamp(e.hp/e.maxHp),lag=e.motion?clamp((e.motion.healthFrom+(e.hp-e.motion.healthFrom)*clamp((t-e.motion.hitAt-.1)/.5))/e.maxHp):hp,x=e.x-49,y=e.y-(e.depot==='yardkeeper'&&imgs.depotYardkeeper?316:245)-lift;ctx.fillStyle='#122226ee';ctx.fillRect(x,y,98,9);ctx.fillStyle='#ffd299';ctx.fillRect(x+2,y+2,94*Math.max(hp,lag),5);ctx.fillStyle='#d95d3e';ctx.fillRect(x+2,y+2,94*hp,5);
+   const hp=clamp(e.hp/e.maxHp),lag=e.motion?clamp((e.motion.healthFrom+(e.hp-e.motion.healthFrom)*clamp((t-e.motion.hitAt-.1)/.5))/e.maxHp):hp,x=e.x-49,y=e.y-(e.depot==='yardkeeper'?(imgs.depotYardkeeper?316:166):245)-lift;ctx.fillStyle='#122226ee';ctx.fillRect(x,y,98,9);ctx.fillStyle='#ffd299';ctx.fillRect(x+2,y+2,94*Math.max(hp,lag),5);ctx.fillStyle='#d95d3e';ctx.fillRect(x+2,y+2,94*hp,5);
    if(e.depot==='yardkeeper'){
     ctx.save();ctx.font="800 13px 'Barlow Condensed'";ctx.textAlign='center';ctx.strokeStyle='#192322';ctx.lineWidth=3;ctx.fillStyle='#edd5a0';
     ctx.strokeText('YARDKEEPER',e.x,y-5);ctx.fillText('YARDKEEPER',e.x,y-5);ctx.restore();

@@ -224,7 +224,7 @@ try {
   assert.fail('Cannot walk through '+portal.id+' to '+destination);
  }
  const roomSolids={
-  'robot-yard-restoration-hall':[224,579],
+  'robot-yard-restoration-hall':[407,531],
   'robot-yard-dispatch-office':[756,466],
  };
  assert.deepEqual(yardDoors.map(door=>door.destination.sceneId).sort(),Object.keys(roomSolids).sort());

@@ -14,7 +14,7 @@ type Shift = {id:string; kind:Job; speed:number; patrolling:boolean; route:Stati
 export type YardResident = Vec & {
   id:string; kind:Job; direction:Direction; moving:boolean; walkDistance:number;
   next:number; activity:Activity; activityTime:number; remaining:number;
-  duty?:Duty;
+  duty?:Duty; responding?:boolean; returning?:boolean; disabledRound?:number; health?:number;
 };
 
 const post=(u:number,v:number,direction:Direction='down',seconds=0,activity:Station['activity']='inspect',duty?:Duty):Station=>
@@ -24,8 +24,8 @@ const post=(u:number,v:number,direction:Direction='down',seconds=0,activity:Stat
 // serves. Only the service stops use the raised tool / inspection animations.
 const shifts:Shift[]=[
   {id:'signal-patrol',kind:'scrap-walker',speed:78,patrolling:true,route:[
-    post(915,240,'right'),post(1136,253,'down',3,'inspect','lookout'),post(1033,250,'left'),
-    post(870,235,'up',2.3,'inspect','lookout'),
+    post(410,714,'left'),post(370,774,'left',3,'inspect','lookout'),post(310,749,'up'),
+    post(342,710,'up',2.3,'inspect','lookout'),
   ]},
   {id:'salvage-fitter',kind:'scrap-walker',speed:63,patrolling:false,route:[
     post(535,461,'left',4,'work','diagnose'),post(553,447),post(535,382,'left',3,'inspect','verify'),post(553,427),
@@ -40,8 +40,8 @@ const hallScale=hall.width/1536;
 const bench=(x:number,y:number,direction:Direction='up',seconds=0,duty:Duty='hammer'):Station=>
   ({x:x*hallScale,y:y*hallScale,direction,seconds,activity:'work',duty});
 const hallShifts:Shift[]=[{id:'hall-machinist',kind:'scrap-walker',speed:56,patrolling:false,route:[
-  bench(666,538,'up',6.8),bench(741,565),bench(875,538,'up',5.4),
-  bench(807,577),bench(280,599,'up-left',4.1,'controls'),bench(352,570),
+  bench(666,539,'up',6.8),bench(1140,566,'up',5.4,'diagnose'),bench(875,539,'up',5.4),
+  bench(807,577),bench(407,560,'up',4.1,'controls'),bench(352,570),
 ]}];
 const shiftById=new Map([...shifts,...hallShifts].map(shift=>[shift.id,shift]));
 function initial(shift:Shift,index=0):YardResident {
@@ -65,7 +65,7 @@ const closeToYard=(p:Vec)=>p.x>=yardBounds.x-720&&p.x<=yardBounds.x+yardBounds.w
 
 export function yardResidentsForWorld(w:World):readonly YardResident[] {
   if(w.scene)return w.scene.id===hall.id?w.yardResidents??initialHallCrew:[];
-  return depotEnabled(w.layout)?w.yardResidents??initialCrew:[];
+  return depotEnabled(w.layout)?(w.yardResidents??initialCrew).filter(r=>!r.responding&&r.disabledRound!==w.round):[];
 }
 
 const headings=new Set<Direction>(['down','down-left','left','up-left','up','up-right','right','down-right']);
@@ -78,7 +78,9 @@ export function restoreYardResidents(w:World) {
   const saved=Array.isArray(w.yardResidents)?w.yardResidents:[];
   w.yardResidents=roster.flatMap(shift=>{
     const r=saved.find(p=>p?.id===shift.id);
-    if(r&&r.kind===shift.kind&&headings.has(r.direction)&&typeof r.moving==='boolean'&&
+    // Move previous upper-deck patrols to the new west terrace circuit.
+    const formerPost=r?.id==='signal-patrol'&&!r.responding&&!r.returning&&r.y<yardPoint(0,300).y;
+    if(r&&!formerPost&&r.kind===shift.kind&&headings.has(r.direction)&&typeof r.moving==='boolean'&&
       Number.isInteger(r.next)&&r.next>=0&&r.next<shift.route.length&&
       [r.x,r.y,r.walkDistance,r.activityTime,r.remaining].every(Number.isFinite)&&
       (w.scene||closeToYard(r))&&r.remaining>=0&&r.walkDistance>=0&&r.activityTime>=0&&
@@ -101,6 +103,7 @@ export function restoreYardResidents(w:World) {
 // Yield when closing the gap. A survivor resuming in contact can always move away.
 export function yardResidentBlocksPlayer(w:World,x:number,y:number,r:number) {
   return !!w.yardResidents?.some(p=>{
+    if(p.responding||p.disabledRound===w.round)return false;
     const limit=r+bodyRadius(p.kind);
     if(Math.abs(p.x-x)>=limit||Math.abs(p.y-y)>=limit)return false;
     const next=Math.hypot(x-p.x,y-p.y);
@@ -110,6 +113,10 @@ export function yardResidentBlocksPlayer(w:World,x:number,y:number,r:number) {
 
 type Detour={path:Vec[];retry:number};
 const detours=new WeakMap<YardResident,Detour>();
+export function resumeYardShift(r:YardResident){
+  r.remaining=0;r.moving=false;r.returning=true;delete r.responding;delete r.duty;
+  detours.delete(r);
+}
 function nextStop(r:YardResident,shift:Shift){
   r.next=(r.next+1)%shift.route.length;
   detours.delete(r);
@@ -123,6 +130,7 @@ function stepResident(w:World,r:YardResident,shift:Shift) {
   if(r.remaining>0){r.remaining=Math.max(0,r.remaining-STEP);return}
   const goal=shift.route[r.next],gap=distance(r,goal);
   if(gap<3){
+    delete r.returning;
     r.activity=goal.activity;r.activityTime=0;r.remaining=goal.seconds;r.direction=goal.direction;
     if(goal.duty)r.duty=goal.duty;else delete r.duty;
     nextStop(r,shift);return;
@@ -144,7 +152,7 @@ function stepResident(w:World,r:YardResident,shift:Shift) {
     r.moving=true;r.walkDistance+=travelled;r.direction=facing(r.x-before.x,r.y-before.y);
   }
   if(travelled<stride*.5&&(!detour||w.tick>=detour.retry)){
-    const around=pathTo(r,goal,w,900,radius);
+    const around=pathTo(r,goal,w,r.returning?4800:900,radius);
     if(!around.length)nextStop(r,shift);
     detours.set(r,{path:around,retry:w.tick+90});
   }
@@ -155,6 +163,8 @@ export function stepYardResidents(w:World) {
   if(!w.yardResidents)restoreYardResidents(w);
   for(const r of w.yardResidents??[]){
     const shift=shiftById.get(r.id);
-    if(shift)stepResident(w,r,shift);
+    if(!shift||r.responding||r.disabledRound===w.round)continue;
+    // Finishing a cross-terrace walk must not depend on camera streaming.
+    stepResident(r.returning&&w.outdoorReady?{...w,outdoorReady:undefined}:w,r,shift);
   }
 }

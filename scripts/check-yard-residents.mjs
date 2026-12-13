@@ -107,12 +107,18 @@ try {
  assert(hall.scene);Object.assign(hall.player,hall.scene.spawns.door);
  assert.equal(game.yardResidentsForWorld(hall)[0].id,'hall-machinist','Worker present on the first interior frame');
  game.restoreYardResidents(hall);
- const machinist=hall.yardResidents[0],stations=new Set();
- for(let i=0;i<60*62;i++){
+ const machinist=hall.yardResidents[0],stops=[];
+ // Follow a full circuit across the larger workshop and back to the bench.
+ for(let i=0;i<60*95&&stops.length<5;i++){
   hall.tick++;game.stepYardResidents(hall);
-  if(machinist.activity==='work'&&machinist.remaining>1)stations.add(machinist.next);
+  if(machinist.activity==='work'&&machinist.remaining>1&&machinist.next!==stops.at(-1)?.next){
+   assert(!machinist.moving);
+   stops.push({next:machinist.next,duty:machinist.duty});
+  }
   assert(!game.worldBlocked(hall,machinist.x,machinist.y,22),'Machinist stays on the clear shop floor');
  }
- assert.equal(stations.size,3,'Machinist works at both blue bench stations and the side console');
- console.log('Three outdoor shifts, two gate sentries and three indoor service stops passed, including clearance and save resumption.');
+ assert.deepEqual(stops.map(s=>s.duty),['hammer','diagnose','hammer','controls','hammer']);
+ assert.equal(new Set(stops.map(s=>s.next)).size,4,'Machinist works at four distinct stations');
+ assert.equal(stops.at(-1).next,stops[0].next,'Machinist returns to the first bench');
+ console.log('Three outdoor shifts, two gate sentries and four indoor service stops passed, including clearance and save resumption.');
 }finally{rmSync(temp,{recursive:true,force:true})}

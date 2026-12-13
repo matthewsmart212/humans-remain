@@ -53,7 +53,7 @@ function occupied(g:Gate,w:World,peers:readonly CoopPeer[]){
  const near=(p:Vec)=>hitCollider(g,p.x,p.y,36);
  return near(w.player)||peers.some(p=>p.sceneId==='camp'&&near(p))||
   (w.patchQuest?.servoInstalled&&near(w.patchQuest.position))||
-  w.enemies.some(e=>e.hp>0&&near(e))||w.animals.some(a=>a.hp>0&&near(a))||w.yardResidents?.some(near);
+  w.enemies.some(e=>e.hp>0&&near(e))||w.animals.some(a=>a.hp>0&&near(a))||w.yardResidents?.some(r=>!r.responding&&r.disabledRound!==w.round&&near(r));
 }
 function stepGate(g:Gate,w:World,dt:number,peers:readonly CoopPeer[]){
  // The siding also accepts the shunter’s approach. Occupancy may

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import {build} from 'esbuild';
 
 const {outputFiles}=await build({stdin:{
@@ -75,4 +76,25 @@ game.stepPatchAwareness(field);
 assert(field.patchQuest.escortWarningGiven);assert.match(game.patchSupportSpeech(field),/Machine to the east/);
 const until=field.noticeUntil;
 field.tick+=650;game.stepPatchAwareness(field);assert.equal(field.noticeUntil,until,'Do not replay the same alert');
-console.log('Patch lookout on the escort and at camp, audio cadence, matching signal, W-6 pickup and restore behavior passed.');
+// The alarm works for a visitor without Patch. It never queues catch-up
+// bursts, and losing the lock cancels playback on both platforms.
+const visitor=game.createWorld(layout),alarm=new game.PatchCueTracker();
+visitor.yardScan={locked:true,since:0};
+const initial=alarm.update(visitor,true);
+assert.equal(initial.cue,'yard-alarm');
+for(let i=1;i<108;i++){visitor.tick=i;assert.equal(alarm.update(visitor,true),undefined)}
+visitor.tick=108;
+const repeat=alarm.update(visitor,true);
+assert.equal(repeat.cue,'yard-alarm');assert(repeat.volume<initial.volume);
+visitor.tick+=540;assert.equal(alarm.update(visitor,true).cue,'yard-alarm');
+assert.equal(alarm.update(visitor,true),undefined);
+for(const [owner,active] of [[visitor,false],[{...visitor,scene:{id:'robot-yard-restoration-hall'}},true],
+ [{...visitor,phase:'over'},true],[{...visitor,yardScan:{locked:false}},true],[{...visitor,yardScan:undefined},true]]){
+ assert.equal(alarm.update(owner,active),undefined);assert(!alarm.alarming);
+ assert.deepEqual(alarm.update(visitor,true),initial);
+}
+const wav=fs.readFileSync('public/audio/patch/yard-alarm.wav');
+assert.equal(wav.toString('ascii',0,4),'RIFF');
+assert.equal(wav.toString('ascii',8,12),'WAVE');
+assert(wav.readUInt32LE(40)/wav.readUInt32LE(28)<1.8,'Alarm tail clears before the next burst');
+console.log('Patch lookout, yard alarm, audio cadence, matching signal, W-6 pickup and restore behavior passed.');

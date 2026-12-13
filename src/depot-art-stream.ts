@@ -80,7 +80,7 @@ export function createDepotArtStream(warm:(images:Record<string,string>,priority
     // Keep one owner per key so detail eviction never drops a live car.
     const freight=yardTrackVisible(view,430);
     if(freight)Object.assign(base,terraceTrainSources);
-    if(yardOverlaps(view,watchBounds,240))Object.assign(base,watchSources);
+    if(yardOverlaps(view,watchBounds,122))Object.assign(base,watchSources);
     if(yardOverlaps(view,receiver,240))Object.assign(base,terraceReceiverSources);
     const active=machineDetail(view);
     if(active&&yardOverlaps(view,hallOpening,260))Object.assign(base,hallArt);

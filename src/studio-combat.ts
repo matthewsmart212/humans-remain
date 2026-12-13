@@ -35,15 +35,19 @@ export function spawnCombatEnemies(w:World,kind:EnemyKind,requested:number,view?
  }
  return{spawned,message:spawned?`${spawned} ${spec.name}${spawned===1?'':'s'} spawned nearby.${spawned<count?' No more clear space in view.':''}`:'No clear ground nearby in view. Move to an open area or use Player to centre the camera.'};
 }
-export function spawnCombatEnemyAt(w:World,kind:EnemyKind,p:Vec,repathDelay=.2,depot?:DepotMember){
+export function spawnCombatEnemyAt(w:World,kind:EnemyKind,p:Vec,repathDelay=.2,depot?:DepotMember,yardPatrol?:string){
  // World edits and a distant siege can fill every roaming slot. The single
  // resident guarding the W-6 still owns its place inside the workshop.
  if(depot==='yardkeeper'){
   if(kind!=='iron-brute'||w.enemies.some(e=>e.depot===depot))return null;
+ }else if(yardPatrol){
+  // These are existing residents changing duties, even on a full raid night.
+  if(!w.yardResidents?.some(r=>r.id===yardPatrol&&r.kind===kind)||w.enemies.some(e=>e.yardPatrol===yardPatrol))return null;
  }else if(w.enemies.filter(e=>e.hp>0).length>=COMBAT_ENEMY_LIMIT)return null;
  const spec=ENEMY_TYPES[kind],t=timeOf(w),heading=Math.atan2(w.player.y-p.y,w.player.x-p.x);
  const e:World['enemies'][number]={...p,kind,id:w.serial++,hp:spec.health,maxHp:spec.health,spawnedAt:t,attackAt:t+(kind==='iron-brute'?.55:1),path:[],repathAt:t+repathDelay,flashUntil:0,moving:false,walkDistance:0,faceRight:p.x<w.player.x,motion:{phase:'chase',since:t,direction:facing(Math.cos(heading),Math.sin(heading)),angle:heading,resolved:false,hitAt:-10,hitAngle:0,healthFrom:spec.health}};
  if(depot)e.depot=depot;
+ if(yardPatrol)e.yardPatrol=yardPatrol;
  w.enemies.push(e);if(kind==='iron-brute')initBrute(e,t);if(kind==='scrap-hound')initHound(e,t);return e;
 }
 export function clearCombatEnemies(w:World){if(!w.combatTest)return;releaseBruteGrab(w,'',false);w.enemies=[];w.effects=w.effects.filter(e=>!e.type.startsWith('hound-')&&!['hit','kill','damage','enemy-strike','evade','bomber-blast','bomber-beep','walker-windup','skitter-charge','skitter-laser','brute-windup','brute-slam','brute-hook','brute-catch','brute-crush','brute-release','brute-step'].includes(e.type))}
@@ -110,9 +114,12 @@ export function stepCombatEnemies(w:World){
    continue;
   }
   let next:Vec|undefined;
-  if(clearRoute(w,e,p,combatEnemyBody(e.kind))){e.path=[];next=p}
+  // The alarm reaches crew on distant terraces, outside the streamed viewport.
+  const navigation=e.yardPatrol&&w.outdoorReady?{...w,outdoorReady:undefined}:w;
+  const followingRoute=e.yardPatrol&&e.path.length&&t<e.repathAt;
+  if(!followingRoute&&clearRoute(navigation,e,p,combatEnemyBody(e.kind))){e.path=[];next=p}
   else{
-   if(!routed&&t>=e.repathAt){e.path=pathTo(e,p,w,768,Math.max(21,combatEnemyBody(e.kind)));e.repathAt=t+.85+(e.id%5)*.07;routed=true}
+   if(!routed&&t>=e.repathAt){e.path=pathTo(e,p,navigation,e.yardPatrol?4800:768,Math.max(21,combatEnemyBody(e.kind)));e.repathAt=t+.85+(e.id%5)*.07;routed=true}
    if(e.path[0]&&distance(e,e.path[0])<12)e.path.shift();next=e.path[0];
   }
   if(!next)continue;
@@ -120,7 +127,7 @@ export function stepCombatEnemies(w:World){
   let dx=(next.x-e.x)/length,dy=(next.y-e.y)/length;
   // Light separation keeps a test group from collapsing into one sprite.
   for(const other of w.enemies){if(other===e||other.hp<=0)continue;const gap=distance(e,other);if(gap>0&&gap<42){dx+=(e.x-other.x)/gap*(42-gap)/42;dy+=(e.y-other.y)/gap*(42-gap)/42}}
-  const m=Math.max(1,Math.hypot(dx,dy));moveBody(w,e,dx/m*spec.speed*STEP,dy/m*spec.speed*STEP,combatEnemyBody(e.kind));
+  const m=Math.max(1,Math.hypot(dx,dy));moveBody(navigation,e,dx/m*spec.speed*STEP,dy/m*spec.speed*STEP,combatEnemyBody(e.kind));
   const travelled=distance(e,before);e.moving=travelled>.01;e.walkDistance=(e.walkDistance||0)+travelled;
   if(e.moving){const angle=Math.atan2(e.y-before.y,e.x-before.x);if(Math.abs(angleDelta(angle,DIRECTION_ANGLES[motion.direction]))>Math.PI/8+.065)motion.direction=facing(e.x-before.x,e.y-before.y);motion.angle=angle;e.faceRight=e.x>before.x}
  }
