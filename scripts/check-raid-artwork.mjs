@@ -11,6 +11,18 @@ try{
  const ready=new Promise(resolve=>release=resolve);let prepared=false;
  const stream=new m.GameplayArtwork(async sources=>{await ready;Object.assign(loaded,sources)},()=>{});
  const w={player:{x:0,y:0},loot:[],animals:[],enemies:[],effects:[],progression:{},round:1,phase:'day'};
+ // Night one has no camp raid. Only a nearby yard patrol should warm
+ // Walker combat art before the first raid, even before the alarm sounds.
+ const first=m.NIGHT_WAVES.findIndex(wave=>wave.length>0)+1;
+ assert(first>1,'Opening night should be quiet');
+ const patrol={id:'signal-patrol',x:100,y:0};
+ const near=m.gameplayImageSources({...w,yardResidents:[patrol]});
+ const distant=m.gameplayImageSources({...w,yardResidents:[{...patrol,x:3000}]});
+ for(const [key,url] of Object.entries(m.spawnImages('scrap-walker'))){
+  assert.equal(near[key],url,'Approaching the watchtower prepares its patrol');
+  assert(!(key in distant),'Distant patrols must not block the opening night');
+ }
+ w.round=first;
  const task=stream.update(m.gameplayImageSources(w)).then(()=>prepared=true);
  await Promise.resolve();assert.equal(prepared,false,'Play must wait for its current wave artwork');release();await task;
  for(let night=1;night<=m.NIGHT_WAVES.length;night++){
