@@ -165,7 +165,7 @@ export function addDepotDrawables(ctx:CanvasRenderingContext2D,images:Images,w:W
   :residents,view,reducedMotion);
  draws.push(...visibleResidents);
  for(const resident of visibleResidents)cover?.(resident,resident.bounds);
- if(w.scene){addHallBench(ctx,images,w,draws);return}
+ if(w.scene){addHallBench(ctx,images,w,draws,view);return}
  addTerraceFreight(ctx,images,w,view,draws,cover);
  if(!shellVisible)return;
  const cycle=terraceCycle(w);

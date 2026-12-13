@@ -1,7 +1,7 @@
 import {depotEnabled} from './depot-layout';
 import {BRUTE} from './brute-model';
 import {yardPoint} from './depot-space';
-import {robotYardRooms} from './robot-yard-rooms';
+import {hallScale,robotYardRooms} from './robot-yard-rooms';
 import {outdoorTerrainReadyAt} from './outdoor-terrain';
 import {distance, facing, moveBody, pathTo, STEP, worldBlocked, type Direction, type Vec, type World} from './survival-engine';
 import {yardBounds} from './yard-shell-art';
@@ -36,12 +36,12 @@ const shifts:Shift[]=[
   ]},
 ];
 const hall=robotYardRooms.find(room=>room.id==='robot-yard-restoration-hall')!;
-const hallScale=hall.width/1536;
 const bench=(x:number,y:number,direction:Direction='up',seconds=0,duty:Duty='hammer'):Station=>
   ({x:x*hallScale,y:y*hallScale,direction,seconds,activity:'work',duty});
 const hallShifts:Shift[]=[{id:'hall-machinist',kind:'scrap-walker',speed:56,patrolling:false,route:[
-  bench(666,539,'up',6.8),bench(1140,566,'up',5.4,'diagnose'),bench(875,539,'up',5.4),
-  bench(807,577),bench(407,560,'up',4.1,'controls'),bench(352,570),
+  bench(694,456,'up',6.8),bench(896,456,'up',5.4,'diagnose'),
+  bench(906,527),bench(467,533),bench(447,476,'up',5.4),
+  bench(414,528,'left',4.1,'controls'),bench(479,531),bench(663,527),
 ]}];
 const shiftById=new Map([...shifts,...hallShifts].map(shift=>[shift.id,shift]));
 function initial(shift:Shift,index=0):YardResident {

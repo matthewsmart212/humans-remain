@@ -1,4 +1,5 @@
 import {BRUTE_IMAGE_SOURCES} from './brute-sprites';
+import {hallMachinery,hallTraining} from './hall-art';
 import type {CollisionPoint} from './asset-collision';
 import {robotYardFixtures} from './robot-yard-fixtures';
 import type {SceneDefinition, ScenePortal} from './scene-model';
@@ -30,37 +31,41 @@ export const robotYardEntrances=[
 export const RESTORATION_HALL_ID=sceneId('restoration-hall');
 const approach=robotYardEntrances[0].returnSpawn;
 export const hallDoor={x:approach.x,y:approach.y,label:'Restoration Hall',kind:'door' as const};
-// Double the walkable area, accounting for the deeper repair cradles.
-const hallWidth=2544;
-// Feet stay on the floor immediately below the centre drawer of the lit bench.
-export const hallBench={x:hallWidth/2,y:542*hallWidth/1536,label:'W-6 workbench',kind:'bench' as const};
-export const hallGuardPost={x:hallWidth/2,y:650*hallWidth/1536};
+// The two new stair flights and catwalks are part of the hall floor.
+// Use the same 1586 × 992 survey for physics, sprites and animation.
+const hallWidth=3800;
+export const hallScale=hallWidth/1586;
+export const hallBench={x:793*hallScale,y:454*hallScale,label:'W-6 workbench',kind:'bench' as const};
+export const hallGuardPost={x:821*hallScale,y:648*hallScale};
 
 type RoomSurvey = {
   building:YardBuilding; art:string; worldWidth:number;
   floor:CollisionPoint[]; blockers:CollisionPoint[][]; foreground:CollisionPoint[][];
-  entryX:number; exitWidth:number;
+  entryX:number; entryY:number; exitWidth:number; exitTop:number; exitBottom:number;
 };
 
-// Survey points are source pixels in each 1536 × 1024 interior. The desk and
-// work counters use the same registration as the visible background.
+// Each interior uses its own painting coordinates, projected once into world units.
 function room(survey:RoomSurvey):SceneDefinition {
-  const scale=survey.worldWidth/1536;
+  const isHall=survey.building==='restoration-hall';
+  const scale=isHall?hallScale:survey.worldWidth/1536;
   const project=(points:CollisionPoint[]):CollisionPoint[]=>points.map(([x,y])=>[x*scale,y*scale]);
   const id=sceneId(survey.building);
-  const x=survey.entryX, half=survey.exitWidth/2;
-  const spawn={x:x*scale,y:804*scale,direction:'up' as const};
+  const {entryX:x,exitTop:top,exitBottom:bottom}=survey, half=survey.exitWidth/2;
+  const spawn={x:x*scale,y:survey.entryY*scale,direction:'up' as const};
   return {
     id,name:names[survey.building],
-    // Warm the five facing atlases with the room, before the first combat tick.
-    images:id===RESTORATION_HALL_ID?Object.fromEntries(Object.entries(BRUTE_IMAGE_SOURCES).filter(([key])=>key.startsWith('brute-')&&!key.includes('claw'))):undefined,
-    width:survey.worldWidth,height:1024*scale,
+    // Warm the moving machinery, training course and guard atlases on entry.
+    images:isHall?{
+      hallMachinery,hallTraining,
+      ...Object.fromEntries(Object.entries(BRUTE_IMAGE_SOURCES).filter(([key])=>key.startsWith('brute-')&&!key.includes('claw'))),
+    }:undefined,
+    width:survey.worldWidth,height:(isHall?992:1024)*scale,
     lighting:'baked',weather:'sheltered',background:'#29231e',
     terrain:{key:'scene:'+id+':interior',url:'/survival/reclamation-robot-yard/'+survey.art+'-interior.webp'},
     walkable:project(survey.floor),blockers:survey.blockers.map(project),foreground:survey.foreground.map(project),
     spawns:{door:spawn},
     portals:[{id:'exit:'+id,approachLabel:'Return to yard',
-      area:project([[x-half,890],[x+half,890],[x+half,947],[x-half,947]]),
+      area:project([[x-half,top],[x+half,top],[x+half,bottom],[x-half,bottom]]),
       destination:{return:true},returnSpawn:spawn}],
   };
 }
@@ -68,14 +73,47 @@ function room(survey:RoomSurvey):SceneDefinition {
 export const robotYardRooms:SceneDefinition[]=[
   room({
     building:'restoration-hall',art:'restoration-hall',worldWidth:hallWidth,
-    floor:[[204,520],[1331,520],[1468,953],[65,953]],
-    blockers:[
-      [[201,502],[538,502],[538,535],[201,535]],
-      [[997,502],[1334,502],[1334,537],[997,537]],
+    // Trace both edges of each elevated walkway as one continuous floor.
+    // The only way onto a gallery is up the flight at its end.
+    floor:[
+      // West inspection walk, return past the hoist and down the left stairs.
+      [136,186],[568,186],[568,221],[152,221],[129,276],[534,276],
+      [582,334],[627,334],[627,361],[586,447],[586,486],
+      // Accessible W-6 counter between solid stair cheeks.
+      [603,486],[637,435],[950,435],[985,486],[1000,486],
+      // Right stairs to the rescue gallery and the observation booth landing.
+      [1000,447],[962,361],[962,334],[1008,334],[1053,276],[1458,276],
+      [1433,221],[1350,221],[1350,186],[1447,186],[1505,314],
+      [1068,314],[1038,346],[1073,445],[1073,486],[1099,486],
+      // Field test enclosure, south aisle and the open entrance threshold.
+      [1157,695],[1183,728],[1549,728],[1549,814],[1457,814],[1407,865],
+      [1380,865],[1380,900],[985,900],[948,878],[884,841],[884,967],
+      [692,967],[692,841],[625,878],[589,900],[206,900],[206,865],
+      // Parts racks, incoming rail trolley, repair table and intake bay.
+      [164,865],[117,815],[40,815],[40,790],[137,790],[137,739],
+      [142,636],[185,672],[259,645],[234,578],[191,539],[264,566],
+      [389,562],[397,495],[345,457],[511,457],[511,444],[551,346],[518,314],[86,314],
     ],
-    foreground:[[[48,952],[396,952],[396,995],[48,995]],
-      [[1122,952],[1487,952],[1487,996],[1122,996]]],
-    entryX:768,exitWidth:396,
+    blockers:[
+      // The mechanic's desk and stool project into the aisle.
+      [[137,737],[270,737],[271,801],[235,801],[235,811],[210,811],[210,801],[137,801]],
+    ],
+    // Replay the fronts of the two doors and the metalwork on the near
+    // edges of the galleries over passing boots. Keep the walk lanes visible.
+    foreground:[
+      [[552,892],[625,879],[647,855],[689,838],[689,955],[629,982],[552,979]],
+      [[884,838],[922,854],[950,879],[1024,892],[1024,980],[946,981],[884,955]],
+      [[137,196],[568,196],[568,200],[137,200]],
+      [[128,211],[568,211],[568,215],[128,215]],
+      [[1350,196],[1446,196],[1446,200],[1350,200]],
+      [[1350,211],[1451,211],[1451,215],[1350,215]],
+      [[82,288],[318,288],[318,311],[82,311]],
+      [[319,286],[531,286],[531,291],[319,291]],
+      [[316,302],[530,302],[530,307],[316,307]],
+      [[1055,286],[1477,286],[1477,291],[1055,291]],
+      [[1055,302],[1483,302],[1483,307],[1055,307]],
+    ],
+    entryX:788,entryY:811,exitWidth:184,exitTop:902,exitBottom:960,
   }),
   room({
     building:'dispatch-office',art:'signal-box',worldWidth:1008,
@@ -87,6 +125,6 @@ export const robotYardRooms:SceneDefinition[]=[
       [[1268,439],[1316,439],[1324,479],[1298,492],[1263,483]],
     ],
     foreground:[[[58,950],[1480,950],[1480,985],[58,985]]],
-    entryX:768,exitWidth:215,
+    entryX:768,entryY:804,exitWidth:215,exitTop:890,exitBottom:947,
   }),
 ];

@@ -1,6 +1,7 @@
 import {watchSources,watchBounds} from './terrace-watch';
 import {yardRailGate} from './robot-yard-lift';
 import {PATCH_SCENERY_IMAGE} from './patch-art';
+import {hallMachinery} from './hall-art';
 import {RESTORATION_HALL_ID,robotYardRooms} from './robot-yard-rooms';
 import {depotHatches} from './depot-hatches';
 import {yardGate} from './robot-yard-gate';
@@ -32,6 +33,7 @@ const hatches=depotHatches.map(h=>({...h.surface,width:0,height:0}));
 const hallArt={
  terraceHallView:robotYardRooms.find(room=>room.id===RESTORATION_HALL_ID)!.terrain.url,
  terraceHallServo:PATCH_SCENERY_IMAGE,
+ terraceHallRig:hallMachinery,
 };
 const hallOpening={...yardPoint(684,119),width:149*yardUnit,height:102*yardUnit};
 export const depotImageSources={

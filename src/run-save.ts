@@ -68,30 +68,35 @@ const point=(p:any)=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y);
 const counters=(p:any)=>p&&typeof p==='object'&&!Array.isArray(p)&&Object.values(p).every(v=>typeof v==='number'&&Number.isFinite(v)&&v>=0);
 type SavedPoint={x:number;y:number};
 
-// SceneTravel saves the room's centred doorway as the layout spawn. Updating
-// that marker makes this migration run only once on both web and native.
+// Both previous Halls used the same 1536-wide survey and centred door.
+// SceneTravel saves that spawn even when this is an inactive interior.
 function resizeSavedHall(w:World){
- const scene=w.scene,oldWidth=1792;
- if(!scene||!w.layout||w.layout.spawn?.x!==oldWidth/2||scene.width===oldWidth)return;
- const scale=scene.width/oldWidth,door=scene.spawns.door;
+ const scene=w.scene,oldWidth=2*(w.layout?.spawn?.x??0);
+ if(!scene||!w.layout||(oldWidth!==1792&&oldWidth!==2544))return;
+ const door=scene.spawns.door,oldScale=oldWidth/1536;
+ // Anchor the old floor to the bench and door. Leave the outer fifth on
+ // each side for intake and the water course, and stay off the exit trigger.
+ const exitY=Math.min(...scene.portals[0].area.map(([,y])=>y));
  const move=(p?:SavedPoint,radius?:number)=>{
   if(!p||!point(p))return;
-  p.x*=scale;p.y*=scale;
+  const depth=Math.max(0,(p.y/oldScale-542)/(804-542));
+  const centre=hallBench.x+(door.x-hallBench.x)*Math.min(1,depth);
+  p.x=centre+(p.x/oldWidth-.5)*scene.width*.6;
+  p.y=Math.min(exitY-24,hallBench.y+(door.y-hallBench.y)*depth);
   if(radius){
-   const clear=nearbyClearGround(p,(x,y)=>worldBlocked(w,x,y,radius),180)??door;
+   const clear=nearbyClearGround(p,(x,y)=>y>=exitY||worldBlocked(w,x,y,radius))??door;
    p.x=clear.x;p.y=clear.y;
   }
  };
  move(w.player,19);
  for(const e of w.enemies)move(e,combatEnemyBody(e.kind));
- // restoreYardResidents checks projected positions against the new stations.
- if(Array.isArray(w.yardResidents))for(const resident of w.yardResidents)move(resident);
- for(const item of w.loot){move(item,12);move(item.flight?.from)}
+ if(Array.isArray(w.yardResidents))for(const resident of w.yardResidents)move(resident,22);
+ for(const item of w.loot){move(item,19);move(item.flight?.from)}
  if(Array.isArray(w.bowArrows))for(const arrow of w.bowArrows)move(arrow);
  const pin=w.waypoint;
  if(pin?.sceneId===RESTORATION_HALL_ID){
   if(pin.x===oldWidth/2&&pin.y===542*oldWidth/1536){pin.x=hallBench.x;pin.y=hallBench.y}
-  else move(pin);
+  else move(pin,19);
  }
  w.layout.spawn={x:door.x,y:door.y};
 }

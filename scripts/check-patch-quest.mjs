@@ -174,7 +174,12 @@ try{
   const attempt=visitHall(camp),room=attempt.current,guard=room.enemies.find(e=>e.depot==='yardkeeper');
   assert.equal(room.yardResidents.length,0);
   const nativeArt=fs.readFileSync('native/brute-art.ts','utf8');
-  const views=Object.values(room.scene.images);
+  const {hallMachinery,hallTraining,...guardImages}=room.scene.images;
+  const bundledArt=fs.readFileSync('native/bundled-art.ts','utf8');
+  for(const src of [hallMachinery,hallTraining]){
+   assert(src&&bundledArt.includes(src)&&fs.existsSync('public'+src),'Missing hall animation '+src);
+  }
+  const views=Object.values(guardImages);
   assert.equal(views.length,5);
   for(const src of views)assert(nativeArt.includes(src)&&fs.existsSync('public'+src),'Missing preloaded view '+src);
   room.gear.bag.metalSword=1;

@@ -7,7 +7,7 @@ import {build} from 'esbuild';
 
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'reclamation-yard-collision-'));
 try {
- const modules=['depot-space','depot-access','depot-layout','yard-shell-collision','authored-world','world-layout','imported-art','survival-engine','studio-play','robot-yard-fixtures','run-save','scene-travel','world-scenes','robot-yard-track','robot-yard-ground','yard-residents','outdoor-terrain','camp-collision'];
+ const modules=['depot-space','depot-access','robot-yard-rooms','depot-layout','yard-shell-collision','authored-world','world-layout','imported-art','survival-engine','studio-play','robot-yard-fixtures','run-save','scene-travel','world-scenes','robot-yard-track','robot-yard-ground','yard-residents','outdoor-terrain','camp-collision'];
  const outfile=path.join(temp,'model.cjs');
  await build({stdin:{contents:modules.map(name=>`export * from './src/${name}';`).join('\n'),resolveDir:process.cwd()},outfile,bundle:true,platform:'node',format:'cjs',logLevel:'error'});
  const m=createRequire(import.meta.url)(outfile);
@@ -227,7 +227,7 @@ try {
   assert.fail('Cannot walk through '+portal.id+' to '+destination);
  }
  const roomSolids={
-  'robot-yard-restoration-hall':[407,531],
+  'robot-yard-restoration-hall':[327,523],
   'robot-yard-dispatch-office':[756,466],
  };
  assert.deepEqual(yardDoors.map(door=>door.destination.sceneId).sort(),Object.keys(roomSolids).sort());
@@ -238,11 +238,30 @@ try {
   Object.assign(camp.player,door.returnSpawn);
   const travel=new m.SceneTravel(camp,resources),id=door.destination.sceneId;
   walkThrough(travel,door,id);
-  const inside=travel.current, scale=inside.scene.width/1536, [u,v]=roomSolids[id];
+  const inside=travel.current,workingHall=id===m.RESTORATION_HALL_ID;
+  const scale=workingHall?m.hallScale:inside.scene.width/1536,[u,v]=roomSolids[id];
   assert(!m.worldBlocked(inside,inside.player.x,inside.player.y,19),id+' arrival floor');
   assert(m.worldBlocked(inside,u*scale,v*scale,19),id+' equipment footprint');
-  const workingHall=id==='robot-yard-restoration-hall';
   if(workingHall){
+   assert.equal(inside.scene.width,1586*scale);
+   assert.equal(inside.scene.height,992*scale);
+   const solid=(u,v)=>m.worldBlocked(inside,u*scale,v*scale,19);
+   const lane=(label,points)=>{
+    for(let i=1;i<points.length;i++){
+     const [x,y]=points[i-1],[a,b]=points[i],steps=Math.ceil(Math.hypot(a-x,b-y));
+     for(let j=0;j<=steps;j++){
+      const u=x+(a-x)*j/steps,v=y+(b-y)*j/steps;
+      assert(!solid(u,v),label+' is blocked at '+[u,v].map(Math.round));
+     }
+    }
+   };
+   lane('Entrance and W-6 approach',[[788,940],[788,811],[821,648],[793,454]]);
+   lane('Operating table and test course perimeter',[[291,781],[342,636],[450,524],[1010,531],[1080,589],[1134,762],[1477,772]]);
+   lane('West stairs and crane galleries',[[699,556],[550,518],[550,453],[593,351],[574,345],[570,339],[531,295],[111,295],[145,204],[548,204]]);
+   lane('East stairs and observation booth',[[884,556],[1035,518],[1035,453],[990,351],[1014,345],[1018,339],[1060,295],[1480,295],[1448,219],[1436,204],[1364,204]]);
+   for(const [u,v] of [[783,419],[215,611],[1330,591],[405,323],[1211,325],[537,391],[1048,391],[256,240],[893,877]]){
+    assert(solid(u,v),'Solid hall machinery, doors and gallery edges at '+[u,v]);
+   }
    assert.equal(m.yardResidentsForWorld(inside)[0].id,'hall-machinist');
    for(let t=0;t<480;t++){inside.tick++;m.stepYardResidents(inside)}
    assert(inside.yardResidents[0].walkDistance>0,'Hall machinist leaves the first workbench');
