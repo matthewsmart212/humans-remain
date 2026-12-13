@@ -84,13 +84,18 @@ export const robotYardImageSources=Object.fromEntries(robotYardFixtures.map(f=>[
 const receiver={...yardPoint(1600,1134),width:127*yardUnit,height:50*yardUnit};
 const bodies=robotYardFixtures.filter(f=>f.id!=='rail-wagon').flatMap(f=>f.footprints);
 bodies.push(...footprints('receiving-bins',receiver,[box(0,0,1,1)]));
-// Southwest wall. Trace the four concrete pads and the foot of the ladder.
-// The scanner projects across the open lane from the hatch to the stairs.
-export const watchFoot={u:222,v:840};
-const trestle={...yardPoint(watchFoot.u-33,watchFoot.v-21),width:66*yardUnit,height:20*yardUnit};
-bodies.push(...footprints('yard-lookout',trestle,[
-  [[.03,.04],[.76,0],[.99,.17],[1,.62],[.89,.67],[.88,1],[.12,1],[.11,.54],[0,.51]],
-]));
+// The west courtyard and the apron between salvage and the upper stairs.
+// Only the concrete pads and ladder touch the ground.
+export const watchPosts=[
+ {u:324,v:796,key:'yardScan',phase:0,direction:1},
+ {u:615,v:448,key:'middleScan',phase:Math.PI/12,direction:-1},
+] as const;
+for(const post of watchPosts){
+ const trestle={...yardPoint(post.u-33,post.v-21),width:66*yardUnit,height:20*yardUnit};
+ bodies.push(...footprints('yard-lookout-'+post.key,trestle,[
+   [[.03,.04],[.76,0],[.99,.17],[1,.62],[.89,.67],[.88,1],[.12,1],[.11,.54],[0,.51]],
+ ]));
+}
 const topLeft = yardPoint(0,0), bottomRight = yardPoint(1727,1201);
 function outside(l:number,t:number,r:number,b:number) {
   return r<topLeft.x || l>bottomRight.x || b<topLeft.y || t>bottomRight.y;

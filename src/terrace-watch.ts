@@ -1,8 +1,8 @@
 import {yardPoint,yardUnit} from './depot-space';
 import {yardOverlaps,type YardBox} from './yard-shell-art';
-import {watchFoot} from './robot-yard-fixtures';
+import {watchPosts} from './robot-yard-fixtures';
 import {yardStructureFilter} from './robot-yard-world-style';
-import {scanDistance,scanHalfAngle,scanHeading,scanReach} from './yard-scan';
+import {sweepDistance,scanDistance,scanHalfAngle,scanHeading,scanReach} from './yard-scan';
 import type {YardCover} from './railworks-cover';
 import {STEP,type World} from './survival-engine';
 
@@ -13,33 +13,34 @@ export const watchSources={
  terraceWatch:'/survival/reclamation-robot-yard/terrace-scanner.webp',
  terraceOptics:'/survival/reclamation-robot-yard/scanner-optics.webp',
 };
-const {u,v}=watchFoot,origin=yardPoint(u,v);
-const box=(x:number,y:number,w:number,h:number)=>({...yardPoint(u+x,v+y),width:w*yardUnit,height:h*yardUnit});
-// The stone perimeter truncates the sweep to the south and west. Only
-// rays through the open stair flight can reach above the middle wall.
-export const watchBounds=box(-235,-282,scanReach+257,412);
-const housing=box(-40,-165,80,168);
+const towers=watchPosts.map(({u,v},index)=>{
+ const box=(x:number,y:number,w:number,h:number)=>({...yardPoint(u+x,v+y),width:w*yardUnit,height:h*yardUnit});
+ const reach=scanReach+26;
+ return {index,origin:yardPoint(u,v),housing:box(-40,-165,80,168),bounds:box(-reach,-reach,reach*2,reach*2)};
+});
+export const watchBounds=towers.map(t=>t.bounds);
 const pi=Math.PI;
 const idle={glow:'#00c9ff',edge:'#38f5ff',core:'#d2ffff'};
 const alarm={glow:'#ff2422',edge:'#ff4834',core:'#fff0b3'};
 
 // Both the night mask and the painted light use this position. Keep the
 // bearing live in reduced motion, but stop flashes and travelling accents.
-export function watchBeam(w:World){
- const angle=scanHeading(w),t=w.weather?.reducedMotion?0:(w.tick??0)*STEP;
- const locked=!!w.yardScan?.locked;
- const distance=locked?Math.max(1,w.yardScan!.distance):scanDistance(angle);
+export function watchBeam(w:World,index=0){
+ const {u,v,key}=watchPosts[index],state=w[key];
+ const angle=scanHeading(w,index),t=w.weather?.reducedMotion?0:(w.tick??0)*STEP;
+ const locked=!!state?.locked;
+ const distance=locked?Math.max(1,state!.distance):sweepDistance(angle,index);
  const dx=Math.cos(angle),dy=Math.sin(angle);
  const frame=Math.round((Math.asin(dy)/pi+.5)*63);
  const lens=(frame/63-.5)*pi;
- return {x:u+dx*distance,y:v+dy*distance,angle,distance,frame,mirror:dx<0?-1:1,
+ return {index,u,v,x:u+dx*distance,y:v+dy*distance,angle,distance,frame,mirror:dx<0?-1:1,
   ex:Math.sign(dx)*26.8*Math.cos(lens),ey:-136.5+9.5*Math.sin(lens),
   radius:locked?60:Math.min(85,24+distance*.27),strength:locked?1:.93,
   locked,color:locked?alarm:idle,t,pulse:.5+.5*Math.cos(t*pi*(locked?3:1.4))};
 }
 type Scan=ReturnType<typeof watchBeam>;
 
-function local(ctx:Context){
+function local(ctx:Context,origin:{x:number;y:number}){
  ctx.save();ctx.translate(origin.x,origin.y);ctx.scale(yardUnit,yardUnit);
 }
 const shadow='#090d16';
@@ -52,13 +53,13 @@ function wash(ctx:Context,x:number,y:number,rx:number,ry:number,tint:string,alph
  ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore();
 }
 
-// The end of the sheet follows the masonry, including corners within the
-// cone. Cast the edge rays independently instead of sliding a flat sprite.
+// Sweep a continuous arc. When tracking, clip the narrow red fan at
+// cover without shortening the centre ray to the visible target.
 function rim(s:Scan){
  const half=s.locked?Math.min(.48,Math.atan2(18,s.distance)):scanHalfAngle;
  const points=[];
  for(let i=-10;i<=10;i++){
-  const a=s.angle+half*i/10,r=Math.min(scanDistance(a),s.locked?s.distance:scanReach);
+  const a=s.angle+half*i/10,r=s.locked?Math.min(scanDistance(a,s.index),s.distance):s.distance;
   points.push({x:r*Math.cos(a),y:r*Math.sin(a)});
  }
  return points;
@@ -72,7 +73,7 @@ function trace(ctx:Context,points:Rim,scale=1){
 }
 function pulseRing(ctx:Context,s:Scan){
  const {glow,edge,core}=s.color;
- ctx.save();ctx.translate(s.x-u,s.y-v);ctx.scale(1,.52);
+ ctx.save();ctx.translate(s.x-s.u,s.y-s.v);ctx.scale(1,.52);
  wash(ctx,0,0,39,39,glow,.48);
  ctx.strokeStyle=edge;ctx.lineWidth=1.1;
  ctx.beginPath();ctx.arc(0,0,19,0,2*pi);ctx.stroke();
@@ -156,12 +157,15 @@ function foundation(ctx:Context,s:Scan,art:HTMLImageElement){
 }
 
 export function drawWatchGround(ctx:Context,images:Art,w:World,view:YardBox,night:number){
- if(!yardOverlaps(view,watchBounds)||!images.terraceWatch)return;
- const s=watchBeam(w);
- local(ctx);
- groundSweep(ctx,s,night);
- if(yardOverlaps(view,housing,65))foundation(ctx,s,images.terraceWatch);
- ctx.restore();
+ if(!images.terraceWatch)return;
+ for(const {bounds,origin,housing,index} of towers){
+  if(!yardOverlaps(view,bounds))continue;
+  const s=watchBeam(w,index);
+  local(ctx,origin);
+  groundSweep(ctx,s,night);
+  if(yardOverlaps(view,housing,65))foundation(ctx,s,images.terraceWatch);
+  ctx.restore();
+ }
 }
 
 function scanSheet(ctx:Context,s:Scan,night:number){
@@ -215,14 +219,17 @@ function tower(ctx:Context,image:HTMLImageElement,optics:HTMLImageElement,s:Scan
 
 export function addWatchTower(ctx:Context,images:Art,w:World,view:YardBox,draws:Draw[],night:number,cover?:YardCover){
  const image=images.terraceWatch;
- if(!image||!yardOverlaps(view,watchBounds))return;
- const s=watchBeam(w),depth=origin.y-5*yardUnit;
- // Only the solid structure can obscure a character. Disappear behind
- // the turret on the back half-turn, then come forward with the lens.
- const beam={y:depth+(Math.sin(s.angle)<0?-1:1),draw:()=>{local(ctx);scanSheet(ctx,s,night);ctx.restore()}};
- draws.push(beam);
- if(yardOverlaps(view,housing,26)){
-  const body={y:depth,draw:()=>{local(ctx);tower(ctx,image,images.terraceOptics,s);ctx.restore()}};
-  draws.push(body);cover?.(body,housing);
+ if(!image)return;
+ for(const {bounds,origin,housing,index} of towers){
+  if(!yardOverlaps(view,bounds))continue;
+  const s=watchBeam(w,index),depth=origin.y-5*yardUnit;
+  // Only the solid structure can obscure a character. Disappear behind
+  // the turret on the back half-turn, then come forward with the lens.
+  const beam={y:depth+(Math.sin(s.angle)<0?-1:1),draw:()=>{local(ctx,origin);scanSheet(ctx,s,night);ctx.restore()}};
+  draws.push(beam);
+  if(yardOverlaps(view,housing,26)){
+   const body={y:depth,draw:()=>{local(ctx,origin);tower(ctx,image,images.terraceOptics,s);ctx.restore()}};
+   draws.push(body);cover?.(body,housing);
+  }
  }
 }

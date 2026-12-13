@@ -44,7 +44,7 @@ try{
   const [key]=Object.keys(sources);return new Promise(resolve=>depotLoads.set(key,{priority,resolve}));
  },()=>{});
  depotStream.request(false);await depotStream.prepareVisible();assert.equal(depotLoads.size,0);
- const camera={...m.yardPoint(940,300),width:600,height:360,scale:1};
+ const camera={...m.yardPoint(996,300),width:600,height:360,scale:1};
  const distant={...camera,scale:.1/m.yardUnit};
  depotStream.request(true,distant);
  const foreground=[m.yardOverview.key,m.robotYardOverview.key,...Object.keys(m.robotYardGroundVisible(distant))];
@@ -62,6 +62,8 @@ try{
  assert(detailKeys.includes(fixture.key),'The salvage bay is in view');
  assert.deepEqual([...depotLoads].filter(([,job])=>job.priority==='background').map(([key])=>key).sort(),detailKeys,
   'Walking streams only the walls, floor details and individual fixtures in camera range');
+ const bayTower=depotLoads.get('terraceWatch');
+ assert.equal(bayTower?.priority,'foreground','The second scanner streams at the salvage bay');
  depotStream.request(true,{...camera,...m.yardPoint(1310,790)});
  assert(depotLoads.has('terrace-ground-3-3')&&depotLoads.has('robotYardRails'),'The rail exit streams after the camera moves');
  assert.equal(depotLoads.get('robotYardRailGate')?.priority,'foreground','The moving rail gate is ready before crossing the sill');
@@ -71,7 +73,7 @@ try{
  depotStream.request(true,{...camera,...m.yardPoint(1630,1090),scale:.25/m.yardUnit});
  assert.equal(depotLoads.get('robot-yard:terrace-receiver-bins')?.priority,'foreground','The remote unloading dock streams beyond the wall');
  assert(!depotLoads.has('depotSurfaceHatch'),'The railway does not preload the distant west hatches');
- assert(!depotLoads.has('terraceWatch'),'The railway does not preload the western scanner');
+ assert.equal(depotLoads.get('terraceWatch'),bayTower,'The railway does not reload the scanners');
  depotStream.request(true,{...camera,...m.DEPOT_SHAFT_ENTRANCE});
  assert.equal(depotLoads.get('depotSurfaceHatch')?.priority,'foreground','The maintenance hatch is ready on approach');
  depotStream.request(true,{...camera,...m.DEPOT_SHAFT_HATCH});

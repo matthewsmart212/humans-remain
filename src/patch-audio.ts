@@ -31,7 +31,7 @@ export class PatchAudio{
  update(w:World,active:boolean){
   const c=this.context;
   // Resuming a run in the yard can race the initial Web Audio decode.
-  const ready=!w.yardScan?.locked||!!w.scene||this.buffers.has('yard-alarm');
+  const ready=!(w.yardScan?.locked||w.middleScan?.locked)||!!w.scene||this.buffers.has('yard-alarm');
   const cue=this.tracker.update(w,active&&this.enabled&&c?.state==='running'&&ready);
   if(!active||!this.enabled){this.stop();return}
   if(this.alarm&&(!this.tracker.alarming||cue?.cue==='yard-alarm')){

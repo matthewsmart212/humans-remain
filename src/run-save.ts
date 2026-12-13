@@ -7,7 +7,7 @@ import {hallBench,RESTORATION_HALL_ID} from './robot-yard-rooms';
 import {clearDepotLanding,depotBlocked,depotEnabled,DEPOT_POINTS} from './depot-layout';
 import {depotGateBlocked} from './depot-gates';
 import {depotHatches,SHAFT_ID} from './depot-hatches';
-import {robotYardBlocked} from './robot-yard-fixtures';
+import {robotYardBlocked,watchPosts} from './robot-yard-fixtures';
 import {combatEnemyBody} from './enemy-types';
 import {yardShellContains} from './yard-shell-collision';
 import {placeRailworks,relocatedYardPoint} from './railworks-placement';
@@ -236,9 +236,11 @@ export function decodeRun(text:string):TravelSnapshot{
     delete w.gateMotions['depot-rail'];
     if(retiredRooms.has(SHAFT_ID))for(const {id} of depotHatches)delete w.gateMotions[id];
    }
-   const scan=w.yardScan;
-   if(scan&&(typeof scan.locked!=='boolean'||![scan.since,scan.lastSeen].every(t=>Number.isInteger(t)&&t>=0&&t<=w.tick)||
-     !Number.isFinite(scan.angle)||!Number.isFinite(scan.distance)||scan.distance<0||scan.distance>scanReach))delete w.yardScan;
+   for(const {key} of watchPosts){
+    const scan=w[key];
+    if(scan&&(scan.version!==2||typeof scan.locked!=='boolean'||![scan.since,scan.lastSeen].every(t=>Number.isInteger(t)&&t>=0&&t<=w.tick)||
+     !Number.isFinite(scan.angle)||!Number.isFinite(scan.distance)||scan.distance<0||scan.distance>scanReach))delete w[key];
+   }
    if(w.terraceSeconds!==undefined){
     if(!Number.isFinite(w.terraceSeconds)||w.terraceSeconds<0||w.terraceSeconds>=terracePeriod)delete w.terraceSeconds;
     if(terraceCycle(w).needsClearance)(w.gateMotions??={})['depot-rail']={amount:1,target:1};

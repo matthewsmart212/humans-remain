@@ -66,11 +66,15 @@ try{
   const bright=brightness(apron,35);
   world.tick=Math.round(6.75/game.STEP);
   const far=game.watchBeam(world);
-  assert(near.x-far.x>200&&far.y<near.y-160,'Scanner covers the eastern apron and the north side of the tower');
+  assert(near.x-far.x>200&&far.y<near.y-95,'Scanner covers the eastern apron and the north side of the tower');
   assert(bright>brightness(apron,35)+40,'The lit patch moves off the ground below the tower');
   const lamp=game.yardLights(world,camera(far.x,far.y)).watch;
   assert.deepEqual({x:lamp.x,y:lamp.y},game.yardPoint(far.x,far.y));
 
+  const both=game.yardLights(world,{...game.yardPoint(0,0),width:5000,height:5000});
+  const middle=game.watchBeam(world,1);
+  assert.deepEqual({x:both.middleWatch.x,y:both.middleWatch.y},game.yardPoint(middle.x,middle.y));
+  assert(both.watch&&both.middleWatch,'Two independent lights at wide zoom');
   // Check registration every simulation step. Rasterise a sample every
   // quarter second while the moving beam and scanner share the shader.
   world.tools.torch=true;world.player.equipped='torch';

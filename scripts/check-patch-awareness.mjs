@@ -93,6 +93,11 @@ for(const [owner,active] of [[visitor,false],[{...visitor,scene:{id:'robot-yard-
  assert.equal(alarm.update(owner,active),undefined);assert(!alarm.alarming);
  assert.deepEqual(alarm.update(visitor,true),initial);
 }
+const middle={...visitor,middleScan:{locked:true},yardScan:undefined};
+assert.equal(alarm.update(middle,true),undefined,'A handover cannot start a second siren');
+assert(alarm.alarming);
+middle.tick+=108;
+assert.equal(alarm.update(middle,true).cue,'yard-alarm');
 const wav=fs.readFileSync('public/audio/patch/yard-alarm.wav');
 assert.equal(wav.toString('ascii',0,4),'RIFF');
 assert.equal(wav.toString('ascii',8,12),'WAVE');

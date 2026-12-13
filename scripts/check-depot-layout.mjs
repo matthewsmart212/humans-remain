@@ -168,12 +168,15 @@ try {
   assert(m.worldBlocked(world,p.x,p.y,19),id+' blocks the player at its ground contact');
  }
  assert(!m.robotYardFixtures.some(f=>f.id==='west-freight'),'No crates under the scanner');
- assert.deepEqual(m.watchFoot,{u:222,v:840});
- const tower=point([222,830]),behind=point([222,805]),front=point([222,855]);
- assert(m.worldBlocked(world,tower.x,tower.y,19),'The scanner foundation blocks the player');
- assert(m.robotYardCrossed(behind.x,behind.y,front.x,front.y,19),'A sprint cannot pass through the tower');
- walkLine(point([190,805]),point([255,805]),'Clear behind the scanner');
- walkLine(front,point([270,855]),'Clear between the scanner and the curved wall');
+ assert.equal(m.watchPosts.length,2);
+ for(const {u,v} of m.watchPosts){
+  const tower=point([u,v-10]),behind=point([u,v-36]),front=point([u,v+15]);
+  assert(m.worldBlocked(world,tower.x,tower.y,19),'The scanner foundation blocks the player');
+  assert(m.robotYardCrossed(behind.x,behind.y,front.x,front.y,19),'A sprint cannot pass through the tower');
+  walkLine(point([u-40,v-36]),point([u+40,v-36]),'Clear behind the scanner');
+  walkLine(point([u-40,v+15]),point([u+40,v+15]),'Clear in front of the scanner');
+ }
+ walkLine(point([190,830]),point([255,830]),'Former southwest footings removed');
  walkLine(point([949,890]),point([949,916]),'Former railway lookout is clear');
  // Approach each open bay from its apron and walk around the production
  // machinery. A single bounding box for a whole sprite would seal these paths.

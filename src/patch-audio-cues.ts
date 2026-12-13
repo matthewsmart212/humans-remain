@@ -22,7 +22,7 @@ export class PatchCueTracker{
  update(w:World,active:boolean):{cue:PatchCue;volume:number}|undefined{
   // Use simulation time for short, non-overlapping bursts. A stalled frame
   // cannot leave a siren looping, and a skipped beat never queues a backlog.
-  if(active&&w.yardScan?.locked&&!w.scene&&w.phase!=='over'&&w.player.hp>0){
+  if(active&&(w.yardScan?.locked||w.middleScan?.locked)&&!w.scene&&w.phase!=='over'&&w.player.hp>0){
    this.owner=undefined;
    const last=this.alarmTick;
    if(last!==undefined&&w.tick>=last&&w.tick-last<Math.round(1.8/STEP))return;

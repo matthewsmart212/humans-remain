@@ -115,7 +115,7 @@ export class SceneTravel{
  private transfer(next:World,spawn:SceneSpawn){
   const from=this.current;stopFishing(from);stopFishing(next);cancelPatchRepair(from);cancelPatchRepair(next);cancelBuildingRepair(from,false);cancelBuildingRepair(next,false);releaseBruteGrab(from);releaseBruteGrab(next);
   // Local entities, doors, drops, cooking and collision stay on their own map.
-  if(!from.scene){stepYardResponse(from,false);delete from.yardScan}
+  if(!from.scene){stepYardResponse(from,false);delete from.yardScan;delete from.middleScan}
   shareRun(from,next);
   next.player={...from.player,...spawn,moving:false,sprinting:false,walkBlend:0,runBlend:0};
   next.furnaceId=undefined;next.smithyId=undefined;next.stationPanel=undefined;next.axeSwing=undefined;next.spearThrust=undefined;next.swordThrust=undefined;next.attackUntil=0;next.attackQueuedUntil=undefined;next.dodge=undefined;next.dodgeReady=from.dodgeReady;next.combatStats=from.combatStats;

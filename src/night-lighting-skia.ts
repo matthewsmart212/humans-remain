@@ -27,6 +27,7 @@ export function createNightLighting(Skia:Pick<typeof SkiaApi,'Paint'|'Shader'|'S
  uniform float4 engine;
  uniform float4 steel;
  uniform float4 watch;
+ uniform float4 middleWatch;
  uniform float2 scanOrigin;
  uniform float2 scanAxis;
  uniform float scanHalfAngle;
@@ -52,7 +53,7 @@ export function createNightLighting(Skia:Pick<typeof SkiaApi,'Paint'|'Shader'|'S
   float amber=warningLight(p,rescue);
   float uv=ultraviolet(p);
   float freight=max(warningLight(p,engine),warningLight(p,steel));
-  float light=max(max(freight,warningLight(p,watch)),max(uv,max(amber,max(torchLight,red))));
+  float light=max(max(freight,max(warningLight(p,watch),warningLight(p,middleWatch))),max(uv,max(amber,max(torchLight,red))));
   half4 night=field.eval(p)*darkness*(1.0-light*0.96);
   float glow=max(amber*darkness*0.11,torchLight*(0.035+darkness*0.025));
   half4 shaded=half4(half3(1.0,0.77,0.39)*glow,glow)+night*(1.0-glow);
@@ -116,9 +117,9 @@ export function createNightLighting(Skia:Pick<typeof SkiaApi,'Paint'|'Shader'|'S
    if(disposed||(amount<=0&&!torch))return;prepare(lights,yard);
    const warningUniforms=[0,1].flatMap(i=>{const l=warningLights[i];return l?[l.x,l.y,Math.max(1,l.radius),Math.max(0,Math.min(1,l.strength))]:[0,0,1,0]});
    const lamp=(l?:CampLight)=>l?[l.x,l.y,l.radius,l.strength]:[0,0,1,0];
-   const shader=torch||warningLights.length||rescueLight||scan||yard?.engine||yard?.steel||yard?.watch?effect.makeShaderWithChildren([
+   const shader=torch||warningLights.length||rescueLight||scan||yard?.engine||yard?.steel||yard?.watch||yard?.middleWatch?effect.makeShaderWithChildren([
     torch?.x??0,torch?.y??0,torch?.dx??1,torch?.dy??0,torch?.range??1,
-    Math.max(0,Math.min(1,amount)),torch?1:0,...warningUniforms,...lamp(rescueLight),...lamp(yard?.engine),...lamp(yard?.steel),...lamp(yard?.watch),
+    Math.max(0,Math.min(1,amount)),torch?1:0,...warningUniforms,...lamp(rescueLight),...lamp(yard?.engine),...lamp(yard?.steel),...lamp(yard?.watch),...lamp(yard?.middleWatch),
     (scan?.aperture??scan?.origin)?.x??0,(scan?.aperture??scan?.origin)?.y??0,Math.cos(scan?.angle??0),Math.sin(scan?.angle??0),
     scan?.halfAngle??1,scan?.radius??1,scan?.opacity??0,
    ],[field]):undefined;
