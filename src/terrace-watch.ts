@@ -1,32 +1,37 @@
 import {yardPoint,yardUnit} from './depot-space';
 import {yardOverlaps,type YardBox} from './yard-shell-art';
 import {watchFoot} from './robot-yard-fixtures';
-import {vergeGrades} from './yard-approach';
+import {yardStructureFilter} from './robot-yard-world-style';
 import type {YardCover} from './railworks-cover';
 import type {World} from './survival-engine';
 
 type Context=CanvasRenderingContext2D;
 type Art=Record<string,HTMLImageElement>;
 type Draw={y:number;draw:()=>void};
-export const watchSources={terraceWatch:'/survival/reclamation-robot-yard/ref-signal-tower.webp'};
+export const watchSources={terraceWatch:'/survival/reclamation-robot-yard/terrace-scanner.webp'};
 const {u,v}=watchFoot,origin=yardPoint(u,v);
 const box=(x:number,y:number,w:number,h:number)=>({...yardPoint(u+x,v+y),width:w*yardUnit,height:h*yardUnit});
-export const watchBounds=box(-57,-175,462,205);
-const housing=box(-35,-151,72,153);
-const pivotX=1,mastHeight=114;
+export const watchBounds=box(-50,-190,435,250);
+const housing=box(-40,-165,80,168);
 
-// A full pass from the wagon buffer to the curve and back takes 14 seconds.
-// The small elevation change puts the far end of the sweep on the rails.
-// Return survey coordinates so the floor reflection and night shader track
-// the same moving target, including when reduced motion parks the lamp.
+// The 492 × 1152 sprite is split at the rotary collar. Both the moving
+// optical head and the projected sheet pivot around that same bearing.
+const scale=1/7.2,collar=-822*scale;
+const lensX=152*scale,lensY=-150*scale;
 export function watchBeam(w:World){
  const t=w.weather?.reducedMotion?3.5:(w.tick??0)/60;
- const angle=t*Math.PI/7;
- const sweep=-Math.cos(angle-.16*Math.sin(2*angle));
- const x=u+201+129*sweep,y=v-60-31*sweep+7*Math.sin(2*angle);
- const length=Math.hypot(x-u-pivotX,y-v+mastHeight),reach=length/325;
- return {x,y,radius:44+27*reach,strength:.95-.12*reach,length,t};
+ const phase=t*Math.PI/7;
+ const sweep=-Math.cos(phase-.16*Math.sin(2*phase));
+ const x=u+203+105*sweep,y=v-61-49*sweep+7*Math.sin(2*phase);
+ const tilt=-.105*sweep;
+ const ex=lensX*Math.cos(tilt)-lensY*Math.sin(tilt);
+ const ey=collar+lensX*Math.sin(tilt)+lensY*Math.cos(tilt);
+ // The outer rays meet the ends of the line on the paving. Foreshorten
+ // the cross-section as it turns towards the approach to the stairs.
+ return {x,y,ex,ey,tilt,skew:.45*sweep,half:50+7*sweep,
+  radius:78+9*sweep,strength:.93,pulse:.5+.5*Math.cos(t*Math.PI*2),t};
 }
+type Scan=ReturnType<typeof watchBeam>;
 
 function local(ctx:Context){
  ctx.save();ctx.translate(origin.x,origin.y);ctx.scale(yardUnit,yardUnit);
@@ -41,104 +46,96 @@ function wash(ctx:Context,x:number,y:number,rx:number,ry:number,tint:string,alph
  ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore();
 }
 
+function scanGrid(ctx:Context,s:Scan,night:number){
+ // The middle column is the line of contact. A dimmer lattice falls
+ // away on either side, with one travelling pulse between the rails.
+ ctx.save();
+ ctx.transform(1,-.28,s.skew,.62,s.x-u,s.y-v);
+ const h=s.half;
+ ctx.globalCompositeOperation='screen';
+ const band=ctx.createLinearGradient(-43,0,43,0);
+ band.addColorStop(0,'#008dff00');band.addColorStop(.38,'#00beff36');
+ band.addColorStop(.5,'#20efffbd');band.addColorStop(.62,'#00beff36');band.addColorStop(1,'#008dff00');
+ ctx.fillStyle=band;ctx.fillRect(-43,-h,86,h*2);
+ const grid=ctx.createLinearGradient(-37,0,37,0);
+ grid.addColorStop(0,'#00aaff00');grid.addColorStop(.5,'#7bfaff');grid.addColorStop(1,'#00aaff00');
+ ctx.strokeStyle=grid;ctx.lineWidth=.56;
+ const alpha=ctx.globalAlpha;
+ ctx.globalAlpha=alpha*(.51+.24*night);
+ ctx.beginPath();
+ for(let k=-4;k<=4;k++){
+  ctx.moveTo(9*k,-h);ctx.lineTo(9*k,h);
+  ctx.moveTo(-36,k*h/4);ctx.lineTo(36,k*h/4);
+ }
+ ctx.stroke();
+ const travel=(s.t*5/7)%1;
+ ctx.globalAlpha=alpha*.76*Math.sin(travel*Math.PI);
+ ctx.fillStyle='#7cffff';ctx.fillRect(72*travel-36,-h,1,h*2);
+ ctx.globalAlpha=alpha;
+ ctx.fillStyle='#b7ffff';ctx.fillRect(-.62,-h,1.24,2*h);
+ for(const side of [-1,1]){
+  ctx.fillRect(-5,h*side-1,10,2);
+  wash(ctx,0,h*side,8,9,'#30eeff',.8);
+ }
+ ctx.restore();
+}
+
 export function drawWatchGround(ctx:Context,images:Art,w:World,view:YardBox,night:number){
  if(!yardOverlaps(view,watchBounds)||!images.terraceWatch)return;
  local(ctx);
  if(yardOverlaps(view,housing,65)){
-  wash(ctx,1,-8,42,15,shadow,.78);
-  for(const x of [-14,15])wash(ctx,x,-1,13,4,shadow,.98);
-  wash(ctx,0,-21,40,21,'#ffad4b',.06+night*.18);
+  wash(ctx,0,-8,45,18,shadow,.78);
+  for(const [x,y] of [[-26,-11],[10,-11],[-18,-2],[17,-2],[26,-9]]){
+   wash(ctx,x,y,13,5,shadow,.96);
+  }
  }
- const target=watchBeam(w),r=target.radius;
- // The projection broadens with distance, with a denser inner pool.
- wash(ctx,target.x-u,target.y-v,r,r*.54,'#ffe7a7',.17+.20*night);
- wash(ctx,target.x-u,target.y-v,r*.70,r*.34,'#ffefb5',.12+.22*night);
+ scanGrid(ctx,watchBeam(w),night);
  ctx.restore();
 }
 
-function ellipse(ctx:Context,x:number,y:number,rx:number,ry:number,paint:string|CanvasGradient){
- ctx.fillStyle=paint;ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fill();
-}
-
-// The old signal-room roof provides the rotating bearing. Draw the barrel
-// along the projected axis. Its front lens narrows as the lamp turns away.
-function projector(ctx:Context,slope:number,night:number){
- ctx.translate(pivotX,-mastHeight);
- ellipse(ctx,0,10,7,1.9,'#202023');ellipse(ctx,0,9,6.6,1.6,'#aa895b');
- ctx.fillStyle='#39363a';ctx.fillRect(-4,-1,8,10);
- ctx.fillStyle='#867864';ctx.fillRect(-3,-1,2,10);
- ctx.rotate(slope);
- const metal=ctx.createLinearGradient(0,-7,0,7);
- metal.addColorStop(0,'#242126');metal.addColorStop(.12,'#c9b285');
- metal.addColorStop(.26,'#807d70');metal.addColorStop(.42,'#424854');
- metal.addColorStop(.65,'#1d232a');metal.addColorStop(.84,'#474342');metal.addColorStop(1,'#0b0c10');
- ellipse(ctx,-6.7,0,5.2,6.7,'#16151a');ellipse(ctx,-6.5,0,4.9,6,metal);
- ctx.fillStyle='#17161a';ctx.fillRect(-7,-7,16,14);
- ctx.fillStyle=metal;ctx.fillRect(-7,-6.6,16,13.2);
- const rx=2.5+Math.sin(slope)*3.8;
- for(const x of [-6,2,9]){
-  ellipse(ctx,x,0,rx,7.8,'#17171c');ellipse(ctx,x+.45,0,rx-.3,7.1,metal);
- }
- ellipse(ctx,-1,0,3.5,3.5,'#24242a');ellipse(ctx,-1,-.45,2.8,2.8,'#89765b');
- ellipse(ctx,-1,-.45,1.9,1.9,'#363331');ellipse(ctx,-1,-.55,.93,.93,'#d3b175');
- ellipse(ctx,10.7,0,rx,7.8,'#cea364');ellipse(ctx,11.1,0,rx,7.2,'#493526');
- ellipse(ctx,11.2,0,rx*.85,6.4,'#ffbe53');ellipse(ctx,11.5,0,rx*.74,5.6,'#fffbe4');
- wash(ctx,12,0,20,18,'#ffcf68',.50+.38*night);
-}
-
-// Nested translucent cones give a soft penumbra without a blur, a separate
-// surface or a new gradient for each heading. The light ends at the apron.
-function shaft(ctx:Context,target:ReturnType<typeof watchBeam>,slope:number,night:number){
- ctx.translate(pivotX,-mastHeight);ctx.rotate(slope);ctx.translate(12,0);
- const d=target.length-12,r=target.radius*.41;
- const g=ctx.createLinearGradient(0,0,1,0);
- g.addColorStop(0,'#ffe5a5');g.addColorStop(.11,'#ffe0afcd');g.addColorStop(.67,'#ffedbf85');
- g.addColorStop(.87,'#fff5da70');g.addColorStop(1,'#fff9d600');
- ctx.globalCompositeOperation='screen';ctx.fillStyle=g;
- ctx.save();ctx.scale(d+19,1);
- ctx.globalAlpha*=.041+.102*night;
- for(let i=0;i<7;i++){
-  const k=1.26-i*.14;
-  ctx.beginPath();ctx.moveTo(0,-4.7*k);ctx.lineTo(1,-r*k);
-  ctx.lineTo(1,r*k);ctx.lineTo(0,4.7*k);ctx.closePath();ctx.fill();
- }
+function scanSheet(ctx:Context,s:Scan,night:number){
+ const dx=s.x-u-s.ex,dy=s.y-v-s.ey;
+ ctx.save();
+ // A unit triangle keeps the gradient reusable in Skia at every angle.
+ ctx.transform(dx,dy,s.skew*s.half,.62*s.half,s.ex,s.ey);
+ ctx.globalCompositeOperation='screen';
+ const light=ctx.createLinearGradient(0,0,1,0);
+ light.addColorStop(0,'#b6ffffdc');light.addColorStop(.12,'#40efff70');
+ light.addColorStop(.58,'#00caff52');light.addColorStop(.94,'#00dbff64');light.addColorStop(1,'#5bffffbb');
+ ctx.fillStyle=light;
+ ctx.globalAlpha*=.51+.49*night;
+ ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(1,-1);ctx.lineTo(1,1);ctx.closePath();ctx.fill();
  ctx.restore();
- ctx.fillStyle='#ffefbf';
- const alpha=ctx.globalAlpha;
- for(let i=0;i<9;i++){
-  const phase=(target.t*.14+i*.618)%1;
-  const x=(.1+.8*((i*.707)%1))*d+phase*8;
-  ctx.globalAlpha=alpha*(.25+.42*night)*Math.sin(Math.PI*phase);
-  ctx.fillRect(x,(.5-phase)*(.1*x+5),.72,.72);
+
+ ctx.save();ctx.strokeStyle='#5debff';ctx.lineWidth=.6;
+ ctx.globalAlpha*=.36+.64*night;
+ ctx.beginPath();
+ for(let i=-4;i<=4;i+=2){
+  const h=i*s.half/4;
+  ctx.moveTo(s.ex,s.ey);ctx.lineTo(s.x-u+h*s.skew,s.y-v+h*.62);
  }
+ ctx.stroke();ctx.restore();
+ wash(ctx,s.ex,s.ey,22,22,'#00cdff',.35+.13*s.pulse+.22*night);
+ wash(ctx,s.ex,s.ey,15,2,'#a3ffff',.74);
 }
 
 export function addWatchTower(ctx:Context,images:Art,w:World,view:YardBox,draws:Draw[],night:number,cover?:YardCover){
  if(!yardOverlaps(view,watchBounds))return;
  const image=images.terraceWatch;
  if(!image)return;
- const target=watchBeam(w);
- const slope=Math.atan2(target.y-v+mastHeight,target.x-u-pivotX);
- const depth=origin.y-4*yardUnit;
+ const s=watchBeam(w),depth=origin.y-5*yardUnit;
  if(yardOverlaps(view,housing,26)){
   const body={y:depth,draw:()=>{
    local(ctx);
-   // Crop off the semaphore and shorten only the lower lattice to clear
-   // the press. Keep the original geometry of the roof, glass and balcony.
-   ctx.save();ctx.scale(.19,.19);ctx.translate(-143,-664);
-   ctx.filter=vergeGrades[12].filter;
-   ctx.drawImage(image,0,119,311,272,0,119,311,272);
-   ctx.drawImage(image,0,391,311,373,0,391,311,273);
-   // Bring the original amber glazing back through the slate finish.
-   ctx.filter='none';ctx.globalAlpha*=.4+night*.27;
-   ctx.drawImage(image,50,236,155,47,50,236,155,47);ctx.restore();
-   wash(ctx,-2,-75,24,15,'#ffb537',.08+.39*night);
-   projector(ctx,slope,night);
+   ctx.filter=yardStructureFilter;
+   ctx.translate(0,collar);ctx.scale(scale,scale);
+   ctx.drawImage(image,0,327,492,825,-246,-3,492,825);
+   ctx.rotate(s.tilt);
+   ctx.drawImage(image,0,0,492,336,-246,-330,492,336);
    ctx.restore();
   }};
   draws.push(body);cover?.(body,housing);
  }
- // Only the solid tower masks an actor behind it. A passerby can be lit
- // through the beam but the light cannot trigger an occlusion outline.
- draws.push({y:depth,draw:()=>{local(ctx);shaft(ctx,target,slope,night);ctx.restore()}});
+ // The light may pass across an actor without triggering their cover outline.
+ draws.push({y:depth,draw:()=>{local(ctx);scanSheet(ctx,s,night);ctx.restore()}});
 }

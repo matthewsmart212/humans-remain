@@ -75,7 +75,6 @@ export const robotYardFixtures:RobotYardFixture[]=[
   fixture('rail-wagon','terrace-wagon',1028,766,157,56,[
     box(.021,.275,.977,.87),
   ],.869),
-  fixture('west-freight','ref-crate-bank',180,806,84,37,[box(.04,.61,.966,.96)],.934),
   fixture('east-freight','ref-crate-bank',1103,857,86,38,[box(.04,.61,.966,.96)],.934),
 ];
 
@@ -85,11 +84,12 @@ export const robotYardImageSources=Object.fromEntries(robotYardFixtures.map(f=>[
 const receiver={...yardPoint(1600,1134),width:127*yardUnit,height:50*yardUnit};
 const bodies=robotYardFixtures.filter(f=>f.id!=='rail-wagon').flatMap(f=>f.footprints);
 bodies.push(...footprints('receiving-bins',receiver,[box(0,0,1,1)]));
-// The moving beam has no collision. Only the braced trestle occupies ground.
-export const watchFoot={u:949,v:916};
-const trestle={...yardPoint(watchFoot.u-25,watchFoot.v-17),width:51*yardUnit,height:17*yardUnit};
-bodies.push(...footprints('freight-lookout',trestle,[
-  [[.04,0],[.95,0],[1,.67],[.88,1],[.12,1],[0,.55]],
+// Southwest wall. Trace the four concrete pads and the foot of the ladder.
+// The scanner projects across the open lane from the hatch to the stairs.
+export const watchFoot={u:222,v:840};
+const trestle={...yardPoint(watchFoot.u-33,watchFoot.v-21),width:66*yardUnit,height:20*yardUnit};
+bodies.push(...footprints('yard-lookout',trestle,[
+  [[.03,.04],[.76,0],[.99,.17],[1,.62],[.89,.67],[.88,1],[.12,1],[.11,.54],[0,.51]],
 ]));
 const topLeft = yardPoint(0,0), bottomRight = yardPoint(1727,1201);
 function outside(l:number,t:number,r:number,b:number) {

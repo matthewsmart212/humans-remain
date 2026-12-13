@@ -89,6 +89,7 @@ try {
   ['Open south gate',[[716,1040],[716,900]]],
   ['Main road',[[716,900],[725,825],[747,684]]],
   ['West apron',[[125,734],[388,734],[510,755]]],
+  ['Inside hatch to west stairs',[[139,660],[288,766],[410,682]]],
   ['Central lower staircase',[[747,684],[747,510]]],
   ['Upper staircase',[[759,387],[759,245]]],
   ['West staircase',[[410,510],[410,682]]],
@@ -160,12 +161,20 @@ try {
   ['dispatch-office',.52,.84],['restoration-hall',.52,.64],
   ['mechanical-bay',.58,.67],['calibration-annex',.87,.84],['ore-foundry',.29,.90],
   ['ore-foundry',.82,.81],['ingot-incline',.59,.55],['flywheel-press',.31,.91],
-  ['loading-jib',.77,.89],['rail-buffer',.5,.80],['rail-wagon',.5,.60],['west-freight',.50,.81],['east-freight',.50,.81],
+  ['loading-jib',.77,.89],['rail-buffer',.5,.80],['rail-wagon',.5,.60],['east-freight',.50,.81],
  ]){
   const p=artPoint(id,u,v);
   assert(fixture(id).footprints.some(c=>m.hitCollider(c,p.x,p.y,0)),id+' has a painted ground contact');
   assert(m.worldBlocked(world,p.x,p.y,19),id+' blocks the player at its ground contact');
  }
+ assert(!m.robotYardFixtures.some(f=>f.id==='west-freight'),'No crates under the scanner');
+ assert.deepEqual(m.watchFoot,{u:222,v:840});
+ const tower=point([222,830]),behind=point([222,805]),front=point([222,855]);
+ assert(m.worldBlocked(world,tower.x,tower.y,19),'The scanner foundation blocks the player');
+ assert(m.robotYardCrossed(behind.x,behind.y,front.x,front.y,19),'A sprint cannot pass through the tower');
+ walkLine(point([190,805]),point([255,805]),'Clear behind the scanner');
+ walkLine(front,point([270,855]),'Clear between the scanner and the curved wall');
+ walkLine(point([949,890]),point([949,916]),'Former railway lookout is clear');
  // Approach each open bay from its apron and walk around the production
  // machinery. A single bounding box for a whole sprite would seal these paths.
  for(const [label,pins] of [

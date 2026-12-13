@@ -1,4 +1,5 @@
 import {watchBeam,watchBounds} from './terrace-watch';
+import {watchFoot} from './robot-yard-fixtures';
 import {ingotFront} from './terrace-belt';
 import {yardPoint,yardUnit} from './depot-space';
 import {yardOverlaps} from './yard-shell-art';
@@ -29,7 +30,7 @@ const spots:Pool[]=[
  [1042,565,51,85,.49],[971,665,68,82,.43],
  [901,725,116,110,.69],[1080,737,160,112,.56],[1192,729,99,109,.51],
  [1126,802,206,62,.42],[139,660,81,65,.55],[207,978,80,70,.6],
- [949,822,75,90,.85],[949,897,60,43,.37],
+ [watchFoot.u+15,watchFoot.v-131,68,73,.93],[watchFoot.u,watchFoot.v-31,54,62,.44],
  [610,959,119,124,.86],[821,959,119,124,.86],[717,1012,156,74,.4],
  [1342,912,116,118,.75],[1439,1048,176,98,.15],[1674,1115,206,116,.47],
  [1621,1133,57,47,.48],[1708,1133,58,47,.48],

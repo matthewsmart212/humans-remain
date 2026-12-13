@@ -55,17 +55,17 @@ try{
   assert(hot>brightness(belt,3)+20,'Reduced motion omits moving ingot glow');
   const parked=game.watchBeam(world);
   world.tick+=173;
-  assert.deepEqual(game.watchBeam(world),parked,'Reduced motion parks the searchlight');
+  assert.deepEqual(game.watchBeam(world),parked,'Reduced motion parks the watchtower scanner');
   world.weather.reducedMotion=false;
 
   // Keep the train at the distant unloading dock while the beam travels.
-  // Both the warm reflection and the night mask use this exact target.
+  // Both the projected grid and the night mask use this exact target.
   world.tick=0;
   const near=game.watchBeam(world),apron=camera(near.x,near.y);
   const bright=brightness(apron,35);
   world.tick=Math.round(7/game.STEP);
   const far=game.watchBeam(world);
-  assert(far.x-near.x>200&&far.y<near.y,'Light reaches the curve from the buffer');
+  assert(far.x-near.x>200&&far.y<near.y,'Scanner sweeps from the west wall towards the stair approach');
   assert(bright>brightness(apron,35)+40,'The lit patch moves off the ground below the tower');
   const lamp=game.yardLights(world,camera(far.x,far.y)).watch;
   assert.deepEqual({x:lamp.x,y:lamp.y},game.yardPoint(far.x,far.y));

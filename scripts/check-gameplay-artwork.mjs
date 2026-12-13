@@ -65,14 +65,18 @@ try{
  depotStream.request(true,{...camera,...m.yardPoint(1310,790)});
  assert(depotLoads.has('terrace-ground-3-3')&&depotLoads.has('robotYardRails'),'The rail exit streams after the camera moves');
  assert.equal(depotLoads.get('robotYardRailGate')?.priority,'foreground','The moving rail gate is ready before crossing the sill');
- for(const key of ['terraceShunter','terraceWatch','robot-yard:terrace-wagon','robot-yard:terrace-crane']){
+ for(const key of ['terraceShunter','robot-yard:terrace-wagon','robot-yard:terrace-crane']){
   assert.equal(depotLoads.get(key)?.priority,'foreground','Cars and cargo stay ready at the gate: '+key);
  }
  depotStream.request(true,{...camera,...m.yardPoint(1630,1090),scale:.25/m.yardUnit});
  assert.equal(depotLoads.get('robot-yard:terrace-receiver-bins')?.priority,'foreground','The remote unloading dock streams beyond the wall');
  assert(!depotLoads.has('depotSurfaceHatch'),'The railway does not preload the distant west hatches');
+ assert(!depotLoads.has('terraceWatch'),'The railway does not preload the western scanner');
  depotStream.request(true,{...camera,...m.DEPOT_SHAFT_ENTRANCE});
  assert.equal(depotLoads.get('depotSurfaceHatch')?.priority,'foreground','The maintenance hatch is ready on approach');
+ depotStream.request(true,{...camera,...m.DEPOT_SHAFT_HATCH});
+ assert.equal(depotLoads.get('terraceWatch')?.priority,'foreground','The scanner streams on the west hatch approach');
+ assert.equal(m.depotImageSources.terraceWatch,'/survival/reclamation-robot-yard/terrace-scanner.webp');
  assert(!depotLoads.has('yardResidentBrute'),'A distant camera does not preload gate guards');
  const gateCamera={...camera,...m.yardPoint(605,965)};
  depotStream.request(true,gateCamera,[{...m.yardPoint(622,1043),kind:'iron-brute'},{...m.yardPoint(810,1043),kind:'iron-brute'}]);
