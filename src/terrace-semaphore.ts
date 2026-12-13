@@ -4,10 +4,10 @@ type Context=CanvasRenderingContext2D;
 const outline=(...points:[number,number][])=>points.map(([x,y])=>({x,y}));
 const station=[
  outline([0,0],[882,0],[882,697],[0,697]),
- outline([144,115],[144,205],[172,205],[320,261],[353,254],[353,199],[312,176],[171,115]),
+ outline([137,110],[137,182],[322,253],[365,250],[365,200],[173,124]),
 ];
-const blade=[outline([139,132],[151,128],[161,127],[192,126],[309,170],[353,199],[353,255],[313,255],[168,192],[150,183],[139,169])];
-const bracket=[outline([116,109],[143,119],[158,126],[165,141],[167,155],[164,163],[159,168],[150,171],[141,176],[117,169])];
+const blade=[outline([133,116],[164,122],[355,200],[362,215],[356,235],[342,249],[326,248],[128,169])];
+const bracket=[outline([115,110],[143,117],[170,126],[164,151],[152,169],[115,161])];
 
 function clip(ctx:Context,rings:typeof station){
  const native=ctx as Context&{clipStaticCompoundPath?:(rings:typeof station)=>void};
@@ -34,23 +34,24 @@ export function drawSemaphore(ctx:Context,image:HTMLImageElement,t:number,night:
  ctx.save();
  clip(ctx,station);ctx.drawImage(image,0,0,882,697);ctx.restore();
  // Continue the vertical operating rod behind the blade.
- ctx.drawImage(image,155,245,16,52,155,151,16,55);
+ ctx.drawImage(image,127,184,17,27,127,150,17,34);
  ctx.save();
- ctx.translate(168.5,419.5);ctx.scale(.93,1);
+ ctx.translate(165.5,408.5);ctx.scale(.93,1);
  ctx.beginPath();ctx.arc(0,0,37,0,Math.PI*2);ctx.clip();
  ctx.rotate(-1.86*clear);
  ctx.scale(1/.93,1);
- ctx.drawImage(image,130,381,77,77,-38.5,-38.5,77,77);
+ ctx.drawImage(image,127,370,77,77,-38.5,-38.5,77,77);
  ctx.restore();
  ctx.save();
- ctx.translate(148.5,154);ctx.rotate(-.376+.875*clear);ctx.translate(-148.5,-154);
+ ctx.translate(148.5,147);ctx.rotate(-.376+.875*clear);ctx.translate(-148.5,-147);
  clip(ctx,blade);
- ctx.drawImage(image,139,115,215,141,139,115,215,141);ctx.restore();
+ ctx.drawImage(image,126,111,240,142,126,111,240,142);ctx.restore();
  ctx.save();clip(ctx,bracket);
  ctx.drawImage(image,114,107,56,74,114,107,56,74);ctx.restore();
 
  // Keep the polished glass and the dark metal rim from the original lens.
  ctx.save();
+ ctx.translate(5,-5);
  ctx.globalAlpha*=(green ? .90 : .72)+.10*night;
  const lens=ctx.createRadialGradient(74,149,0,74,149,38);
  lens.addColorStop(0,green?'#edfff8':'#fff3c6');

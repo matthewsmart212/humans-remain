@@ -8,7 +8,7 @@ export const yardGate={
 
 // Cache the contact shadow and reflected red light with the ground, so
 // boots and passing actors always draw on top of the lit threshold.
-const lampPosts=[yardPoint(610,936),yardPoint(821,936)];
+const lampPosts=[yardPoint(606,936),yardPoint(826,936)];
 const sill=yardPoint(716,1015);
 export function drawGateFooting(ctx:CanvasRenderingContext2D){
  function pool(x:number,y:number,rx:number,ry:number,colour:string){
@@ -32,7 +32,7 @@ export function drawGateFooting(ctx:CanvasRenderingContext2D){
 // One packed sprite. Keep the drive rail and piers fixed while the two
 // leaves slide behind their jambs. Crop in source pixels, never stretch.
 export function drawYardGate(ctx:CanvasRenderingContext2D,image:HTMLImageElement,opening:number,night:number){
- const width=1440,height=600,lintel=188,jamb=256,half=width/2;
+ const width=1440,height=600,lintel=178,jamb=245,half=width/2;
  const dx=bounds.width/width,dy=bounds.height/height;
  function section(sx:number,sy:number,w:number,h:number,x=sx){
   ctx.drawImage(image,sx,sy,w,h,bounds.x+x*dx,bounds.y+sy*dy,w*dx,h*dy);
@@ -47,6 +47,12 @@ export function drawYardGate(ctx:CanvasRenderingContext2D,image:HTMLImageElement
    section(jamb+slide,lintel,remaining,height-lintel,jamb);
    section(half,lintel,remaining,height-lintel,half+slide);
   }
+ }
+ // Drive pinion turns with the actual travel of the sliding leaves.
+ if(opening>0){
+  ctx.save();ctx.translate(bounds.x+370*dx,bounds.y+110*dy);
+  ctx.scale(dx,dy);ctx.beginPath();ctx.arc(0,0,39,0,2*Math.PI);ctx.clip();
+  ctx.rotate(opening*5.6);ctx.drawImage(image,329,69,82,82,-41,-41,82,82);ctx.restore();
  }
  ctx.save();
  ctx.globalAlpha*=.45+.55*night;

@@ -44,9 +44,55 @@ const contacts=[
  [1050,470,187,36],[1049,502,108,13],[1342,497,120,19],[1199,481,46,11],
  [912,782,110,22],[1192,782,78,19],[994,817,36,9],[222,840,52,10],[1147,891,54,10],
 ];
-export function terraceContacts(ctx:Context,view:YardBox){
+// The yard's flush fittings stay in the same cached ground picture as the
+// cobbles. Keep traffic, light spill and scan beams above every insert.
+const aprons=[
+ [758,226,173,45], // Hall threshold
+ [312,483,253,47], // salvage inspection lane
+ [920,774,222,74], // stamp and takeoff
+ [1195,765,125,47], // crane foundation, short of the rail
+ [1336,494,203,43], // lift service grille
+ [716,918,186,46], // inside gate
+];
+const crests=[[731,834,158,77],[753,454,107,51]];
+function platework(ctx:Context,v:YardBox,sheet:HTMLImageElement){
+ for(const group of [aprons,crests])for(const [x,y,w,h] of group){
+  if(!near(v,x,y,w*.59,h*.76))continue;
+  feather(ctx,x,y+3,w*.7,h*.93,ink,.95);
+  ctx.save();ctx.globalAlpha*=group===crests?.91:.83;
+  if(group===crests)ctx.drawImage(sheet,0,0,702,340,x-w/2,y-h/2,w,h);
+  else ctx.drawImage(sheet,0,346,760,281,x-w/2,y-h/2,w,h);
+  ctx.restore();
+ }
+}
+
+// Light broken across individual wet stones with a narrow, irregular core.
+function spill(ctx:Context,x:number,y:number,size:number,colour:string,power:number){
+ feather(ctx,x,y,size,size*.87,colour,power*.52);
+ ctx.save();ctx.globalCompositeOperation='screen';ctx.fillStyle=colour;
+ for(let i=0;i<7;i++){
+  const f=i/7,offset=Math.sin(x+i*9.3);
+  ctx.globalAlpha=power*(1-f)*(.19+.22*offset*offset);
+  ctx.fillRect(x-size*(.18+.07*offset),y+size*(f-.2),size*(.36+.13*offset),1.6);
+ }
+ ctx.restore();
+}
+const servicePipes=[[189,564,122],[556,564,98],[877,564,72],[1250,565,134]];
+function steam(ctx:Context,x:number,y:number,t:number,sign:number){
+ const p=(t%6)/1.7;
+ if(p>=1)return;
+ for(let i=0;i<6;i++){
+  const age=p*1.48-i*.095;
+  if(age<=0||age>=1)continue;
+  const r=2+age*16;
+  feather(ctx,x+sign*(age*27+Math.sin(age*9+i)*3),y-age*age*40,r*1.35,r,'#bde5ec',.4*Math.sin(age*Math.PI));
+ }
+}
+
+export function terraceContacts(ctx:Context,view:YardBox,images:Art){
  const v=survey(view);
  begin(ctx);
+ if(images.terraceIronwork)platework(ctx,v,images.terraceIronwork);
  for(const [x,y,rx,ry] of contacts)if(near(v,x,y,rx,ry))feather(ctx,x,y,rx,ry,ink,ry>15?.68:.87);
  if(near(v,1024,612,124,135)){
   ctx.save();ctx.translate(1061,615);ctx.rotate(.515);
@@ -59,6 +105,19 @@ export function terraceReflections(ctx:Context,w:World,view:YardBox){
  const v=survey(view),night=nightStrength(w);
  const t=w.weather?.reducedMotion?0:w.tick*STEP;
  begin(ctx);
+ for(const [x,y] of crests)if(near(v,x,y,90,60)){
+  const pulse=.48+.17*Math.sin(t*2.3);
+  const alarm=w.yardScan?.locked||w.middleScan?.locked;
+  const span=x===731?34:23;
+  for(const side of [-1,1])for(const d of [-1,1]){
+   feather(ctx,x+side*span,y+d*span*.74,17,11,alarm?'#ff2813':ice,pulse);
+  }
+ }
+ for(const [x,y,span,colour] of [[543,224,37,amber],[757,238,46,ice],[908,225,33,amber],
+  [387,241,37,amber],[273,492,29,ice],[395,493,31,ice],[1059,499,47,orange],
+  [1118,236,23,ice],[877,792,32,amber]] as const){
+  if(near(v,x,y,span,span))spill(ctx,x,y,span,colour,.45+.32*night);
+ }
  if(near(v,758,233,201,83)){
   // The two receding rows of lights continue out of the open hall.
   for(const side of [-1,1]){
@@ -99,6 +158,21 @@ export function terraceReflections(ctx:Context,w:World,view:YardBox){
  ctx.restore();
 }
 
+// Re-use the bearing, glass dial and lantern crops from the wall manifolds.
+function bearing(ctx:Context,sheet:HTMLImageElement,x:number,y:number,r:number,angle:number,dial=false){
+ ctx.save();ctx.translate(x,y);
+ ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.clip();
+ ctx.rotate(angle);
+ if(dial)ctx.drawImage(sheet,191,638,76,76,-r,-r,2*r,2*r);
+ else ctx.drawImage(sheet,333,672,123,123,-r,-r,2*r,2*r);
+ ctx.restore();
+}
+
+function workLight(ctx:Context,sheet:HTMLImageElement,x:number,y:number,n:number){
+ ctx.drawImage(sheet,164,846,80,88,x-6,y-7,12,14);
+ lamp(ctx,x,y,n,.76);
+}
+
 function lamp(ctx:Context,x:number,y:number,n:number,r=1){
  feather(ctx,x,y,30*r,32*r,amber,.14+.39*n);
  feather(ctx,x,y,8*r,10*r,'#ffe9a1',.42+.46*n);
@@ -136,16 +210,77 @@ export function addTerraceEffects(ctx:Context,images:Art,w:World,view:YardBox,dr
   const depth=y<200?209:y<360?441:459;
   add(depth,()=>lamp(ctx,x,y,night*(.956+.044*Math.sin(t*2.8+x))));
  }
+ const iron=images.terraceIronwork;
+ const cycle=terraceCycle(w);
+ const alert=w.yardScan?.locked||w.middleScan?.locked;
+ for(const [x,y,width] of servicePipes){
+  if(!iron||!near(v,x,y,width*.75,59))continue;
+  add(600,()=>{
+   const height=width*.38;
+   feather(ctx,x,y+2,width*.65,height*.76,ink,.77);
+   ctx.drawImage(iron,0,635,785,301,x-width/2,y-height/2,width,height);
+   for(const side of [-1,1])lamp(ctx,x+side*width*.238,y+height*.32,night,.65);
+   if(!still)steam(ctx,x+width*.44,y-4,t+x,1);
+  });
+ }
+ if(near(v,755,142,260,114))add(203,()=>{
+  for(const x of [632,884]){
+   feather(ctx,x,106,38,30,ice,.33+.17*night);
+   for(const dx of [-8,8])feather(ctx,x+dx,106,9,12,'#70ecff',.52+.12*Math.sin(t*2.2));
+  }
+  // Both tower alarms are visible at the head of the stairs.
+  const alarm=alert?.68+.32*Math.cos(t*8):.24;
+  feather(ctx,758,94,alert?69:31,alert?62:26,'#ff3013',alarm);
+  for(const x of [543,908,974])feather(ctx,x,173,31,38,amber,.25+.33*night);
+ });
+ if(near(v,1119,181,72,66))add(206,()=>{
+  const flash=still?0:Math.max(0,1-Math.abs(cycle.t%12-4.83)*3);
+  feather(ctx,1124,197,22,15,ice,.18+.74*flash);
+  feather(ctx,1119,165,22,29,amber,.28+.2*night);
+ });
+ if(near(v,307,375,34))add(442,()=>{
+  // Turn the geared drive above the workbench inside its fixed collar.
+  const source=images['robot-yard:terrace-salvage'];
+  if(!source||still)return;
+  ctx.save();ctx.translate(306.6,374.6);ctx.scale(1,.995);
+  ctx.beginPath();ctx.arc(0,0,19.8,0,Math.PI*2);ctx.clip();
+  ctx.rotate(t*.68);ctx.drawImage(source,542,197,115,116,-20.73,-20.83,41.46,41.66);ctx.restore();
+ });
+ if(iron&&near(v,894,692,100,110))add(780,()=>{
+  const pressure=still?0:Math.max(0,1-Math.abs(cycle.press-1.07)*1.3);
+  bearing(ctx,iron,888,654,12,pressure*2.15-1.1,true);
+  workLight(ctx,iron,860,669,night);
+  workLight(ctx,iron,916,669,night);
+  if(!still&&cycle.press>1.17&&cycle.press<2.87)steam(ctx,912,645,cycle.press-1.17,1);
+ });
+ if(iron&&near(v,1192,694,77,98))add(786,()=>{
+  const turn=still?0:Math.max(0,Math.min(1,(cycle.press-3.6)/1.75,(8-cycle.press)/1.3));
+  bearing(ctx,iron,1201,619,10,turn*3.14);
+  workLight(ctx,iron,1200,702,night);
+  workLight(ctx,iron,1256,677,night);
+  feather(ctx,1189,753,34,19,amber,.14+.31*night);
+ });
+ if(iron&&near(v,1025,356,168,109))add(452,()=>{
+  // The chimney bleeds off pressure as a mould starts filling.
+  const pour=Math.max(0,Math.min(1,(cycle.foundry-5.45)*3,(7.68-cycle.foundry)*3));
+  bearing(ctx,iron,1047,359,10,still?0:pour*1.45-.9,true);
+  if(!still&&cycle.foundry>5.48)steam(ctx,1084,310,cycle.foundry-5.48,-1);
+  feather(ctx,1035,422,87,57,orange,.19+.13*night+.12*pour);
+  feather(ctx,1085,465,45,39,orange,.1+.47*pour);
+ });
+ if(near(v,1145,867,60,35))add(895,()=>{
+  for(const x of [1132,1164])feather(ctx,x,x===1132?869:875,13,8,ice,.46+.15*Math.cos(t*2));
+ });
  if(!still&&near(v,765,-3,196,71)){
   // Exhaust rises from the two flues, drifts with the same breeze as the
   // foundry and thins before the next wisp passes it.
   add(197,()=>{
-   for(const x of [648,869]){
+   for(const x of [646,870]){
     for(let i=0;i<5;i++){
-     const age=(t*.27+i*.2+(x===648?0:.47))%1;
+     const age=(t*.27+i*.2+(x===646?0:.47))%1;
      const drift=age*(31+Math.sin(t*1.4+i)*6);
      const r=8+age*15;
-     feather(ctx,x+drift,27-61*age,r*1.22,r,'#8594a0',(.11+night*.06)*Math.sin(age*Math.PI));
+     feather(ctx,x+drift,13-61*age,r*1.22,r,'#8594a0',(.11+night*.06)*Math.sin(age*Math.PI));
     }
    }
   });
@@ -173,18 +308,18 @@ export function addTerraceEffects(ctx:Context,images:Art,w:World,view:YardBox,dr
   add(441,()=>{
    feather(ctx,121,420,19,35,amber,.18+.39*night);
    const pulse=.74+.16*Math.sin(t*3.14)+.1*Math.sin(t*7.85);
-   feather(ctx,401,409,35,29,ice,(.27+.37*night)*pulse);
+   feather(ctx,395,413,35,29,ice,(.27+.37*night)*pulse);
    feather(ctx,274,432,26,17,ice,.11+.26*night);
    if(!still){
     // Current travels up the exposed windings, then arcs to one contact.
     const f=(t*.72)%1;
-    feather(ctx,401,418-17*f,7,4,'#a6f8ff',.9*Math.sin(f*Math.PI));
+    feather(ctx,395,420-19*f,7,4,'#a6f8ff',.9*Math.sin(f*Math.PI));
     if(f>.76&&f<.92){
      const q=(f-.76)/.16,side=Math.floor(t*.72)%2?-1:1;
      ctx.globalAlpha*=Math.sin(q*Math.PI);
      ctx.strokeStyle='#96edff';ctx.lineWidth=.68;
-     ctx.beginPath();ctx.moveTo(401,406);
-     for(let i=1;i<=6;i++)ctx.lineTo(401+i*side*2.7,406+Math.sin(5*i+q*10)*1.65+i*.68);
+     ctx.beginPath();ctx.moveTo(395,410);
+     for(let i=1;i<=6;i++)ctx.lineTo(395+i*side*2.7,410+Math.sin(5*i+q*10)*1.65+i*.68);
      ctx.stroke();
     }
    }

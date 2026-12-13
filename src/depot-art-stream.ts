@@ -36,8 +36,9 @@ const hallArt={
  terraceHallRig:hallMachinery,
 };
 const hallOpening={...yardPoint(684,119),width:149*yardUnit,height:102*yardUnit};
+const ironwork={terraceIronwork:'/survival/reclamation-robot-yard/terrace-ironwork.webp'};
 export const depotImageSources={
- ...hallArt,
+ ...ironwork,...hallArt,
  depotSurfaceHatch:surfaceHatch,
  [yardRailGate.key]:yardRailGate.url,
  ...yardImageSources,
@@ -70,7 +71,7 @@ export function createDepotArtStream(warm:(images:Record<string,string>,priority
     :view===lastView;
    if(visible===lastVisible&&residents.length===lastCrewSize&&(!visible&&!residents.length||sameView)&&now-lastRefresh<750)return;
    const shellVisible=visible&&(!view||yardOverlaps(view,yardBounds,150));
-   base=shellVisible?{[yardOverview.key]:yardOverview.url,[robotYardOverview.key]:robotYardOverview.url}:{};
+   base=shellVisible?{...ironwork,[yardOverview.key]:yardOverview.url,[robotYardOverview.key]:robotYardOverview.url}:{};
    nearby={};
    if(view&&residents.length)Object.assign(base,visibleResidentImages(residents,view));
    if(visible&&view){

@@ -1,3 +1,4 @@
+import {worksMetalFilter} from './robot-yard-world-style';
 import {nightStrength} from './camp-lighting';
 import {drawSemaphore} from './terrace-semaphore';
 import {drawCalibrationArm} from './terrace-calibration';
@@ -32,6 +33,7 @@ export function animatedMachine(ctx:Context,images:Art,f:RobotYardFixture,cycle:
  const b=f.bounds;
  const draw=(hoist:boolean)=>{
   ctx.save();ctx.translate(b.x,b.y);ctx.scale(b.width/size[0],b.height/size[1]);
+  if(crane||f.id==='flywheel-press'||f.id==='ingot-incline')ctx.filter=worksMetalFilter;
   switch(f.id){
    case 'calibration-annex':drawCalibrationArm(ctx,image,cycle.t);break;
    case 'dispatch-office':drawSemaphore(ctx,image,cycle.t,night);break;

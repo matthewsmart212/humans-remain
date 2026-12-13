@@ -86,6 +86,7 @@ export const BUNDLED_ART:Record<string,number>={
  "/survival/reclamation-robot-yard/terrace-ground.webp":require("./../public/survival/reclamation-robot-yard/terrace-ground.webp"),
  "/survival/reclamation-robot-yard/terrace-hall.webp":require("./../public/survival/reclamation-robot-yard/terrace-hall.webp"),
  "/survival/reclamation-robot-yard/terrace-oak.webp":require("./../public/survival/reclamation-robot-yard/terrace-oak.webp"),
+ "/survival/reclamation-robot-yard/terrace-ironwork.webp":require("./../public/survival/reclamation-robot-yard/terrace-ironwork.webp"),
  "/survival/reclamation-robot-yard/terrace-overview.webp":require("./../public/survival/reclamation-robot-yard/terrace-overview.webp"),
  "/survival/reclamation-robot-yard/terrace-press.webp":require("./../public/survival/reclamation-robot-yard/terrace-press.webp"),
  "/survival/reclamation-robot-yard/terrace-rail-gate.webp":require("./../public/survival/reclamation-robot-yard/terrace-rail-gate.webp"),

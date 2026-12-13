@@ -1,5 +1,5 @@
 import {vergeGrades,vergeGradeIndex} from './yard-approach';
-import {yardSteelFilter,yardSteelGrade,yardStructureFilter,yardStructureGrade} from './robot-yard-world-style';
+import {worksMetalFilter,worksMetalMatrix,yardSteelFilter,yardSteelGrade,yardStructureFilter,yardStructureGrade} from './robot-yard-world-style';
 import {yardStoneFilter} from './yard-shell-art';
 import type {DepotGroundMesh} from './depot-ground';
 import type {PatchScanFrame} from './patch-scanner';
@@ -243,7 +243,7 @@ function materialGradeMatrix({saturation:s,brightness:b}:{saturation:number;brig
 const spritePaints:SkPaint[]=[],spriteAlpha:number[]=[],spriteResources:Resource[]=[];
 const spritePaint=(style:string,alpha:number)=>{
  const index=style==='brightness(2)'?1:style===yardStoneFilter?2:style===yardStructureFilter?3:style===yardSteelFilter?4:
-  style==='none'?0:vergeGradeIndex.has(style)?5+vergeGradeIndex.get(style)!:0;
+  style==='none'?0:style===worksMetalFilter?5+vergeGrades.length:vergeGradeIndex.has(style)?5+vergeGradeIndex.get(style)!:0;
  let paint=spritePaints[index];
  if(paint){
   if(spriteAlpha[index]!==alpha){paint.setAlphaf(alpha);spriteAlpha[index]=alpha}
@@ -254,7 +254,7 @@ const spritePaint=(style:string,alpha:number)=>{
   // Rec. 709 luminance contributions for 63% saturation at 90% brightness.
   const matrix=index===1?[2,0,0,0,0,0,2,0,0,0,0,0,2,0,0,0,0,0,1,0]:
    index===2?[.6379,.2382,.0239,0,0,.0709,.8052,.0239,0,0,.0709,.2382,.5909,0,0,0,0,0,1,0]:
-   index>=5?vergeGrades[index-5].matrix:materialGradeMatrix(index===3?yardStructureGrade:yardSteelGrade);
+   style===worksMetalFilter?worksMetalMatrix:index>=5?vergeGrades[index-5].matrix:materialGradeMatrix(index===3?yardStructureGrade:yardSteelGrade);
   const filter=Skia.ColorFilter.MakeMatrix(matrix);spriteResources.push(filter);paint.setColorFilter(filter);
  }
  paint.setAlphaf(alpha);spriteAlpha[index]=alpha;return spritePaints[index]=paint;

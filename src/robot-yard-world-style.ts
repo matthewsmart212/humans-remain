@@ -68,3 +68,13 @@ export function drawYardWorldStyleGround(ctx:SurfaceContext,images:Record<string
  if(!soil||!ctx.drawDepotMaterial)return;
  for(const {mesh,bounds} of styleGround)if(yardOverlaps(view,bounds))ctx.drawDepotMaterial(soil,mesh);
 }
+
+// Warm the machined edges and keep the recesses blue-black. This grade
+// is restricted to moving hardware, leaving the floor and actors alone.
+export const worksMetalFilter='sepia(0.48) saturate(1.85) contrast(1.12)';
+export const worksMetalMatrix=[
+ 1.37,.21,-.19,0,-.06,
+ -.03,1.15,-.04,0,-.025,
+ -.19,-.09,1.06,0,.048,
+ 0,0,0,1,0,
+];

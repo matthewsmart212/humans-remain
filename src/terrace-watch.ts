@@ -1,7 +1,7 @@
 import {yardPoint,yardUnit} from './depot-space';
 import {yardOverlaps,type YardBox} from './yard-shell-art';
 import {watchPosts} from './robot-yard-fixtures';
-import {yardStructureFilter} from './robot-yard-world-style';
+import {worksMetalFilter} from './robot-yard-world-style';
 import {sweepDistance,scanDistance,scanHalfAngle,scanHeading,scanReach} from './yard-scan';
 import type {YardCover} from './railworks-cover';
 import {STEP,type World} from './survival-engine';
@@ -191,7 +191,7 @@ function scanSheet(ctx:Context,s:Scan,night:number){
 }
 
 function tower(ctx:Context,image:HTMLImageElement,optics:HTMLImageElement,s:Scan){
- ctx.save();ctx.filter=yardStructureFilter;
+ ctx.save();ctx.filter=worksMetalFilter;
  const k=1/7.2;
  ctx.drawImage(image,0,327,492,825,-246*k,-825*k,492*k,825*k);
  ctx.drawImage(image,183,292,126,46,-63*k,-860*k,126*k,46*k);
@@ -204,6 +204,14 @@ function tower(ctx:Context,image:HTMLImageElement,optics:HTMLImageElement,s:Scan
   ctx.drawImage(image,0,0,492,336,-246*k,-1152*k,492*k,336*k);
  }
  ctx.restore();
+ if(!s.locked){
+  // Running lights on the inspection deck follow the rotating head.
+  for(const x of [-23,0,23]){
+   const strength=.46+.36*Math.cos(s.angle-x/11);
+   wash(ctx,x,x?-102:-99,10,6,idle.glow,strength);
+   wash(ctx,x,x?-102:-99,3,1.6,idle.core,.8);
+  }
+ }
  if(s.locked){
   wash(ctx,0,-102,48,24,alarm.glow,.32+.43*s.pulse);
   for(const x of [-27,27]){

@@ -242,13 +242,10 @@ export function addHallBench(ctx:Context,images:Images,w:World,draws:Draw[],view
 }
 
 // Trace the opening behind the first pair of pillars in terrace-hall.webp.
-// Window coordinates start at (656,380) on the 1913 × 776 exterior painting.
-const opening=contour([160,127],[162,108],[170,93],[183,80],[204,68],[229,59],
- [262,53],[300,51],[338,53],[370,59],[395,68],[416,80],[430,94],[438,108],
- [440,127],[440,217],[435,220],[435,230],[439,233],[439,273],[449,279],
- [468,279],[468,293],[476,300],[485,300],[485,303],[499,314],[524,314],
- [524,344],[80,344],[80,314],[104,314],[117,303],[117,300],[125,300],
- [134,293],[134,279],[154,279],[160,273],[160,233],[165,230],[165,220],[160,217]);
+// The outer arch begins just inside the first copper lamp brackets.
+const opening=contour([139,141],[144,116],[160,94],[187,78],[220,66],[260,59],[300,57],
+ [340,59],[380,66],[413,78],[440,94],[456,116],[461,141],[461,312],[480,331],
+ [519,351],[80,351],[120,331],[139,312]);
 
 export function drawHallView(ctx:Context,images:Images,w:World,cameraX:number,t:number,night:number){
  const room=images.terraceHallView;
@@ -284,7 +281,7 @@ export function drawHallView(ctx:Context,images:Images,w:World,cameraX:number,t:
  }
  for(const x of [264,340])light(ctx,x+shift*.69,242,21,52,'#35c7ff',.28+.14*night);
  ctx.restore();
- ctx.drawImage(room,690,919,208,28,80,336,444,25);
+ ctx.drawImage(room,690,919,208,28,80,346,440,15);
  for(const x of [88,516])light(ctx,x,348,85,36,shade,.61);
  ctx.restore();
 }

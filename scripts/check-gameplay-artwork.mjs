@@ -47,7 +47,7 @@ try{
  const camera={...m.yardPoint(996,300),width:600,height:360,scale:1};
  const distant={...camera,scale:.1/m.yardUnit};
  depotStream.request(true,distant);
- const foreground=[m.yardOverview.key,m.robotYardOverview.key,...Object.keys(m.robotYardGroundVisible(distant))];
+ const foreground=[m.yardOverview.key,m.robotYardOverview.key,'terraceIronwork',...Object.keys(m.robotYardGroundVisible(distant))];
  assert.deepEqual([...depotLoads.keys()].sort(),foreground.sort(),'Distant cameras only warm the visible yard overviews');
  for(const job of depotLoads.values()){assert.equal(job.priority,'foreground');job.resolve()}
  await depotStream.prepareVisible();

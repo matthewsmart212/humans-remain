@@ -11,8 +11,8 @@ import type {CampLight,LightViewport} from './lighting-model';
 // moonlight. Narrow pools follow actual bulbs, thresholds and stair nosings.
 export const stairLamps=[[699,266],[822,266],[321,605],[484,605],[667,614],[828,614]] as const;
 export const worksLamps=[
- [356,134],[449,134],[683,161],[835,161],[1119,164],
- [278,354],[345,351],[439,360],[876,419],[939,421],[974,395],[1150,380],
+ [356,132],[449,132],[683,161],[835,161],[1119,164],
+ [274,363],[427,364],[876,419],[939,421],[974,395],[1150,380],
  [1244,385],[1403,385],[1267,460],[1438,460],
 ] as const;
 

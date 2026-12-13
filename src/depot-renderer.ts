@@ -1,3 +1,4 @@
+import {worksMetalFilter} from './robot-yard-world-style';
 import {drawWatchGround,addWatchTower} from './terrace-watch';
 import {addTerraceEffects,terraceContacts,terraceReflections} from './terrace-effects';
 import {addHallBench} from './terrace-hall';
@@ -121,7 +122,7 @@ const drawStaticDepotGround:DrawStaticDepotGround=(ctx,images,view)=>{
   if(yardOverlaps(view,yardGate.bounds,190))drawGateFooting(ctx);
  }
  drawRobotYardGround(ctx,images,view);
- if(inYard){drawFixtureContacts(ctx,images,view);terraceContacts(ctx,view)}
+ if(inYard){drawFixtureContacts(ctx,images,view);terraceContacts(ctx,view,images)}
 };
 
 export function drawDepotGround(ctx:CanvasRenderingContext2D,images:Images,w:World,view:FoliageViewport){
@@ -182,8 +183,11 @@ export function addDepotDrawables(ctx:CanvasRenderingContext2D,images:Images,w:W
   const frame=overviewFrames[fixture.key];
   if(!image&&(!overview||!frame))continue;
   const drawFixture=()=>{
+   const metal=['loading-jib','flywheel-press','ingot-incline'].includes(fixture.id);
+   if(metal){ctx.save();ctx.filter=worksMetalFilter}
    if(image)ctx.drawImage(image,b.x,b.y,b.width,b.height);
    else ctx.drawImage(overview,frame[0],frame[1],frame[2],frame[3],b.x,b.y,b.width,b.height);
+   if(metal)ctx.restore();
   };
   const drawable={y:fixture.depth,draw:drawFixture};
   draws.push(drawable);
