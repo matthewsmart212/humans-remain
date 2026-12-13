@@ -34,8 +34,8 @@ const frontEave:readonly (readonly [number,number])[]=[
 ];
 
 export function drawHeadquartersExterior(ctx:CanvasRenderingContext2D,image:CanvasImageSource,
- b:{x:number;y:number;width:number;height:number},cutaway:number){
- if(cutaway<=0){ctx.drawImage(image,b.x,b.y,b.width,b.height);return}
+ b:{x:number;y:number;width:number;height:number},cutaway:number,paint=()=>ctx.drawImage(image,b.x,b.y,b.width,b.height)){
+ if(cutaway<=0){paint();return}
  // Reveal the roof first, then the front walls. At the midpoint the grounded
  // timber facade remains crisp against the open room on either side of the door.
  const drawLayer=(top:boolean,opacity:number)=>{
@@ -48,7 +48,7 @@ export function drawHeadquartersExterior(ctx:CanvasRenderingContext2D,image:Canv
   ctx.lineTo(b.x+b.width,top?b.y:b.y+b.height);
   ctx.closePath();
   ctx.clip();
-  ctx.drawImage(image,b.x,b.y,b.width,b.height);
+  paint();
   ctx.restore();
  };
  drawLayer(true,1-smooth(cutaway*2));

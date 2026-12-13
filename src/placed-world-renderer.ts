@@ -24,9 +24,13 @@ import {SURVEY_CACHE_ID,placedLootChestVisible} from './loot-chest';
 import {headquartersCutawayAmount,clipHeadquartersDoorway,drawHeadquartersExterior} from './headquarters-cutaway';
 import {portraitYardCamera} from './smallholding-yard';
 import {SOUTHEAST_SMALLHOLDING,SMALLHOLDING_COTTAGE_ID} from './smallholding-cottage';
-import {HQ_SOUTH_INTERIOR} from './headquarters-south-art';
+import {HQ_SOUTH_INTERIOR,HQ_SOUTH_ROOF} from './headquarters-south-art';
 import {headquartersRoofBottom,withinRoofApproach,headquartersRaidVisible} from './headquarters-roof';
-import {campBuildingArt} from './camp-restoration';
+import {campBuildingArt,campBuildingId} from './camp-restoration';
+import {drawChimney,drawCampLife,drawCampLeaves,drawCampFireflies} from './camp-life';
+import {paintCampCloth} from './camp-cloth';
+import {drawGardenLife} from './camp-garden-life';
+import {POTATO_PATCH_BROKEN} from './potato-patch-art';
 import {campBuildingLayers} from './camp-building-depth';
 import {drawBomberGround,drawBomberEmissives} from './bomber-renderer';
 import {drawCampFurnace} from './furnace-renderer';
@@ -35,7 +39,7 @@ import {drawRockFace,rockMaterials,type RockMaterial} from './rock-surface';
 import {drawMineableRock} from './rock-mining';
 import {stoneDrawables} from './mining-renderer';
 import {drawForagePlant} from './forage-renderer';
-import {potatoPatchDrawables} from './potato-patch-renderer';
+import {potatoPatchDrawables,potatoPatchImageForWorld} from './potato-patch-renderer';
 import {drawBowLock} from './bow-lock-renderer';
 import {scrapDrawables} from './scrap-salvage';
 import {drawWarehouse} from './warehouse-renderer';
@@ -146,6 +150,11 @@ export function placedDrawables(ctx:CanvasRenderingContext2D,imgs:Record<string,
      ctx.save();rotatePlacement(ctx,p);part.draw();ctx.restore();
     }},ground);
    }
+   if(!a.gate&&parts.length&&viewport&&!w.scene&&!w.weather?.reducedMotion&&potatoPatchImageForWorld(w,p.assetId)!==POTATO_PATCH_BROKEN){
+    out.push({y:placementPoint(p,p.x,p.y)[1],layer:p.layer,draw:()=>{
+     ctx.save();rotatePlacement(ctx,p);drawGardenLife(ctx,w,p,nightStrength(w));ctx.restore();
+    }});
+   }
    continue;
   }
   const first=out.length,restoration=campBuildingArt(w,p.assetId);
@@ -229,6 +238,7 @@ export function placedDrawables(ctx:CanvasRenderingContext2D,imgs:Record<string,
   const animatePlant=!!a.foliage&&(viewport?.scale??1)>=.42&&!!w.foliageMotions?.[p.id];
   const sheet=imgs[assetImageKey(WOODEN_LOOT_SHEET)]||(a.id===WOODEN_LOOT_ID?imgs.depotCacheSheet:undefined);
   const scenery=imgs[assetImageKey(CAMP_SCENERY)];
+  const animate=viewport&&!w.scene&&!restoration&&!w.weather?.reducedMotion;
   const drawBase=()=>{
    if(landmark){
     ctx.drawImage(landmark.image,...landmark.crop,b.x,b.y,b.width,b.height);
@@ -270,13 +280,21 @@ export function placedDrawables(ctx:CanvasRenderingContext2D,imgs:Record<string,
    if(p.role==='hearth'&&!placedFireLit(w,p)&&a.unlit){const off=imgs[assetImageKey(a.unlit)];if(off){const anchor=a.unlitAnchor||[627,1190],size=a.unlitSize||[1254,1254];ctx.drawImage(off,p.frame?b.x:p.x-anchor[0]/size[0]*b.width,p.frame?b.y:p.y-anchor[1]/size[1]*b.height,b.width,b.height)}else ctx.drawImage(im,...a.crop as [number,number,number,number],b.x,b.y,b.width,b.height)}
    else if(rock)drawRockFace(ctx,im,a.crop,b,rock,!!a.groundDetail);
    else if(hasPaintedHearthAnimation(a))drawBurningHearth(ctx,imgs,imgs[assetImageKey(a.image)]||im,b,timeOf(w),!!w.weather?.reducedMotion);
-   else ctx.drawImage(im,...a.crop as [number,number,number,number],b.x,b.y,b.width,b.height);ctx.restore()};
+   else if(!animate||!paintCampCloth(ctx,p,im,a.image,b,timeOf(w)))ctx.drawImage(im,...a.crop as [number,number,number,number],b.x,b.y,b.width,b.height);
+   ctx.restore();
+  };
   const painting=campBuildingLayers(ctx,p,restoration&&requestedImage?restoration.image:a.image,drawBase,viewport);
   if(painting){
    // The shipped bunker has a legacy layer of 2, which put even its steps
    // above actors. Keep authored depth on other editor-assigned layers.
    const originalBunker=p.id==='8cde8ee6-163e-4426-b328-f011b092f148'&&p.layer===2;
-   for(const part of painting)add({...part,layer:southHQ||originalBunker?0:p.layer});
+   const layer=southHQ||originalBunker?0:p.layer;
+   for(const part of painting)add({...part,layer});
+   // Emit once, outside all clipped panel replays and the player outline mask.
+   if(viewport&&!w.scene&&!restoration&&campBuildingId(p.assetId)){
+    const y=southHQ?b.y+b.height*.78:placementPoint(p,p.x,p.y)[1];
+    out.push({layer,y,draw:()=>drawCampLife(ctx,w,p,a.image,b)});
+   }
   }else{
    // Railworks survey pivots retain old editor transforms. Their visible feet can be several metres away.
    const depth=a.sortPoint&&!p.frame?placementArtPoint(p,...a.sortPoint).y:placementPoint(p,p.x,p.y)[1];
@@ -303,7 +321,12 @@ export function placedDrawables(ctx:CanvasRenderingContext2D,imgs:Record<string,
      ctx.fillStyle='rgba(0,0,0,0.16)';
      ctx.fillRect(b.x,b.y,b.width,b.height);
      ctx.restore();
-     drawHeadquartersExterior(ctx,roofImage,b,cutaway);
+     if(animate&&a.roof===HQ_SOUTH_ROOF){
+      drawHeadquartersExterior(ctx,roofImage,b,cutaway,()=>{
+       if(!paintCampCloth(ctx,p,roofImage,HQ_SOUTH_ROOF,b,timeOf(w)))ctx.drawImage(roofImage,b.x,b.y,b.width,b.height);
+      });
+      drawChimney(ctx,b,w,cutaway);
+     }else drawHeadquartersExterior(ctx,roofImage,b,cutaway);
      ctx.restore();
      return;
     }
@@ -377,6 +400,7 @@ export function drawWorldEditor(ctx:CanvasRenderingContext2D,atlas:Atlas,imgs:Re
  const outline=(view.playing||view.follow)&&!brutePlayerCarried(w)?playerOutlinePass(ctx,imgs,w,c.scale):undefined;
  const placed=placedDrawables(ctx,imgs,w,true,viewport,view.hideFoliage,campContacts,outline);
  if(campContacts)drawCampGroundContacts(ctx,campContacts,w,imgs.treeCanopyShade,view.hideFoliage);
+ if(!view.hideFoliage)drawCampLeaves(ctx,w,viewport);
  const pickupScale=c.scale/Math.min(2,(ctx as CanvasRenderingContext2D&{pixelRatio?:number}).pixelRatio||globalThis.devicePixelRatio||1);
  if(view.playing)drawLootChestGround(ctx,imgs,w,{x:c.x,y:c.y,width:ctx.canvas.width/c.scale,height:ctx.canvas.height/c.scale});
  drawPatchScenery(ctx,imgs.patchScenery,w,viewport,placed);
@@ -438,7 +462,8 @@ export function drawWorldEditor(ctx:CanvasRenderingContext2D,atlas:Atlas,imgs:Re
   if(d.bakedInto&&d.bakedInto===uninterruptedBase)continue;
   d.draw();uninterruptedBase=d.paintingBase;
  }
- drawCampLighting(ctx,w,{x:c.x,y:c.y,width:ctx.canvas.width/c.scale,height:ctx.canvas.height/c.scale},imgs,scan);
+ drawCampLighting(ctx,w,viewport,imgs,scan);
+ if(!view.hideFoliage)drawCampFireflies(ctx,w,viewport);
  if(w.scene?.weather!=='sheltered'&&w.scene?.lighting!=='baked'&&w.weather){const weatherCtx=ctx as CanvasRenderingContext2D&{artworkSilhouette?:(image:HTMLImageElement,crop?:readonly number[])=>ShelterOutline;drawWeather?:(s:WeatherState,v:WeatherView,n:number,shelters:readonly (readonly [number,number][])[])=>void};weatherCtx.drawWeather?.(w.weather,{x:c.x,y:c.y,width:ctx.canvas.width/c.scale,height:ctx.canvas.height/c.scale,scale:c.scale,pixelRatio:Math.min(2,(ctx as CanvasRenderingContext2D&{pixelRatio?:number}).pixelRatio||globalThis.devicePixelRatio||1)},nightStrength(w),w.weather.rain&&weatherCtx.artworkSilhouette?weatherShelters(w,imgs,(im,crop)=>weatherCtx.artworkSilhouette!(im,crop)):[])}
  if(w.weather){const strike=groundLightning(w,{x:c.x,y:c.y,width:ctx.canvas.width/c.scale,height:ctx.canvas.height/c.scale});if(strike)(ctx as CanvasRenderingContext2D&{drawGroundLightning?:(strike:GroundStrike,age:number,reduced:boolean)=>void}).drawGroundLightning?.(strike,w.weather.strikeAge,w.weather.reducedMotion)}
  // Scanner light and evidence remain readable through scenery and weather.

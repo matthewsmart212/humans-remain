@@ -1,3 +1,4 @@
+import {campBreeze} from './camp-cloth';
 import {drawTreeContact} from './tree-contact';
 import {FORAGE_BY_ID,FORAGE_FRUIT_ART} from './forage-art';
 import {drawWildPotatoPlant} from './potato-patch-renderer';
@@ -19,7 +20,13 @@ export function drawForagePlant(ctx:CanvasRenderingContext2D,imgs:Record<string,
  const shake=!reduced&&age>=0&&age<.3?Math.sin(age/.3*Math.PI*4)*FORAGE_PICK_SHAKE*(1-age/.3):0;
  // Lean sideways and shorten/extend the projected crown on a north–south brush.
  // Fruit sockets and leaves share this transform; the stem stays on its ground pin.
- const angle=shake+(push?.x??0)*BERRY_CONTACT_BEND,stretch=1-(push?.y??0)*BERRY_CONTACT_BEND;
+ let breeze=0;
+ if(!reduced&&!w.scene&&art.kind==='berries'&&Math.abs(p.x-w.camp.hearth.x)<860&&Math.abs(p.y-w.camp.hearth.y)<870){
+  // Fruit and its pickup outline follow the same sway, even on day one.
+  const t=timeOf(w)-.0015*p.x;
+  breeze=(p.flipX?-1:1)*.036*campBreeze(t)*Math.sin(2.76*t+.008*p.y);
+ }
+ const angle=breeze+shake+(push?.x??0)*BERRY_CONTACT_BEND,stretch=1-(push?.y??0)*BERRY_CONTACT_BEND;
  const fruitImage=(variation:number)=>imgs[assetImageKey(fruit.images[variation])]??imgs[`provision_${art.kind}`];
  ctx.save();
  if(art.kind==='apple'&&pass==='world')drawTreeContact(ctx,p.x,p.y,b.width*.15);
