@@ -1,4 +1,5 @@
 import {isPatchScannerEquipped,isPatchScannerOn,patchScannerAvailable,patchScannerHint,togglePatchScanner} from './patch-scanner';
+import {depotHatchInteractions} from './depot-hatch-interaction';
 import {fieldNoteTracker} from './patch-field-notes';
 import {patchChat,type PatchChat} from './patch-chat';
 import {holdPatchRepair,cancelPatchRepair,patchRepairOffered} from './patch-quest';
@@ -86,7 +87,13 @@ export class FieldKitController{
   const kit=expeditionKit(w),load=packLoad(w),mealCooldown=Math.max(0,Math.ceil(kit.mealReadyAt-t));
   let action:FieldKitAction,repairAction:FieldKitAction|undefined;
   const fishing=fishingHud(w),fishingAction=():FieldKitAction=>({owner:w,key:`fishing:${fishing!.phase}`,label:fishing!.action,description:fishing!.hint,icon:'collect',image:fishing!.action==='HOOK'?FISHING_ART.hook:fishing!.action==='CAST'?FISHING_ART.rod:FISHING_ART.reel,disabled:downed||fishing!.disabled,attack:false,fishing:true,perform:()=>pressFishingAction(w)});
-  const lockedTarget=bowLockTarget(w),selected=selectedQuickItem(w),meal=heldMeal(w),provision=heldProvision(w),candidate=(combat&&!w.buildingRepair&&selected!=='repairHammer')||lockedTarget?null:playInteraction(w),interaction=combat&&candidate&&selected!=='repairHammer'&&!candidate.key.startsWith('broken:')&&!candidate.key.startsWith('repairing:')?null:candidate;
+  const lockedTarget=bowLockTarget(w),selected=selectedQuickItem(w),meal=heldMeal(w),provision=heldProvision(w);
+  const candidate=(combat&&!w.buildingRepair&&selected!=='repairHammer')||lockedTarget?null:playInteraction(w);
+  // With the scanner in hand, let the survivor escape a patrol instead of
+  // switching off the beam. Keep combat priority for the other tools.
+  const interaction=combat&&isPatchScannerEquipped(w)&&!w.dodge
+   ?depotHatchInteractions(w)[0]
+   :combat&&candidate&&selected!=='repairHammer'&&!candidate.key.startsWith('broken:')&&!candidate.key.startsWith('repairing:')?null:candidate;
   const rock=combat?null:nearbyMineableRock(w),tree=!combat&&isAxe(p.equipped)?nearbyTreeFocus(w):undefined;
   if(w.bruteGrab)action={owner:w,key:'brute-escape',label:'BREAK FREE',description:'Tap repeatedly to escape the Iron Brute',icon:'punch',disabled:downed,attack:true};
   else if(fishing?.active)action=fishingAction();

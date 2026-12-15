@@ -1,4 +1,5 @@
 import {patchChat} from './patch-chat';
+import {SHAFT_ID} from './depot-hatches';
 import {patchDriveLead,patchDriveSite} from './patch-drive-site';
 import {yardkeeperDefeated} from './depot-raid-state';
 import {RESTORATION_HALL_ID} from './robot-yard-rooms';
@@ -28,7 +29,7 @@ export function borrowPatchScanner(w:World){
 }
 export function patchScannerAvailable(w:World){
  const q=w.patchQuest;
- return !!q?.scannerLoaned&&!!q.diagnosed&&!!w.layout&&!!w.progression&&(!w.scene||w.scene.id===RESTORATION_HALL_ID)&&w.phase!=='over'&&
+ return !!q?.scannerLoaned&&!!q.diagnosed&&!!w.layout&&!!w.progression&&(!w.scene||w.scene.id===RESTORATION_HALL_ID||w.scene.id===SHAFT_ID)&&w.phase!=='over'&&
   w.player.hp>0&&!w.player.downedUntil&&!patchChat(w)&&!w.stationPanel&&!w.patchRepair&&!w.buildingRepair&&!w.fishingSession&&!w.bruteGrab;
 }
 const stageFor=(q:PatchQuestState):PatchTrailStage=>q.dispatchRead?'haulage':'footprints';
@@ -56,6 +57,7 @@ function reading(w:World,prints:readonly PatchTrack[]){
  if(q.servoClaimed)return 'W-6 drive secure.';
  const lead=patchDriveLead(w);
  if(lead?.kind==='hatch')return 'Maintenance hatch · Southwest wall';
+ if(lead?.kind==='ladder')return 'Yard ladder · Follow the tunnel northeast';
  if(lead?.kind==='door')return 'Restoration Hall · Top of the stairs';
  if(lead?.kind==='bench'&&!yardkeeperDefeated(w))return 'Defeat the Yardkeeper to unlock the W-6.';
  if(q.depotCabinetScanned||q.driveLocated&&lead?.kind!=='bench')return 'W-6 matched. Take the drive.';

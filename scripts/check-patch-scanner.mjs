@@ -8,7 +8,7 @@ import {build} from 'esbuild';
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'patch-scanner-'));
 try{
  const output=path.join(temp,'model.cjs');
- const modules=['patch-drive-site','patch-scanner','patch-scanner-trail','patch-quest','patch-chat','patch-placement','patch-field-notes','patch-map','studio-play','survival-engine','run-save','scene-travel','imported-art','river-collision','field-kit','quick-items'];
+ const modules=['patch-drive-site','patch-scanner','patch-scanner-trail','patch-quest','patch-chat','patch-placement','patch-field-notes','patch-map','studio-play','survival-engine','run-save','scene-travel','imported-art','river-collision','field-kit','quick-items','depot-hatches','depot-shaft'];
  await build({stdin:{contents:modules.map(id=>`export * from './src/${id}'`).join('\n'),resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:output,logLevel:'error'});
  const m=createRequire(import.meta.url)(output);
  const src=JSON.parse(fs.readFileSync('native/assets/world-snapshot.json','utf8'));m.installImportedArt(src.records);
@@ -27,6 +27,37 @@ try{
  assert(m.isPatchScannerOn(w)&&q.scannerOn===true,'Borrowing powers on the equipped scanner');
  assert(!m.validPatchQuest({...q,scannerOn:'yes'}),'Saved power must be a boolean');
  assert(m.patchScannerAvailable(w));assert.equal(m.patchMapLead(w).kind,'hatch');
+ // A patrol at the yard hatch used to replace CLIMB with TURN OFF until
+ // two seconds after the last threat. Test both live danger and the grace period.
+ for(const hatch of m.depotHatches){
+  const kit=new m.FieldKitController();
+  const p={...w.player,...hatch.surface,equipped:'scanner'};
+  const escaping={...w,player:p,gateMotions:{},patchQuest:structuredClone(q),
+   enemies:[{kind:'scrap-walker',hp:1,x:p.x+200,y:p.y}]};
+  const climb=kit.sample(escaping).action;
+  assert.equal(climb.key,hatch.id);
+  assert(m.selectQuickItem(escaping,'fists'));
+  assert(kit.sample(escaping).action.attack,'Normal combat actions retain priority');
+  assert(!kit.press(escaping,climb),'A stale climb cannot replace an attack');
+  assert(m.selectQuickItem(escaping,'scanner'));
+  escaping.enemies=[];
+  escaping.tick+=30;
+  assert(kit.sample(escaping).combat);
+  p.x+=160;
+  assert(!kit.press(escaping,climb),'Moving away still cancels a climb');
+  assert.equal(kit.sample(escaping).action.label,'TURN OFF');
+  p.x-=160;
+  assert(kit.press(escaping,kit.sample(escaping).action));kit.release();
+  assert.equal(escaping.gateMotions[hatch.id].target,1);
+  assert(kit.sample(escaping).action.disabled,'A lifting lid cannot be opened twice');
+  assert(m.isPatchScannerOn(escaping));
+ }
+ const shaft={...w,scene:m.DEPOT_SHAFT_SCENE,patchQuest:structuredClone(q),
+  player:{...w.player,...m.DEPOT_SHAFT_SCENE.spawns.outside}};
+ assert(m.pulsePatchScanner(shaft)&&m.samplePatchScan(shaft).opacity===1,'Scanner keeps working underground');
+ assert.match(m.patchScannerHint(shaft),/ladder/i);
+ assert(m.togglePatchScanner(shaft)&&!m.isPatchScannerOn(shaft));
+ assert(!shaft.patchQuest.depotCabinetScanned&&!m.claimPatchServo(shaft));
  const tracks=m.patchScannerTrail(layout,'footprints'),work=m.patchScannerTrail(layout,'haulage');
  assert(tracks.length>50&&work.length>50);
  assert(tracks.every(t=>!m.onPatchBridge(t)&&['right-tread','left-skid'].includes(t.kind)));
