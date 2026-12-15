@@ -146,7 +146,14 @@ export class RoadArtStream{
  /** Drain all admitted nearby work, including requests pumped by completion.
   * Failed speculative loads keep their normal backoff; startup checks visible
   * coverage separately and must not wait forever on a failed background tile. */
- async settled(){while(this.tasks.size)await Promise.all([...this.tasks])}
+ async settled(visibleOnly=false){
+  // Completed visible jobs may immediately start another pair of off-screen
+  // requests. A ready camera should not wait for this speculative tail.
+  while(this.tasks.size&&(!visibleOnly||this.visibleMissing)){
+   if(visibleOnly)await Promise.race(this.tasks);
+   else await Promise.all(this.tasks);
+  }
+ }
  get residentCount(){return this.ready.size}
  get pendingCount(){return this.pending.size}
  get residentBytes(){let n=0;for(const k of this.ready)n+=this.bytes(k);return n}

@@ -151,6 +151,7 @@ export default function WorldEditor({externalStart=false,onExternalStartState,on
  const [preparingMode,setPreparingMode]=useState<'walk'|'play'|null>(null),modeRequest=useRef(0);
  const [startScreen,setStartScreen]=useState(true),[enteringGame,setEnteringGame]=useState(false),startingGame=useRef(false),[startNotice,setStartNotice]=useState(''),[startProgress,setStartProgress]=useState<number>();
  const externalStartActions=useRef<ExternalStartActions>({play:()=>{},back:()=>{},complete:()=>{}});
+ const preparingPlay=useRef(false);
  const startingWorld=useRef({ready:false,error:'',loaded:0,total:0});
  const enterPreparedWorld=useRef<(choice:SoloStart)=>Promise<boolean|undefined>>(async()=>false);
  const [preview,setPreview]=useState(!externalStart);
@@ -323,7 +324,7 @@ export default function WorldEditor({externalStart=false,onExternalStartState,on
   cancelGesture();cancelPlace();backToCamp();
   try{
    editSession.current={world:world.current,view:{...viewRef.current},libraryOpen,inspectorOpen};
-   modeRef.current='play';setMode('play');setStartProgress(.35);
+   preparingPlay.current=true;modeRef.current='play';setMode('play');setStartProgress(.35);
    let snapshot:TravelSnapshot|undefined,storageUnavailable=false;
    if(!preview){
     try{pendingSlot.current=new BrowserRunSlot(localStorage,choice)}
@@ -342,11 +343,11 @@ export default function WorldEditor({externalStart=false,onExternalStartState,on
    const el=canvas.current!,r=renderer.current!,w=world.current,c=editorCamera(el.width||el.clientWidth,el.height||el.clientHeight,w,viewRef.current);
    const outdoor=outdoorTerrain.current;
    if(outdoor&&!w.scene){outdoor.retry();outdoor.update({x:c.x,y:c.y,width:(el.width||el.clientWidth)/c.scale,height:(el.height||el.clientHeight)/c.scale},w.player,usesPaintedHomeTerrain(w.layout?.terrainImage));await outdoor.settled();if(outdoor.error)throw Error('The path ahead could not load. Press Play to try again.');w.outdoorReady=outdoor.ready}
-   setStartProgress(.96);await r.prepareTerrain(w);r.draw(w);
+   setStartProgress(.96);await r.prepareTerrain(w);preparingPlay.current=false;r.draw(w);
    await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
    setLibraryOpen(false);setInspectorOpen(false);setAskClear(false);setToolsOpen(false);setMonitorOpen(false);setPanTool(false);setAssetBrowser(false);setHelpOpen(false);setCollisionEdit(null);setMessage('');
    setRoute('#game');setStartProgress(1);return true;
-  }catch(e){stopPlay(false);setRoute('#start');throw e}
+  }catch(e){preparingPlay.current=false;stopPlay(false);setRoute('#start');throw e}
  };
  enterPreparedWorld.current=enterPlay;
  const startPlay=()=>{if(modeRef.current==='play')return;cancelGesture();cancelPlace();clearInput();setToolsOpen(false);setAssetBrowser(false);setHelpOpen(false);setStartNotice('');setStartScreen(true);setRoute('#start')};
@@ -541,7 +542,7 @@ export default function WorldEditor({externalStart=false,onExternalStartState,on
     patchAudio.current?.update(world.current,modeRef.current==='play'&&!blocked&&!busy&&!mapVisible.current);
     combatAudio.current?.update(world.current,modeRef.current==='play'&&!blocked&&!travel.current?.busy);
     const drawStarted=performance.now();
-    try{r.draw(presentPlayer(world.current,previous,blocked?1:acc/STEP))}catch(e){r.dispose();gamePerformance.stop(performance.now(),'Renderer error');setError('The workspace could not draw the world. Your draft is safe; retry loading.');console.error(e);return}
+    try{r.draw(presentPlayer(world.current,previous,blocked?1:acc/STEP),preparingPlay.current)}catch(e){r.dispose();gamePerformance.stop(performance.now(),'Renderer error');setError('The workspace could not draw the world. Your draft is safe; retry loading.');console.error(e);return}
     const drawMs=performance.now()-drawStarted;
     if(tracked)gamePerformance.endFrame(drawStarted-updateStarted,drawMs,simulationSteps);
     if(gamePerformance.sampleDue(now)){const sampleStarted=performance.now(),el=canvas.current!;gamePerformance.sample(now,performanceWorldContext(world.current,viewRef.current.zoom,r.textureStats(),el.clientWidth,el.clientHeight));gamePerformance.trace(sampleStarted,'context-sample',performance.now()-sampleStarted)}

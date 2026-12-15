@@ -161,12 +161,12 @@ export async function createWebWorld(canvas:HTMLCanvasElement,showcase:WorldDraw
   prepareGameplay:(w:World)=>updateGameplay(w,true,true),
   async prepareTerrain(w:World){
    this.draw(w);
-   await Promise.all([streams.settled(),depotArt.prepareVisible()]);
+   await Promise.all([streams.settled(true),depotArt.prepareVisible()]);
   },
   updateGameplay:(w:World,active:boolean)=>{void updateGameplay(w,active).catch(()=>{/* A later update retries interrupted optional artwork. */})},
   setActive(active:boolean){drawingSurface.setActive(active);if(!active)gameplay.clear()},
   textureStats:()=>{const now=performance.now();return {graphics:{...drawingSurface.stats(),shaderFieldBytes:adapter.shaderFieldBytes()},camp:camp.stats(),rivers:rivers.stats(),artwork:{...loader.stats(),warming:warming.size,loading:[...loading].slice(0,12).map(([key,value])=>({key,stage:value.stage,ageMs:Math.round(now-value.since)})),warmQueue:[...warming.keys()].slice(0,12).map(key=>({key,priority:urgentWarm.has(key)?'foreground':'background',ageMs:Math.round(now-(warmSince.get(key)||now))}))}}},
-  draw(w:World,overview=false){if(disposed)return;
+  draw(w:World,preparing=false){if(disposed||preparing&&!warming.size)return;
    const tracing=diagnostics?.tracing;let stamp=tracing?performance.now():0;
    const mark=(phase:PerformancePhase)=>{if(tracing){const end=performance.now();diagnostics!.phase(phase,end-stamp);stamp=end}};
    const raw=drawingSurface.ensure();if(!raw)return;
@@ -185,18 +185,23 @@ export async function createWebWorld(canvas:HTMLCanvasElement,showcase:WorldDraw
     surface.getCanvas().drawImageRect(im,skia.XYWHRect(0,0,im.width(),im.height()),skia.XYWHRect(0,0,1,1),preparationPaint);mark('textureDrawMs');surface.flush();mark('textureFlushMs');
     if(diagnostics?.recording)diagnostics.trace(started,'texture-warm',performance.now()-started,{key:warmKey,width:im.width(),height:im.height(),estimatedBytes:im.width()*im.height()*4,queueMs:Math.max(0,started-(warmSince.get(warmKey)||started)),priority:urgentWarm.has(warmKey)?'foreground':'background'});
    }
-   if(tracing)stamp=performance.now();
-   const c=surface.getCanvas(),ctx=new SkiaContext(c,width,height,font,canvas.dataset.skiaBackend==='software');c.save();
-   (ctx as unknown as {pixelRatio:number}).pixelRatio=Math.min(2,globalThis.devicePixelRatio||1);
-   (ctx as unknown as {requestDepotArtwork:DepotArtworkRequest}).requestDepotArtwork=depotArt.request;
-   (ctx as unknown as {drawDepotGroundPicture:DepotGroundPicture}).drawDepotGroundPicture=(area,images,draw)=>depotGround.draw(c,area,depotRevision,images,draw);
-   (ctx as unknown as {requestCampArtwork:(v:TerrainView)=>void}).requestCampArtwork=v=>{
-    if(drawingSurface.mobile)mobileView=v;
-    camp.update(v,width/v.width);
-   };
-   if(options.streamRivers!==false)(ctx as unknown as {requestRiverArtwork:(v:TerrainView)=>void}).requestRiverArtwork=v=>rivers.update(v,width/v.width);
-   (ctx as unknown as {riverTime:number}).riverTime=performance.now()/1000;
-   try{showcase(ctx as unknown as CanvasRenderingContext2D,atlas,imgs as unknown as Record<string,HTMLImageElement>,w)}finally{c.restore();mark('worldDrawMs');try{surface.flush();mark('submitFlushMs')}finally{ctx.dispose();mark('cleanupMs')}}
+   // Behind the opaque Play loader, warm the same GPU surface without
+   // redrawing thousands of hidden sprites once for every texture upload.
+   // The explicit terrain survey and final playable frame still draw in full.
+   if(!preparing){
+    if(tracing)stamp=performance.now();
+    const c=surface.getCanvas(),ctx=new SkiaContext(c,width,height,font,canvas.dataset.skiaBackend==='software');c.save();
+    (ctx as unknown as {pixelRatio:number}).pixelRatio=Math.min(2,globalThis.devicePixelRatio||1);
+    (ctx as unknown as {requestDepotArtwork:DepotArtworkRequest}).requestDepotArtwork=depotArt.request;
+    (ctx as unknown as {drawDepotGroundPicture:DepotGroundPicture}).drawDepotGroundPicture=(area,images,draw)=>depotGround.draw(c,area,depotRevision,images,draw);
+    (ctx as unknown as {requestCampArtwork:(v:TerrainView)=>void}).requestCampArtwork=v=>{
+     if(drawingSurface.mobile)mobileView=v;
+     camp.update(v,width/v.width);
+    };
+    if(options.streamRivers!==false)(ctx as unknown as {requestRiverArtwork:(v:TerrainView)=>void}).requestRiverArtwork=v=>rivers.update(v,width/v.width);
+    (ctx as unknown as {riverTime:number}).riverTime=performance.now()/1000;
+    try{showcase(ctx as unknown as CanvasRenderingContext2D,atlas,imgs as unknown as Record<string,HTMLImageElement>,w)}finally{c.restore();mark('worldDrawMs');try{surface.flush();mark('submitFlushMs')}finally{ctx.dispose();mark('cleanupMs')}}
+   }
    if(warmKey){
     const art=loader.images[warmKey];
     if(art){

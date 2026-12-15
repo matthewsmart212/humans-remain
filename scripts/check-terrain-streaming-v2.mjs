@@ -29,6 +29,23 @@ for(const config of configs){
  }
  stream.dispose();coverage.push({layer:config.name,views,maxVisible,peakMiB:+(peak/1048576).toFixed(2),visibleLoads});
 }
+// Entry needs the whole camera, but an off-screen decode must not hold
+// the loading screen. The full drain still serves offline and native callers.
+{
+ const requests=new Map();
+ const stream=new m.RoadArtStream(s=>new Promise(resolve=>requests.set(Object.keys(s)[0],resolve)),()=>{},{
+  patches:[{key:'near',x:600,y:600,width:100,height:100},{key:'next',x:950,y:600,width:100,height:100}],
+  sources:{near:'/near',next:'/next'},limit:2,
+ });
+ stream.update({x:1,y:1,width:50,height:50},1);
+ let entered=false,drained=false;
+ const front=stream.settled(true).then(()=>entered=true),all=stream.settled().then(()=>drained=true);
+ await tick();assert(!entered&&requests.size===2);
+ requests.get('near')();await tick();
+ assert(entered&&!drained&&stream.visibleMissing===0);
+ requests.get('next')();await Promise.all([front,all]);assert(drained);
+ stream.dispose();
+}
 // A visible texture overtakes a backlog, and a pending speculative texture can
 // be promoted without downloading or decoding it again.
 let complete,decoded=[];const loader=m.createArtworkLoader(url=>new Promise(r=>{decoded.push(url);complete=()=>r(url)}),()=>{},1);

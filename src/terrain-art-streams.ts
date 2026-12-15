@@ -17,5 +17,5 @@ export function createTerrainArtStreams(load:(sources:Record<string,string>,prio
  const policy=profile==='native'?NATIVE_TERRAIN_STREAM_POLICY:undefined;
  const camp=new RoadArtStream(load,release,{name:'camp',patches:streamPatches('camp'),sources:CAMP_CHUNK_IMAGES,maxBytes:(policy?64:48)*1024*1024,policy},promote,diagnostics);
  const rivers=new RoadArtStream(load,release,{name:'rivers',patches:[...RIVER_SECTIONS.map(p=>({...p,bytes:RIVER_TEXTURE_SIZES.get(p.key)!.bytes,minPixelsPerWorldUnit:RIVER_TEXTURE_SIZES.get(p.key)!.previewDensity/EAST_TERRAIN_SCALE*1.15,maxPixelsPerWorldUnit:riverDetailDensity(p.batch)})),...RIVER_DETAIL_PATCHES.map(p=>({...p,minPixelsPerWorldUnit:riverDetailDensity(p.batch)}))],sources:RIVER_DETAIL_IMAGES,maxBytes:(policy?28:20)*1024*1024,policy},promote,diagnostics);
- return {camp,rivers,async settled(){await Promise.all([camp.settled(),rivers.settled()]);if(camp.visibleMissing||rivers.visibleMissing)throw new Error('Nearby terrain detail could not load. Please retry.')},dispose(){camp.dispose();rivers.dispose()}};
+ return {camp,rivers,async settled(visibleOnly=false){await Promise.all([camp.settled(visibleOnly),rivers.settled(visibleOnly)]);if(camp.visibleMissing||rivers.visibleMissing)throw new Error('Nearby terrain detail could not load. Please retry.')},dispose(){camp.dispose();rivers.dispose()}};
 }
