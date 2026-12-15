@@ -64,8 +64,11 @@ async function load(root,label){
 // Use the actual per-role and equipped art registries. The second checkout may have
 // different files at exactly the same URLs, so cache by absolute filename.
 function imagesFor({g,root,redirects,info},w){
- const sources={...g.SURVIVOR_IMAGE_SOURCES,...g.AXE_IMAGE_SOURCES,...g.PROVISION_IMAGES,
-  ...g.playerMovementImagesForRole(w.survivorRole),...g.gameplayImageSources(w)};
+ const movement=g.playerMovementImagesForRole(w.survivorRole);
+ // Before the shared sheets, Play pinned these separately. Never supplement
+ // the current preload list with test art, even if a held item goes missing.
+ const legacy=movement.fieldUpper?{}:{...g.SURVIVOR_IMAGE_SOURCES,...g.AXE_IMAGE_SOURCES,...g.PROVISION_IMAGES};
+ const sources={...legacy,...movement,...g.gameplayImageSources(w)};
  return new Proxy(Object.create(null), {get(cache,key){
   if(cache[key])return cache[key];
   const url=sources[key];if(!url)return;
@@ -156,23 +159,30 @@ function cell(ctx,x,y,width,height,scale,{g,images,used},w,row){
  fill(ctx,x+8,feet,width-16,1,'#596662');
  ctx.save();ctx.translate(x+width/2,feet);ctx.scale(scale,scale);ctx.translate(-w.player.x,-w.player.y);
  // Older builds compose the borrowed scanner outside drawWorker in the world renderer.
- const scan=w.player.equipped==='scanner'&&!g.fieldAnimationAvailable?.(w,images)?g.samplePatchScan(w):undefined;
+ const field=g.fieldAnimationAvailable?.(w,images);
+ const scan=w.player.equipped==='scanner'&&!field?g.samplePatchScan(w):undefined;
  const scanner=scan&&g.heldPatchScanner(w,scan,images);
  // Count actual draws. Reading a texture does not prove that the sprite appeared.
  const draw=ctx.drawImage;
- let count=0,scanners=0;
+ const drawn=new Set();
+ let scanners=0;
  ctx.drawImage=function(image,...args){
   const key=imageKeys.get(image);
-  if(key){used.add(key);count++;if(key==='patchScenery')scanners++}
+  if(key){used.add(key);drawn.add(key);if(key==='patchScenery')scanners++}
   return draw.call(this,image,...args);
  };
  if(scanner?.behind)g.drawHeldPatchScanner(ctx,images.patchScenery,scanner,scan.opacity);
- if(w.survivorRole==='hunter'||images.fieldUpper&&images.fieldStride)g.drawActorGroundShadow(ctx,w.player.x,w.player.y+2,26,7.5);
+ if(w.survivorRole==='hunter'||field)g.drawActorGroundShadow(ctx,w.player.x,w.player.y+2,26,7.5);
  g.drawWorker(ctx,images,scanner?{...w,player:{...w.player,equipped:null}}:w);
  if(scanner&&!scanner.behind)g.drawHeldPatchScanner(ctx,images.patchScenery,scanner,scan.opacity);
  ctx.drawImage=draw;
  ctx.restore();
- assert(count>0,'No actor artwork drawn for '+w.survivorRole);
+ assert(drawn.size,'No actor artwork drawn for '+w.survivorRole);
+ if(field){
+  assert(drawn.has('fieldUpper')&&drawn.has('fieldStride'),'Missing field body for '+w.survivorRole);
+  // The fishing renderer draws its rod with paths.
+  if(w.player.equipped&&w.player.equipped!=='fishingRod')assert(drawn.size>2,'Missing item '+w.player.equipped);
+ }
  if(w.player.equipped==='scanner')assert.equal(scanners,1,'Scanner should be drawn exactly once');
 }
 
