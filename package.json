@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "qa:characters": "node scripts/check-field-motion.mjs && node scripts/check-item-handoffs.mjs && node scripts/check-field-attachments.mjs && node scripts/check-field-portraits.mjs",
+    "qa:crew": "npm run qa:characters && node scripts/check-field-gestures.mjs && node scripts/check-field-recovery.mjs && node scripts/check-resource-impacts.mjs && node scripts/check-crew-equipment.mjs && node scripts/check-engineer-anchors.mjs",
     "qa:solo": "node scripts/check-solo-alpha.mjs",
     "env:world": "node scripts/environment-world.mjs",
     "env:capture": "node scripts/check-depot-render.mjs",
