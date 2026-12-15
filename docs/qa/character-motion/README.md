@@ -1,3 +1,5 @@
+> [Open the four-character playtest, footage and verification notes](CREW.md).
+
 > [Open the local Engineer playtest notes and two comparison clips](ENGINEER.md). The four-hood test below records the earlier baseline.
 
 # Humans Remain · Four survivors
