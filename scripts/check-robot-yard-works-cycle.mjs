@@ -7,8 +7,8 @@ import {build} from 'esbuild';
 const scratch=mkdtempSync(join(tmpdir(),'yard-works-cycle-'));
 try {
  const outfile=join(scratch,'works.cjs');
- await build({entryPoints:['src/robot-yard-works-cycle.ts'],bundle:true,platform:'node',format:'cjs',outfile,logLevel:'error'});
- const {yardWorksAt:at,yardWorksCadenceSeconds:cadence,yardWorksPhaseOffsetSeconds:offset}=createRequire(import.meta.url)(outfile);
+ await build({stdin:{contents:"export * from './src/robot-yard-works-cycle';export {yardDownhillReleaseAge,yardDownhillIngotAt} from './src/robot-yard-downhill-line';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile,logLevel:'error'});
+ const {yardWorksAt:at,yardWorksCadenceSeconds:cadence,yardWorksPhaseOffsetSeconds:offset,yardDownhillReleaseAge:release,yardDownhillIngotAt:ingot}=createRequire(import.meta.url)(outfile);
  const age=(t)=>at(t-offset);
  assert.equal(cadence,70);
  assert.equal(offset,9);
@@ -32,8 +32,11 @@ try {
   const expected={mine:phase,loaded,ore,furnace},s=age(clock);
   assert.deepEqual({mine:s.mine.phase,loaded:s.mine.loaded,ore:s.ore.station,furnace:s.furnace.phase},expected);
  }
+ // The foundry cools both castings on one belt, then hands them to separate workers.
+ assert.deepEqual(release,{plates:45,actuator:46.9});
  for(const [clock,plate,housing] of [
-  [31,'plates-line','actuator-line'],[66,'plates-line','actuator-line'],
+  [31,'cooling','cooling'],[44.99,'cooling','cooling'],[45,'plates-line','cooling'],
+  [46.89,'plates-line','cooling'],[46.9,'plates-line','actuator-line'],[66,'plates-line','actuator-line'],
   [67,'inspection','actuator-line'],[71,'dispatch','actuator-line'],[74,'dispatch','inspection'],
   [79,'dispatch','archive'],[92,'dispatch','hidden'],[95,'external','hidden'],[99,'hidden','hidden']
  ]){
@@ -42,9 +45,14 @@ try {
  for(const [kind,begin,end] of [['plates',31,99],['actuator',31,92]]){
   assert(end-begin<cadence,kind+' span cannot lap the next same-kind token');
  }
- assert.equal(age(31).products[0].progress,0);
- assert.equal(age(49).products[0].progress,.5,'Plate transit uses the whole 36-second lane');
- assert.equal(age(52.5).products[1].progress,.5,'Actuator transit uses the whole 43-second lane');
+ for(const [i,kind,end] of [[0,'plates',67],[1,'actuator',74]]){
+  const start=release[kind];
+  assert(Math.abs(age(start).products[i].progress)<1e-12);
+  assert.equal(ingot(kind,start-.001).visible,true);
+  assert.equal(ingot(kind,start).owner,'worker');
+  assert.equal(ingot(kind,start).visible,false,'No duplicate ingot at the handoff');
+  assert(Math.abs(age((start+end)/2).products[i].progress-.5)<1e-9,kind+' uses the entire post-cooling lane');
+ }
  assert.equal(age(83).products[0].progress,.5,'Plate dispatch uses the whole 24-second route');
  for(let i=0;i<cadence*40;i++){
   const t=i/40,s=at(t),prev=at(t-cadence),next=at(t+cadence);
@@ -57,7 +65,9 @@ try {
   if(s.mine.phase==='return')assert(!s.mine.loaded,'Empty skip travels back down the mine railway');
   assert.equal(new Set(s.products.map(p=>p.kind)).size,2,'Exactly one of each output token');
   const visible=s.products.filter(p=>p.visible);
-  assert.equal(new Set(visible.map(p=>p.station)).size,visible.length,'QC/lanes cannot simultaneously own two outputs');
+  const separate=visible.filter(p=>p.station!=='cooling');
+  assert.equal(new Set(separate.map(p=>p.station)).size,separate.length,'QC/lanes cannot simultaneously own two outputs');
+  for(const p of s.products)assert.equal(p.station==='cooling',ingot(p.kind,s.time).visible,'Cooling owns each ingot exactly until release');
   for(const p of visible){
    assert.equal(s.stations[p.station].active,true);
    assert.equal(s.stations[p.station].progress,p.progress);
