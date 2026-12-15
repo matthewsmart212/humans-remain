@@ -1,10 +1,11 @@
+import {portraitUrl} from './field-portraits';
 import atlas from './player-map-art.json';
 import {placementBounds,placementPoint,type Placement} from './world-layout';
 import type {WorldAsset} from './world-assets';
 
 export const PLAYER_MAP_ART_URL='/maps/camp-atlas-v2.webp';
-// Exact pixels from the stats bar portrait, with the map's circular brass rim.
-export const PLAYER_MAP_PORTRAIT_URL='/maps/survivor-map-portrait-v2.webp';
+// Default portrait for older snapshots that predate the role field.
+export const PLAYER_MAP_PORTRAIT_URL=portraitUrl('survivor','map');
 // Portrait stays upright; only this north-facing pointer follows heading.
 // Its 31px reach fits inside playerMapView's 32px boundary inset.
 export const PLAYER_MAP_MARKER={size:44,pointer:'M-8 -18L0 -31L8 -18Z'};

@@ -1,3 +1,4 @@
+import {NATIVE_BADGES} from './field-portraits';
 import {guidanceForInput} from '../src/solo-guidance';
 import PatchScannerControl,{ScannerPowerGlyph} from './PatchScannerControl';
 import {togglePatchScanner} from '../src/patch-scanner';
@@ -90,11 +91,15 @@ export function FieldKitMovement({input,width,height,isPinching,onMovementTouchS
 
 export function FieldKitVitals({stats,width,combatWidth=width,compactWidth,onExpanded}:{stats:FieldKitSnapshot;width:number;combatWidth?:number;compactWidth?:number;onExpanded?:(open:boolean)=>void}){
  const [expanded,setExpanded]=useState(false);
+ const badge=NATIVE_BADGES[stats.survivorRole??'survivor'];
  const k=width/278,compact=stats.healthCombat||compactWidth!==undefined?combatVitalsFrame(stats.healthCombat?combatWidth:compactWidth!):null,compactSize=compact?.size??fieldKitBadge.size,small=compactSize.width<220,tiny=compactSize.width<180;
  return <Pressable hitSlop={FIELD_KIT_TOP.hitSlop} accessibilityRole="button" accessibilityState={{expanded}} accessibilityLabel={`Health ${stats.health} percent. Stamina ${stats.stamina} percent. Food ${stats.hunger} percent. Water ${stats.thirst} percent.`} accessibilityHint={expanded?'Tap to collapse survivor status':'Tap to expand survivor status'} onPress={()=>{setExpanded(!expanded);onExpanded?.(!expanded)}} style={expanded?{width,height:90*k}:compactSize}>
  {!expanded?<View pointerEvents="none" style={compactSize}>
   {compact?compact.pieces.map(part=><View key={part.id} style={part.clip}><Image source={art.vitals} resizeMode="stretch" style={part.image}/></View>):<View style={fieldKitBadge.panelClip}><Image source={art.vitals} resizeMode="stretch" style={fieldKitBadge.panelImage}/></View>}
-  <View style={fieldKitBadge.portraitClip}><Image source={art.vitals} resizeMode="stretch" style={fieldKitBadge.portraitImage}/></View>
+  <View style={fieldKitBadge.portraitClip}>
+   <Image source={art.vitals} resizeMode="stretch" style={fieldKitBadge.portraitImage}/>
+   <Image source={badge} resizeMode="stretch" style={fieldKitBadge.portraitInset}/>
+  </View>
   {compact&&stats.healthCombat&&small?<View style={[compact.grid,{top:6,height:29}]}><View accessibilityLabel="Combat survivor status" style={{height:29}}>
    <View style={[s.combatHealth,{flex:0,height:14,gap:3}]}><KitIcon name="heart" size={12}/><View accessibilityRole="progressbar" accessibilityLabel="Combat health" accessibilityValue={{min:0,max:100,now:Math.max(0,Math.min(100,stats.health))}} style={s.combatMeter}><View style={[s.meterFill,{width:`${Math.max(0,Math.min(100,stats.health))}%`,backgroundColor:'#e9604b'}]}/></View><Text style={[s.compactValue,{width:24,fontSize:10,textAlign:'right'}]}>{stats.health}%</Text></View>
    <View style={{flexDirection:'row',height:15}}>{([['stamina',stats.stamina],['food',stats.hunger],['water',stats.thirst]] as const).map(([icon,value])=><View key={icon} style={[s.compactCell,{width:compact.grid.width/3,height:15,gap:tiny?0:1}]}><KitIcon name={icon} size={tiny?10:12}/><Text style={[s.compactValue,{fontSize:tiny?8.5:10}]}>{value}%</Text></View>)}</View>
@@ -103,6 +108,7 @@ export function FieldKitVitals({stats,width,combatWidth=width,compactWidth,onExp
    {([['stamina',stats.stamina],['food',stats.hunger],['water',stats.thirst]] as const).map(([icon,value])=><View key={icon} style={[s.compactCell,{width:compact.cellWidth}]}><KitIcon name={icon} size={compact.iconSize}/><Text numberOfLines={1} style={[s.compactValue,{fontSize:compact.fontSize}]}>{value}%</Text></View>)}
   </View></View>:<View style={compact?{...compact.grid,...(tiny?{top:6,height:29}:{})}:fieldKitBadge.grid}><View style={compact?{flexDirection:'row',flexWrap:'wrap',height:tiny?29:24}:s.compactRow}>{([['heart',stats.health],['stamina',stats.stamina],['food',stats.hunger],['water',stats.thirst]] as const).map(([icon,value])=><View key={icon} style={[s.compactCell,compact&&{width:compact.grid.width/(tiny?2:4),height:tiny?14.5:24,gap:tiny?0:small?1:2}]}><KitIcon name={icon} size={tiny?10:small?12:14}/><Text numberOfLines={1} style={[s.compactValue,small&&{fontSize:tiny?8.5:10}]}>{value}%</Text></View>)}</View></View>}</View>:<View pointerEvents="none" style={{width,height:90*k}}>
   <Image source={art.vitals} resizeMode="stretch" style={{position:'absolute',left:0,top:0,width,height:70*k}}/>
+  <Image source={badge} resizeMode="stretch" style={{position:'absolute',left:0,top:0,width:width*fieldKitBadge.portraitFraction,height:70*k}}/>
   <View style={{position:'absolute',left:width*.25,right:width*.05,top:18.5*k,gap:7*k}}>{(['health','stamina'] as const).map(name=><View key={name} style={{flexDirection:'row',alignItems:'center',gap:3*k,height:13*k}}>
    <KitIcon name={name==='health'?'heart':'stamina'} size={13*k}/><Text style={[s.statName,{width:39*k,fontSize:10*k}]}>{name.toUpperCase()}</Text>
    <View accessibilityRole="progressbar" accessibilityLabel={name==='health'?'Health':'Stamina'} accessibilityValue={{min:0,max:100,now:Math.min(100,stats[name])}} style={[s.meter,{height:9*k}]}><View style={[s.meterFill,{width:`${Math.min(100,stats[name])}%`,backgroundColor:name==='health'?'#e9604b':'#99bc6e'}]}/></View>

@@ -1,3 +1,4 @@
+import {portraitUrl} from './field-portraits';
 import {guidanceForInput} from './solo-guidance';
 import PatchScannerControl,{ScannerPowerGlyph} from './PatchScannerControl';
 import {togglePatchScanner} from './patch-scanner';
@@ -67,18 +68,23 @@ export function KitButton({activeColor,activateOnRelease=false,activateOnClick=f
 
 export function FieldKitVitals({stats}:{stats:FieldKitSnapshot}){
  const [expanded,setExpanded]=useState(false);
+ const badge=portraitUrl(stats.survivorRole,'badge');
  const summary=`Health ${stats.health}%. Stamina ${stats.stamina}%. Food ${stats.hunger}%. Water ${stats.thirst}%.`;
  return <div className="kit-vitals-toggle" data-expanded={expanded} data-combat={stats.healthCombat}>
  <button type="button" className="kit-vitals-hit" aria-label={`${summary} ${expanded?'Collapse':'Expand'} survivor status`} aria-expanded={expanded} {...tap(()=>setExpanded(value=>!value))} onKeyDown={e=>e.stopPropagation()} onKeyUp={e=>e.stopPropagation()}>
  {!expanded?<span className="kit-vitals-compact" data-combat={stats.healthCombat} style={{width:'100%',height:FIELD_KIT_TOP.height}}>
   <span className="kit-combat-skin" aria-hidden="true">{COMBAT_VITALS_SLICES.map(part=><span key={part.id} className="kit-combat-slice" style={'width' in part?{width:part.width}:{flex:1}}><img src={fieldKitArt('vitals')} alt="" draggable={false} style={{position:'absolute',left:`${-part.from/(part.to-part.from)*100}%`,top:0,width:`${834/(part.to-part.from)*100}%`,height:40}}/></span>)}</span>
-  <span style={fieldKitBadge.portraitClip} aria-hidden="true"><img style={fieldKitBadge.portraitImage} src={fieldKitArt('vitals')} alt="" draggable={false}/></span>
+  <span style={fieldKitBadge.portraitClip} aria-hidden="true">
+   <img style={fieldKitBadge.portraitImage} src={fieldKitArt('vitals')} alt="" draggable={false}/>
+   <img style={fieldKitBadge.portraitInset} src={badge} alt="" draggable={false}/>
+  </span>
   {stats.healthCombat?<span className="kit-combat-grid">
    <span className="kit-compact-health"><KitIcon name="heart"/><span className="kit-combat-meter" role="progressbar" aria-label="Combat health" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.max(0,Math.min(100,stats.health))}><i style={{width:`${Math.max(0,Math.min(100,stats.health))}%`}}/></span><b>{stats.health}%</b></span>
    {([['stamina',stats.stamina],['food',stats.hunger],['water',stats.thirst]] as const).map(([icon,value])=><span className="kit-compact-cell" key={icon}><KitIcon name={icon}/><b>{value}%</b></span>)}
   </span>:<span className="kit-compact-grid">{([['heart',stats.health],['stamina',stats.stamina],['food',stats.hunger],['water',stats.thirst]] as const).map(([icon,value])=><span className="kit-compact-cell" key={icon}><KitIcon name={icon}/><b>{value}%</b></span>)}</span>}
  </span>:<span className="kit-vitals" data-downed={stats.downed}>
   <img className="kit-vitals-skin" src={fieldKitArt('vitals')} alt="" draggable={false}/>
+  <img className="kit-vitals-skin" style={{width:`${100*fieldKitBadge.portraitFraction}%`}} src={badge} alt="" draggable={false}/>
   <span className="kit-meters">{(['health','stamina'] as const).map(name=><span className={`kit-stat kit-stat-${name}`} key={name}>
    <KitIcon name={name==='health'?'heart':'stamina'}/><span className="kit-stat-name">{name}</span><span className="kit-meter" role="progressbar" aria-label={name==='health'?'Health':'Stamina'} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100,stats[name])}><i style={{width:`${Math.min(100,stats[name])}%`}}/></span><b>{stats[name]}</b>
   </span>)}</span>

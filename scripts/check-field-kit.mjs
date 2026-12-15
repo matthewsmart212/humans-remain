@@ -192,6 +192,7 @@ try{
  const primaryStyle=flat(m.NativeButton({kind:'primary',ariaLabel:'Action',onDown:()=>{}}).props.style),sprintStyle=flat(m.NativeButton({icon:'sprint',ariaLabel:'Sprint',onDown:()=>{}}).props.style);
  assert.equal(primaryStyle.width,46);assert.equal(primaryStyle.height,46);assert.equal(primaryStyle.width,sprintStyle.width);assert.equal(primaryStyle.height,sprintStyle.height,'Action and Walk/Sprint have equal native dimensions');
  // Exercise both platform toggles with state retained across renders.
+ assert(!m.sameFieldKit({...after,survivorRole:'survivor'},{...after,survivorRole:'medic'}),'Changing role alone refreshes the HUD');
  const originalState=globalThis.__kitReact.useState;
  for(const platform of ['web','native']){
   let expanded=false,changes=0;
@@ -200,6 +201,13 @@ try{
   let vitals=draw();assert.equal(vitals.props[platform==='web'?'aria-expanded':'accessibilityState']?.expanded??vitals.props['aria-expanded'],false);
   const nodes=n=>!n||typeof n!=='object'?[]:Array.isArray(n)?n.flatMap(nodes):[n,...nodes(n.props?.children)];
   assert.equal(nodes(vitals).filter(n=>String(n.props?.src||n.props?.source||'').endsWith('/vitals.png')).length,platform==='web'?6:2,'Compact status preserves the original portrait and painted panel artwork');
+  const checkPortrait=()=>{
+   for(const role of ['survivor','engineer','hunter','medic']){
+    const images=nodes(draw({...after,survivorRole:role})).filter(n=>String(n.props?.src||n.props?.source||'').endsWith('/field-motion/'+role+'-badge.webp'));
+    assert.equal(images.length,1,platform+' '+role+' portrait in '+(expanded?'expanded':'compact')+' vitals');
+   }
+  };
+  checkPortrait();
   const skins=nodes(vitals).filter(n=>String(n.props?.src||n.props?.source||'').endsWith('/vitals.png'));
   assert.equal(skins[0].props.style.height,skins[1].props.style.height,'Badge halves have identical vertical image scale');
   assert.equal(skins[0].props.style.top,skins[1].props.style.top,'Badge halves have identical vertical image offset');
@@ -230,9 +238,9 @@ try{
   assert.equal(combatPortrait.props.style.width,40);assert.equal(combatPortrait.props.style.height,40,'Combat retains the square avatar');
   if(platform==='web'){
    vitals.props.onPointerDown(pointer(4));assert(expanded);vitals.props.onClick({detail:1,stopPropagation(){}});assert.equal(changes,1,'Pointer click does not toggle twice');
-   vitals=draw();assert.equal(vitals.props['aria-expanded'],true);assert.equal(JSON.stringify(vitals),JSON.stringify(draw({...after,healthCombat:true})),'Opening the larger card is unchanged during combat');let stopped=false;vitals.props.onKeyDown({key:' ',stopPropagation(){stopped=true}});assert(stopped,'Status keyboard activation cannot reach game action');
+   vitals=draw();checkPortrait();assert.equal(vitals.props['aria-expanded'],true);assert.equal(JSON.stringify(vitals),JSON.stringify(draw({...after,healthCombat:true})),'Opening the larger card is unchanged during combat');let stopped=false;vitals.props.onKeyDown({key:' ',stopPropagation(){stopped=true}});assert(stopped,'Status keyboard activation cannot reach game action');
    vitals.props.onClick({detail:0,currentTarget:{disabled:false},stopPropagation(){}});
-  }else{vitals.props.onPress();assert(expanded);vitals=draw();assert.equal(vitals.props.accessibilityState.expanded,true);assert.equal(JSON.stringify(vitals),JSON.stringify(draw({...after,healthCombat:true})),'Opening the larger card is unchanged during combat');vitals.props.onPress()}
+  }else{vitals.props.onPress();assert(expanded);vitals=draw();checkPortrait();assert.equal(vitals.props.accessibilityState.expanded,true);assert.equal(JSON.stringify(vitals),JSON.stringify(draw({...after,healthCombat:true})),'Opening the larger card is unchanged during combat');vitals.props.onPress()}
   assert.equal(expanded,false,'Second activation collapses status');assert.equal(changes,2);
  }
  globalThis.__kitReact.useState=originalState;

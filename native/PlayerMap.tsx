@@ -1,3 +1,4 @@
+import {NATIVE_MAP_PORTRAITS} from './field-portraits';
 import {campRaidNotice} from '../src/camp-hud';
 import React,{memo,useCallback,useEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react';
 import {AccessibilityInfo,Animated,BackHandler,Easing,PixelRatio,Platform,Pressable,StyleSheet,Text,View,type GestureResponderEvent} from 'react-native';
@@ -130,7 +131,7 @@ function NativePlayerMap({world,width,height,safe,onClose,active=true,fullZoom=f
  const fallbackAmount=useSharedValue(zoom?.get()??1),amount=presentation??fallbackAmount;
  useEffect(()=>{if(!presentation)return zoom?.subscribe(()=>{fallbackAmount.value=zoom.get()})},[zoom,fallbackAmount,presentation]);
  const continuous=continuousCamera?.(Math.min(MIN_PLAY_ZOOM,zoom?.get()??1))??undefined;
- const portrait=useImage(require('../public/maps/survivor-map-portrait-v2.webp'));
+ const portrait=useImage(NATIVE_MAP_PORTRAITS[world.current?.survivorRole??'survivor']);
  const [sample,setSample]=useState(()=>sampleWorld(world.current!));
  const [placingWaypoint,setPlacingWaypoint]=useState(false),waypointTap=useRef(new WaypointTap());
  useEffect(()=>{setPlacingWaypoint(false);waypointTap.current.cancel()},[sample.world,sample.scene]);
