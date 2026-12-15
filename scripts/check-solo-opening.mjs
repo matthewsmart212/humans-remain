@@ -3,7 +3,8 @@ import {readFileSync} from 'node:fs';
 import {build} from 'esbuild';
 
 const sources = ['authored-world', 'imported-art', 'studio-play', 'studio-combat', 'survival-engine',
- 'field-kit', 'loot-chest', 'quick-items', 'world-layout', 'player-gear'];
+ 'field-kit', 'loot-chest', 'quick-items', 'world-layout', 'player-gear', 'run-progression',
+ 'chest-inventory', 'station-access', 'expedition-inventory', 'scene-travel', 'run-save'];
 const bundle = await build({
  stdin:{contents:sources.map(id => `export * from './src/${id}';`).join('\n'), resolveDir:process.cwd()},
  platform:'node', bundle:true, format:'esm', write:false,
@@ -67,3 +68,33 @@ tap(grove);
 assert.equal(grove.bag.pallets, 4);
 assert(!game.pickupTarget(grove));
 console.log('PASS Survival punches and knives, starter chest from both sides, reachable log drops.');
+
+// Open the HQ chest using the actual starter kit. A warehouse only stores building materials.
+w.stationPanel = undefined;
+assert(game.selectQuickItem(w, 'woodenAxe'));
+Object.assign(w.player, game.headquartersDock(game.headquartersBench(w)));
+assert(game.openHeadquarters(w));
+assert(!game.openHeadquartersStorage(w), 'The ruined shelter has no working storage');
+assert.equal(game.addInventory(w, 'pallets', 4), 4);
+assert(game.restoreCampBuilding(w, 'headquarters'));
+assert(!game.transferGear(w, 'woodenAxe', false), 'Viewing plans does not open storage');
+assert(game.openHeadquartersStorage(w));
+assert.equal(kit.sample(w).stationPanel, 'storage');
+assert.equal(game.moveChestItem(w, 'woodenAxe', 'pack', 1), 1);
+assert.equal(w.player.equipped, null);
+assert.equal(game.moveChestItem(w, 'woodenAxe', 'pack', 1), 0);
+assert(game.chestItems(w, 'chest').some(item => item.id === 'woodenAxe'));
+const travel = new game.SceneTravel(w, {pin(){}, prepare:async () => {}, ready:() => true});
+const save = game.decodeRun(game.encodeRun(travel));
+const restored = save.worlds.find(([id]) => id === save.currentId)[1];
+assert(!restored.stationPanel && game.openHeadquarters(restored) && game.openHeadquartersStorage(restored));
+const scrap = game.addInventory(restored, 'scrap', 999);
+assert.equal(game.moveChestItem(restored, 'woodenAxe', 'chest', 1), 0, 'Pack full');
+assert.equal(game.moveChestItem(restored, 'scrap', 'pack', 'all'), scrap);
+assert.equal(game.storedCount(restored, 'scrap'), scrap);
+assert.equal(game.moveChestItem(restored, 'woodenAxe', 'chest', 1), 1);
+assert.equal(game.gear(restored).bag.woodenAxe, 1);
+restored.player.x += 1200;
+assert.equal(game.moveChestItem(restored, 'woodenAxe', 'pack', 1), 0, 'A stale panel cannot transfer gear');
+assert(!kit.sample(restored).stationPanel, 'Moving out of reach closes the chest');
+console.log('PASS Repaired HQ access, gear storage across reload, capacity and distance checks.');

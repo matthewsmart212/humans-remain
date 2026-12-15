@@ -17,6 +17,7 @@ const furnaceArt=IRONWORKS_NATIVE_ART.campFurnaceRuined;
 const textures:Record<string,number>={
  '/survival/ui-field-kit-v1/utility-panel.png':require('../public/survival/ui-field-kit-v1/utility-panel.png'),
  '/survival/ui-field-kit-v1/close.png':require('../public/survival/ui-field-kit-v1/close.png'),
+ '/survival/ui-field-kit-v1/chest.png':require('../public/survival/ui-field-kit-v1/chest.png'),
  '/hq-art/fire-kitchen.webp':require('../public/hq-art/fire-kitchen.webp'),
  '/hq-art/camp-overlook.webp':require('../public/hq-art/camp-overlook.webp'),
  '/survival/ui-field-kit-v1/logs.png':require('../public/survival/ui-field-kit-v1/logs.png'),

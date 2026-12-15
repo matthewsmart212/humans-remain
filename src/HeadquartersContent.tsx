@@ -6,7 +6,8 @@ import HeadquartersOverview from './HeadquartersOverview';
 import HeadquartersCrafting from './HeadquartersCrafting';
 import HeadquartersBuildings from './HeadquartersBuildings';
 import type {RecipeStation} from './camp-recipes';
-import {CAMP_REPAIRS, buildingNeedsRepair} from './camp-restoration';
+import {CAMP_REPAIRS, buildingNeedsRepair, buildingRestored} from './camp-restoration';
+import {openHeadquartersStorage} from './station-access';
 import {HQ_PAPER,HQ_BENCH_ART,buildingFor,buildingPlacement,markBuilding,headquartersPlans,planCampLevel,type HQArt,type HQTab,type HQPlan,type HQBuildingId} from './headquarters-model';
 import {restoreCampBuilding,buildingRepairStatus,buildingRepairCost,campWorkStatus,repairCamp,costRows,expandCamp,campExpansionStatus} from './run-progression';
 import {campAccessLevel} from './camp-levels';
@@ -64,6 +65,9 @@ export function FurnaceRepairContent({world,source,onClose,onChange}:Pick<Props,
 }
 export default function HeadquartersContent({world:w,width,height,source,onClose,onChange,navigation,focusControl}:Props){
  const level=campAccessLevel(w),compact=height<500,narrow=width<640;
+ const chest=buildingRestored(w,'headquarters'),compactHeader=compact||width<880;
+ // Reserve space for the camp level, touch controls and (in landscape) the tabs.
+ const shortTitle=width<(narrow?380:660)+(chest?90:0);
  const [tab,setTab]=useState<HQTab>('camp');
  const [selectedSite,setSelectedSite]=useState<HQBuildingId>();
  const [station,setStation]=useState<RecipeStation>('fire');
@@ -112,16 +116,21 @@ export default function HeadquartersContent({world:w,width,height,source,onClose
  const sectionTabs=<View accessibilityRole="tablist" style={s.tabs}>{tabs.map(t=>
   <Pressable key={t.id} testID={'hq-tab-'+t.id} accessibilityRole="tab" aria-selected={tab===t.id} accessibilityState={{selected:tab===t.id}}
    onPress={()=>chooseTab(t.id)} style={({pressed})=>[s.tab,tab===t.id&&s.tabSelected,pressed&&s.pressed]}>
-   <Text style={[s.tabText,(compact||narrow)&&{fontSize:16},tab===t.id&&{color:hq.ink}]}>{t.label}</Text>
+   <Text style={[s.tabText,compactHeader&&{fontSize:16},tab===t.id&&{color:hq.ink}]}>{t.label}</Text>
   </Pressable>)}</View>;
  const header=<>
-  <View testID="hq-header" style={[s.header,(compact||narrow)&&{gap:8,paddingHorizontal:9,paddingVertical:3}]}>
+  <View testID="hq-header" style={[s.header,compactHeader&&{gap:8,paddingHorizontal:9,paddingVertical:3}]}>
    <View style={[s.brand,narrow&&{flex:1}]}>
-    <View style={s.emblem}><Art art={{image:HQ_BENCH_ART}} source={source} style={{width:narrow?37:48,height:narrow?35:43}}/></View>
-    <Text accessibilityRole="header" style={[s.brandTitle,{fontSize:compact||narrow?19:Math.min(27,width*.027)}]}>Headquarters</Text>
+    {width>=344&&<View style={s.emblem}><Art art={{image:HQ_BENCH_ART}} source={source} style={{width:narrow?37:48,height:narrow?35:43}}/></View>}
+    <Text accessibilityRole="header" accessibilityLabel="Headquarters" style={[s.brandTitle,{fontSize:compactHeader?19:Math.min(27,width*.027)}]}>{shortTitle?'HQ':'Headquarters'}</Text>
    </View>
    {!narrow&&sectionTabs}
    <View style={s.levelBadge}><Text style={s.levelBadgeText}>Camp {level}</Text></View>
+   {chest&&<Pressable testID="hq-storage" accessibilityRole="button" accessibilityLabel="Open supply chest"
+    onPress={()=>{if(openHeadquartersStorage(w))onChange()}} style={({pressed})=>[s.chest,pressed&&s.pressed]}>
+    <Image accessible={false} source={source('/survival/ui-field-kit-v1/chest.png')} resizeMode="contain" style={{width:26,height:26}}/>
+    <Text style={s.chestText}>Chest</Text>
+   </Pressable>}
    <Pressable accessibilityRole="button" accessibilityLabel="Leave headquarters" onPress={onClose} style={({pressed})=>[s.close,pressed&&s.pressed]}>
     <Image accessible={false} source={source('/survival/ui-field-kit-v1/utility-panel.png')} resizeMode="stretch" style={StyleSheet.absoluteFill}/>
     <Image accessible={false} source={source('/survival/ui-field-kit-v1/close.png')} resizeMode="contain" style={s.closeIcon}/></Pressable>
@@ -203,6 +212,8 @@ const s=StyleSheet.create({
  tabText:{fontFamily:font,fontWeight:'800',fontSize:20,color:hq.text},
  levelBadge:{paddingHorizontal:10,paddingVertical:4,borderWidth:1,borderColor:hq.edge,borderRadius:6,backgroundColor:hq.inset},
  levelBadgeText:{fontFamily:font,fontWeight:'800',fontSize:17,color:hq.brass,letterSpacing:1,textTransform:'uppercase'},
+ chest:{minHeight:44,paddingHorizontal:8,flexDirection:'row',alignItems:'center',gap:5,borderWidth:1,borderColor:hq.edge,borderRadius:6,backgroundColor:hq.selected},
+ chestText:{fontFamily:font,fontWeight:'800',fontSize:17,color:hq.text},
  close:{width:44,height:44,alignItems:'center',justifyContent:'center'},
  closeIcon:{width:23,height:23},
  body:{flex:1,minHeight:0,padding:10},

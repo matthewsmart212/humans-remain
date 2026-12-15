@@ -1,5 +1,5 @@
 import type {World} from './survival-engine';
-import {nearbyChest} from './station-access';
+import {atHeadquartersStorage,nearbyChest} from './station-access';
 import {placementBounds,placementPoint} from './world-layout';
 import {packWeight,PACK_CAPACITY} from './expedition-inventory';
 import {PICKAXE_GEAR,isPickaxe,type PickaxeKind} from './pickaxes';
@@ -31,6 +31,7 @@ export const hasAxe=(w:World,id:AxeKind)=>hasGear(w,id);
 export const gearWeight=(w:World)=>Object.entries(gear(w).bag).reduce((n,[id,count])=>n+GEAR[id as GearKind].weight*(count??0),0);
 /** Gear is kept in the headquarters chest; ordinary supplies remain shared. */
 export function atHeadquartersChest(w:World){
+ if(atHeadquartersStorage(w))return true;
  const id=nearbyChest(w);if(!id)return false;
  const chest=w.layout?.items.find(p=>p.id===id);if(!chest||chest.assetId!=='art_hq_storage_chest')return false;
  const hq=w.layout?.items.find(p=>p.id==='4d468bcc-83b9-4bb7-af01-da4b69a67d9a');
