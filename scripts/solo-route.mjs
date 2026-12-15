@@ -71,10 +71,10 @@ export async function startSoloRoute({requireResume=false,extraModules=[]}={}){
   console.log('+'+((w.tick-start)*m.STEP).toFixed(1)+'s',label,show(),hud.action.label,lead??'',hud.hunger,'food',hud.thirst,'water');
   return restored;
  }
- function tick(input=idle){
+ function tick(input=idle,sprint=false){
   const w=travel.current;
   if(!travel.busy){
-   m.stepCampPlaySession(w,input,false,ctrl.holdingAttack);
+   m.stepCampPlaySession(w,input,sprint,ctrl.holdingAttack);
    // Sample between taps, including the combat grace period at the hatch.
    if(w.tick%6===0)ctrl.sample(w);
   }

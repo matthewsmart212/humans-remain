@@ -439,7 +439,9 @@ export function stepPatchQuest(w:World,input:Vec={x:0,y:0}){
  }else{
   while(state.homeTrail.length>1&&distance(state.position,state.homeTrail.at(-1)!)<24)state.homeTrail.pop();
   const home=homePoint(w),last=state.homeTrail.at(-1),target=last&&!(state.homeTrail.length===1&&distance(state.position,last)<24)?last:home;
-  if(target)routeTowards(nav,state,r,target,300);
+  // A patrol can end beside the chest. Skip the loop only on a short, clear walk.
+  if(home&&distance(state.position,home)<=340&&clearSegment(nav,state.position,home))routeTowards(nav,state,r,home,300,true);
+  else if(target)routeTowards(nav,state,r,target,300);
   if(home&&distance(state.position,home)<65&&clearSegment(nav,state.position,home)){state.command='stay';state.moving=false;state.homeTrail=[point(state.position)];say(w,'Home.');}
  }
  if(!state.suppliesDelivered)deliverPatchSupplies(w);
