@@ -51,6 +51,7 @@ async function load(root,label){
   'run-progression','quick-items','food-provisions-art','food-provisions-data','expedition-inventory',
   'worker-renderer','placed-world-renderer','patch-scanner-renderer','patch-quest','patch-scanner','skia-adapter'];
  if(existsSync(join(root,'src/field-pose.ts')))modules.push('field-pose');
+ if(existsSync(join(root,'src/bow-art.ts')))modules.push('bow-art');
  await build({stdin:{contents:modules.map(id=>"export * from './src/"+id+"';").join('\n')+
   "\nexport {JsiSkApi} from '@shopify/react-native-skia/lib/module/skia/web/JsiSkia';",resolveDir:root},
   bundle:true,outfile,platform:'node',format:'cjs',logLevel:'error'});
@@ -121,6 +122,10 @@ function sequence(g,item){
   if(g.isSword(item))contact=g.SWORD_THRUST.contact;
   const offset=Math.round(contact/g.STEP);
   poses.push(['Action',180+offset]);
+  if(item==='bow'){
+   const release=180+Math.ceil(g.BOW_SHOT.release/g.STEP);
+   poses.push(['Last held',release-1],['Release',release],['Flight',release+2]);
+  }
   if(g.isAxe(item))poses.push(['Return',180+Math.ceil(g.AXE_CHAIN.start/g.STEP)+Math.round(g.AXE_RETURN.contact/g.STEP)]);
   // A bow shot plants the feet even when the player keeps walking.
   const second=item==='bow'?'From walk':'Walk + action';
@@ -159,7 +164,15 @@ function cell(ctx,x,y,width,height,scale,{g,images,used},w,row){
  fill(ctx,x+1,y+1,width-2,height-2,row%2?'#354341':'#30403f');
  const feet=y+height/2+scale*53;
  fill(ctx,x+8,feet,width-16,1,'#596662');
- ctx.save();ctx.translate(x+width/2,feet);ctx.scale(scale,scale);ctx.translate(-w.player.x,-w.player.y);
+ ctx.save();
+ // In play the projectile changes from an actor layer to a depth-sorted
+ // world draw. Clip that flight to this cell so it never enters another view.
+ const arrows=w.bowArrows?.length&&g.bowArrowDrawables?g.bowArrowDrawables(ctx,images,w):[];
+ if(arrows.length){
+  ctx.beginPath();ctx.moveTo(x+1,y+1);ctx.lineTo(x+width-1,y+1);
+  ctx.lineTo(x+width-1,y+height-1);ctx.lineTo(x+1,y+height-1);ctx.closePath();ctx.clip();
+ }
+ ctx.translate(x+width/2,feet);ctx.scale(scale,scale);ctx.translate(-w.player.x,-w.player.y);
  // Older builds compose the borrowed scanner outside drawWorker in the world renderer.
  const field=g.fieldAnimationAvailable?.(w,images);
  const scan=w.player.equipped==='scanner'&&!field?g.samplePatchScan(w):undefined;
@@ -173,10 +186,12 @@ function cell(ctx,x,y,width,height,scale,{g,images,used},w,row){
   if(key){used.add(key);drawn.add(key);if(key==='patchScenery')scanners++}
   return draw.call(this,image,...args);
  };
+ for(const arrow of arrows)if(arrow.y<w.player.y)arrow.draw();
  if(scanner?.behind)g.drawHeldPatchScanner(ctx,images.patchScenery,scanner,scan.opacity);
  if(w.survivorRole==='hunter'||field)g.drawActorGroundShadow(ctx,w.player.x,w.player.y+2,26,7.5);
  g.drawWorker(ctx,images,scanner?{...w,player:{...w.player,equipped:null}}:w);
  if(scanner&&!scanner.behind)g.drawHeldPatchScanner(ctx,images.patchScenery,scanner,scan.opacity);
+ for(const arrow of arrows)if(arrow.y>=w.player.y)arrow.draw();
  ctx.drawImage=draw;
  ctx.restore();
  assert(drawn.size,'No actor artwork drawn for '+w.survivorRole);
