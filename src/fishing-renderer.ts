@@ -167,13 +167,13 @@ export function drawFishingLine(ctx:CanvasRenderingContext2D,w:World,s:FishingRe
 export function drawFishingRod(ctx:CanvasRenderingContext2D,w:World,s:FishingRenderState,rig:FishingRodRig){
  const {hand,butt,points,reel}=rig,ux=Math.cos(rig.angle),uy=Math.sin(rig.angle);
  ctx.save();
- // Individual tapered sections retain detail at device resolution without
- // an outlined vector silhouette or a stretched flat inventory illustration.
+ // Keep a dark ash edge and glint at the fine end. The middle tone alone
+ // disappears against the similarly coloured Stillwater planks.
  for(let pass=0;pass<3;pass++)for(let i=0;i<points.length-1;i++){
   const t=i/(points.length-1),a=points[i],b=points[i+1];
-  ctx.strokeStyle=pass===0?'#352a1c':pass===1?'#987045':'#c3a16b';
-  ctx.lineWidth=pass===0?4.05*(1-t)+.65:pass===1?2.7*(1-t)+.38:.65*(1-t)+.16;
-  const offset=pass===2?-.65*(1-t):0;
+  ctx.strokeStyle=pass===0?'#191b18':pass===1?'#8f673e':'#fff2ca';
+  ctx.lineWidth=pass===0?4*(1-t)+2.15:pass===1?2.6*(1-t)+.85:.7*(1-t)+.55;
+  const offset=pass===2?-.72*(1-t)-.12:0;
   ctx.beginPath();ctx.moveTo(a.x+uy*offset,a.y-ux*offset);ctx.lineTo(b.x+uy*offset,b.y-ux*offset);stroke(ctx);
  }
  ctx.strokeStyle='#30291e';ctx.lineWidth=7.2;ctx.beginPath();ctx.moveTo(butt.x,butt.y);ctx.lineTo(hand[0]+ux*5,hand[1]+uy*5);stroke(ctx);
