@@ -8,8 +8,13 @@ const require=createRequire(import.meta.url),sharp=require(process.env.CODEX_PRI
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'tree-check-')),out=process.argv[2]||'docs/qa/trees-v1';fs.mkdirSync(out,{recursive:true});
 try{
  await build({stdin:{contents:"export * from './src/world-assets';export * from './src/world-layout';export * from './src/survival-engine';export * from './src/tree-chopping';export * from './src/tree-shade';export * from './src/studio-play';export * from './src/placed-world-renderer';export * from './src/skia-web';export * from './src/asset-library-policy';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(tmp,'model.cjs')});
- const m=require(path.join(tmp,'model.cjs')),arts=[...m.TREE_ART.values()];
- assert.equal(arts.length,18);assert.equal(m.libraryAssets(m.WORLD_ASSETS).filter(a=>m.TREE_ART.has(a.id)).length,arts.length);
+ const m=require(path.join(tmp,'model.cjs'));
+ const library=m.libraryAssets(m.WORLD_ASSETS).filter(a=>m.TREE_ART.has(a.id));
+ assert.deepEqual(new Set(library.map(a=>a.id)),new Set(m.TREE_ART.keys()));
+ // The six woodland families each own three texture sheets. The two Yard
+ // trees and ten railworks birches have separate artwork and atlas budgets.
+ const arts=[...m.TREE_ART.values()].filter(a=>/^art_tree_(oak|pine|birch|deadwood|rowan|willow)(?:_|$)/.test(a.id));
+ assert.equal(arts.length,18);
  let bytes=0,cases=0;
  const make=(art)=>{const p={...m.newPlacement(art.id,900,1000),id:'tree'},layout={...m.emptyLayout(),spawn:{x:900,y:1072},items:[p]};return{p,layout,w:m.createCampPlaySession(layout)}};
  const swing=(w,angle=-Math.PI/2)=>{w.axeSwing={started:w.tick/60,angle,cut:1,resolved:false,queued:false};w.tick+=15;m.stepAxe(w);w.tick++;m.stepAxe(w)};
