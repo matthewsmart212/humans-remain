@@ -13,17 +13,40 @@ import React from 'react';
 const require=createRequire(import.meta.url),temp=fs.mkdtempSync(path.join(os.tmpdir(),'native-launch-'));
 const source=fs.readFileSync('native/App.tsx','utf8');
 const ast=ts.createSourceFile('App.tsx',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
+const appRoot=ast.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text==='App');
 const component=ast.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text==='Game');
 const styles=ast.statements.flatMap(n=>ts.isVariableStatement(n)?[...n.declarationList.declarations]:[]).find(n=>n.name.getText(ast)==='s');
-const modules=['station-palette','run-save','station-menu-layout','continuous-zoom-state','continuous-zoom','studio-play','survival-engine','player-presentation','camp-lighting','weather-model','placed-world-renderer','editor-image-sources','world-assets','world-layout','terrain-art','scene-resources','scene-travel','world-scenes','performance-recording','performance-context','field-kit'];
+const modules=['station-palette','run-save','station-menu-layout','continuous-zoom-state','continuous-zoom','studio-play','survival-engine','player-presentation','camp-lighting','weather-model','placed-world-renderer','editor-image-sources','world-assets','world-layout','terrain-art','scene-resources','scene-travel','world-scenes','performance-recording','performance-context','field-kit','start-profile','play-test-tools','play-zoom','survivor-roles','patch-audio-cues','patch-chat','gameplay-artwork','fishing'];
 const noop=()=>{};
 const nodes=tree=>Array.isArray(tree)?tree.flatMap(nodes):tree&&typeof tree==='object'&&tree.props?[tree,...nodes(tree.props.children)]:[];
 const text=tree=>Array.isArray(tree)?tree.map(text).join(' '):typeof tree==='string'?tree:tree?.props?text(tree.props.children):'';
 async function until(predicate){for(let i=0;i<1000;i++){if(predicate())return;await new Promise(resolve=>setImmediate(resolve))}assert.fail('Native startup did not settle')}
 try{
- await build({stdin:{contents:modules.map(id=>`export * from './src/${id}';`).join('')+"export * from './native/game-world';export * from './native/play-zoom';export * from './native/frame-diagnostics';export * from './native/run-save-store';export * from './native/frame-work-scheduler';export * from './native/game-canvas';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'model.cjs'),logLevel:'error'});
+ await build({stdin:{contents:modules.map(id=>`export * from './src/${id}';`).join('')+"export * from './native/game-world';export * from './native/play-zoom';export * from './native/frame-diagnostics';export * from './native/run-save-store';export * from './native/frame-work-scheduler';export * from './native/game-canvas';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',plugins:[{
+  name:'test-async-storage',
+  setup(build){
+   build.onResolve({filter:/^@react-native-async-storage\/async-storage$/},()=>({path:'test-storage',namespace:'mock'}));
+   build.onLoad({filter:/.*/,namespace:'mock'},()=>({contents:'export default {}'}));
+  }
+ }],outfile:path.join(temp,'model.cjs'),logLevel:'error'});
  const m=require(path.join(temp,'model.cjs'));
- function app(saved,{background=false,failArtwork=false,holdArtwork=false,holdTerrain=false,failTerrain=false}={}){
+ // Exercise Play on the actual App root before checking the game subtree.
+ async function title(saved){
+  const slots=[],slot=init=>slots[cursor++]??=init();let cursor=0;
+  const ctx={...m,React,GestureHandlerRootView:'GestureHandlerRootView',SafeAreaProvider:'SafeAreaProvider',View:'View',StyleSheet:{},NativeEntryFlow:'Title',Game:'Game',CoopLobby:'Lobby',
+   AsyncStorage:{getItem:async key=>{assert.equal(key,m.RUN_SAVE_KEY);return saved}},Alert:{alert:(_title,_message,buttons)=>{ctx.alert=buttons}},
+   useState:value=>{const s=slot(()=>({value}));return[s.value,next=>{s.value=next}]},useRef:current=>slot(()=>({current})),useCallback:fn=>fn,useEffect:noop,setTimeout:fn=>fn()};
+  const root=appRoot.getText(ast).replace('export default ','');
+  vm.runInNewContext(transformSync(`globalThis.App=${root};`,{loader:'tsx'}).code,ctx);
+  const props=type=>{cursor=0;return nodes(ctx.App()).find(n=>n.type===type)?.props};
+  await props('Title').onPlay('hunter');
+  return{game:()=>props('Game'),press:label=>ctx.alert.find(b=>b.text===label).onPress()};
+ }
+ const first=await title(null);assert.equal(first.game().choice,'fresh');
+ const again=await title('saved');assert(!again.game());again.press('Continue Survival');assert.equal(again.game().choice,'continue');
+ const replacement=await title('saved');replacement.press('New Survival run');assert(!replacement.game(),'Replacement needs an extra confirmation');
+ replacement.press('Replace and start new run');assert.equal(replacement.game().choice,'replace');
+ function app(saved,{choice=saved===undefined?'fresh':'continue',coop=null,failWrites=false,background=false,failArtwork=false,holdArtwork=false,holdTerrain=false,failTerrain=false}={}){
   const storage=new Map([['safety-last-authored-world-v2','invalid retired editor cache']]);if(saved instanceof Map){for(const entry of saved)storage.set(...entry)}else if(saved!==undefined)storage.set(m.RUN_SAVE_KEY,saved);
   const slots=[],effects=[],timers=new Map(),frames=new Map(),events=new Map(),reads=[],writes=[],errors=[],draws=[],preparationFrames=[];
   let cursor=0,id=0,releaseArtwork,releaseTerrain;
@@ -47,13 +70,13 @@ try{
    });
   };
   const renderer={revision:1,frameManaged:false,setFrameManaged(value){this.frameManaged=value},warmImages:async()=>{await artworkGate;if(failArtwork)throw new TypeError('artwork failed')},prepareTerrain:async()=>{renderer.preparingTerrain=true;await terrainGate;if(failTerrain)throw Error('terrain failed');renderer.terrainPrepared=true},releaseImages:noop,dispose:noop,draw:(world,width,height)=>{draws.push({world,width,height});return {frame:draws.length}},textureStats:()=>undefined};
-  const ctx={...m,useNativePlayZoom,GestureDetector:'GestureDetector',NativePinchSurface:function NativePinchSurface(){},NativeFrameWorkScheduler:class extends m.NativeFrameWorkScheduler{drain(...args){preparationFrames.push(args);return super.drain(...args)}},React,Profiler:React.Profiler,useCallback:fn=>useMemo(()=>fn),useRef,useState,useMemo,useEffect,Error,console:{error:(...args)=>errors.push(args)},performance,zero:()=>({x:0,y:0}),
+  const ctx={...m,loadPublishedGameWorld:async()=>m.loadGameWorld(),NativePatchAudio:class{update(){}stop(){}},loadFishingFeedbackSettings:async()=>({sound:true,haptics:true}),saveFishingFeedbackSettings:noop,useNativePlayZoom,GestureDetector:'GestureDetector',NativePinchSurface:function NativePinchSurface(){},NativeFrameWorkScheduler:class extends m.NativeFrameWorkScheduler{drain(...args){preparationFrames.push(args);return super.drain(...args)}},React,Profiler:React.Profiler,useCallback:fn=>useMemo(()=>fn),useRef,useState,useMemo,useEffect,Error,console:{error:(...args)=>errors.push(args)},performance,zero:()=>({x:0,y:0}),
    __DEV__:true,process:{env:{}},Platform:{OS:'ios',Version:'test',constants:{reactNativeVersion:{major:0,minor:88,patch:1}}},PixelRatio:{get:()=>3},require:()=>1,View:'View',Text:'Text',Pressable:'Pressable',ScrollView:'ScrollView',StatusBar:'StatusBar',Canvas:'Canvas',Group:'Group',Picture:'Picture',
    StyleSheet:{create:v=>v,absoluteFill:{}},useWindowDimensions:()=>({width:844,height:390}),useSafeAreaInsets:()=>({top:0,bottom:0,left:0,right:0}),
    useSharedValue:value=>slot(()=>({value})),Skia:{PictureRecorder:()=>({beginRecording:noop,finishRecordingAsPicture:()=>({empty:true}),dispose:noop})},
    AppState:{currentState:background?'background':'active',addEventListener:(event,fn)=>{events.set(event,fn);return{remove:()=>events.delete(event)}}},
    AccessibilityInfo:{isReduceMotionEnabled:async()=>false,addEventListener:()=>({remove:noop})},Font:{loadAsync:async()=>{}},Haptics:{selectionAsync:async()=>{},impactAsync:async()=>{},ImpactFeedbackStyle:{Light:1}},
-   AsyncStorage:{getItem:async key=>{reads.push(key);return storage.get(key)||null},setItem:async(key,value)=>{writes.push(key);storage.set(key,value)}},
+   AsyncStorage:{getItem:async key=>{reads.push(key);return storage.get(key)??null},setItem:async(key,value)=>{writes.push(key);if(failWrites)throw Error("storage unavailable");storage.set(key,value)}},
    Alert:{alert:(title,description,buttons)=>{ctx.alert=buttons}},PLAY_VIEW:{x:0,y:0,zoom:1,follow:true,grid:false,collision:false,selected:null,playing:true},
    createNativeRenderer:async(_view,_diagnostics,preparation)=>{renderer.preparation=preparation;return renderer},OutdoorTerrainStream:class{ready=true;update(){}settled(){return Promise.resolve()}dispose(){}retry(){}},
    NativeUiFrameProbe:function NativeUiFrameProbe(){},NativeDeviceContextProbe:function NativeDeviceContextProbe(){},NativePerformanceOverlay:function NativePerformanceOverlay(){},NativePerformanceMenuOptions:function NativePerformanceMenuOptions(){},NativePerformancePanel:function NativePerformancePanel(){},NativeFieldKitHUD:function NativeFieldKitHUD(){},NativePlayerMap:function NativePlayerMap(){},
@@ -63,7 +86,7 @@ try{
   const context=vm.createContext(ctx);
   vm.runInContext(transformSync(`globalThis.Game=${component.getText(ast)};globalThis.s=${styles.initializer.getText(ast)};`,{loader:'tsx'}).code,context);
   let tree;
-  const render=()=>{cursor=0;tree=ctx.Game();for(const effect of effects.splice(0))effect();return tree};
+  const render=()=>{cursor=0;tree=ctx.Game({choice,role:"survivor",onHome:noop,entryVisible:true,onBootProgress:noop,onBootError:noop,coop});for(const effect of effects.splice(0))effect();return tree};
   const labels=()=>text(render());
   const hud=()=>nodes(render()).find(n=>n.type===ctx.NativeFieldKitHUD);
   const press=label=>{const button=nodes(render()).find(n=>n.type==='Pressable'&&text(n)===label);assert(button,`Native button exists: ${label}`);button.props.onPress();render()};
@@ -83,7 +106,7 @@ try{
  const brokenTerrain=app(undefined,{failTerrain:true});await brokenTerrain.settled();assert(brokenTerrain.labels().includes('Prepare nearby detail: terrain failed'));assert(brokenTerrain.labels().includes('Retry'));assert(!brokenTerrain.hud());brokenTerrain.close();
  const cold=app();await cold.settled();assert(cold.hud(),'First launch goes straight to the HUD');
  const world=cold.hud().props.world.current;assert(world.progression,'Native always starts Survival');assert(cold.renderer.terrainPrepared,'Nearby detail is prepared before gameplay');assert(cold.draws.length,'The first scene is drawn before gameplay');assert(cold.renderer.frameManaged,'Artwork preparation joins gameplay budgeting after startup');
- assert.deepEqual(cold.reads,[m.RUN_SAVE_KEY],'No editor cache or web service is consulted');
+ assert(cold.reads.includes(m.RUN_SAVE_KEY)&&!cold.reads.includes('safety-last-authored-world-v2'),'The solo save is consulted independently from editor caches');
  for(const label of ['Continue game','Main menu','Open testing sandbox','Spawn tools','editor'])assert(!cold.labels().includes(label));
  const tick=world.tick;cold.frame(1000);cold.frame(1034);assert(world.tick>tick,'The game simulation starts without a Play button');
  cold.hud().props.onPause();assert(cold.labels().includes('Game paused'));const paused=world.tick;cold.frame(1068);assert.equal(world.tick,paused);
@@ -117,6 +140,7 @@ try{
  assert(map().props.active&&map().props.zoom.get()<.7&&map().props.camera(.7).zoom>map().props.camera(map().props.zoom.get()).zoom,'The map reads the pinch amount from its store');
  map().props.onClose();cold.frame(stamp+500);cold.frame(stamp+517);assert(cold.draws.length>beforeHidden,'World resumes drawing when the atlas closes');
  cold.hud().props.onPause();const pumpedBeforePause=pumped.length,preparationBeforePause=cold.preparationFrames.length;cold.frame(stamp+600);assert.equal(pumped.length,pumpedBeforePause,'No tile rendering while paused');assert.equal(cold.preparationFrames.length,preparationBeforePause,'Paused frames do not drain gameplay preparation');
+ nodes(cold.render()).find(n=>n.props.accessibilityLabel==='Dev tools').props.onPress();
  const options=nodes(cold.render()).find(n=>n.type===cold.ctx.NativePerformanceMenuOptions);assert(options,'Pause menu exposes diagnostics');options.props.onOpen();
  const panel=nodes(cold.render()).find(n=>n.type===cold.ctx.NativePerformancePanel);assert(panel);panel.props.onStart();assert(panel.props.recorder.recording);assert(cold.hud(),'Recording resumes play');
  const probe=nodes(cold.render()).find(n=>n.type===cold.ctx.NativeUiFrameProbe);assert(probe.props.active&&probe.props.recorder===panel.props.recorder,'UI cadence probe shares the active native recorder');
@@ -149,6 +173,16 @@ try{
  const missing=app(missingData);await missing.settled();assert(missing.labels().includes('Your save has been kept'));assert(!missing.hud());missing.autosave();await missing.flush();assert.equal(missing.storage.get(m.RUN_SAVE_KEY),saved,'Missing layout data preserves the original manifest');assert.equal(missing.writes.length,0,'An unreadable compact save is never overwritten by autosave');
  const inactive=app(undefined,{holdArtwork:true});await until(()=>inactive.labels().includes('Preparing game'));inactive.state('background');inactive.releaseArtwork();await inactive.settled();assert(inactive.labels().includes('Game paused'),'Backgrounding during startup must not launch a hidden simulation');inactive.state('active');assert(!inactive.hud());inactive.press('Resume');assert(inactive.hud());
  const failed=app(undefined,{failArtwork:true});await failed.settled();assert(failed.labels().includes('Warm artwork: artwork failed'));assert(failed.labels().includes('Retry'));assert.equal(failed.storage.has(m.RUN_SAVE_KEY),false);
- for(const instance of [cold,returning,legacy,inside,insideReload,ended,damaged,missing,inactive,failed])instance.close();
- console.log(JSON.stringify({passed:true,checks:['offline direct Survival launch','first frame before HUD','no native editor/test menu','legacy and compact camp/interior saved-run resume','compact state-only checkpoint writes','HUD and repair-completion checkpoints','background checkpoint durability','pause/resume','map suppresses hidden drawing without pausing survival','map and image preparation share play frames only, from the pinch store','selective background/HUD/atlas pinch registration','map close resumes drawing','recorder accessible from pause menu','ended-run screen','damaged and missing-layout saves preserved','confirmed new run','background during boot','named startup failure and retry'],physicalIPhoneTested:false},null,2));
+ const interrupted=app(new Map(cold.storage),{choice:'replace',failTerrain:true});
+ await interrupted.settled();interrupted.autosave();await interrupted.flush();
+ assert.equal(interrupted.writes.length,0,'A failed first frame cannot replace the saved game');
+ assert.equal(interrupted.storage.get(m.RUN_SAVE_KEY),saved);
+ const failedWrite=app(new Map(cold.storage),{failWrites:true});await failedWrite.settled();
+ failedWrite.hud().props.onPause();await failedWrite.flush();await new Promise(resolve=>setImmediate(resolve));
+ assert.match(failedWrite.labels(),/could not be saved/);assert.equal(failedWrite.storage.get(m.RUN_SAVE_KEY),saved,'A failed write preserves the last checkpoint');
+ const coop=app(new Map(cold.storage),{choice:'fresh',coop:{subscribe:()=>noop,players:[],remotePoses:()=>[],sendPose:noop,setForeground:noop}});
+ await coop.settled();assert(coop.hud());coop.hud().props.onCheckpoint();coop.autosave();coop.state('background');await coop.flush();
+ assert(!coop.reads.includes(m.RUN_SAVE_KEY));assert.equal(coop.writes.length,0,'Co-op never reads or replaces solo progress');
+ for(const instance of [interrupted,failedWrite,coop,cold,returning,legacy,inside,insideReload,ended,damaged,missing,inactive,failed])instance.close();
+ console.log(JSON.stringify({passed:true,checks:['title Play, Continue and confirmed replacement','offline Survival launch','first frame before HUD','failed boot, write failure and co-op isolation','no native editor','legacy and compact camp/interior saved-run resume','compact state-only checkpoint writes','HUD and repair-completion checkpoints','background checkpoint durability','pause/resume','map suppresses hidden drawing without pausing survival','map and image preparation share play frames only, from the pinch store','selective background/HUD/atlas pinch registration','map close resumes drawing','recorder accessible from pause menu','ended-run screen','damaged and missing-layout saves preserved','confirmed new run','background during boot','named startup failure and retry'],physicalIPhoneTested:false},null,2));
 }finally{fs.rmSync(temp,{recursive:true,force:true})}

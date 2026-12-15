@@ -39,7 +39,10 @@ import {usesPaintedHomeTerrain} from '../src/terrain-art';
 import {OutdoorTerrainStream} from '../src/outdoor-streaming';
 import {SceneResourceCache} from '../src/scene-resources';
 import {SceneTravel} from '../src/scene-travel';
-import {SCENES} from '../src/world-scenes';
+import {prepareSavedCampArtwork} from '../src/run-save';
+import {RUN_SAVE_KEY,type SoloStart} from '../src/solo-run';
+import {NativeRunSaveStore} from './run-save-store';
+import {CAMP_SCENE_ID,SCENES} from '../src/world-scenes';
 import {createNativeRenderer,PLAY_VIEW} from './game-renderer';
 import {gameCanvasLayout} from './game-canvas';
 import {createZoomStore} from './play-zoom';
@@ -68,17 +71,45 @@ export default function App(){
  const [entered,setEntered]=useState(false),[openingComplete,setOpeningComplete]=useState(false),[launched,setLaunched]=useState(false),[loadingProgress,setLoadingProgress]=useState<number>(),[loadError,setLoadError]=useState(''),[selectedRole,setSelectedRole]=useState<SurvivorRoleId>('survivor');
  const launchTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined),starting=useRef(false);
  useEffect(()=>()=>clearTimeout(launchTimer.current),[]);
- const start=(role:SurvivorRoleId)=>{if(starting.current)return;setSelectedRole(role);starting.current=true;setLoadError('');setLoadingProgress(.04);launchTimer.current=setTimeout(()=>setLaunched(true),440)};
+ const [choice,setChoice]=useState<SoloStart>('fresh');
+ const start=(role:SurvivorRoleId,choice:SoloStart='fresh')=>{
+  if(starting.current)return;
+  setSelectedRole(role);setChoice(choice);starting.current=true;setLoadError('');setLoadingProgress(.04);
+  launchTimer.current=setTimeout(()=>setLaunched(true),440);
+ };
+ const playSolo=async(role:SurvivorRoleId)=>{
+  if(starting.current)return;
+  starting.current=true;setLoadError('');setLoadingProgress(.02);
+  try{
+   const saved=await AsyncStorage.getItem(RUN_SAVE_KEY);
+   starting.current=false;setLoadingProgress(undefined);
+   if(saved===null){start(role);return}
+   Alert.alert('Saved Survival run','Continue where you left off on this device.',[
+    {text:'Cancel',style:'cancel'},
+    {text:'Continue Survival',onPress:()=>start(role,'continue')},
+    {text:'New Survival run',onPress:()=>Alert.alert('Replace saved run?','Starting over will replace your saved gear, camp repairs and expedition progress on this device.',[
+     {text:'Keep saved run',style:'cancel'},
+     {text:'Replace and start new run',style:'destructive',onPress:()=>start(role,'replace')},
+    ])},
+   ]);
+  }catch{
+   starting.current=false;setLoadingProgress(undefined);
+   setLoadError('Device storage is unavailable. Your save has been kept. Press Play to retry.');
+  }
+ };
  const home=()=>{coop?.dispose();setCoop(null);setLobby(null);setEntered(false);setOpeningComplete(true);setLaunched(false);setLoadingProgress(undefined);starting.current=false};
- const failed=useCallback((message:string)=>{setLoadError(message+' Press Play to try again.');setLoadingProgress(undefined);setLaunched(false);starting.current=false},[]);
+ const failed=useCallback((message:string)=>{
+  coop?.dispose();setCoop(null);setLoadError(message+' Press Play to try again.');
+  setLoadingProgress(undefined);setLaunched(false);starting.current=false;
+ },[coop]);
  return <GestureHandlerRootView style={{flex:1}}><SafeAreaProvider>
-  {launched&&<Game role={selectedRole} onHome={home} entryVisible={entered} onBootProgress={setLoadingProgress} onBootError={failed} coop={coop}/>}
-  {!entered&&<View style={StyleSheet.absoluteFill}><NativeEntryFlow initialMenuVisible={openingComplete} onPlay={start} onFriends={(role,name)=>setLobby({role,name})} loadingProgress={loadingProgress} loadError={loadError} onLoadingComplete={()=>setEntered(true)}/></View>}
+  {launched&&<Game choice={choice} role={selectedRole} onHome={home} entryVisible={entered} onBootProgress={setLoadingProgress} onBootError={failed} coop={coop}/>}
+  {!entered&&<View style={StyleSheet.absoluteFill}><NativeEntryFlow initialMenuVisible={openingComplete} onPlay={playSolo} onFriends={(role,name)=>setLobby({role,name})} loadingProgress={loadingProgress} loadError={loadError} onLoadingComplete={()=>setEntered(true)}/></View>}
   {lobby&&!entered&&<CoopLobby role={lobby.role} name={lobby.name} onBack={()=>setLobby(null)} onLaunch={session=>{setCoop(session);setLobby(null);start(session.role)}}/>}
  </SafeAreaProvider></GestureHandlerRootView>;
 }
 
-function Game({role,onHome,entryVisible,onBootProgress,onBootError,coop}:{role:SurvivorRoleId;coop:CoopClient|null;onHome:()=>void;entryVisible:boolean;onBootProgress:(progress:number)=>void;onBootError:(message:string)=>void}){
+function Game({choice,role,onHome,entryVisible,onBootProgress,onBootError,coop}:{choice:SoloStart;role:SurvivorRoleId;coop:CoopClient|null;onHome:()=>void;entryVisible:boolean;onBootProgress:(progress:number)=>void;onBootError:(message:string)=>void}){
  const entryVisibleRef=useRef(entryVisible);entryVisibleRef.current=entryVisible;
  const [activeRole,setActiveRole]=useState<SurvivorRoleId>(role);
  const [coopInfo,setCoopInfo]=useState('');
@@ -128,8 +159,33 @@ function Game({role,onHome,entryVisible,onBootProgress,onBootError,coop}:{role:S
   const closeMap=useCallback(()=>animateZoom(MIN_PLAY_ZOOM),[]);
   const fieldKit=useMemo(()=>new FieldKitController(),[]);
  const saveBlocked=useRef(false),saveRunRef=useRef(()=>{}),[saveNotice,setSaveNotice]=useState('');
- // Never persist run progress: Play creates a new run on each launch.
- const saveRun=(_replaceUnreadable=false)=>{};
+ const store=useMemo(()=>new NativeRunSaveStore(AsyncStorage),[]);
+ const bootChoice=useRef(choice),saveReady=useRef(false),saveSequence=useRef(0);
+ const saveRun=async(replaceUnreadable=false)=>{
+  const r=runtime.current;
+  if(coop||!r||!saveReady.current||saveBlocked.current)return true;
+  const request=++saveSequence.current;
+  try{
+   const start=performance.now(),prepared=store.prepare(r.travel);
+   if(!prepared)return false;
+   const writing=performance.now();
+   gamePerformance.trace(start,'native-save-encode',writing-start,{characters:prepared.text.length,serializedLayouts:prepared.serializedLayouts});
+   await store.save(prepared,replaceUnreadable);
+   gamePerformance.trace(writing,'native-save-write',performance.now()-writing,{failed:!!store.error});
+   if(runtime.current===r&&saveSequence.current===request)setSaveNotice(store.error);
+   return !store.error;
+  }catch{
+   if(runtime.current===r&&saveSequence.current===request)setSaveNotice('Progress could not be saved on this device.');
+   return false;
+  }
+ };
+ const leaveGame=async()=>{
+  clear();
+  if(await saveRun())onHome();
+  else Alert.alert('Latest progress could not be saved','Stay in this run to retry, or leave with the last successful save.',[
+   {text:'Stay',style:'cancel'},{text:'Leave anyway',style:'destructive',onPress:onHome},
+  ]);
+ };
  saveRunRef.current=saveRun;
  const gamePerformance=useMemo(()=>new GamePerformanceRecorder(),[]);
  const preparation=useMemo(()=>new NativeFrameWorkScheduler(gamePerformance),[gamePerformance]);
@@ -156,6 +212,28 @@ function Game({role,onHome,entryVisible,onBootProgress,onBootError,coop}:{role:S
  };
  const restoreSurvival=async(r:Runtime)=>{
   saveBlocked.current=false;setSaveNotice('');
+  if(!coop&&bootChoice.current!=='replace'){
+   try{
+    const snapshot=await store.load();
+    if(snapshot){
+     const camp=snapshot.worlds.find(([id])=>id===CAMP_SCENE_ID)![1];
+     await prepareSavedCampArtwork(snapshot,r.renderer.warmImages);
+     if(runtime.current!==r)return;
+     bindTravel(r,camp);await r.travel.restore(snapshot);
+     if(runtime.current!==r)return;
+     const active=r.travel.current;
+     active.playTestTools={...playTestTools.current};
+     active.survivorRole??=role;setActiveRole(active.survivorRole);setCreativeMode(!!active.creativeMode);
+     if(active.survivorRole!==role)await r.renderer.warmImages(playerMovementImagesForRole(active.survivorRole));
+     return;
+    }
+    if(bootChoice.current==='continue')throw Error('Saved run is missing.');
+   }catch{
+    if(runtime.current!==r)return;
+    saveBlocked.current=true;
+    setSaveNotice('Your save has been kept. Return to the starting screen to retry, or confirm a new run to replace it.');
+   }
+  }
   const session=createCampPlaySession(r.saved.layout,undefined,'survival');
   session.survivorRole=role;
   bindTravel(r,session);
@@ -199,11 +277,11 @@ function Game({role,onHome,entryVisible,onBootProgress,onBootError,coop}:{role:S
   }catch(error){setCharacterError(error instanceof Error?error.message:'Character artwork could not load. Retry.')}
   finally{r.renderer.setFrameManaged(true);setCharacterLoading(false)}
  };
- const newRun=()=>Alert.alert('Start a new Survival run?','Your current run will end. The permanent world layout stays unchanged.',[{text:'Keep current run',style:'cancel'},{text:'Start new run',style:'destructive',onPress:restart}]);
+ const newRun=()=>Alert.alert('Start a new Survival run?',coop?'Your current run will end.':'This replaces your saved gear, camp repairs and expedition progress on this device.',[{text:'Keep current run',style:'cancel'},{text:'Start new run',style:'destructive',onPress:restart}]);
  useEffect(()=>{clear()},[width,height]);
  useEffect(()=>{
   let live=true,appActive=AppState.currentState==='active',raf=0,last=0,acc=0,lastTerrain=0,previous:PlayerSample|undefined,activeWorld:World|null=null;
-  let lastTravelBusy=false;
+  let lastTravelBusy=false;saveReady.current=false;
   let drawnRevision=-1,drawnMenuRevision=-1,drawnSize='',drawnWorld:World|null=null;
   let renderer:Runtime['renderer']|undefined,local:Runtime|undefined;
   playView.current.zoom=1;pinch.cancel();change('loading');setError('');setStatus('Opening game…');
@@ -227,7 +305,7 @@ function Game({role,onHome,entryVisible,onBootProgress,onBootError,coop}:{role:S
     if(playing&&world.current)coop?.sendPose(world.current,Date.now());
     // The HUD disables movement during travel. Refresh it on both edges,
     // including when the arrival fade finishes on the same world.
-    if(lastTravelBusy!==r.travel.busy){lastTravelBusy=r.travel.busy;refresh(n=>n+1)}
+    if(lastTravelBusy!==r.travel.busy){if(lastTravelBusy)saveRunRef.current();lastTravelBusy=r.travel.busy;refresh(n=>n+1)}
     pinch.syncConfig();
     const simulationEnded=tracked?performance.now():0;
     const current=world.current!,worldCovered=mapVisible.current&&nativeMapCoversWorld(continuousZoom.current,mapReady.current);
@@ -279,10 +357,11 @@ function Game({role,onHome,entryVisible,onBootProgress,onBootError,coop}:{role:S
      onBootProgress(.65);
      const resources=await stage('Open scenes',()=>new SceneResourceCache(SCENES,renderer!.warmImages,renderer!.releaseImages)),outdoor=new OutdoorTerrainStream(renderer.warmImages,renderer.releaseImages,setStatus);
      if(!live){resources.dispose();outdoor.dispose();renderer?.dispose();return}
-     local={renderer,resources,outdoor,saved,reduced,travel:undefined as unknown as SceneTravel};runtime.current=local;await stage('Start fresh survival',()=>restoreSurvival(local!));
+     local={renderer,resources,outdoor,saved,reduced,travel:undefined as unknown as SceneTravel};runtime.current=local;await stage('Open Survival',()=>restoreSurvival(local!));
+     if(!live){stop();return}
      onBootProgress(.82);
      const w=world.current!,size=dimensions.current,c=editorCamera(size.width,size.height,w,playView.current,1);
-     await stage('Settle terrain',async()=>{outdoor.update({x:c.x,y:c.y,width:size.width/c.scale,height:size.height/c.scale},w.player,usesPaintedHomeTerrain(w.layout?.terrainImage));await outdoor.settled();if(outdoor.error)throw Error('The path ahead could not load.');w.outdoorReady=outdoor.ready});
+     await stage('Settle terrain',async()=>{outdoor.update({x:c.x,y:c.y,width:size.width/c.scale,height:size.height/c.scale},w.player,!w.scene&&usesPaintedHomeTerrain(w.layout?.terrainImage));await outdoor.settled();if(outdoor.error)throw Error('The path ahead could not load.');w.outdoorReady=outdoor.ready});
      if(!live){stop();return}
      onBootProgress(.92);
      await stage('Prepare nearby detail',()=>renderer!.prepareTerrain(w,size.width,size.height));
@@ -291,6 +370,12 @@ function Game({role,onHome,entryVisible,onBootProgress,onBootError,coop}:{role:S
      picture.value=await stage('Draw game',()=>renderer!.draw(w,size.width,size.height,local!.travel.opacity,coop?.remotePoses()));
      renderer!.setFrameManaged(true);
      setStatus('');change(!appActive||saveBlocked.current||w.phase==='over'?'paused':'playing');
+     // A failed or interrupted boot never overwrites the previous checkpoint.
+     saveReady.current=true;
+     if(!coop&&!saveBlocked.current){
+      if(bootChoice.current!=='continue')void saveRun(bootChoice.current==='replace');
+      bootChoice.current='continue';
+     }
      onBootProgress(1);
      if(appActive)raf=requestAnimationFrame(frame);
    }catch(e){stop();throw e}
@@ -298,7 +383,8 @@ function Game({role,onHome,entryVisible,onBootProgress,onBootError,coop}:{role:S
   const subscription=AppState.addEventListener('change',state=>{appActive=state==='active';coop?.setForeground(appActive);last=0;acc=0;if(!appActive){patchAudio.stop();pause();gamePerformance.setActivity('background',performance.now());cancelAnimationFrame(raf);raf=0}else if(local&&!raf){gamePerformance.setActivity('paused',performance.now());raf=requestAnimationFrame(frame)}});
   const memoryWarning=AppState.addEventListener('memoryWarning',()=>{gamePerformance.trace(performance.now(),'native-memory-warning',0,{atlasZoom:continuousZoom.current,mapVisible:mapVisible.current});});
   const accessibility=AccessibilityInfo.addEventListener('reduceMotionChanged',reduced=>{if(local)local.reduced=reduced;if(world.current?.weather)world.current.weather.reducedMotion=reduced});
-  return()=>{live=false;cancelAnimationFrame(raf);subscription.remove();memoryWarning.remove();accessibility.remove();picture.value=empty;stop()};
+  const timer=coop?undefined:setInterval(()=>{if(modeRef.current==='playing')saveRunRef.current()},15000);
+  return()=>{live=false;saveReady.current=false;clearInterval(timer);cancelAnimationFrame(raf);subscription.remove();memoryWarning.remove();accessibility.remove();picture.value=empty;stop()};
  },[boot]);
  const active=mode==='playing',w=world.current;
  const act=(fn:(world:World)=>unknown)=>{if(!enabled.current||runtime.current?.travel.busy||!world.current)return;fn(world.current);refresh(n=>n+1)};
@@ -343,7 +429,7 @@ function Game({role,onHome,entryVisible,onBootProgress,onBootError,coop}:{role:S
      {button('Back to settings',()=>setCharacterOpen(false),characterLoading)}
     </View>:mode==='paused'&&<View style={[s.menu,wide&&s.menuWide]}>
      {w?.phase!=='over'&&!saveBlocked.current&&button('Resume',()=>{clear();change('playing');saveRun()},false,s.sectionWidth,true)}
-     {w?.phase!=='over'&&disclosure('settings','Game settings')}
+     {w?.phase!=='over'&&!saveBlocked.current&&disclosure('settings','Game settings')}
      {pauseSection==='settings'&&<>
      {!coop&&w?.phase!=='over'&&button('Change character · '+(SURVIVOR_ROLES.find(option=>option.id===activeRole)?.label??'Survivor'),()=>{setCharacterError('');setCharacterOpen(true)},false,wide&&s.menuItem)}
      {w?.phase!=='over'&&<Pressable accessibilityRole="switch" accessibilityLabel="Full Zoom" accessibilityState={{checked:fullZoom}} onPress={toggleFullZoom} style={[s.button,wide&&s.menuItem]}><Text style={s.buttonText}>Full Zoom · {fullZoom?'ON':'OFF'}</Text></Pressable>}
@@ -355,7 +441,7 @@ function Game({role,onHome,entryVisible,onBootProgress,onBootError,coop}:{role:S
       {([{key:'autoHook',label:'Auto hook',detail:'Hook bites for me'},{key:'toggleReel',label:'Tap to reel',detail:'Tap again to ease off'}] as const).map(option=><Pressable key={option.key} accessibilityRole="switch" accessibilityLabel={option.label} accessibilityHint={option.detail} accessibilityState={{checked:!!w.fishing?.[option.key],disabled:saveBlocked.current}} disabled={saveBlocked.current} onPress={()=>toggleFishingAssist(option.key)} style={[s.button,wide&&s.menuItem,saveBlocked.current&&s.disabled]}><Text style={s.buttonText}>{option.label} · {w.fishing?.[option.key]?'ON':'OFF'}</Text><Text style={s.small}>{option.detail}</Text></Pressable>)}
      </>}
      </>}
-     {disclosure('tools','Dev tools')}
+     {!saveBlocked.current&&disclosure('tools','Dev tools')}
      {pauseSection==='tools'&&<>
       {!coop&&w&&w.phase!=='over'&&button('Spawn robots',()=>setSpawnOpen(true),false,wide&&s.menuItem)}
       {!coop&&w?.phase!=='over'&&button('Creative Mode · '+(creativeMode?'ON':'OFF'),toggleCreative,false,wide&&s.menuItem)}
@@ -367,9 +453,9 @@ function Game({role,onHome,entryVisible,onBootProgress,onBootError,coop}:{role:S
      <NativePerformanceMenuOptions recorder={gamePerformance} onOpen={()=>setPerformanceOpen(true)} style={wide&&s.menuItem}/>
      </>}
      {button('New Survival run',newRun,false,wide&&s.menuItem,w?.phase==='over')}
-     {button('Starting screen',()=>{clear();saveRun();onHome()},false,wide&&s.menuItem)}
+     {button('Starting screen',()=>void leaveGame(),false,wide&&s.menuItem)}
     </View>}
-    {mode==='error'&&button('Retry',()=>setBoot(n=>n+1))}
+    {mode==='error'&&<>{button('Retry',()=>setBoot(n=>n+1))}{button('Starting screen',onHome)}</>}
    </ScrollView>}</View>}
  </View></GestureDetector>;
 }

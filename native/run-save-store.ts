@@ -144,7 +144,7 @@ export class NativeRunSaveStore{
   if(this.initialized)return;
   const text=await this.storage.getItem(RUN_SAVE_KEY);
   try{
-   if(text){
+   if(text!==null){
     const value=readJson(text);
     if(manifest(value)){
      const layoutText=await this.storage.getItem(NATIVE_LAYOUT_SAVE_KEYS[value.slot]);
@@ -162,7 +162,7 @@ export class NativeRunSaveStore{
  async load():Promise<TravelSnapshot|undefined>{
   await this.flush();
   this.initialized=false;this.committed=undefined;
-  const text=await this.storage.getItem(RUN_SAVE_KEY);if(!text){this.initialized=true;this.error='';return undefined}
+  const text=await this.storage.getItem(RUN_SAVE_KEY);if(text===null){this.initialized=true;this.error='';return undefined}
   const value=readJson(text);
   if(!own(value??{},'nativeStorage')){
    const snapshot=decodeRun(text);this.committed=undefined;this.initialized=true;
