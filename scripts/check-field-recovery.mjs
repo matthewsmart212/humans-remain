@@ -10,7 +10,7 @@ import {collectStarterTools} from './fixtures/camp-progression.mjs';
 
 const modules=['survival-engine','studio-play','studio-combat','survivor-roles','world-layout','quick-items',
  'loot-chest','weather-model','expedition-inventory','brute-control','brute-renderer','field-art',
- 'field-gear','field-pose','worker-renderer','skia-adapter'];
+ 'field-gear','field-pose','worker-renderer','skia-adapter','fishing','placed-world-renderer'];
 // --native selects the Expo dependencies, still running on host CanvasKit.
 const native=process.argv.includes('--native');
 const skia=resolve(native?'native':'.','node_modules/@shopify/react-native-skia');
@@ -130,6 +130,26 @@ function check(role,reduced,legacy){
  }
  assert.equal(inventory(),before,'Recovery preserves the equipped slot and inventory');
 }
+function checkPeer(){
+ const host=g.createCampPlaySession({...g.emptyLayout(),spawn:{x:1500,y:1500}},undefined,'survival');
+ host.weather=g.createWeather(undefined,false);
+ const peer={id:'2',name:'Guest',role:'medic',sceneId:'camp',joinedAt:0,x:1650,y:1490,
+  direction:'up-left',moving:true,sprinting:true,walkDistance:38};
+ const remote=()=>g.peerRenderWorld(host,peer);
+ host.patchRepair={held:true,worked:1,duration:2};
+ assert.equal(g.fieldPose(host).work.action,'install');
+ assert(!frame(remote()).work,'Only the player at Patch works on the repair');
+ host.patchRepair=undefined;
+ g.fishingProgress(host).pendingCatch={id:1,species:'perch',kg:.7,water:{x:1600,y:1500}};
+ assert(g.resolveFishingCatch(host,true));
+ assert.equal(g.fishingRenderState(host).aftermath.kind,'keep');
+ assert.equal(g.fishingRenderState(remote()),null,'A kept fish appears on its owner only');
+ assert(g.damagePlayer(host,host.player.hp));
+ g.stepCampPlaySession(host,idle,false,false);
+ const pose=frame(remote());
+ assert.equal(pose.slump,0);assert.equal(pose.run,1);assert.equal(pose.direction,peer.direction);
+ assert.equal(host.phase,'over');assert.equal(host.player.hp,0);
+}
 try{
  const {torch,repairHammer}=g.FIELD_GEAR_IMAGES;
  for(const [key,url] of Object.entries({...g.FIELD_MOTION_IMAGES,torch,repairHammer})){
@@ -137,7 +157,8 @@ try{
   try{images[key]=api.Image.MakeImageFromEncoded(bytes);assert(images[key],key)}finally{bytes.dispose()}
  }
  for(const {id} of g.SURVIVOR_ROLES)for(const reduced of [false,true])for(const legacy of [false,true])check(id,reduced,legacy);
- console.log('PASS',native?'Expo CanvasKit':'Web CanvasKit',frames,'recovery poses across all roles and both motion settings. Survival dodge, damage, grab, escape, defeat and generator-mode crawl and revive.');
+ checkPeer();
+ console.log('PASS',native?'Expo CanvasKit':'Web CanvasKit',frames,'poses across all roles and both motion settings. Survival dodge, damage, grab, escape, defeat, generator-mode revival and independent co-op peers.');
 }finally{
  ctx.dispose();surface.dispose();font.dispose();adapter.disposeLighting();
  for(const image of Object.values(images))image.dispose();

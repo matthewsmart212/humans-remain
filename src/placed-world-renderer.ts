@@ -390,6 +390,17 @@ function drawGroundedWorker(ctx:CanvasRenderingContext2D,imgs:Record<string,HTML
  if(fieldAnimationAvailable(w,imgs)||w.survivorRole==='hunter'||yard)drawActorGroundShadow(ctx,w.player.x,w.player.y+2,26,7.5);
  drawWorker(ctx,imgs,w,atlas);
 }
+/** Peers send movement and role only. Share the scene and its clock but
+ * never the local player's injuries, gestures or transient inventory effects. */
+export function peerRenderWorld(w:World,peer:import('./coop-protocol').CoopPeer):World{
+ return {...w,survivorRole:peer.role,phase:w.phase==='over'?'day':w.phase,
+  player:{...w.player,x:peer.x,y:peer.y,direction:peer.direction,moving:peer.moving,sprinting:peer.sprinting,
+   walkDistance:peer.walkDistance,walkBlend:peer.moving?1:0,runBlend:peer.sprinting?1:0,
+   equipped:null,hp:100,downedUntil:0,hurtUntil:0,revive:0},
+  gear:undefined,kit:undefined,puddleMotion:undefined,fishing:undefined,fishingSession:undefined,
+  patchRepair:undefined,buildingRepair:undefined,repairHammerUntil:undefined,bruteGrab:undefined,
+  dodge:undefined,attackUntil:0,attackReady:0,axeSwing:undefined,spearThrust:undefined,swordThrust:undefined,bowShot:undefined};
+}
 export function drawWorldEditor(ctx:CanvasRenderingContext2D,atlas:Atlas,imgs:Record<string,HTMLImageElement>,w:World,view:EditorView,fade=0,peers:readonly import('./coop-protocol').CoopPeer[]=[]){
  const density=Math.min(2,(ctx as CanvasRenderingContext2D&{pixelRatio?:number}).pixelRatio||globalThis.devicePixelRatio||1);
  const c=editorCamera(ctx.canvas.width,ctx.canvas.height,w,view,density);
@@ -431,7 +442,7 @@ export function drawWorldEditor(ctx:CanvasRenderingContext2D,atlas:Atlas,imgs:Re
  // Co-op phase 1: visual peers only. No peer is inserted into the local simulation.
  for(const peer of peers){
   if(peer.sceneId!==(w.scene?.id||'camp'))continue;
-  const other:World={...w,survivorRole:peer.role,puddleMotion:undefined,gear:undefined,kit:undefined,dodge:undefined,attackUntil:0,player:{...w.player,x:peer.x,y:peer.y,direction:peer.direction,moving:peer.moving,sprinting:peer.sprinting,walkDistance:peer.walkDistance,walkBlend:peer.moving?1:0,runBlend:peer.sprinting?1:0,equipped:null,downedUntil:0,hurtUntil:0},attackReady:0,axeSwing:undefined,spearThrust:undefined,swordThrust:undefined,bowShot:undefined,bruteGrab:undefined,buildingRepair:undefined,repairHammerUntil:undefined};
+  const other=peerRenderWorld(w,peer);
   draws.push({y:peer.y,draw:()=>drawGroundedWorker(ctx,imgs,other,atlas)});
  }
  if(w.scene){
