@@ -1,8 +1,10 @@
 import { strict as assert } from 'node:assert';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { loadCaptureRecipe } from './environment-capture-recipe.mjs';
+import { build } from 'esbuild';
+import { captureEnvironment, loadCaptureRecipe } from './environment-capture-recipe.mjs';
 
 const file='tools/environment/reclamation-yard.capture.json';
 const approved=loadCaptureRecipe(file);
@@ -44,5 +46,33 @@ try{
   writeFileSync(test,JSON.stringify(sample));
   assert.throws(()=>loadCaptureRecipe(test));
  }
+
+ // Exercise the actual production and gate clocks, with only the drawing callback omitted.
+ const modules=['authored-world','imported-art','studio-play','survival-engine','outdoor-terrain',
+  'depot-access','depot-space','terrace-cycle','camp-lighting','weather-model','gameplay-artwork','patch-quest'];
+ const outfile=join(tmp,'game.cjs');
+ await build({stdin:{contents:modules.map(id=>"export * from './src/"+id+"';").join('\n'),resolveDir:process.cwd()},
+  outfile,bundle:true,platform:'node',format:'cjs',logLevel:'error'});
+ const game=createRequire(import.meta.url)(outfile);
+ const snapshot='native/assets/world-snapshot.json',saved=JSON.parse(readFileSync(snapshot,'utf8'));
+ game.installImportedArt(saved.records);
+ const world=game.createCampPlaySession(game.prepareAuthoredWorld(saved.layout),undefined,'survival');
+ world.outdoorReady=new Set(game.OUTDOOR_TILES.map(tile=>tile.key));
+ const probe={...loading,show:[],at:21.5,duration:6,fps:2};
+ const views=[{...approved.views.find(v=>v.id==='06-loading-bay'),show:[],at:27}];
+ const seen=[];
+ captureEnvironment({recipe:{...approved,views,motion:[probe]},game,world,snapshot,saved,sources:{},output:tmp,
+  capture(){
+   const {t,bars,distance}=game.terraceCycle(world);
+   assert(Math.abs(t-world.tick*game.STEP)<1e-7,'Freight follows each camera timestamp');
+   seen.push([bars,distance>0,game.depotAccessReady(world,'depot-rail')]);
+   return new Set();
+  }});
+ assert.deepEqual(seen[0],[3,true,true],'First camera sees the train crossing the open gate');
+ assert.deepEqual(seen[1],[2,false,false],'Earlier motion starts with a closed gate and the last bar still held');
+ assert.deepEqual(seen[2],[3,false,false],'Crane releases the third bar onto a stationary wagon at 22s');
+ assert.deepEqual(seen.at(-1),seen[0],'Motion reaches the same crossing as the still');
+ const report=JSON.parse(readFileSync(join(tmp,'capture-report.json'),'utf8'));
+ assert.deepEqual(report.frames[1].freight[1],{seconds:22,bars:3,railGate:0});
 }finally{rmSync(tmp,{recursive:true,force:true});}
-console.log('Environment palette, matched cameras, motion assertions and malicious/oversize recipe guards passed.');
+console.log('Environment palette, matched cameras, freight handoff, gate timing and recipe guards passed.');

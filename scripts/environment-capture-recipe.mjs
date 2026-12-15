@@ -47,7 +47,12 @@ export function captureEnvironment({recipe,game,world,snapshot,saved,sources,cap
     layoutUpdatedAt:saved.updatedAt??saved.layout.updatedAt??null,renderer:'shared Skia via CanvasKit (host)',coordinates:recipe.coordinates,frames:[]};
   Object.assign(sources,game.depotImageSources,game.playerMovementImagesForRole('hunter'));
   world.survivorRole='hunter';
+  const initialGates=world.gateMotions;
   for(const [shots,isMotion] of [[recipe.views,false],[stillsOnly?[]:recipe.motion??[],true]]) for(const shot of shots) {
+    // Each camera starts from the same yard, including when shots run out of order.
+    world.tick=0;
+    world.terraceSeconds=0;
+    world.gateMotions=structuredClone(initialGates);
     const feet=resolvedPoint(shot.feet);
     const focus=resolvedPoint(shot.focus);
     game.setWorldTimeOfDay(world,shot.light,true);
@@ -69,9 +74,16 @@ export function captureEnvironment({recipe,game,world,snapshot,saved,sources,cap
     assert(!shot.patch || patch,shot.id+': no Patch state available');
     Object.assign(sources,game.patchGameplayImages(world));
     const count=isMotion?Math.ceil(shot.duration*shot.fps):1;
-    const allDraws=new Set();
+    const allDraws=new Set(),freight=[];
     for(let i=0;i<count;i++){
-      world.tick=Math.round((shot.at+(isMotion?i/shot.fps:0))*60);
+      // The press and wagon have a separate clock that can pause for a blocked track.
+      const target=Math.round((shot.at+(isMotion?i/shot.fps:0))/game.STEP);
+      while(world.tick<target){
+        game.stepDepotAccess(world,game.STEP);
+        world.tick++;
+      }
+      const {t,bars}=game.terraceCycle(world);
+      freight.push({seconds:t,bars,railGate:game.depotAccessAmount(world,'depot-rail')});
       const name=isMotion?shot.id+'-'+String(i).padStart(3,'0'):shot.id;
       const draws=capture(name,...shot.size,focus,shot.zoom,{playing:!shot.editor,collision:shot.collision??false});
       for(const key of draws)allDraws.add(key);
@@ -82,7 +94,7 @@ export function captureEnvironment({recipe,game,world,snapshot,saved,sources,cap
     }
     report.frames.push({id:shot.id,kind:isMotion?'motion':'still',count,camera:focus,hunter:feet,
       patch:shot.patch?resolvedPoint(shot.patch):null,light:shot.light,weather:shot.weather??'clear',zoom:shot.zoom,size:shot.size,start:shot.at,
-      mode:shot.editor?'editor':'play',collision:shot.collision??false,fps:isMotion?shot.fps:null,imageKeys:[...allDraws].sort()});
+      mode:shot.editor?'editor':'play',collision:shot.collision??false,fps:isMotion?shot.fps:null,freight,imageKeys:[...allDraws].sort()});
   }
   writeFileSync(join(output,'capture-report.json'),JSON.stringify(report,null,2)+'\n');
 }

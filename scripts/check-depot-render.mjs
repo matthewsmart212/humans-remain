@@ -25,6 +25,7 @@ let adapter,font,typeface,stream;
 try{
  const file=join(temp,'game.cjs');
  const modules=['terrain-art-streams','world-master-plan','authored-world','imported-art','studio-play','camp-lighting','depot-space','survival-engine','world-assets','world-ground','world-road-pilot','outdoor-terrain','editor-image-sources','depot-art-stream','world-layout','gameplay-artwork','patch-quest','weather-model','placed-world-renderer','skia-adapter','yard-shell-art','robot-yard-fixtures','robot-yard-track','robot-yard-rail-operations','robot-yard-fabrication-cycle','robot-yard-works-cycle','robot-yard-mine-lift','robot-yard-ore-conveyor','robot-yard-ingot-casting','robot-yard-works-art','robot-yard-works-freight','robot-yard-reference','robot-yard-works-art','robot-yard-works-cycle','robot-yard-works-freight','robot-yard-export-dock','robot-yard-downhill-line','robot-yard-service-shunt','yard-residents','world-scenes'];
+ if(recipe)modules.push('depot-access','terrace-cycle');
  await build({stdin:{contents:modules.map(id=>"export * from './src/"+id+"';").join('\n')+
   "\nexport {JsiSkApi} from '@shopify/react-native-skia/lib/module/skia/web/JsiSkia';",resolveDir:process.cwd()},bundle:true,outfile:file,platform:'node',format:'cjs',logLevel:'error'});
  const game=require(file);
