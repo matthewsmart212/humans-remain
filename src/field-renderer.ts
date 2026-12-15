@@ -160,15 +160,8 @@ export function drawFieldActor(ctx:Context,imgs:Images,w:World & {engineerStyle?
  if(mirror)ctx.scale(-1,1);
  const piece=(part:string,tilt=0,offset=0,detail?:string)=>{
   ctx.save();ctx.translate(x,y-48);ctx.rotate(lean+tilt);ctx.translate(0,48+offset);
-  if(part==='head'){
-   // Both comparison characters use complete painted heads. Each gets
-   // exactly one sprite at the existing neck pivot, including on blinks.
-   if(role==='hunter'||role==='engineer')paint(ctx,art,face+(detail??'head'));
-   else{
-    paint(ctx,art,face+'head');
-    if(detail)paint(ctx,art,face+detail);
-   }
-  }else paint(ctx,art,key+part);
+  // Blinks are complete painted heads with the same outline and neck pivot.
+  paint(ctx,art,part==='head'?face+(detail??'head'):key+part);
   ctx.restore();
  };
  const prop=()=>{
@@ -180,19 +173,22 @@ export function drawFieldActor(ctx:Context,imgs:Images,w:World & {engineerStyle?
  // The upper edge remains tucked beneath the shoulder wrap. From the
  // front or rear the hem swings across the stride and clears the heels.
  const cape=()=>{
-  if(role==='engineer')return;
+  if(!cuts[key+'cape'])return;
   const forward=Math.cos(DIRECTION_ANGLES[view]),across=Math.sin(DIRECTION_ANGLES[view]);
   const gust=w.weather?.reducedMotion?0:1;
   const drift=gust*(pose.swing*(.052+.03*pose.run)+pose.breath*.018);
   const lift=gust*(Math.abs(across)*pose.run*2.4+Math.abs(pose.swing)*.9+pose.drive*1.2);
-  piece('cape',forward*pose.run*.48+drift*(forward-across*.84),-lift);
+  // Shorter cloth stays tucked under the pack and the shoulder seam.
+  const angle=forward*pose.run*.48+drift*(forward-across*.84);
+  piece('cape',role==='hunter'?angle:.72*angle,role==='hunter'?-lift:-.55*lift);
  };
  if(isSpear(item)&&!behind&&imgs[item]){
   drawSpear(ctx,imgs[item],{hand,angle:pose.pitch,view,behind,striking:!!w.spearThrust,item},'tail',pose.brace);
  }
  const forward=rig?!rig.behind:!behind;
  if(!forward)prop();
- if(!behind)cape();
+ const overCoat=behind||role==='survivor'&&view==='right';
+ if(!overCoat)cape();
  if(!twoHands&&view!=='down'){
   sleeve(ctx,art,coat,far,off);palm(ctx,art,prefix,far,off,false);
  }else if(twoHands&&behind){
@@ -204,7 +200,7 @@ export function drawFieldActor(ctx:Context,imgs:Images,w:World & {engineerStyle?
   sleeve(ctx,art,coat,near,hand);palm(ctx,art,prefix,near,hand,!!item||pose.jab);
  }
  piece('body');
- if(behind)cape();
+ if(overCoat)cape();
  if(view!=='up')sleeve(ctx,art,coat,near,hand);
  if((twoHands&&!behind)||view==='down')sleeve(ctx,art,coat,far,off);
  piece('collar');

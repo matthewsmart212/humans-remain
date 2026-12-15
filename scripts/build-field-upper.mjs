@@ -1,75 +1,61 @@
 import sharp from 'sharp';
 import {mkdir} from 'node:fs/promises';
 import {hunter} from './field-art/hunter.mjs';
-import {outfit} from './field-art/crew.mjs';
+import {stitchGloves} from './field-art/gloves.mjs';
 import {engineerHead} from './field-art/engineer-head.mjs';
-import {workwear} from './field-art/workwear.mjs';
+import {survivorHead} from './field-art/survivor-head.mjs';
+import {medicHead} from './field-art/medic-head.mjs';
+import {crewWear} from './field-art/workwear.mjs';
 import {expression,closedEyes} from './field-art/expressions.mjs';
 import {portrait} from './field-art/portraits.mjs';
 import {mask,part,pack,layer,output,svg} from './field-art/pack.mjs';
 
 await mkdir(output,{recursive:true});
-const roles=['hunter','survivor','medic'];
-const faces=new Map();
-const portraits=new Map(roles.map(r=>[r,{}]));
-const workshop={};
+const heads={survivor:survivorHead,medic:medicHead,engineer:view=>engineerHead(view,false),'engineer-alt':view=>engineerHead(view,true)};
+const coats={survivor:'survivor',medic:'medic',engineer:'engineer','engineer-rust':'engineer'};
+const hoods={},frontArt={};
 
-// Preserve the original role paintings. Hunter's expressions are composited
-// here so every Hunter or Engineer frame submits exactly one whole head.
+// One set of painted joints and one replacement head per expression. The
+// original hood, look and blink paintings are combined here, never in Play.
 const front=await hunter(async(name,source,origin,scale,path,outline)=>{
  const original=path?await mask(source,path,outline):source;
  const [view,layerName]=name.split('/');
  const piece=layerName??name;
- const faceKey=role=>role+'/'+view;
- const looking=piece.startsWith('look');
- for(const role of roles){
-  const frame=(partName,art)=>part(role+'/'+view+'/'+partName,art,origin,scale);
-  const bake=async expressionArt=>role==='hunter'?layer(faces.get(faceKey(role)),{input:expressionArt,blend:'atop'}):expressionArt;
-  if(piece==='blink'){
-   const eyelids=await closedEyes(faces.get(faceKey(role)),view,original);
-   await frame('blink',await bake(await expression(eyelids,view,'blink')));
-   continue;
-  }
-  const cut=role==='hunter'?original:await outfit(role,view,looking?'head':piece,original);
-  if(piece==='head')faces.set(faceKey(role),cut);
-  if(view==='down'&&['head','body','collar'].includes(piece))portraits.get(role)[piece]=cut;
-  const painted=looking?await bake(await expression(cut,view,piece)):cut;
-  await part(role+'/'+name,painted,origin,scale);
-  if(view==='down'&&piece==='head'){
-   const eyelids=await expression(await closedEyes(cut,view),view,'blink');
-   await frame('blink',await bake(eyelids));
-  }
- }
-
+ const add=(key,art)=>part(key,art,origin,scale);
+ const bake=async(painting,frame)=>add('hunter/'+view+'/'+frame,await layer(hoods[view],
+  {input:await expression(painting,view,frame),blend:'atop'}));
+ if(piece.startsWith('look'))return bake(original,piece);
+ if(piece==='blink')return bake(await closedEyes(hoods[view],view,original),'blink');
+ await add('hunter/'+name,original);
  if(piece==='head'){
-  for(const alt of [false,true]){
-   const key=alt?'engineer-alt':'engineer';
-   const {head,blink}=await engineerHead(view,alt);
-   await part(key+'/'+name,head,origin,scale);
-   if(blink)await part(key+'/'+view+'/blink',blink,origin,scale);
-   if(view==='down')workshop[key]=head;
+  hoods[view]=original;
+  if(view==='down')await bake(await closedEyes(original,view),'blink');
+  for(const [key,paint] of Object.entries(heads)){
+   const {head,blink}=await paint(view);
+   await add(key+'/'+name,head);
+   if(blink)await add(key+'/'+view+'/blink',blink);
+   if(view==='down')frontArt[key]=head;
   }
  }else if(piece==='grip'||piece==='hand'){
-  await part('engineer/'+name,await outfit('engineer',view,piece,original),origin,scale);
- }else if(['sleeve','cuff','body','collar'].includes(piece)){
-  for(const rust of [false,true]){
-   const key=rust?'engineer-rust':'engineer';
-   const art=await workwear(view,piece,original,rust);
-   await part(key+'/'+name,art,origin,scale);
-   if(view==='down'||piece==='sleeve')workshop[key+'/'+piece]=art;
+  const gloves=await stitchGloves(piece,original);
+  await add('survivor/'+name,original);
+  for(const key of ['engineer','medic'])await add(key+'/'+name,gloves);
+ }else{
+  for(const [key,role] of Object.entries(coats)){
+   const art=await crewWear(role,view,piece,original,key==='engineer-rust');
+   if(!art)continue;
+   await add(key+'/'+name,art);
+   if(view==='down'||piece==='sleeve')frontArt[key+'/'+piece]=art;
   }
  }
 });
 await pack();
 await portrait('hunter',front);
-for(const [role,{head,body,collar}] of portraits){
- if(role==='hunter')continue;
- const shoulders=await outfit(role,'down','sleeve',front);
- await portrait(role,await layer(shoulders,body,collar,head));
-}
-for(const head of ['engineer','engineer-alt'])for(const rust of [false,true]){
- const fabric=rust?'engineer-rust':'engineer';
- const sleeve=workshop[fabric+'/sleeve'];
+for(const [fabric,role] of Object.entries(coats)){
+ const sleeve=frontArt[fabric+'/sleeve'];
  const mirror=await layer(svg(283,436,''),sleeve,await sharp(sleeve).flop().png().toBuffer());
- await portrait(head+(rust?'-rust':''),await layer(mirror,workshop[fabric+'/body'],workshop[fabric+'/collar'],workshop[head]));
+ for(const key of role==='engineer'?['engineer','engineer-alt']:[role]){
+  await portrait(key+(fabric==='engineer-rust'?'-rust':''),await layer(mirror,
+   frontArt[fabric+'/body'],frontArt[fabric+'/collar'],frontArt[key]));
+ }
 }

@@ -33,21 +33,32 @@ export async function part(name,input,origin,scale){
 }
 export async function pack(){
  await mkdir(output,{recursive:true});
- // Fill unused shelf ends with shorter pieces. Leave two pixels of transparent
- // padding on every side, including the outer edge of the atlas.
- let totalHeight=0;
- const shelves=[];
+ // Bottom-left rectangle packing. Keep every maximal free rectangle so
+ // smaller cuffs can fill the gaps between coats. Two transparent pixels
+ // surround every cut, even at the outer edges of the mobile texture.
+ let free=[{x:0,y:0,w:2048,h:2048}],height=0;
  const entries={},layers=[];
- for(const {name,input,width,height,dest} of parts.sort((a,b)=>b.height-a.height)){
-  let row=shelves.find(r=>r.x+width+2<=2048);
-  if(!row){row={x:2,y:totalHeight+2};shelves.push(row);totalHeight+=height+4}
-  const {x,y}=row;
-  entries[name]=[x,y,width,height,...dest];
-  layers.push({input,left:x,top:y});
-  row.x+=width+4;
+ for(const cut of parts.sort((a,b)=>b.width*b.height-a.width*a.height)){
+  const w=cut.width+4,h=cut.height+4;
+  const slot=free.filter(r=>r.w>=w&&r.h>=h).sort((a,b)=>a.y-b.y||a.x-b.x)[0];
+  if(!slot)throw Error('Upper atlas exceeds 2048 at '+cut.name);
+  const {x,y}=slot,right=x+w,bottom=y+h;
+  entries[cut.name]=[x+2,y+2,cut.width,cut.height,...cut.dest];
+  layers.push({input:cut.input,left:x+2,top:y+2});
+  height=Math.max(height,bottom);
+  const spans=[];
+  for(const r of free){
+   const end=r.x+r.w,base=r.y+r.h;
+   if(x>=end||y>=base||right<=r.x||bottom<=r.y){spans.push(r);continue}
+   if(r.x<x)spans.push({...r,w:x-r.x});
+   if(r.y<y)spans.push({...r,h:y-r.y});
+   if(end>right)spans.push({...r,x:right,w:end-right});
+   if(base>bottom)spans.push({...r,y:bottom,h:base-bottom});
+  }
+  // Drop enclosed rectangles. Break ties so one identical rectangle survives.
+  free=spans.filter((a,i)=>!spans.some((b,j)=>
+   (i<j||a.w<b.w||a.h<b.h)&&a.x>=b.x&&a.y>=b.y&&a.x+a.w<=b.x+b.w&&a.y+a.h<=b.y+b.h));
  }
- const height=totalHeight;
- if(height>2048)throw new Error(`Upper atlas too large (${height})`);
  const file=output+'/upper.webp';
  await sharp({create:{width:2048,height,channels:4,background:'#0000'}}).composite(layers).webp({lossless:true}).toFile(file);
  await writeFile('src/field-upper.json','{\n'+Object.keys(entries).sort().map(key=>'  '+JSON.stringify(key)+': '+JSON.stringify(entries[key])).join(',\n')+'\n}\n');

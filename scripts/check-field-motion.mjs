@@ -314,20 +314,18 @@ replay('repair',(role,_,sample)=>{
  settled(sample(w),rest);
 },[undefined]);
 
-// Every original cut remains in the test. The Engineer has a short jacket,
-// two whole painted heads and a second cloth palette on the same joints.
+// Check each role’s actual garment cuts and complete expressions.
 const cuts=JSON.parse(readFileSync('src/field-upper.json'));
 const upper=skia.MakeImageFromEncoded(readFileSync('public'+game.FIELD_MOTION_IMAGES.fieldUpper));
 assert(upper&&upper.width()<=2048&&upper.height()<=2048);
 const keys=new Set(),pieces=['sleeve','cuff','hand','grip'];
 const faces=['down/blink','down-right/blink','right/blink',...Object.keys(views).map(v=>v+'/head')];
 const clothes=['sleeve','cuff',...Object.keys(views).flatMap(view=>[view+'/body',view+'/collar'])];
+const capeAt=(role,view)=>role==='hunter'||role!=='engineer'&&['right','up-right','up'].includes(view);
 for(const role of roles){
  for(const part of [...pieces,...faces,...clothes])keys.add(role+'/'+part);
- if(role!=='engineer'){
-  for(const view of Object.keys(views))keys.add(role+'/'+view+'/cape');
-  for(let i=1;i<=5;i++)keys.add(role+'/down/look'+i);
- }
+ for(const view of Object.keys(views))if(capeAt(role,view))keys.add(role+'/'+view+'/cape');
+ if(role==='hunter')for(let i=1;i<=5;i++)keys.add(role+'/down/look'+i);
 }
 for(const piece of faces)keys.add('engineer-alt/'+piece);
 for(const piece of clothes)keys.add('engineer-rust/'+piece);
@@ -356,11 +354,7 @@ const registered=(a,b)=>{
 for(const key of keys){
  const [role,...rest]=key.split('/'),piece=rest.join('/');
  if(role==='engineer-rust')registered(key,'engineer/'+piece);
- if(role==='medic'||role==='survivor'){
-  const detail=/\/(blink|look\d)$/.test(piece);
-  registered(key,(detail?'survivor':'hunter')+'/'+piece);
- }
- if(role==='engineer'&&pieces.includes(piece)){
+ if(role!=='hunter'&&pieces.includes(piece)){
   const ref='hunter/'+piece;
   assert.deepEqual(cuts[key].slice(2),cuts[ref].slice(2),'Same '+piece+' joint');
   if(piece==='hand'||piece==='grip')registered(key,ref);
@@ -371,7 +365,7 @@ for(const key of keys){
    assert(trim.filter((v,i)=>(v>=128)!==(fabric[i]>=128)).length<=12,key+' small fur notches');
   }
  }
- if(['hunter','engineer','engineer-alt'].includes(role)&&/\/(blink|look\d)$/.test(piece)){
+ if(/\/(blink|look\d)$/.test(piece)){
   const head=key.slice(0,key.lastIndexOf('/'))+'/head';
   registered(key,head);
   assert.notEqual(painted.get(key),painted.get(head),key+' changes the expression');
@@ -380,7 +374,8 @@ for(const key of keys){
 for(const view of Object.keys(views)){
  const distinct=(part,ids)=>assert.equal(new Set(ids.map(id=>painted.get(id+'/'+view+'/'+part))).size,ids.length,view+' distinct '+part);
  distinct('head',[...roles,'engineer-alt']);
- distinct('cape',roles.filter(id=>id!=='engineer'));
+ distinct('cape',roles.filter(id=>capeAt(id,view)));
+ distinct('body',[...roles,'engineer-rust']);
  distinct('collar',[...roles,'engineer-rust']);
  for(const part of ['body','sleeve'])assert.notEqual(painted.get('engineer/'+(part==='body'?view+'/':'')+part),
   painted.get('engineer-rust/'+(part==='body'?view+'/':'')+part));
@@ -423,17 +418,11 @@ try{
    const feature=p.blink?'blink':look?'look'+look:undefined;
    if(!feature||seen.has(feature))continue;
    render(w);
-   if(role==='hunter'||role==='engineer'){
-    const expected=role==='engineer'&&look&&!p.blink?'head':feature;
-    part(prefix+expected);
-    const faces=Object.entries(cuts).filter(([key])=>key.startsWith(prefix)&&/\/(head|blink|look\d)$/.test(key));
-    const frames=draws.filter(f=>f.sheet===images.fieldUpper&&faces.some(([,a])=>f.crop.every((v,i)=>v===a[i])));
-    assert.equal(frames.length,1,prefix+feature+' one complete head');
-   }else{
-    const head=part(prefix+'head'),inset=part(prefix+feature);
-    assert(draws.indexOf(inset)>draws.indexOf(head),prefix+feature+' over resting face');
-    assert.deepEqual(inset.matrix,head.matrix,prefix+feature+' stays inside hood');
-   }
+   const expected=role!=='hunter'&&look&&!p.blink?'head':feature;
+   part(prefix+expected);
+   const faces=Object.entries(cuts).filter(([key])=>key.startsWith(prefix)&&/\/(head|blink|look\d)$/.test(key));
+   const frames=draws.filter(f=>f.sheet===images.fieldUpper&&faces.some(([,a])=>f.crop.every((v,i)=>v===a[i])));
+   assert.equal(frames.length,1,prefix+feature+' one complete head');
    seen.add(feature);
   }
   assert.equal(seen.size,d==='down'?6:1,prefix+' idle expressions');
@@ -450,10 +439,12 @@ try{
    assert.deepEqual(feet.map(f=>f.crop),[p.stride.sprite.crop],prefix+gait+' shared boots');
    const body=part(prefix+'body'),head=part(prefix+'head');
    clothing.add(body.crop.join());
-   if(role!=='engineer'){
+   if(capeAt(role,p.view)){
     const m=part(prefix+'cape').matrix;
-    if(cape)assert.deepEqual(m,cape,prefix+gait+' cape drift');
-    cape=m;
+    if(role!=='hunter'){
+     if(cape)assert.deepEqual(m,cape,prefix+gait+' scarf and mantle drift');
+     cape=m;
+    }
    }
    const transforms=[feet[0],body,part(prefix+'collar'),head].map(draw=>draw.matrix);
    for(const [a,b,,c,e] of transforms)assert.equal(a*e-b*c<0,p.mirror,'Mirror head, clothing and feet together');

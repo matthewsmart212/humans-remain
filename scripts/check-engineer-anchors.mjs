@@ -33,14 +33,14 @@ const canvas=surface.getCanvas(),font=api.Font(undefined,14),ctx=new adapter.Ski
 const camera={width:1600,height:900,zoom:1};
 const results={camera,ticks:0,actors:0,grips:0,contacts:0,maxGripError:0,maxFootError:0,heads:{},maxTurn:{},maxHeadOffset:0};
 const turns=['down','down-right','right','up-right','up','up-left','left','down-left'];
-const actors=[['hunter'],['engineer'],['engineer',{head:'bun'}],['engineer',{palette:'rust'}],['engineer',{head:'bun',palette:'rust'}]];
+const actors=[['hunter'],['medic'],['survivor'],['engineer'],['engineer',{head:'bun'}],['engineer',{palette:'rust'}],['engineer',{head:'bun',palette:'rust'}]];
 const gap=([x,y],[a,b])=>Math.hypot(x-a,y-b);
 const zero={x:0,y:0};
 // Work in Play pixels, resolving the visible outline past any transparent
 // padding. Use the same alpha threshold for a painted hood and loose hair.
 function measureHeads(){
  const sheet=images.fieldUpper,rgba=sheet.readPixels(),row=sheet.width();
- const profiles=['hunter','engineer','engineer-alt'];
+ const profiles=['hunter','medic','survivor','engineer','engineer-alt'];
  for(const role of profiles){
   const shapes=results.heads[role]={};
   for(const view of turns.slice(0,5)){
@@ -156,8 +156,9 @@ function frame(w,d,t){
  results.actors++;
  const joints=[feet,body,collar,head[0],...sleeves,...cuffs,...wrists];
  if(item)joints.push(only('axe'));
- if(role==='hunter')only('hunter/'+view+'/cape');
- assert.equal(recorded.length,joints.length+Number(role==='hunter'),label+' unexpected extra layer');
+ const cape=role==='hunter'||role!=='engineer'&&['right','up-right','up'].includes(view);
+ if(cape)only(role+'/'+view+'/cape');
+ assert.equal(recorded.length,joints.length+Number(cape),label+' unexpected extra layer');
  return {pose,contact:!!w.axeSwing?.resolved,transforms:joints.map(r=>r.matrix),feet:feet.args,wrists:wrists.map(r=>r.args.slice(4))};
 }
 function replay(d){
