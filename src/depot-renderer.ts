@@ -131,7 +131,7 @@ export function drawDepotGround(ctx:CanvasRenderingContext2D,images:Images,w:Wor
  const residents=w.scene?[...yardResidentsForWorld(w),...yardWorksRoomResidentsAt(w.scene.id,w.tick*STEP,!!w.weather?.reducedMotion)]
   :visible?yardResidentsForWorld(w):[];
  const depot=ctx as CanvasRenderingContext2D&{requestDepotArtwork?:DepotArtworkRequest;drawDepotGroundPicture?:DepotGroundPicture};
- depot.requestDepotArtwork?.(visible,view,residents);
+ depot.requestDepotArtwork?.(visible,view,residents,w.scene?w:undefined);
  if(!visible)return;
  if(depot.drawDepotGroundPicture)depot.drawDepotGroundPicture(view,images,drawStaticDepotGround);
  else drawStaticDepotGround(ctx,images,view);

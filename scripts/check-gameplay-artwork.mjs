@@ -7,7 +7,7 @@ import {build} from 'esbuild';
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'gameplay-art-'));
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 try{
- await build({stdin:{contents:`export * from './src/gameplay-artwork';export * from './src/depot-art-stream';export * from './src/depot-space';export * from './src/depot-shaft';export * from './src/world-scenes';export * from './src/yard-shell-art';export * from './src/robot-yard-ground';export * from './src/robot-yard-fixtures';export * from './src/editor-image-sources';export * from './src/play-spawns';export * from './src/studio-play';export * from './src/imported-art';export * from './src/authored-world';export * from './src/ironworks-data';export * from './src/world-assets';`,resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'model.cjs'),logLevel:'error'});
+ await build({stdin:{contents:`export * from './src/gameplay-artwork';export * from './src/depot-art-stream';export * from './src/robot-yard-rooms';export * from './src/depot-space';export * from './src/depot-shaft';export * from './src/world-scenes';export * from './src/yard-shell-art';export * from './src/robot-yard-ground';export * from './src/robot-yard-fixtures';export * from './src/editor-image-sources';export * from './src/play-spawns';export * from './src/studio-play';export * from './src/imported-art';export * from './src/authored-world';export * from './src/ironworks-data';export * from './src/world-assets';`,resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'model.cjs'),logLevel:'error'});
  const m=createRequire(import.meta.url)(path.join(temp,'model.cjs'));
  const snapshot=JSON.parse(fs.readFileSync('native/assets/world-snapshot.json'));m.installImportedArt(snapshot.records);
  const w=m.createCampPlaySession(m.prepareAuthoredWorld(snapshot.layout),undefined,'survival');w.animals=[];
@@ -94,6 +94,18 @@ try{
  roomStream.request(false,roomView,[{kind:'scrap-walker',x:300,y:200},{kind:'skitter',x:2400,y:200}]);
  await roomStream.prepareVisible();
  assert.deepEqual(Object.keys(roomLoads),['yardResidentWalker'],'An interior camera warms only the visible worker page');
+ const hall=m.robotYardRooms.find(room=>room.id===m.RESTORATION_HALL_ID);
+ roomStream.request(false,roomView,[],{scene:hall,player:{x:1500,y:300}});
+ await roomStream.prepareVisible();
+ assert(!roomLoads.robotYardOverview,'The back of the room does not preload the yard');
+ roomStream.request(false,roomView,[{kind:'scrap-walker',x:300,y:200}],{scene:hall,player:hall.spawns.door});
+ await roomStream.prepareVisible();
+ for(const key of [m.robotYardOverview.key,m.yardOverview.key,'terraceHallView','terraceWatch','terraceIronwork'])
+  assert(roomLoads[key],'A resumed Hall can leave through a complete doorway: '+key);
+ assert(!roomLoads['robot-yard:terrace-hall']&&!roomLoads.terraceShunter,'Return preparation skips detail pages and freight');
+ roomStream.request(false,roomView,[],{scene:m.DEPOT_SHAFT_SCENE,player:m.DEPOT_SHAFT_SCENE.spawns.inside});
+ await roomStream.prepareVisible();
+ assert(roomLoads.depotSurfaceHatch,'Ladder exit prepares the matching surface hatch');
  roomStream.dispose();
  const nativeBundle=fs.readFileSync('native/bundled-art.ts','utf8');
  const bindings=new Map([...nativeBundle.matchAll(/^\s*"([^"]+)":require\("([^"]+)"\)/gm)].map(([,url,file])=>[url,file]));
