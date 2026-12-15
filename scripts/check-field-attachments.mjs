@@ -1,12 +1,15 @@
 // Check the projected grips and light sources through the real Skia actor pass.
+// --native selects the Expo dependency tree, still using CanvasKit on this host.
 import assert from 'node:assert/strict';
 import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {tmpdir} from 'node:os';
-import {dirname,join} from 'node:path';
+import {dirname,join,resolve} from 'node:path';
 import {build} from 'esbuild';
 
-const require=createRequire(import.meta.url),temp=mkdtempSync(join(tmpdir(),'field-attachments-'));
+const native=process.argv.includes('--native');
+const skia=resolve(native?'native':'.','node_modules/@shopify/react-native-skia');
+const require=createRequire(join(skia,'package.json')),temp=mkdtempSync(join(tmpdir(),'field-attachments-'));
 const modules=['world-layout','survival-engine','survivor-roles','worker-renderer','field-pose','field-art',
  'patch-art','patch-scanner','patch-scanner-renderer','torch','fishing','fishing-renderer','skia-adapter'];
 const cuts=JSON.parse(readFileSync('src/field-upper.json','utf8'));
@@ -15,7 +18,7 @@ let adapter,surface,font,ctx;
 try{
  const outfile=join(temp,'game.cjs');
  const contents=modules.map(name=>"export * from './src/"+name+"';").join('\n')+
-  "\nexport {JsiSkApi} from '@shopify/react-native-skia/lib/module/skia/web/JsiSkia';";
+  "\nexport {JsiSkApi} from "+JSON.stringify(join(skia,'lib/module/skia/web/JsiSkia.js'))+';';
  await build({stdin:{contents,resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile});
  const g=require(outfile);
  const kit=await require('canvaskit-wasm')({locateFile:f=>join(dirname(require.resolve('canvaskit-wasm')),f)});
@@ -141,7 +144,7 @@ try{
   w.weather={reducedMotion:true};state.holding=true;w.tick+=7;assert.deepEqual(crank(),b);
   w.weather.reducedMotion=false;
  }
- console.log('PASS',count,'painted grips and beam origins,',casts,'two-handed casts, all roles and 8 views, carry depth, partial casts, line endpoints and crank motion');
+ console.log('PASS',native?'Expo CanvasKit':'Web CanvasKit',count,'painted grips and beam origins,',casts,'two-handed casts, all roles and 8 views, carry depth, partial casts, line endpoints and crank motion');
 }finally{
  ctx?.dispose();surface?.dispose();font?.dispose();adapter?.disposeLighting();
  for(const image of Object.values(images))image?.dispose();
