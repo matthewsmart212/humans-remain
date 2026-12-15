@@ -21,7 +21,7 @@ import {atStation} from './station-access';
 import {COMBAT_DODGE} from './combat-model';
 import {nearbyCombatThreat} from './combat-model';
 import {playInteraction,type PlayInteraction} from './play-interaction';
-import {timeOf,requestAttack,toggleAxe,dodgePlayer,doAction,type World,type Vec} from './survival-engine';
+import {timeOf,requestAttack,clearAttackQueue,toggleAxe,dodgePlayer,doAction,type World,type Vec} from './survival-engine';
 import {setFieldKitTarget,type FieldKitTarget} from './field-kit-target';
 import {selectedQuickItem,QUICK_BAR_FRAME,QUICK_BAR_LAYOUT,type QuickItem} from './quick-items';
 import {ACTION_HEX} from './action-hex';
@@ -146,7 +146,15 @@ export class FieldKitController{
   const performed=shown.perform?shown.perform():!!shown.interaction?.perform();if(!performed)this.locked=undefined;else if(shown.patchRepair){cancelBuildingRepair(w,false);holdPatchRepair(w,true)}else if(shown.repair)holdBuildingRepair(w,true);else{cancelBuildingRepair(w,false);cancelPatchRepair(w)}return performed;
  }
  pressRepair(w:World,shown:FieldKitAction){return this.press(w,shown,'repair')}
- release(channel?:'primary'|'repair',cancelled=false){if(channel&&this.locked?.channel!==channel)return;const locked=this.locked;this.locked=undefined;if(locked?.action.fishing)releaseFishingAction(locked.world,cancelled);if(this.world){holdBuildingRepair(this.world,false);holdPatchRepair(this.world,false)}}
+ release(channel?:'primary'|'repair',cancelled=false){
+  if(channel&&this.locked?.channel!==channel)return;
+  const locked=this.locked;this.locked=undefined;
+  if(locked?.action.fishing)releaseFishingAction(locked.world,cancelled);
+  if(this.world){
+   if(cancelled&&channel!=='repair')clearAttackQueue(this.world);
+   holdBuildingRepair(this.world,false);holdPatchRepair(this.world,false);
+  }
+ }
  get holdingFishing(){return !!this.locked?.action.fishing}
  get holdingRepair(){return !!this.locked?.action.repair&&!!(this.world?.buildingRepair?.held||this.world?.patchRepair?.held)}
  get holdingAttack(){return !!this.locked?.action.attack}

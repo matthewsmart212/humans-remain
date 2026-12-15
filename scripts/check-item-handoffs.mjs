@@ -110,3 +110,31 @@ for(const {id:role} of game.SURVIVOR_ROLES){
  }
  console.log('PASS',role,game.QUICK_ITEMS.length,'items, selection, stow, commitment, restore and downed input');
 }
+for(const end of ['release','cancel','reset']){
+ const w=make(),kit=new game.FieldKitController();
+ grant(w,'woodenAxe');
+ assert(game.selectQuickItem(w,'woodenAxe'));
+ assert(kit.press(w,kit.sample(w).action));
+ step(w,16,kit);
+ assert(w.axeSwing.queued);
+ kit.release('repair',true);
+ assert(kit.holdingAttack&&w.axeSwing.queued,'Unrelated touch cannot cancel a hold');
+ if(end==='reset')kit.cancel();else kit.release('primary',end==='cancel');
+ assert(!kit.holdingAttack);
+ assert(w.axeSwing.resolved,'The first cut still counts');
+ step(w,15,kit);
+ assert.equal(w.axeSwing?.cut===2,end==='release','Only normal release retains a queued cut');
+
+ const f=make();
+ assert(kit.press(f,kit.sample(f).action));
+ kit.release('primary');
+ const ready=f.attackReady;
+ step(f,27);
+ assert(kit.press(f,kit.sample(f).action));
+ assert(f.attackQueuedUntil>game.timeOf(f));
+ kit.release('primary',end==='cancel');
+ if(end==='reset')kit.cancel();
+ step(f,7);
+ assert.equal(f.attackReady>ready,end==='release','Buffered taps are dropped on cancellation and input reset');
+}
+console.log('PASS held and tapped actions on release, interruption and input reset');
