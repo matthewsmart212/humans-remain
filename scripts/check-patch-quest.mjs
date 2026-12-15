@@ -225,6 +225,7 @@ try{
  assert(m.beginPatchRepair(world));m.holdPatchRepair(world,true);step(world,359);assert(!q.servoInstalled);
  step(world);assert(q.servoInstalled&&!world.patchRepair);assert(!m.beginPatchRepair(world),'The repair cannot be paid twice');
  assert(m.recruitPatch(world));assert(!m.recruitPatch(world));assert.equal(q.command,'follow');
+ assert.match(world.notice,/following.*camp chest/,'Inviting P-04 replaces the prompt to speak to him');
  assert.equal(m.patchStatus(world).title,'P-04','The nickname waits for homecoming');
  const campLead=m.campLootChest(world);
  assert.deepEqual(m.patchMapLead(world),{x:campLead.x,y:campLead.y+78,label:'Camp chest'});

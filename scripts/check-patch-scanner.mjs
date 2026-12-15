@@ -102,6 +102,8 @@ try{
  assert.equal(m.patchMapLead(returning).label,'P-04');
  assert.equal(m.samplePatchScan(returning).prints.length,0,'Outside, the player is no longer led back into the yard');
  assert.match(m.patchScannerHint(returning),/Return to P-04/);
+ sample(site.approach,'left',returning);
+ assert(!m.patchScannerHint(returning),'The scanner stops sending us to P-04 once we can speak to him');
  const sampleAtCot=sample(site.approach,'left');
  assert.deepEqual(new Set(sampleAtCot.prints.map(p=>p.kind)),new Set(['right-tread','left-skid']),'Looking at his sole shows two different marks');
  // Exercise the actual HUD controller: one physical hold cannot toggle twice,

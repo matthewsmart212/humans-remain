@@ -56,6 +56,7 @@ function reading(w:World,prints:readonly PatchTrack[]){
  const q=w.patchQuest!;
  if(q.servoInstalled)return '';
  if(q.servoClaimed){
+  if(w.patchRepair||canTalkToPatch(w))return '';
   const exit=patchReturnLead(w);
   return exit?exit.action+' · '+exit.location:'W-6 secure · Return to P-04';
  }

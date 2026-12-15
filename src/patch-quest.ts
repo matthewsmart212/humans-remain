@@ -274,7 +274,9 @@ export function recruitPatch(w:World){
  const state=ensurePatchQuest(w);
  if(!state||!available(w)||!state.servoInstalled||state.recruited||!nearRobot(w,state)||w.stationPanel)return false;
  state.recruited=true;w.repairCheckpoint=true;state.command='follow';state.followTrail=[point(w.player)];
- runtime(state).followSample=point(w.player);closePatchChat(w);say(w,'I know that camp. Lead the way.',4);return true;
+ runtime(state).followSample=point(w.player);closePatchChat(w);
+ w.notice='P-04 is following · Lead him to the camp chest.';w.noticeUntil=timeOf(w)+4;
+ say(w,'I know that camp. Lead the way.',4);return true;
 }
 export function commandPatch(w:World,command:PatchCommand){
  const state=ensurePatchQuest(w);
