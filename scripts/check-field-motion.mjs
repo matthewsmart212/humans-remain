@@ -314,9 +314,38 @@ replay('repair',(role,_,sample)=>{
  settled(sample(w),rest);
 },[undefined]);
 
-// Check the worker path as well as the pose sampler. The painted clothing
-// changes, but the feet, torso and head must use the same local transforms.
+// Every costume is cut from the same Hunter paintings. Check the actual
+// transparency and pivot of each packed piece, including the face insets.
 const cuts=JSON.parse(readFileSync('src/field-upper.json'));
+const upper=skia.MakeImageFromEncoded(readFileSync('public'+game.FIELD_MOTION_IMAGES.fieldUpper));
+assert(upper&&upper.width()<=2048&&upper.height()<=2048);
+const pieces=['sleeve','cuff','hand','grip','down/blink','down-right/blink','right/blink',
+ ...[1,2,3,4,5].map(i=>'down/look'+i),
+ ...Object.keys(views).flatMap(view=>['body','head','collar','cape'].map(part=>view+'/'+part))];
+assert.equal(Object.keys(cuts).length,roles.length*pieces.length);
+for(const piece of pieces){
+ const reference=cuts['hunter/'+piece],painted=new Set(),silhouettes=new Set();
+ for(const role of roles){
+  const key=role+'/'+piece,cut=cuts[key];
+  assert(cut,key);
+  assert.deepEqual(cut.slice(2),reference.slice(2),key+' dimensions and pivot');
+  const [x,y,width,height]=cut;
+  assert(x>=0&&y>=0&&x+width<=upper.width()&&y+height<=upper.height(),key+' crop bounds');
+  const pixels=upper.readPixels(x,y,{...upper.getImageInfo(),width,height,colorType:skia.ColorType.RGBA_8888,colorSpace:skia.ColorSpace.SRGB});
+  assert(pixels,key+' decodes');
+  const alpha=Buffer.alloc(width*height);
+  for(let i=0;i<alpha.length;i++)alpha[i]=pixels[4*i+3];
+  assert(alpha.includes(255),key+' painted');
+  silhouettes.add(createHash('sha256').update(alpha).digest('hex'));
+  painted.add(createHash('sha256').update(pixels).digest('hex'));
+ }
+ assert.equal(silhouettes.size,1,piece+' follows the Hunter outline');
+ if(/\/(head|collar|cape)$/.test(piece))assert.equal(painted.size,roles.length,piece+' distinct outfit colours');
+}
+upper.delete();
+
+// Check the worker path as well as the pose sampler. Compare the transforms
+// actually submitted to the canvas for every visible layer.
 const api=game.JsiSkApi(skia),adapter=game.createSkiaAdapter(api);
 const font=api.Font(undefined,14),surface=api.Surface.Make(220,160),canvas=surface.getCanvas();
 const ctx=new adapter.SkiaContext(canvas,220,160,font),images={},draws=[];
@@ -330,6 +359,34 @@ try{
   draws.push({sheet,crop:args.slice(0,4),matrix:canvas.getTotalMatrix().get()});
   draw(sheet,...args);
  };
+ const render=w=>{
+  draws.length=0;
+  ctx.save();ctx.translate(110-w.player.x,140-w.player.y);
+  game.drawWorker(ctx,images,w);
+  ctx.restore();
+ };
+ const part=key=>{
+  const cut=cuts[key];
+  assert(cut,key);
+  const found=draws.find(f=>f.sheet===images.fieldUpper&&f.crop.every((v,i)=>v===cut[i]));
+  assert(found,key+' rendered');
+  return found;
+ };
+ for(const role of roles)for(const d of ['down','down-right','right']){
+  const w=ground(role,d),prefix=role+'/'+d+'/',seen=new Set();
+  for(let tick=1;tick<226;tick++){
+   step(w);
+   const p=game.fieldPose(w),look=Math.round(p.glance*5);
+   const feature=p.blink?'blink':look?'look'+look:undefined;
+   if(!feature||seen.has(feature))continue;
+   render(w);
+   const head=part(prefix+'head'),inset=part(prefix+feature);
+   assert(draws.indexOf(inset)>draws.indexOf(head),prefix+feature+' over resting face');
+   assert.deepEqual(inset.matrix,head.matrix,prefix+feature+' stays inside hood');
+   seen.add(feature);
+  }
+  assert.equal(seen.size,d==='down'?6:1,prefix+' idle expressions');
+ }
  for(const d of directions)for(const gait of ['idle','walk','run']){
   const clothing=new Set();
   let reference;
@@ -337,23 +394,13 @@ try{
    const w=ground(role,d);
    for(let n=0;n<35;n++)step(w,gait==='idle'?zero:stick(d),gait==='run');
    const p=game.fieldPose(w),prefix=role+'/'+p.view+'/';
-   draws.length=0;
-   ctx.save();ctx.translate(110-w.player.x,140-w.player.y);
-   game.drawWorker(ctx,images,w);
-   ctx.restore();
+   render(w);
    const feet=draws.filter(f=>f.sheet===images.fieldStride);
    assert.deepEqual(feet.map(f=>f.crop),[p.stride.sprite.crop],prefix+gait+' shared boots');
-   const part=name=>{
-    const cut=cuts[prefix+name];
-    assert(cut,prefix+name);
-    const found=draws.find(f=>f.sheet===images.fieldUpper&&f.crop.every((v,i)=>v===cut[i]));
-    assert(found,prefix+name+' rendered');
-    return found;
-   };
-   const body=part('body'),head=part('head');
+   const body=part(prefix+'body'),head=part(prefix+'head');
    clothing.add(body.crop.join());
-   const transforms=[feet[0].matrix,body.matrix,head.matrix];
-   for(const [a,b,,c,e] of transforms)assert.equal(a*e-b*c<0,p.mirror,'Mirror head, waist and feet together');
+   const transforms=[feet[0],body,part(prefix+'cape'),part(prefix+'collar'),head].map(draw=>draw.matrix);
+   for(const [a,b,,c,e] of transforms)assert.equal(a*e-b*c<0,p.mirror,'Mirror head, clothing and feet together');
    if(reference)assert.deepEqual(transforms,reference,prefix+gait+' registered to the same joints');
    else reference=transforms;
   }
@@ -364,4 +411,4 @@ try{
  for(const image of Object.values(images))image.dispose();
 }
 
-console.log('PASS',checked,'field poses, 4 rendered outfits × 8 directions × 3 gaits, 159 stride silhouettes, movement, attack cycles, swaps and hammer repair');
+console.log('PASS',checked,'field poses, 4 rendered outfits × 8 directions × 3 gaits, 128 matched cuts, blink and glance, 159 stride silhouettes, movement, attack cycles, swaps and hammer repair');
