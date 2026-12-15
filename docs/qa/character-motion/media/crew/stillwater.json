@@ -1,0 +1,1072 @@
+{
+  "worldHash": "c1027a0887af73cb4af9f7c0a80e4dc9f7e5f157a63c80bd0f2a557b163c3c96",
+  "renderer": "Chromium WebGL, CanvasKit via SkiaContext, drawWorldEditor in Play",
+  "camera": {
+    "zoom": 1,
+    "width": 1600,
+    "height": 900,
+    "region": [
+      338,
+      231,
+      652,
+      430
+    ],
+    "pixelRatio": 1
+  },
+  "physicalIPhoneTested": false,
+  "simulationHz": 60,
+  "clips": [
+    {
+      "name": "hunter-day",
+      "role": "hunter",
+      "light": "day",
+      "commit": "c118972c59f0c9a34cbe330b303357d88ee876f6",
+      "dirty": [
+        " M src/equipment-change.ts",
+        " M src/field-pose.ts",
+        " M src/field-renderer.ts",
+        " M src/forage-renderer.ts",
+        " M src/foraging.ts",
+        " M src/resource-impact-renderer.ts",
+        " M src/survival-engine.ts",
+        "?? src/field-work.ts"
+      ],
+      "bundleHash": "1ec849c30ab707f3acdcb552a22a518483f3c2986e2390627833beee9cb5e5b9",
+      "clock": {
+        "day": 1,
+        "stage": "DAYLIGHT",
+        "night": false,
+        "weather": "CLEAR SKIES",
+        "longDay": false,
+        "time": "2:14",
+        "remaining": 134,
+        "progress": 0.7431481481479437
+      },
+      "count": 467,
+      "ticks": 1400,
+      "first": 1374,
+      "receipt": {
+        "id": 10,
+        "catch": {
+          "id": 1,
+          "species": "perch",
+          "name": "Stillwater perch",
+          "kg": 0.72,
+          "isRecord": true,
+          "image": "/survival/fishing-gameplay-v1/raw-perch.webp",
+          "portions": 1,
+          "water": {
+            "x": -2123.565279722502,
+            "y": 6706.408343978755
+          },
+          "size": 1.123429515904672,
+          "variant": 0,
+          "pierId": "stillwater-fishing-pier",
+          "fishIndex": 4
+        },
+        "rewardLabel": "1 raw perch portion",
+        "rewardWeight": 0.55,
+        "age": 0,
+        "duration": 2.6
+      },
+      "events": [
+        {
+          "name": "Fresh Survival",
+          "tick": 0,
+          "seconds": 0,
+          "x": 1693.637771688008,
+          "y": 1138.9987863709987,
+          "direction": "up",
+          "detail": [
+            "c1027a0887af73cb4af9f7c0a80e4dc9f7e5f157a63c80bd0f2a557b163c3c96"
+          ]
+        },
+        {
+          "name": "dock",
+          "tick": 1282,
+          "seconds": 21.366666666666667,
+          "x": -1471.931499736411,
+          "y": 6497.226790738707,
+          "direction": "down-right",
+          "detail": [
+            "punch",
+            {
+              "day": 1,
+              "stage": "DAYLIGHT",
+              "night": false,
+              "weather": "CLEAR SKIES",
+              "longDay": false,
+              "time": "2:39",
+              "remaining": 159,
+              "progress": 0.8812962962962019
+            }
+          ]
+        },
+        {
+          "name": "01-box",
+          "tick": 1374,
+          "seconds": 22.9,
+          "x": -1865.0951730538457,
+          "y": 6665.861247539944,
+          "direction": "left",
+          "detail": [
+            "fishing-tackle:stillwater-fishing-pier"
+          ]
+        },
+        {
+          "name": "02-pickup",
+          "tick": 1392,
+          "seconds": 23.2,
+          "x": -1865.0951730538457,
+          "y": 6665.861247539944,
+          "direction": "left",
+          "detail": [
+            "fishing:ready"
+          ]
+        },
+        {
+          "name": "03-equipped",
+          "tick": 1406,
+          "seconds": 23.433333333333334,
+          "x": -1865.0951730538457,
+          "y": 6665.861247539944,
+          "direction": "left",
+          "detail": [
+            "fishing:ready"
+          ]
+        },
+        {
+          "name": "04-stand",
+          "tick": 1440,
+          "seconds": 24,
+          "x": -1911.9417750631485,
+          "y": 6658.009758497608,
+          "direction": "left",
+          "detail": [
+            "fishing:ready"
+          ]
+        },
+        {
+          "name": "aiming",
+          "tick": 1441,
+          "seconds": 24.016666666666666,
+          "x": -1911.9417750631485,
+          "y": 6658.009758497608,
+          "direction": "left",
+          "detail": [
+            "perch",
+            "-2185,6745",
+            "calm"
+          ]
+        },
+        {
+          "name": "05-wind",
+          "tick": 1449,
+          "seconds": 24.15,
+          "x": -1911.9417750631485,
+          "y": 6658.009758497608,
+          "direction": "left",
+          "detail": [
+            "fishing:aiming"
+          ]
+        },
+        {
+          "name": "06-aim",
+          "tick": 1500,
+          "seconds": 25,
+          "x": -1911.9417750631485,
+          "y": 6658.009758497608,
+          "direction": "left",
+          "detail": [
+            "fishing:aiming"
+          ]
+        },
+        {
+          "name": "casting",
+          "tick": 1501,
+          "seconds": 25.016666666666666,
+          "x": -1911.9417750631485,
+          "y": 6658.009758497608,
+          "direction": "left",
+          "detail": [
+            "perch",
+            "-2282,6743",
+            "calm"
+          ]
+        },
+        {
+          "name": "07-throw",
+          "tick": 1510,
+          "seconds": 25.166666666666668,
+          "x": -1911.9417750631485,
+          "y": 6658.009758497608,
+          "direction": "left",
+          "detail": [
+            "fishing:casting"
+          ]
+        },
+        {
+          "name": "08-arc",
+          "tick": 1522,
+          "seconds": 25.366666666666667,
+          "x": -1911.9417750631485,
+          "y": 6658.009758497608,
+          "direction": "left",
+          "detail": [
+            "fishing:casting"
+          ]
+        },
+        {
+          "name": "waiting",
+          "tick": 1541,
+          "seconds": 25.683333333333334,
+          "x": -1911.9417750631485,
+          "y": 6658.009758497608,
+          "direction": "left",
+          "detail": [
+            "perch",
+            "-2282,6743",
+            "calm"
+          ]
+        },
+        {
+          "name": "09-splash",
+          "tick": 1541,
+          "seconds": 25.683333333333334,
+          "x": -1911.9417750631485,
+          "y": 6658.009758497608,
+          "direction": "left",
+          "detail": [
+            "fishing:waiting"
+          ]
+        },
+        {
+          "name": "10-settle",
+          "tick": 1563,
+          "seconds": 26.05,
+          "x": -1911.9417750631485,
+          "y": 6658.009758497608,
+          "direction": "left",
+          "detail": [
+            "fishing:waiting"
+          ]
+        },
+        {
+          "name": "nibble",
+          "tick": 1669,
+          "seconds": 27.816666666666666,
+          "x": -1911.9417750631485,
+          "y": 6658.009758497608,
+          "direction": "left",
+          "detail": [
+            "perch",
+            "-2282,6743",
+            "calm"
+          ]
+        },
+        {
+          "name": "11-nibble",
+          "tick": 1681,
+          "seconds": 28.016666666666666,
+          "x": -1911.9417750631485,
+          "y": 6658.009758497608,
+          "direction": "left",
+          "detail": [
+            "fishing:nibble"
+          ]
+        },
+        {
+          "name": "bite",
+          "tick": 1732,
+          "seconds": 28.866666666666667,
+          "x": -1911.9417750631485,
+          "y": 6658.009758497608,
+          "direction": "left",
+          "detail": [
+            "perch",
+            "-2282,6743",
+            "calm"
+          ]
+        },
+        {
+          "name": "12-bite",
+          "tick": 1747,
+          "seconds": 29.116666666666667,
+          "x": -1911.9417750631485,
+          "y": 6658.009758497608,
+          "direction": "left",
+          "detail": [
+            "fishing:bite"
+          ]
+        },
+        {
+          "name": "reeling",
+          "tick": 1748,
+          "seconds": 29.133333333333333,
+          "x": -1911.9417750631485,
+          "y": 6658.009758497608,
+          "direction": "left",
+          "detail": [
+            "perch",
+            "-2282,6743",
+            "calm"
+          ]
+        },
+        {
+          "name": "13-reel",
+          "tick": 1764,
+          "seconds": 29.4,
+          "x": -1911.9417750631485,
+          "y": 6658.009758497608,
+          "direction": "left",
+          "detail": [
+            "fishing:reeling"
+          ]
+        },
+        {
+          "name": "14-warning",
+          "tick": 1909,
+          "seconds": 31.816666666666666,
+          "x": -1911.9417750631485,
+          "y": 6658.009758497608,
+          "direction": "left",
+          "detail": [
+            "fishing:reeling"
+          ]
+        },
+        {
+          "name": "15-surge",
+          "tick": 1966,
+          "seconds": 32.766666666666666,
+          "x": -1911.9417750631485,
+          "y": 6658.009758497608,
+          "direction": "left",
+          "detail": [
+            "fishing:reeling"
+          ]
+        },
+        {
+          "name": "16-near",
+          "tick": 2600,
+          "seconds": 43.333333333333336,
+          "x": -1911.9417750631485,
+          "y": 6658.009758497608,
+          "direction": "left",
+          "detail": [
+            "fishing:reeling"
+          ]
+        },
+        {
+          "name": "landing",
+          "tick": 2671,
+          "seconds": 44.516666666666666,
+          "x": -1911.9417750631485,
+          "y": 6658.009758497608,
+          "direction": "left",
+          "detail": [
+            "perch",
+            "-2282,6743",
+            "tiring"
+          ]
+        },
+        {
+          "name": "17-land",
+          "tick": 2680,
+          "seconds": 44.666666666666664,
+          "x": -1911.9417750631485,
+          "y": 6658.009758497608,
+          "direction": "left",
+          "detail": [
+            "fishing:landing"
+          ]
+        },
+        {
+          "name": "17-draw",
+          "tick": 2694,
+          "seconds": 44.9,
+          "x": -1911.9417750631485,
+          "y": 6658.009758497608,
+          "direction": "left",
+          "detail": [
+            "fishing:landing"
+          ]
+        },
+        {
+          "name": "18-air",
+          "tick": 2721,
+          "seconds": 45.35,
+          "x": -1911.9417750631485,
+          "y": 6658.009758497608,
+          "direction": "left",
+          "detail": [
+            "fishing:landing"
+          ]
+        },
+        {
+          "name": "18-hoist",
+          "tick": 2735,
+          "seconds": 45.583333333333336,
+          "x": -1911.9417750631485,
+          "y": 6658.009758497608,
+          "direction": "left",
+          "detail": [
+            "fishing:landing"
+          ]
+        },
+        {
+          "name": "Caught",
+          "tick": 2741,
+          "seconds": 45.68333333333333,
+          "x": -1911.9417750631485,
+          "y": 6658.009758497608,
+          "direction": "left",
+          "detail": [
+            "Stillwater perch",
+            0.72,
+            "1 raw perch portion",
+            4,
+            {
+              "version": 1,
+              "bait": 9,
+              "claimed": true,
+              "attempts": 1,
+              "caught": 1,
+              "kept": 1,
+              "released": 0,
+              "bestKg": 0.72,
+              "baitReadyAt": 0,
+              "autoHook": false,
+              "toggleReel": false,
+              "bestBySpecies": {
+                "perch": 0.72
+              }
+            }
+          ]
+        },
+        {
+          "name": "19-catch",
+          "tick": 2747,
+          "seconds": 45.78333333333333,
+          "x": -1911.9417750631485,
+          "y": 6658.009758497608,
+          "direction": "left",
+          "detail": [
+            "fishing:ready"
+          ]
+        },
+        {
+          "name": "20-bagged",
+          "tick": 2774,
+          "seconds": 46.233333333333334,
+          "x": -1911.9417750631485,
+          "y": 6658.009758497608,
+          "direction": "left",
+          "detail": [
+            "fishing:ready"
+          ]
+        }
+      ],
+      "cuts": [
+        [
+          0,
+          78,
+          "PICKUP AND CAST"
+        ],
+        [
+          94,
+          52,
+          "NIBBLE AND HOOK"
+        ],
+        [
+          166,
+          46,
+          "EASE THE LINE"
+        ],
+        [
+          399,
+          68,
+          "LAND THE PERCH"
+        ]
+      ],
+      "compared": true,
+      "replay": {
+        "commit": "2c01ec6f382216ccaa03aff975c071fa702934a6",
+        "dirty": [],
+        "bundleHash": "15e1973ab3f4609594f878cfe330ea73412f3241e3b61f35e841f10fdddd1659",
+        "identical": 22,
+        "stillCount": 22,
+        "identicalTrace": true
+      },
+      "stream": {
+        "width": 652,
+        "height": 430,
+        "r_frame_rate": "20/1",
+        "duration": "23.350000",
+        "nb_frames": "467"
+      }
+    },
+    {
+      "name": "medic-night",
+      "role": "medic",
+      "light": "night",
+      "commit": "c118972c59f0c9a34cbe330b303357d88ee876f6",
+      "dirty": [
+        " M src/equipment-change.ts",
+        " M src/field-pose.ts",
+        " M src/field-renderer.ts",
+        " M src/forage-renderer.ts",
+        " M src/foraging.ts",
+        " M src/resource-impact-renderer.ts",
+        " M src/survival-engine.ts",
+        "?? src/field-work.ts"
+      ],
+      "bundleHash": "1ec849c30ab707f3acdcb552a22a518483f3c2986e2390627833beee9cb5e5b9",
+      "clock": {
+        "day": 1,
+        "stage": "NIGHT",
+        "night": true,
+        "weather": "CLEAR SKIES",
+        "longDay": false,
+        "time": "0:56",
+        "remaining": 56,
+        "progress": 0.6125925925926146
+      },
+      "count": 490,
+      "ticks": 1468,
+      "first": 11424,
+      "receipt": {
+        "id": 10,
+        "catch": {
+          "id": 1,
+          "species": "perch",
+          "name": "Stillwater perch",
+          "kg": 0.76,
+          "isRecord": true,
+          "image": "/survival/fishing-gameplay-v1/raw-perch.webp",
+          "portions": 1,
+          "water": {
+            "x": -2043.6638542064543,
+            "y": 6626.478111573728
+          },
+          "size": 1.1308332503439276,
+          "variant": 0,
+          "pierId": "stillwater-fishing-pier",
+          "fishIndex": 2
+        },
+        "rewardLabel": "1 raw perch portion",
+        "rewardWeight": 0.55,
+        "age": 0,
+        "duration": 2.6
+      },
+      "events": [
+        {
+          "name": "Fresh Survival",
+          "tick": 0,
+          "seconds": 0,
+          "x": 1693.637771688008,
+          "y": 1138.9987863709987,
+          "direction": "up",
+          "detail": [
+            "c1027a0887af73cb4af9f7c0a80e4dc9f7e5f157a63c80bd0f2a557b163c3c96"
+          ]
+        },
+        {
+          "name": "dock",
+          "tick": 11332,
+          "seconds": 188.86666666666667,
+          "x": -1471.931499736411,
+          "y": 6497.226790738707,
+          "direction": "down-right",
+          "detail": [
+            "punch",
+            {
+              "day": 1,
+              "stage": "NIGHT",
+              "night": true,
+              "weather": "CLEAR SKIES",
+              "longDay": false,
+              "time": "1:22",
+              "remaining": 82,
+              "progress": 0.9014814814814871
+            }
+          ]
+        },
+        {
+          "name": "01-box",
+          "tick": 11424,
+          "seconds": 190.4,
+          "x": -1865.0951730538457,
+          "y": 6665.861247539944,
+          "direction": "left",
+          "detail": [
+            "fishing-tackle:stillwater-fishing-pier"
+          ]
+        },
+        {
+          "name": "02-pickup",
+          "tick": 11442,
+          "seconds": 190.7,
+          "x": -1865.0951730538457,
+          "y": 6665.861247539944,
+          "direction": "left",
+          "detail": [
+            "fishing:ready"
+          ]
+        },
+        {
+          "name": "03-equipped",
+          "tick": 11456,
+          "seconds": 190.93333333333334,
+          "x": -1865.0951730538457,
+          "y": 6665.861247539944,
+          "direction": "left",
+          "detail": [
+            "fishing:ready"
+          ]
+        },
+        {
+          "name": "04-stand",
+          "tick": 11490,
+          "seconds": 191.5,
+          "x": -1911.9417750631485,
+          "y": 6658.009758497608,
+          "direction": "left",
+          "detail": [
+            "fishing:ready"
+          ]
+        },
+        {
+          "name": "aiming",
+          "tick": 11491,
+          "seconds": 191.51666666666665,
+          "x": -1911.9417750631485,
+          "y": 6658.009758497608,
+          "direction": "left",
+          "detail": [
+            "perch",
+            "-2071,6602",
+            "calm"
+          ]
+        },
+        {
+          "name": "05-wind",
+          "tick": 11499,
+          "seconds": 191.65,
+          "x": -1911.9417750631485,
+          "y": 6658.009758497608,
+          "direction": "left",
+          "detail": [
+            "fishing:aiming"
+          ]
+        },
+        {
+          "name": "06-aim",
+          "tick": 11550,
+          "seconds": 192.5,
+          "x": -1911.9417750631485,
+          "y": 6658.009758497608,
+          "direction": "left",
+          "detail": [
+            "fishing:aiming"
+          ]
+        },
+        {
+          "name": "casting",
+          "tick": 11551,
+          "seconds": 192.51666666666665,
+          "x": -1911.9417750631485,
+          "y": 6658.009758497608,
+          "direction": "left",
+          "detail": [
+            "perch",
+            "-2149,6601",
+            "calm"
+          ]
+        },
+        {
+          "name": "07-throw",
+          "tick": 11560,
+          "seconds": 192.66666666666666,
+          "x": -1911.9417750631485,
+          "y": 6658.009758497608,
+          "direction": "left",
+          "detail": [
+            "fishing:casting"
+          ]
+        },
+        {
+          "name": "08-arc",
+          "tick": 11572,
+          "seconds": 192.86666666666667,
+          "x": -1911.9417750631485,
+          "y": 6658.009758497608,
+          "direction": "left",
+          "detail": [
+            "fishing:casting"
+          ]
+        },
+        {
+          "name": "waiting",
+          "tick": 11591,
+          "seconds": 193.18333333333334,
+          "x": -1911.9417750631485,
+          "y": 6658.009758497608,
+          "direction": "left",
+          "detail": [
+            "perch",
+            "-2149,6601",
+            "calm"
+          ]
+        },
+        {
+          "name": "09-splash",
+          "tick": 11591,
+          "seconds": 193.18333333333334,
+          "x": -1911.9417750631485,
+          "y": 6658.009758497608,
+          "direction": "left",
+          "detail": [
+            "fishing:waiting"
+          ]
+        },
+        {
+          "name": "10-settle",
+          "tick": 11613,
+          "seconds": 193.55,
+          "x": -1911.9417750631485,
+          "y": 6658.009758497608,
+          "direction": "left",
+          "detail": [
+            "fishing:waiting"
+          ]
+        },
+        {
+          "name": "nibble",
+          "tick": 11752,
+          "seconds": 195.86666666666667,
+          "x": -1911.9417750631485,
+          "y": 6658.009758497608,
+          "direction": "left",
+          "detail": [
+            "perch",
+            "-2149,6601",
+            "calm"
+          ]
+        },
+        {
+          "name": "11-nibble",
+          "tick": 11764,
+          "seconds": 196.06666666666666,
+          "x": -1911.9417750631485,
+          "y": 6658.009758497608,
+          "direction": "left",
+          "detail": [
+            "fishing:nibble"
+          ]
+        },
+        {
+          "name": "bite",
+          "tick": 11815,
+          "seconds": 196.91666666666666,
+          "x": -1911.9417750631485,
+          "y": 6658.009758497608,
+          "direction": "left",
+          "detail": [
+            "perch",
+            "-2149,6601",
+            "calm"
+          ]
+        },
+        {
+          "name": "12-bite",
+          "tick": 11830,
+          "seconds": 197.16666666666666,
+          "x": -1911.9417750631485,
+          "y": 6658.009758497608,
+          "direction": "left",
+          "detail": [
+            "fishing:bite"
+          ]
+        },
+        {
+          "name": "reeling",
+          "tick": 11831,
+          "seconds": 197.18333333333334,
+          "x": -1911.9417750631485,
+          "y": 6658.009758497608,
+          "direction": "left",
+          "detail": [
+            "perch",
+            "-2149,6601",
+            "calm"
+          ]
+        },
+        {
+          "name": "13-reel",
+          "tick": 11847,
+          "seconds": 197.45,
+          "x": -1911.9417750631485,
+          "y": 6658.009758497608,
+          "direction": "left",
+          "detail": [
+            "fishing:reeling"
+          ]
+        },
+        {
+          "name": "14-warning",
+          "tick": 12032,
+          "seconds": 200.53333333333333,
+          "x": -1911.9417750631485,
+          "y": 6658.009758497608,
+          "direction": "left",
+          "detail": [
+            "fishing:reeling"
+          ]
+        },
+        {
+          "name": "15-surge",
+          "tick": 12097,
+          "seconds": 201.61666666666667,
+          "x": -1911.9417750631485,
+          "y": 6658.009758497608,
+          "direction": "left",
+          "detail": [
+            "fishing:reeling"
+          ]
+        },
+        {
+          "name": "16-near",
+          "tick": 12722,
+          "seconds": 212.03333333333333,
+          "x": -1911.9417750631485,
+          "y": 6658.009758497608,
+          "direction": "left",
+          "detail": [
+            "fishing:reeling"
+          ]
+        },
+        {
+          "name": "landing",
+          "tick": 12790,
+          "seconds": 213.16666666666666,
+          "x": -1911.9417750631485,
+          "y": 6658.009758497608,
+          "direction": "left",
+          "detail": [
+            "perch",
+            "-2149,6601",
+            "tiring"
+          ]
+        },
+        {
+          "name": "17-land",
+          "tick": 12799,
+          "seconds": 213.31666666666666,
+          "x": -1911.9417750631485,
+          "y": 6658.009758497608,
+          "direction": "left",
+          "detail": [
+            "fishing:landing"
+          ]
+        },
+        {
+          "name": "17-draw",
+          "tick": 12813,
+          "seconds": 213.54999999999998,
+          "x": -1911.9417750631485,
+          "y": 6658.009758497608,
+          "direction": "left",
+          "detail": [
+            "fishing:landing"
+          ]
+        },
+        {
+          "name": "18-air",
+          "tick": 12840,
+          "seconds": 214,
+          "x": -1911.9417750631485,
+          "y": 6658.009758497608,
+          "direction": "left",
+          "detail": [
+            "fishing:landing"
+          ]
+        },
+        {
+          "name": "18-hoist",
+          "tick": 12854,
+          "seconds": 214.23333333333332,
+          "x": -1911.9417750631485,
+          "y": 6658.009758497608,
+          "direction": "left",
+          "detail": [
+            "fishing:landing"
+          ]
+        },
+        {
+          "name": "Caught",
+          "tick": 12859,
+          "seconds": 214.31666666666666,
+          "x": -1911.9417750631485,
+          "y": 6658.009758497608,
+          "direction": "left",
+          "detail": [
+            "Stillwater perch",
+            0.76,
+            "1 raw perch portion",
+            4,
+            {
+              "version": 1,
+              "bait": 9,
+              "claimed": true,
+              "attempts": 1,
+              "caught": 1,
+              "kept": 1,
+              "released": 0,
+              "bestKg": 0.76,
+              "baitReadyAt": 0,
+              "autoHook": false,
+              "toggleReel": false,
+              "bestBySpecies": {
+                "perch": 0.76
+              }
+            }
+          ]
+        },
+        {
+          "name": "19-catch",
+          "tick": 12865,
+          "seconds": 214.41666666666666,
+          "x": -1911.9417750631485,
+          "y": 6658.009758497608,
+          "direction": "left",
+          "detail": [
+            "fishing:ready"
+          ]
+        },
+        {
+          "name": "20-bagged",
+          "tick": 12892,
+          "seconds": 214.86666666666667,
+          "x": -1911.9417750631485,
+          "y": 6658.009758497608,
+          "direction": "left",
+          "detail": [
+            "fishing:ready"
+          ]
+        }
+      ],
+      "cuts": [
+        [
+          0,
+          78,
+          "PICKUP AND CAST"
+        ],
+        [
+          105,
+          52,
+          "NIBBLE AND HOOK"
+        ],
+        [
+          191,
+          46,
+          "EASE THE LINE"
+        ],
+        [
+          422,
+          68,
+          "LAND THE PERCH"
+        ]
+      ],
+      "compared": true,
+      "stream": {
+        "width": 652,
+        "height": 430,
+        "r_frame_rate": "20/1",
+        "duration": "24.500000",
+        "nb_frames": "490"
+      },
+      "replay": {
+        "commit": "2c01ec6f382216ccaa03aff975c071fa702934a6",
+        "dirty": [],
+        "bundleHash": "15e1973ab3f4609594f878cfe330ea73412f3241e3b61f35e841f10fdddd1659",
+        "identical": 22,
+        "stillCount": 22,
+        "identicalTrace": true
+      }
+    }
+  ],
+  "peers": [
+    {
+      "role": "engineer",
+      "partner": "hunter",
+      "identicalTicks": 1401,
+      "bundleHash": "c93fdba46307a415e6e27faedad67db10970341d018ccd90e30c7257456be0b1",
+      "source": "712f46a37b162dcced944a5aefabad208698dd78",
+      "receipt": {
+        "id": 10,
+        "catch": {
+          "id": 1,
+          "species": "perch",
+          "name": "Stillwater perch",
+          "kg": 0.72,
+          "isRecord": true,
+          "image": "/survival/fishing-gameplay-v1/raw-perch.webp",
+          "portions": 1,
+          "water": {
+            "x": -2123.565279722502,
+            "y": 6706.408343978755
+          },
+          "size": 1.123429515904672,
+          "variant": 0,
+          "pierId": "stillwater-fishing-pier",
+          "fishIndex": 4
+        },
+        "rewardLabel": "1 raw perch portion",
+        "rewardWeight": 0.55,
+        "age": 0,
+        "duration": 2.6
+      },
+      "light": "day"
+    },
+    {
+      "role": "survivor",
+      "partner": "medic",
+      "identicalTicks": 1469,
+      "bundleHash": "c93fdba46307a415e6e27faedad67db10970341d018ccd90e30c7257456be0b1",
+      "source": "712f46a37b162dcced944a5aefabad208698dd78",
+      "receipt": {
+        "id": 10,
+        "catch": {
+          "id": 1,
+          "species": "perch",
+          "name": "Stillwater perch",
+          "kg": 0.76,
+          "isRecord": true,
+          "image": "/survival/fishing-gameplay-v1/raw-perch.webp",
+          "portions": 1,
+          "water": {
+            "x": -2043.6638542064543,
+            "y": 6626.478111573728
+          },
+          "size": 1.1308332503439276,
+          "variant": 0,
+          "pierId": "stillwater-fishing-pier",
+          "fishIndex": 2
+        },
+        "rewardLabel": "1 raw perch portion",
+        "rewardWeight": 0.55,
+        "age": 0,
+        "duration": 2.6
+      },
+      "light": "night"
+    }
+  ],
+  "stream": {
+    "width": 1308,
+    "height": 472,
+    "r_frame_rate": "20/1",
+    "duration": "12.200000",
+    "nb_frames": "244"
+  },
+  "sha256": "1d7f60cfb7dc326f8810a53d1a1a78d244597c2a91cde3e457f41f1dcda4d9b5"
+}
