@@ -1,12 +1,10 @@
 import type {FoliageViewport} from './foliage-renderer';
 import {PATCH_SCENERY_FRAMES} from './patch-scenery';
 import {PATCH_TRACK_WIDTH} from './patch-scanner-trail';
-import type {PatchScanFrame,PatchScanPrint} from './patch-scanner';
-import {type Vec,type World} from './survival-engine';
-import {weaponGrip} from './weapon-grip';
-import {runnerCycle,runnerFacing} from './runner-cycles';
-import {ENGINEER_ART,engineerCycle} from './engineer-sprites';
-import {HUNTER_ART,hunterCycle,hunterFacing} from './hunter-sprites';
+import {holdingPatchScanner,isPatchScannerOn,type PatchScanFrame,type PatchScanPrint} from './patch-scanner';
+import {DIRECTION_ANGLES,type Vec,type World} from './survival-engine';
+import {fieldPose,type FieldPose} from './field-pose';
+import {lightGrip} from './torch';
 
 const trackFrames={'right-tread':'tread','left-skid':'scrape',crawler:'crawler',rope:'ropeDrag'} as const;
 
@@ -17,27 +15,33 @@ type ScanCanvas=CanvasRenderingContext2D&{
 
 const scannerWidth=33,gripX=96,gripY=71,lensX=23,lensY=96;
 
-export function heldPatchScanner(w:World,frame:PatchScanFrame,images?:Readonly<Record<string,unknown>>){
- const p=w.player,dir=p.direction;
- if(!(frame.equipped??frame.opacity>0)||p.downedUntil||p.hp<=0)return;
- const hunter=w.survivorRole==='hunter',engineer=w.survivorRole==='engineer',grip=weaponGrip(w);
- const running=(p.runBlend??0)>.45;
- const cycle=p.moving?(hunter?hunterCycle(dir,p.walkDistance,running,images):engineer?engineerCycle(dir,p.walkDistance,running,images):runnerCycle(dir,p.walkDistance,running)):undefined;
- const hand=cycle?.sprite.hand??(hunter?HUNTER_ART[dir].idle.hand:engineer?ENGINEER_ART[dir].idle.hand:undefined)??grip.hand;
- const mirrored=hunter?hunterFacing(dir).mirror:!engineer&&runnerFacing(dir).mirror;
- const x=p.x+(mirrored?-hand[0]:hand[0]),y=p.y+hand[1]+(cycle?.bob??0)*(p.walkBlend??1);
+function scannerAt(x:number,y:number,angle:number,behind:boolean){
  // The atlas lens faces left. Retain its downward-hanging strap when looking to either side.
- const flip=Math.cos(frame.angle)>=0?-1:1;
- const tilt=-flip*Math.atan2(Math.sin(frame.angle)*.58,Math.abs(Math.cos(frame.angle))+.28);
+ const flip=Math.cos(angle)>=0?-1:1;
+ const tilt=-flip*Math.atan2(Math.sin(angle)*.58,Math.abs(Math.cos(angle))+.28);
  const scale=scannerWidth/PATCH_SCENERY_FRAMES.scanner[2],dx=flip*(lensX-gripX)*scale,dy=(lensY-gripY)*scale;
  const lens={x:x+dx*Math.cos(tilt)-dy*Math.sin(tilt),y:y+dx*Math.sin(tilt)+dy*Math.cos(tilt)};
- return {x,y,lens,flip,tilt,scale,behind:grip.behind};
+ return {x,y,lens,flip,tilt,scale,behind};
+}
+
+/** World-space aperture for the projected tracks and night lighting. */
+export function heldPatchScanner(w:World,frame:PatchScanFrame,images?:Readonly<Record<string,unknown>>){
+ const p=w.player;
+ if(!(frame.equipped??frame.opacity>0)||p.downedUntil||p.hp<=0)return;
+ const {hand,mirror,behind,bob}=lightGrip(w,images);
+ return scannerAt(p.x+(mirror?-hand[0]:hand[0]),p.y+hand[1]+bob,frame.angle,behind);
+}
+
+/** Draw locally between the sleeve and fingers. The actor mirrors the entire assembly. */
+export function drawFieldScanner(ctx:CanvasRenderingContext2D,image:HTMLImageElement,w:World,pose?:FieldPose){
+ if(!holdingPatchScanner(w))return;
+ const {hand,view,behind}=pose??fieldPose(w);
+ drawHeldPatchScanner(ctx,image,scannerAt(...hand,DIRECTION_ANGLES[view],behind),isPatchScannerOn(w)?1:0);
 }
 
 export function drawHeldPatchScanner(ctx:CanvasRenderingContext2D,image:HTMLImageElement,rig:NonNullable<ReturnType<typeof heldPatchScanner>>,power:number){
  const [sx,sy,sw,sh]=PATCH_SCENERY_FRAMES.scanner;
  ctx.save();
- ctx.globalAlpha=1;
  ctx.translate(rig.x,rig.y);
  ctx.rotate(rig.tilt);
  ctx.scale(rig.flip*rig.scale,rig.scale);
@@ -46,7 +50,7 @@ export function drawHeldPatchScanner(ctx:CanvasRenderingContext2D,image:HTMLImag
   const x=lensX-gripX,y=lensY-gripY;
   const glint=ctx.createRadialGradient(x,y,0,x,y,30);
   glint.addColorStop(0,'#e0f8ffeb');glint.addColorStop(.22,'#72d9ff9e');glint.addColorStop(1,'#3585ff00');
-  ctx.globalAlpha=power;ctx.fillStyle=glint;ctx.fillRect(x-30,y-30,60,60);
+  ctx.globalAlpha*=power;ctx.fillStyle=glint;ctx.fillRect(x-30,y-30,60,60);
  }
  ctx.restore();
 }
