@@ -6,7 +6,7 @@ import {createRequire} from 'node:module';
 import {build} from 'esbuild';
 const modules = ['world-layout','studio-play','survival-engine','survivor-roles','player-gear','quick-items',
  'expedition-inventory','food-items','food-provisions','field-kit','backpack','scene-travel','run-save','bow-combat','fishing',
- 'player-presentation','equipment-change'];
+ 'player-presentation','equipment-change','field-pose'];
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'item-handoffs-'));
 let game;
 try {
@@ -120,6 +120,56 @@ for(const {id:role} of game.SURVIVOR_ROLES){
  }
  console.log('PASS',role,game.QUICK_ITEMS.length,'items, selection, stow, commitment, restore and downed input');
 }
+
+// Compare both sides of each change on the same simulation tick. Sampling
+// only after stepping misses the jump from a running wrist to a static belt.
+let transitions=0;
+for(const [direction,angle] of Object.entries(game.DIRECTION_ANGLES))for(const gait of ['idle','walk','run']){
+ const w=make(),p=w.player;
+ p.direction=direction;
+ const input=gait==='idle'?{x:0,y:0}:{x:Math.cos(angle),y:Math.sin(angle)};
+ const advance=n=>{
+  for(let i=0;i<n;i++)game.stepCampPlaySession(w,input,gait==='run',false);
+ };
+ function change(id){
+  const before=game.fieldPose(w);
+  assert(game.selectQuickItem(w,id));
+  const after=game.fieldPose(w);
+  assert.equal(after.item,id==='fists'?null:id);
+  assert(Math.hypot(...after.hand.map((v,i)=>v-before.hand[i]))<1e-6,gait+' '+direction+' '+id+' wrist jumps');
+  assert.deepEqual(after.stride,before.stride);
+  transitions++;
+ }
+ advance(22);
+ for(const {id} of game.QUICK_ITEMS){
+  if(id==='fists')continue;
+  // Keep the fixture clear of map edges and exhaustion throughout the sweep.
+  Object.assign(p,{x:1500,y:1500,stamina:100});
+  grant(w,id);
+  change(id);
+  for(let i=0;i<13;i++){
+   const pose=game.fieldPose(w);
+   if(id==='bow'){
+    // Rotate both string tips from the sprite into planted boot space.
+    const low=pose.hand[1]-9*Math.sin(pose.pitch)+37*Math.abs(Math.cos(pose.pitch));
+    assert(low<0,direction+' '+gait+' lower tip below the boots');
+   }
+   if(id==='torch'&&i>=11&&direction==='down')assert(pose.hand[1]+25<-8,'Lens clears the toes');
+   advance(1);
+  }
+  change('fists');
+  advance(12);
+ }
+ change('apple');advance(3);change('torch');advance(2);
+ change('fists');change('scanner');change('repairHammer');advance(1);
+ change('bow');advance(12);
+ assert(!game.equipmentLift(w),'Last tap settles on schedule');
+ w.weather={...w.weather,reducedMotion:true};
+ assert(game.selectQuickItem(w,'torch'));
+ assert(!game.equipmentLift(w),'Reduced motion skips the lift');
+}
+console.log('PASS',transitions,'continuous equip, stow and interrupted gestures across three gaits and eight directions');
+
 for(const end of ['release','cancel','reset']){
  const w=make(),kit=new game.FieldKitController();
  grant(w,'woodenAxe');

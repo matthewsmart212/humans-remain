@@ -1,7 +1,7 @@
 import {fishingSettle,fishingWindup} from './fishing-renderer';
 import {axeProfile,AXE_CHAIN,AXE_SWING} from './axe-combat';
 import {BOW_SHOT} from './bow-combat';
-import {secondsSinceEquip} from './equipment-change';
+import {equipmentLift,secondsSinceEquip} from './equipment-change';
 import {fieldStride} from './field-stride';
 import {FISHING_CAST_SECONDS} from './fishing';
 import {isPickaxe} from './pickaxes';
@@ -69,9 +69,23 @@ export function toolTrail(w:World,pose:FieldPose){
 }
 
 const drawBow:Record<WeaponView,Point>={
- down:[-5,-21],'down-right':[17,-28],right:[34,-46],'up-right':[37,-60],up:[23,-68]
+ down:[-5,-21],'down-right':[17,-28],right:[34,-46],'up-right':[37,-60],up:[36,-68]
 };
-const bowPitch:Record<WeaponView,number>={down:1.52,'down-right':1.43,right:.84,'up-right':-.28,up:-1.16};
+const bowPitch:Record<WeaponView,number>={down:1.52,'down-right':1.43,right:.84,'up-right':-.72,up:-1.16};
+const lights:Record<WeaponView,Point>={
+ down:[-29,-39],'down-right':[15,-36],right:[23,-43],'up-right':[32,-43],up:[36,-47]
+};
+function carryPoint(item:NonNullable<World['player']['equipped']>,view:WeaponView):Point{
+ const [x,y]=poses[view].carry;
+ if(item==='torch'||item==='scanner')return lights[view];
+ if(item==='bow')return view==='up-right'?[31,-43]:view==='right'?[24,-39]:[x,y+1];
+ if(item==='fishingRod')return [view==='right'?x+3:x,y];
+ if(isKnife(item)||isSpear(item)||isSword(item)){
+  if(view==='down-right')return isKnife(item)?[-23,-34]:[-6,-32];
+  if(view==='up'||view==='up-right')return view==='up'?[32,-44]:[31,-43];
+ }else if(!isAxe(item)&&!isPickaxe(item)&&item!=='repairHammer')return provisions[view];
+ return [x,y];
+}
 
 /** The light, scanner aperture, tackle and visible hand all sample this same pose.
  * Tick and distance are the only clocks. No render-time state or frame counters. */
@@ -99,48 +113,34 @@ export function fieldPose(w:World,carried=false){
  const carry=!!item,hammer=item==='repairHammer',pole=isSpear(item),blade=isSword(item);
  const tool=isAxe(item)||isPickaxe(item)||hammer;
  const shooting=item==='bow'?w.bowShot:undefined;
- const light=item==='torch'||item==='scanner';
- const provision=carry&&!tool&&!knife&&!pole&&!blade&&!light&&item!=='bow'&&item!=='fishingRod';
- const equip=reduced||!active?1:smooth(changed/.18);
  const idleArm=(base:Point,sign:number):Point=>add(base,sign*swing*dx*(12+run*5)+run*4*dx,
   sign*swing*dy*(6+run*3)-run*6-Math.abs(swing)*(2+run*3));
  const drift=walk*(reduced?0:1);
- let hand:Point=carry?[k.carry[0],k.carry[1]]:idleArm(k.rest,1);
+ const grip=(id:typeof item)=>id?add(carryPoint(id,view),swing*dx*2,-run*3-Math.abs(swing)*1.7):idleArm(k.rest,1);
+ let hand=grip(item);
  let fishingBlend=0;
  let off=idleArm(k.loose,-1),pitch=k.carry[2],load=0,drive=0,follow=0,bowDraw=0,aim=0;
  const flip=view==='down'||view==='down-right'?-1:1;
  const behind=view==='up'||view==='up-right';
- if(provision){
-  hand=provisions[view];
- }else if(light){
-  // Keep the lens outside the tunic, especially in the south-east view.
-  hand=view==='down'?[-25,-32]:view==='down-right'?[15,-36]:view==='up'?[36,-47]:view==='up-right'?[32,-43]:[23,-43];
- }else if(item==='bow'){
-  pitch=bowPitch[view];
-  hand=add(hand,view==='right'?7:0,view==='right'?-2:1);
- }else if(item==='fishingRod'){
-  hand=add(hand,view==='right'?3:0,0);
- }else if(blade||pole||knife){
-  pitch=view==='down'?-1.93:view==='down-right'?1.83:view==='right'?1.22:view==='up-right'?.87:.52;
-  if(view==='down-right'){
-   hand=knife?[-23,-34]:[-6,-32];
-   if(knife)pitch=-1.72;
-  }
-  if(view==='up'||view==='up-right'){
-   hand=view==='up'?[32,-44]:[31,-43];
-   // Keep the butt above a lifted boot even at the low point of a sprint.
-   if(pole)pitch=1.06;
-  }
+ if(item==='bow')pitch=bowPitch[view];
+ else if(blade||pole||knife){
+  pitch=view==='down'?-1.85:view==='down-right'?(knife?-1.72:1.8):view==='right'?1.22:view==='up-right'?.87:.52;
+  if(behind&&pole)pitch=1.1;
  }
- if(carry){
-  hand=add(hand,swing*dx*2,-run*3-Math.abs(swing)*1.7);
-  pitch+=Math.sin(phase)*drift*.075;
- }
- // Lift from the belt and settle. Performing an action takes priority immediately.
- if(equip<1){
-  hand=between([k.near[0]*.85,-28],hand,equip);
-  // A long shaft comes out across the belt, clear of both feet.
-  pitch=pole?mix(view==='down'?-1.34:1.34,pitch,equip):pitch-(1-equip)*.48*flip;
+ if(carry)pitch+=Math.sin(phase)*drift*.075;
+ // Start at the last visible grip, including during a sprint or rapid swap.
+ // The new selection is live immediately and any action can take over below.
+ const lift=active&&equipmentLift(w,changed);
+ if(lift){
+  let x=0,y=0;
+  for(const [id,weight] of lift.from){
+   const start=grip(id);
+   x+=start[0]*weight;y+=start[1]*weight;
+  }
+  hand=between([x,y],hand,lift.progress);
+  // Long carried silhouettes turn out across the belt, clear of both feet.
+  const start=item==='bow'?(behind?-1.42:1.33):pole?(view==='down'?-1.42:1.45):pitch-.42*flip;
+  pitch=mix(start,pitch,lift.progress);
  }
  const attack=tool?w.axeSwing:undefined;
  const repair=hammer&&(w.buildingRepair?.held||t<(w.repairHammerUntil??0));
