@@ -18,6 +18,7 @@ import {patchDrawables,drawPatchFeedback,drawPatchGroundContacts,drawPatchScener
 import {drawHeldPatchScanner,drawPatchScanner,heldPatchScanner} from './patch-scanner-renderer';
 import {samplePatchScan} from './patch-scanner';
 import {drawBurningHearth,hasPaintedHearthAnimation} from './hearth-animation-art';
+import {drawFishingSignals} from './fishing-renderer';
 import {FISHING_PIER_ID} from './fishing-site-art';
 import {drawFishingSiteGround,fishingPierForegroundDrawables} from './fishing-site-renderer';
 import {drawBuildingCondition} from './building-condition-renderer';
@@ -473,6 +474,7 @@ export function drawWorldEditor(ctx:CanvasRenderingContext2D,atlas:Atlas,imgs:Re
  if(w.weather){const strike=groundLightning(w,{x:c.x,y:c.y,width:ctx.canvas.width/c.scale,height:ctx.canvas.height/c.scale});if(strike)(ctx as CanvasRenderingContext2D&{drawGroundLightning?:(strike:GroundStrike,age:number,reduced:boolean)=>void}).drawGroundLightning?.(strike,w.weather.strikeAge,w.weather.reducedMotion)}
  // Scanner light and evidence remain readable through scenery and weather.
  if(scan)drawPatchScanner(ctx,imgs.patchScenery,scan,viewport);
+ if(view.playing&&w.fishingSession)drawFishingSignals(ctx,w,nightStrength(w));
  // These are light sources: darkness and weather must not dim their cores.
  if(w.combatTest){drawCombatGround(ctx,w,imgs);drawBomberGround(ctx,w);drawWalkerEmissives(ctx,w);drawBomberEmissives(ctx,w)}
  if(view.playing)drawPatchFeedback(ctx,imgs,w,{...viewport,scale:pickupScale});

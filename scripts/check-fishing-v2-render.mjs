@@ -80,6 +80,44 @@ try{
  });
  const valid=aimFrame(validAim),invalid=aimFrame(invalidAim);assert(!valid.equals(invalid),'The unavailable aim changes the actual marker and trajectory colour');
  fs.writeFileSync(path.join(output,'aim-valid.png'),valid);fs.writeFileSync(path.join(output,'aim-invalid.png'),invalid);
+ // Sample the post-lighting pass at Play scale on a dark water colour.
+ // It must not relight a whole pond, draw over planks or animate the reduced cue.
+ function signal(phase,night,age=.25,reduced=false,valid=true,point=target,direction=aim.direction){
+  const state={...world,weather:{...world.weather,reducedMotion:reduced},
+   fishingSession:{...world.fishingSession,phase,direction,target:point,castValid:valid,started:world.tick/60-age}};
+  const focus=phase==='casting'?m.fishingFloatPosition(state,m.fishingRenderState(state)):point;
+  const bytes=render(100,80,ctx=>{
+   ctx.fillStyle='#08101a';ctx.fillRect(0,0,100,80);
+   ctx.translate(50-focus.x,40-focus.y);
+   m.drawFishingSignals(ctx,state,night);
+  });
+  const data=api.Data.fromBytes(bytes),image=api.Image.MakeImageFromEncoded(data);
+  const rgba=image.readPixels();image.dispose();data.dispose();
+  let light=0;
+  for(let i=0;i<rgba.length;i+=4)if(rgba[i]>110){
+   const dx=i/4%100-50,dy=Math.floor(i/400)-40;
+   assert(Math.hypot(dx,dy)<31,'Signal stays local to the target');
+   light++;
+  }
+  return {bytes,light};
+ }
+ const dark=signal('waiting',0);
+ assert.equal(dark.light,0);
+ assert(signal('landing',1).bytes.equals(dark.bytes));
+ assert(signal('bite',1,.25,false,true,world.player).bytes.equals(dark.bytes),'No surface signal on the pier');
+ const north={x:world.player.x,y:world.player.y-240};
+ assert(signal('casting',1,.02,false,true,north,'up').bytes.equals(dark.bytes),'No light through the back of the head');
+ assert(signal('casting',1,.22,false,true,north,'up').light>2,'The cap clears the head and appears on the cast');
+ const marker=signal('aiming',1);
+ assert(marker.light>45&&!marker.bytes.equals(signal('aiming',1,.25,false,false).bytes),'Valid and blocked targets remain distinct');
+ const ember=signal('waiting',1);
+ assert(ember.light>2&&ember.light<32,'The cap stays small and visible at night');
+ for(const night of [0,1]){
+  const hit=signal('bite',night),still=signal('bite',night,.25,true);
+  assert(hit.light>40&&still.light>40,'Day and night bites show the hook window');
+  assert(!hit.bytes.equals(signal('bite',night,.42).bytes),'Crests spread through the first half second');
+  assert(still.bytes.equals(signal('bite',night,1,true).bytes),'Reduced bite is stationary');
+ }
  // Simulate the last landing tick and then render the interpolated player.
  // Catch feedback and temporary school removal must survive the new wrapper.
  const session=world.fishingSession;
@@ -113,7 +151,7 @@ try{
   const first=centre(ctx=>m.drawFishingAftermathAir(ctx,presented,start));
   assert(Math.hypot(first[0]-sign*last[0],first[1]-last[1])<.001,'The same catch continues from the line into the bag');
  }
- const report={passed:true,renderer:'Production native Skia adapter via CanvasKit platform',physicalIPhoneTested:false,checks:['preview endpoint and airborne trajectory agree','bounded reused rod and aim geometry','nibble is shallow and bite is decisive','native water cues differ visibly','stable reduced-motion fish and effects','three weighted species and separate drone object','valid/invalid marker colour and shape','interpolated catch receipt and school removal','both sides of the hoist to bag handoff'],nativeSupportedDrawingOnly:true};
+ const report={passed:true,renderer:'Production native Skia adapter via CanvasKit platform',physicalIPhoneTested:false,checks:['preview endpoint and airborne trajectory agree','bounded reused rod and aim geometry','nibble is shallow and bite is decisive','native water cues differ visibly','stable reduced-motion fish and effects','three weighted species and separate drone object','valid/invalid marker colour and shape','night marker and float contrast','day and night bite cues with static reduced motion','interpolated catch receipt and school removal','both sides of the hoist to bag handoff'],nativeSupportedDrawingOnly:true};
  fs.writeFileSync(path.join(output,'report.json'),JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify(report,null,2));
 }finally{
  for(const image of Object.values(images))image?.dispose();font?.dispose();typeface?.dispose();adapter?.disposeLighting();fs.rmSync(temporary,{recursive:true,force:true});

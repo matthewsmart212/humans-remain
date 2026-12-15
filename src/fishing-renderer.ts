@@ -1,4 +1,4 @@
-import {FISHING_LANDING_SECONDS,fishingRenderState} from './fishing';
+import {FISHING_LANDING_SECONDS,fishingOpenWater,fishingRenderState} from './fishing';
 import type {FishingRenderState,FishingVisualFish} from './fishing-types';
 import {drawFishingFishAt} from './fishing-water-life';
 import {riverWaterContains} from './river-collision';
@@ -205,22 +205,75 @@ export function drawFishingRod(ctx:CanvasRenderingContext2D,w:World,s:FishingRen
  ctx.restore();
 }
 
-function ring(ctx:CanvasRenderingContext2D,x:number,y:number,r:number,alpha:number){
- ctx.save();ctx.globalAlpha*=alpha;ctx.strokeStyle='#c2cdb4';ctx.lineWidth=.85;
+function ring(ctx:CanvasRenderingContext2D,x:number,y:number,r:number,alpha:number,width=.85,colour='#c2cdb4'){
+ ctx.save();ctx.globalAlpha*=alpha;ctx.strokeStyle=colour;ctx.lineWidth=width;
  ctx.beginPath();for(let arc=0;arc<2;arc++)for(let i=0;i<=12;i++){
   const angle=(.10+arc+i/12*.78)*Math.PI,px=x+Math.cos(angle)*r,py=y+Math.sin(angle)*r*.43;
   i?ctx.lineTo(px,py):ctx.moveTo(px,py);
  }ctx.stroke();ctx.restore();
 }
 
+const floatScale=(dip:number)=>1-dip*.57;
 function floatBody(ctx:CanvasRenderingContext2D,x:number,y:number,dip:number){
- ctx.save();ctx.translate(x,y);ctx.scale(1,1-dip*.57);ctx.globalAlpha*=1-dip*.42;
+ ctx.save();ctx.translate(x,y);ctx.scale(1,floatScale(dip));ctx.globalAlpha*=1-dip*.42;
  ctx.strokeStyle='#2d3328';ctx.lineWidth=1.8;ctx.beginPath();ctx.moveTo(0,-11);ctx.lineTo(0,3);stroke(ctx);
  ctx.fillStyle='#6b3423';ctx.beginPath();ctx.ellipse(0,-3.5,3.1,5.1,0,0,TAU);ctx.fill();
  ctx.fillStyle='#d8c8a1';ctx.beginPath();ctx.ellipse(-.1,-4.4,2.35,3.5,0,0,TAU);ctx.fill();
  ctx.fillStyle='#a14c30';ctx.beginPath();ctx.ellipse(-.1,-7,2.15,2,0,0,TAU);ctx.fill();
  ctx.fillStyle='#ebd7ad';ctx.beginPath();ctx.ellipse(-.9,-5.7,.65,1.6,0,0,TAU);ctx.fill();
  ctx.restore();
+}
+
+// A sliver of reflective paint stays readable after the lake is darkened.
+// Use the same cap position as the dipping float, including during a cast.
+function capLight(ctx:CanvasRenderingContext2D,float:FloatPoint,strength:number,reduced:boolean){
+ const x=float.x,y=float.y-7*floatScale(float.dip);
+ ctx.save();ctx.globalAlpha*=strength;
+ if(!reduced){
+  const glow=ctx.createRadialGradient(x,y,0,x,y,11);
+  glow.addColorStop(0,'#ffe79ab8');glow.addColorStop(.4,'#f7ad5329');glow.addColorStop(1,'#f7ad5300');
+  ctx.fillStyle=glow;ctx.fillRect(x-11,y-11,22,22);
+ }
+ ctx.fillStyle='#ef994e';ctx.beginPath();ctx.ellipse(x,y,2.1,1.9,0,0,TAU);ctx.fill();
+ ctx.fillStyle='#fff3c2';ctx.beginPath();ctx.ellipse(x-.4,y-.4,1.3,1,0,0,TAU);ctx.fill();
+ ctx.restore();
+}
+
+/** Restore only the target and float accents after weather and lighting.
+ * Scenery, fish and the entire rod stay in their normal depth passes. */
+export function drawFishingSignals(ctx:CanvasRenderingContext2D,w:World,night:number){
+ const phase=w.fishingSession?.phase;
+ if(!phase||(!night&&phase!=='bite'))return;
+ const s=fishingRenderState(w);if(!s)return;
+ if(phase==='aiming'){
+  ctx.save();ctx.globalAlpha*=night*.77;ctx.translate(w.player.x,w.player.y);
+  drawFishingAimMarker(ctx,w,s);ctx.restore();
+  return;
+ }
+ if(!s.bobberVisible||!s.bobber)return;
+ const bite=phase==='bite',reduced=!!w.weather?.reducedMotion;
+ const float=fishingFloatPosition(w,s);
+ if(!float||(float.height<1&&!fishingOpenWater(w,s.bobber,bite?30:16)))return;
+ let strength=bite?.52+.43*night:.88*night;
+ if(phase==='casting'&&directions[s.direction].y<0){
+  // The rear-view rod and cast begin behind the painted head. Don't let
+  // the reflected light peek through until it clears the silhouette.
+  const clearance=Math.max(Math.abs(float.x-w.player.x)-35,w.player.y-float.y-112);
+  strength*=clamp(clearance/12);
+  if(!strength)return;
+ }
+ capLight(ctx,float,strength,reduced);
+ if(!bite)return;
+ const {x,waterY:y}=float;
+ if(reduced){ring(ctx,x,y,15,.86,1.65,'#ffe6a2');return}
+ // Two quick crests as the cap dives. A smaller warm ring stays on the
+ // surface for the rest of the hook window, even if the fish swims past.
+ const t=clamp(s.age/.54);
+ if(t<1){
+  ring(ctx,x,y,6+t*20,(1-t)*.94,1.45,'#d5ebdc');
+  droplets(ctx,x,y,t,1,false);
+ }
+ ring(ctx,x,y,6+8*t,.82-.2*t,1.5,'#ffdf9d');
 }
 
 const DRONE_ARMS=[[-1,-1],[1,-1],[-1,1],[1,1]] as const;
@@ -340,7 +393,6 @@ export function drawFishingWaterAction(ctx:CanvasRenderingContext2D,w:World,s=fi
    for(let i=0;i<2;i++){const p=(s.age/period+i*.5)%1;ring(ctx,float.x,float.waterY,4+p*(s.phase==='bite'?25:s.phase==='nibble'?8:15),(1-p)*(s.phase==='bite'?.44:s.phase==='nibble'?.17:.24))}
    // Landing impact is brief and stays at the cast target, never at the fish.
    if(s.phase==='waiting'&&s.age<.6){ring(ctx,float.x,float.waterY,7+s.age*39,(1-s.age/.6)*.4);droplets(ctx,float.x,float.waterY,s.age/.6,.7,reduced)}
-   if(s.phase==='bite'&&s.age<.5)droplets(ctx,float.x,float.waterY,s.age/.5,1.25,reduced);
   }
   if(reduced&&s.phase==='bite')ring(ctx,float.x,float.waterY,16,.5);
  }
