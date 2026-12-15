@@ -1,6 +1,6 @@
 import {drawRootVegetable,provisionImageKey} from './food-provisions-art';
-import type {World} from './survival-engine';
-import {repairHammerContact} from './field-pose';
+import {facing,type World} from './survival-engine';
+import {fieldToolContact} from './field-pose';
 import {recentResourceImpact,type ResourceImpact} from './resource-impacts';
 
 type Ctx=CanvasRenderingContext2D;
@@ -83,11 +83,20 @@ function sparks(ctx:Ctx,hit:ResourceImpact,t:number,seed:number){
 export function drawResourceImpact(ctx:Ctx,w:World,imgs:Record<string,HTMLImageElement>){
  const hit=recentResourceImpact(w);if(!hit)return;
  const t=(w.tick-hit.tick)/60,seed=(hit.tick%37)*.67;
- ctx.save();ctx.translate(hit.x,hit.y);
+ ctx.save();
+ const swing=hit.swing;
  if(hit.material==='repair'){
-  const head=repairHammerContact(hit.direction);
-  ctx.translate(head.x,head.y);
- }
+  const head=fieldToolContact(hit.direction);
+  ctx.translate(hit.x+head.x,hit.y+head.y);
+ }else if(swing){
+  // The closest ground point can project right onto the survivor's head.
+  // Start at the painted edge and bias at most 5 units into the material.
+  const direction=facing(Math.cos(swing.angle),Math.sin(swing.angle));
+  const head=fieldToolContact(direction,hit.material==='wood'?34:39);
+  const x=swing.x+head.x,y=swing.y+head.y,dx=hit.x-x,dy=hit.y-y;
+  const k=5/Math.max(5,Math.hypot(dx,dy));
+  ctx.translate(x+dx*k,y+dy*k);
+ }else ctx.translate(hit.x,hit.y);
  if(hit.material==='repair'||hit.material==='stone'||hit.material==='iron')sparks(ctx,hit,t,seed);
  chips(ctx,hit,t,seed);
  if((hit.material==='potato'||hit.material==='carrot')&&t<.38){

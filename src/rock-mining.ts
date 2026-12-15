@@ -43,10 +43,10 @@ export function mineRock(w:World,angle:number){
  const ore=w.rockMining?.[p.id]?.ore??(target.ore||bonusIronOre(w,p.id));
  (w.rockMining??={})[p.id]={hp,hitAt:t,contact:target.point,ore,...(hp===0?{brokenAt:t}:{})};
  // Ground contacts are at the boulder's feet. Bring fresh chips up onto
- // the rock face, directly below the existing floating damage label.
+ // the rock face. Lift south-facing labels clear of the survivor's face.
  const {x,y}=target.point;
  recordResourceImpact(w,target.metalOnly?'iron':'stone',{x:x+Math.max(-10,Math.min(10,(p.x-x)*.15)),y:y-34},hp===0);
- w.effects.push({...target.point,id:w.serial++,type:'hit',target:'rock',born:t,label:hp===0?(ore?'IRON ORE':'STONE'):String(PICKAXE_GEAR[tool].damage)});
+ w.effects.push({x,y:Math.min(y,w.player.y-18),id:w.serial++,type:'hit',target:'rock',born:t,label:hp===0?(ore?'IRON ORE':'STONE'):String(PICKAXE_GEAR[tool].damage)});
  if(!w.weather?.reducedMotion)w.shakeUntil=Math.max(w.shakeUntil,t+.07);
  if(!hp){
   // Only this run's collision is opened. The authored placement and editor stay intact.

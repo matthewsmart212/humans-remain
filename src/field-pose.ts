@@ -236,15 +236,15 @@ export function fieldPose(w:World,carried=false){
 }
 export type FieldPose=ReturnType<typeof fieldPose>;
 
-/** Planted hammer face at the contact key, relative to the feet. Sampling
+/** Planted tool head at the contact key, relative to the feet. Sampling
  * this key keeps the sparks still through follow-through and the next turn. */
-export function repairHammerContact(direction:World['player']['direction']){
+export function fieldToolContact(direction:World['player']['direction'],radius=34){
  const {view,mirror}=runnerFacing(direction);
  const [x,y,pitch]=poses[view as WeaponView].hit;
  const theta=DIRECTION_ANGLES[view],dy=Math.sin(theta);
  const lean=Math.cos(theta)*.145;
  return {
-  x:(mirror?-1:1)*(x+Math.sin(lean)*23+Math.sin(pitch)*34),
-  y:y+Math.abs(dy)*dy*3-Math.cos(pitch)*34,
+  x:(mirror?-1:1)*(x+Math.sin(lean)*23+Math.sin(pitch)*radius),
+  y:y+Math.abs(dy)*dy*3-Math.cos(pitch)*radius,
  };
 }

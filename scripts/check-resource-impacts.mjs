@@ -70,6 +70,21 @@ for(const id of m.TREE_ART.keys()){
  w.tick+=40;assert(m.chopTree(w,angle,136,1,999,()=>true));assert(m.recentResourceImpact(w).final);
  w.tick+=40;assert(!m.chopTree(w,angle,136,1,999,()=>true));assert.deepEqual(paint(w),[]);
 }
+for(const [direction,angle] of Object.entries(m.DIRECTION_ANGLES)){
+ const {w,p}=target('art_rock_split_forest_rock');
+ const edge=m.rockContact(p,{x:p.x-250*Math.cos(angle),y:p.y-250*Math.sin(angle)});
+ Object.assign(w.player,{x:edge.x-60*Math.cos(angle),y:edge.y-60*Math.sin(angle),direction,equipped:'woodenPickaxe'});
+ w.gear.bag.woodenPickaxe=1;
+ w.axeSwing={started:0,angle,cut:1,tool:'woodenPickaxe',resolved:false};
+ w.tick=21;m.stepAxe(w);assert.deepEqual(paint(w),[]);
+ w.tick++;m.stepAxe(w);const ops=verify(w,'stone');
+ const [,x,y]=ops.find(([op])=>op==='translate');
+ const {hand,pitch,mirror}=m.fieldPose(w);
+ const dx=w.player.x+(mirror?-1:1)*(hand[0]+Math.sin(pitch)*39)-x;
+ const dy=w.player.y+hand[1]-Math.cos(pitch)*39-y;
+ assert(Math.hypot(dx,dy)<7,direction+' spark begins on the pick');
+ assert(w.effects.at(-1).y-100<=w.player.y-118,'Mining label clears the head');
+}
 for(const [id,spec] of m.MINEABLE_ROCKS){
  const {w}=target(id);w.player.equipped='metalPickaxe';w.gear.bag.metalPickaxe=1;
  assert(!m.mineRock(w,Math.PI/2));assert.deepEqual(paint(w),[]);
@@ -105,7 +120,7 @@ stopped.tick++;m.stepBuildingRepair(stopped,{x:1,y:0});assert.deepEqual(paint(st
 const w=begin();advance(w,19);const normal=verify(w,'repair');assert(!m.recentResourceImpact(w).final);
 for(const {id} of m.SURVIVOR_ROLES)for(const direction of Object.keys(m.DIRECTION_ANGLES)){
  const pose=m.fieldPose({...w,survivorRole:id,player:{...w.player,direction}});
- const head=m.repairHammerContact(direction);
+ const head=m.fieldToolContact(direction);
  const dx=(pose.hand[0]+Math.sin(pose.pitch)*34)*(pose.mirror?-1:1)-head.x;
  const dy=pose.hand[1]-Math.cos(pose.pitch)*34-head.y;
  assert(Math.hypot(dx,dy)<1,id+' '+direction+' repair contact');
