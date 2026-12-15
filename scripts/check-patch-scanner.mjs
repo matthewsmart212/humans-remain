@@ -8,7 +8,7 @@ import {build} from 'esbuild';
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'patch-scanner-'));
 try{
  const output=path.join(temp,'model.cjs');
- const modules=['patch-drive-site','patch-scanner','patch-scanner-trail','patch-quest','patch-chat','patch-placement','patch-field-notes','patch-map','studio-play','survival-engine','run-save','scene-travel','imported-art','river-collision','field-kit','quick-items','depot-hatches','depot-shaft'];
+ const modules=['patch-drive-site','patch-scanner','patch-scanner-trail','patch-quest','patch-chat','patch-placement','patch-field-notes','patch-map','studio-play','survival-engine','run-save','scene-travel','imported-art','river-collision','field-kit','quick-items','depot-hatches','depot-shaft','robot-yard-rooms','patch-journal','scene-collision'];
  await build({stdin:{contents:modules.map(id=>`export * from './src/${id}'`).join('\n'),resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:output,logLevel:'error'});
  const m=createRequire(import.meta.url)(output);
  const src=JSON.parse(fs.readFileSync('native/assets/world-snapshot.json','utf8'));m.installImportedArt(src.records);
@@ -68,6 +68,40 @@ try{
   m.stepPatchScanner(world);world.tick+=12;m.stepPatchScanner(world);
   return m.samplePatchScan(world);
  }
+ // The old logging road leads to a retired drive. Its crawler tracks are
+ // only evidence in a prior investigation or on maps with a working hauler.
+ const cleat=work.find(p=>p.kind==='crawler');
+ const near={x:cleat.x-45*Math.cos(cleat.angle),y:cleat.y-45*Math.sin(cleat.angle)};
+ const towards=m.facing(cleat.x-near.x,cleat.y-near.y);
+ assert(!sample(near,towards).prints.some(p=>p.kind==='crawler'));
+ assert(!sample(post.approach,'left').prints.some(p=>p.kind==='rope'));
+
+ const carrying={...q,servoClaimed:true,depotCabinetScanned:true};
+ const hall=m.robotYardRooms.find(room=>room.id===m.RESTORATION_HALL_ID);
+ const returning={...w,player:{...w.player,...m.hallBench},scene:hall,patchQuest:carrying};
+ const exit=m.patchMapLead(returning);
+ assert(m.inSceneArea(hall.portals[0].area,exit.x,exit.y),'The lead is inside the south exit');
+ assert.match(m.patchObjective(returning),/south doors/);
+ assert.match(m.fieldNoteTracker(returning),/South doors/);
+ returning.scene=undefined;
+ Object.assign(returning.player,m.hallDoor);
+ const [west,yard]=m.depotHatches;
+ assert.deepEqual(m.patchMapLead(returning),{...yard.surface,label:'Yard hatch'});
+ assert.match(m.patchObjective(returning),/stairs/);
+ assert.match(m.fieldNoteTracker(returning),/hatch/);
+ const mark=m.yardScannerTrail(returning)[1];
+ assert(sample({x:mark.x-60,y:mark.y},'right',returning).prints.length,'Retrace the yard steps after taking the W-6');
+ assert.match(m.patchScannerHint(returning),/hatch/);
+ returning.scene=m.DEPOT_SHAFT_SCENE;
+ sample(yard.below,'down-left',returning);
+ assert.deepEqual(m.patchMapLead(returning),{...west.below,label:'West stairs'});
+ assert.match(m.patchScannerHint(returning),/west stairs/);
+ assert.match(m.patchObjective(returning),/southwest/);
+ returning.scene=undefined;
+ sample(west.surface,'up',returning);
+ assert.equal(m.patchMapLead(returning).label,'P-04');
+ assert.equal(m.samplePatchScan(returning).prints.length,0,'Outside, the player is no longer led back into the yard');
+ assert.match(m.patchScannerHint(returning),/Return to P-04/);
  const sampleAtCot=sample(site.approach,'left');
  assert.deepEqual(new Set(sampleAtCot.prints.map(p=>p.kind)),new Set(['right-tread','left-skid']),'Looking at his sole shows two different marks');
  // Exercise the actual HUD controller: one physical hold cannot toggle twice,
@@ -161,6 +195,7 @@ try{
  // where no robot yard exists. The normal survival map uses the guarded hall.
  const originalLayout=w.layout;
  w.layout={...w.layout,terrainImage:{...w.layout.terrainImage,url:'/custom/woodland.webp'}};
+ assert(sample(near,towards).prints.some(p=>p.kind==='crawler'),'Keep the cable-hauler route on custom terrain');
  const drive=m.patchDriveSite(w);assert.equal(drive.kind,'hauler');
  const cableApproach={x:drive.x,y:drive.y+100};
  sample(cableApproach,'down');assert(!q.driveLocated,'Facing away cannot match the W-6');
@@ -184,8 +219,7 @@ try{
  // Old survey evidence survives, but unfinished searches point to the yard.
  delete q.footprintsFound;q.dispatchRead=true;
  assert.equal(m.patchMapLead(w).kind,'hatch');const drag=sample(post.approach,'left');assert(drag.prints.some(p=>p.kind==='rope'));
- const cleat=work.find(p=>p.kind==='crawler');const near={x:cleat.x-45*Math.cos(cleat.angle),y:cleat.y-45*Math.sin(cleat.angle)};
- assert(sample(near,m.facing(cleat.x-near.x,cleat.y-near.y)).prints.some(p=>p.kind==='crawler'));
+ assert(sample(near,towards).prints.some(p=>p.kind==='crawler'));
  assert(!q.haulerInspected&&!q.servoClaimed);
  const travel=new m.SceneTravel(w,{pin(){},prepare:async()=>{},ready:()=>true}),saved=m.encodeRun(travel);assert(saved);
  const restored=m.decodeRun(saved).worlds.find(([id])=>id==='camp')[1];

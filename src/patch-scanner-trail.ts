@@ -57,11 +57,11 @@ function layTracks(points:readonly Vec[],stage:PatchTrailStage){
  return tracks;
 }
 
-type Survey={shelter:Vec;post:Vec;hauler:Vec;footprints:PatchTrack[];haulage:PatchTrack[];complete:PatchTrack[]};
+type Survey={shelter:Vec;post:Vec;hauler:Vec;footprints:PatchTrack[];bank:PatchTrack[];haulage:PatchTrack[];complete:PatchTrack[]};
 const surveys=new WeakMap<WorldLayout,Survey>();
 const same=(a:Vec,b:Vec)=>a.x===b.x&&a.y===b.y;
 
-export function patchScannerTrail(layout:WorldLayout,stage:PatchTrailStage,complete=false):readonly PatchTrack[]{
+export function patchScannerTrail(layout:WorldLayout,stage:PatchTrailStage|'bank',complete=false):readonly PatchTrack[]{
  const site=patchRescueSite(layout),ledger=patchRouteSite(layout,'dispatch'),machine=patchRouteSite(layout,'hauler');
  if(!site||!ledger||stage==='haulage'&&!machine)return [];
  const shelter=site.approach,post=ledger.approach,hauler=machine?.approach??post;
@@ -78,7 +78,9 @@ export function patchScannerTrail(layout:WorldLayout,stage:PatchTrailStage,compl
   const footprints=[...atCot,...layTracks([shelter,junction,...bank.map(point),post],'footprints')];
   footprints.forEach((mark,i)=>{mark.section=i<footprints.length*.22?1:i<footprints.length*.88?2:3});
   const haulage=machine?layTracks([post,...loggingRoad.map(point),hauler],'haulage'):[];
-  survey={shelter,post,hauler,footprints,haulage,complete:[...footprints,...haulage]};
+  // New searches turn east at Stillwater. The last stretch to the dispatch
+  // post and the logging road still belong to older investigations.
+  survey={shelter,post,hauler,footprints,bank:footprints.filter(mark=>mark.section!==3),haulage,complete:[...footprints,...haulage]};
   surveys.set(layout,survey);
  }
  return complete?survey.complete:survey[stage];
@@ -96,8 +98,8 @@ const outside=depotHatches[0].surface,inside=depotHatches[1].surface;
 const approachTracks=layTracks([...[260,136,75].map((n,i)=>({x:outside.x+n*yardUnit,y:outside.y+[130,75,36][i]*yardUnit})),outside],'footprints');
 const yardTracks=layTracks([inside,...yardLine([[237,684],[401,683],[405,521],[582,505],[757,485],[757,343],[758,240]])],'footprints');
 export function yardScannerTrail(w:World){
- if(w.patchQuest?.servoClaimed)return;
+ if(w.patchQuest?.servoInstalled)return;
  const {x,y}=w.player;
  if(yardShellContains(x,y))return yardTracks;
- if(Math.hypot(x-outside.x,y-outside.y)<520*yardUnit)return approachTracks;
+ if(!w.patchQuest?.servoClaimed&&Math.hypot(x-outside.x,y-outside.y)<520*yardUnit)return approachTracks;
 }

@@ -149,7 +149,8 @@ export function claimPatchServo(w:World){
   if(!q.depotCabinetScanned||!yardkeeperDefeated(w)||w.enemies.some(e=>e.depot==='yardkeeper'&&e.hp>0))return false;
  }else if(!(q.driveLocated||q.depotCabinetScanned))return false;
  q.servoClaimed=true;w.repairCheckpoint=true;
- w.notice='W-6 recovered · Return to P-04.';w.noticeUntil=timeOf(w)+6;
+ w.notice=site.kind==='bench'?'W-6 recovered · Exit through the south doors.':'W-6 recovered · Return to P-04.';
+ w.noticeUntil=timeOf(w)+6;
  return true;
 }
 export function examinePatchSite(w:World,target:Exclude<PatchTarget,'robot'>){

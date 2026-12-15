@@ -1,5 +1,5 @@
 import {yardkeeperDefeated} from './depot-raid-state';
-import {patchDriveLead} from './patch-drive-site';
+import {patchDriveLead,patchReturnLead} from './patch-drive-site';
 import {PATCH_PORTRAIT} from './patch-art';
 import {patchMapLead} from './patch-map';
 import {placeWaypoint,WAYPOINT_ARRIVAL_RADIUS} from './waypoint';
@@ -42,13 +42,17 @@ export function fieldNoteTrackerCopy(w:World){
  if(stage==='search'||stage==='recover'){
   const lead=patchDriveLead(w);
   if(lead?.kind==='hatch')return {action:'Find the hidden hatch',location:'Reclamation Yard · SW wall'};
-  if(lead?.kind==='ladder')return {action:'Climb the yard ladder',location:'Far end of the tunnel'};
+  if(lead?.kind==='ladder')return {action:'Climb the yard ladder',location:'Northeast end of tunnel'};
   if(lead?.kind==='door')return {action:'Enter Restoration Hall',location:'Top of the stairs'};
-  if(lead?.kind==='bench'&&!yardkeeperDefeated(w))return {action:'Defeat the Yardkeeper',location:'Restoration Hall'};
+  if(lead?.kind==='bench'&&!yardkeeperDefeated(w))return {action:'Defeat the Yardkeeper',location:w.player.equipped==='scanner'?'Switch to a weapon':'Dodge the press'};
+  if(stage==='search'&&w.patchQuest?.scannerOn===false)return {action:'Turn on the scanner',location:lead?.label??'Rescue equipment'};
   return {action:stage==='search'?'Scan for the W-6':'Take the W-6',location:lead?.label??'Rescue equipment'};
  }
- if(stage==='repair'&&w.patchQuest&&withinActionReach(w,w.patchQuest.position,80)){
-  return patchRepairOffered(w)||w.patchRepair?{action:'Hold REPAIR',location:'Fit the W-6'}:{action:'Talk to P-04',location:'Give him the W-6'};
+ if(stage==='repair'){
+  const exit=patchReturnLead(w);
+  if(exit)return {action:exit.action,location:exit.location};
+  if(!w.scene&&w.patchQuest&&withinActionReach(w,w.patchQuest.position,80))
+   return patchRepairOffered(w)||w.patchRepair?{action:'Hold REPAIR',location:'Fit the W-6'}:{action:'Talk to P-04',location:'Give him the W-6'};
  }
  return trackerCopy[stage];
 }

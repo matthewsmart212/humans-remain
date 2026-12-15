@@ -1,5 +1,5 @@
 import {yardkeeperDefeated} from './depot-raid-state';
-import {patchDriveLead,patchDriveSite,usesHallDrive} from './patch-drive-site';
+import {patchDriveLead,patchDriveSite,patchReturnLead,usesHallDrive} from './patch-drive-site';
 import type {World} from './survival-engine';
 
 export const PATCH_QUEST_TITLE='A Light Left On';
@@ -26,14 +26,19 @@ export function patchJournalStage(world:World):PatchStage|undefined{
 
 export function patchObjective(world:World):string{
  const q=world.patchQuest!;
+ const exit=patchReturnLead(world);
+ if(exit)return exit.objective;
  if(q.scannerLoaned&&!q.servoClaimed){
   const lead=patchDriveLead(world);
   if(lead?.kind==='hatch')return 'Head northeast to Reclamation Yard. Scan the ground by its southwest wall for tracks leading to a hidden hatch.';
   if(lead?.kind==='ladder')return 'Follow the maintenance tunnel to the yard ladder. Climb both flights of stairs to Restoration Hall.';
   if(lead?.kind==='door')return 'Climb the stairs to Restoration Hall. A Brute guards the W-6 on the back workbench.';
   if(lead?.kind==='bench'){
-   if(!yardkeeperDefeated(world))return 'Defeat the Yardkeeper. Dodge its press, then strike while it recovers.';
-   return q.depotCabinetScanned?'Take the W-6 from the back workbench.':'Equip the field scanner and face the back workbench under the blue lights.';
+   if(!yardkeeperDefeated(world))return world.player.equipped==='scanner'
+    ? 'Switch from the scanner to a weapon. Dodge the Yardkeeper’s press, then strike while it recovers.'
+    : 'Defeat the Yardkeeper. Dodge its press, then strike while it recovers.';
+   if(q.depotCabinetScanned)return 'Take the W-6 from the back workbench.';
+   return 'Equip the field scanner, turn it on and face the back workbench under the blue lights.';
   }
  }
  switch(patchStage(world)){

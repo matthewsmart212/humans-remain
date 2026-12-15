@@ -1,6 +1,6 @@
 import {patchChat} from './patch-chat';
 import {SHAFT_ID} from './depot-hatches';
-import {patchDriveLead,patchDriveSite} from './patch-drive-site';
+import {patchDriveLead,patchDriveSite,patchReturnLead,usesHallDrive} from './patch-drive-site';
 import {yardkeeperDefeated} from './depot-raid-state';
 import {RESTORATION_HALL_ID} from './robot-yard-rooms';
 import {canTalkToPatch,type PatchQuestState} from './patch-quest';
@@ -54,12 +54,16 @@ export function togglePatchScanner(w:World){
 }
 function reading(w:World,prints:readonly PatchTrack[]){
  const q=w.patchQuest!;
- if(q.servoClaimed)return 'W-6 drive secure.';
+ if(q.servoInstalled)return '';
+ if(q.servoClaimed){
+  const exit=patchReturnLead(w);
+  return exit?exit.action+' · '+exit.location:'W-6 secure · Return to P-04';
+ }
  const lead=patchDriveLead(w);
  if(lead?.kind==='hatch')return 'Maintenance hatch · Southwest wall';
  if(lead?.kind==='ladder')return 'Yard ladder · Follow the tunnel northeast';
  if(lead?.kind==='door')return 'Restoration Hall · Top of the stairs';
- if(lead?.kind==='bench'&&!yardkeeperDefeated(w))return 'Defeat the Yardkeeper to unlock the W-6.';
+ if(lead?.kind==='bench'&&!yardkeeperDefeated(w))return 'Yardkeeper · Switch to a weapon';
  if(q.depotCabinetScanned||q.driveLocated&&lead?.kind!=='bench')return 'W-6 matched. Take the drive.';
  if(!prints.length)return 'W-6 search · '+(patchDriveSite(w)?.label??'Rescue equipment');
  const has=(kind:PatchTrack['kind'])=>prints.some(mark=>mark.kind===kind);
@@ -67,6 +71,16 @@ function reading(w:World,prints:readonly PatchTrack[]){
  if(has('rope'))return 'Twin runners scored the mud.';
  if(has('right-tread')&&has('left-skid'))return 'A deep right tread. A scraped left toe.';
  return has('left-skid')?'A shallow scrape from the left toe.':'A deep right tread.';
+}
+
+function outdoorTrail(w:World,q:PatchQuestState,stage:PatchTrailStage){
+ if(w.scene||q.servoInstalled)return [];
+ if(usesHallDrive(w)){
+  const yard=yardScannerTrail(w);
+  if(yard)return yard;
+  if(!q.dispatchRead)return patchScannerTrail(w.layout!,'bank');
+ }
+ return patchScannerTrail(w.layout!,stage,!q.servoClaimed);
 }
 /** Update only on simulation ticks: rendering/interpolation never advances the quest. */
 export function stepPatchScanner(w:World,force=false){
@@ -80,8 +94,7 @@ export function stepPatchScanner(w:World,force=false){
  if(!scan){scan={room:w.scene?.id,tick:w.tick,stage,prints:new Map(),hint:''};scans.set(q,scan)}
  scan.tick=w.tick;
  const angle=DIRECTION_ANGLES[w.player.direction],origin=w.player;
- const trail=w.scene?[]:yardScannerTrail(w)??patchScannerTrail(w.layout!,stage,!q.servoClaimed);
- const visible=trail.filter(mark=>{
+ const visible=outdoorTrail(w,q,stage).filter(mark=>{
   const dx=mark.x-origin.x,dy=mark.y-origin.y;
   return dx*dx+dy*dy<=RADIUS*RADIUS&&Math.cos(Math.atan2(dy,dx)-angle)>=Math.cos(HALF_ANGLE);
  });

@@ -1,4 +1,4 @@
-import {patchDriveLead} from './patch-drive-site';
+import {patchDriveLead,patchReturnLead} from './patch-drive-site';
 import {patchSpeakerName} from './patch-quest';
 import {campLootChest} from './loot-chest';
 import {patchRescueSite} from './patch-placement';
@@ -11,6 +11,8 @@ export type PatchMapLead=Vec&{label:string};
 export function patchMapLead(world:World):PatchMapLead|undefined{
  const state=world.patchQuest;
  if(!world.progression||!state)return;
+ const exit=patchReturnLead(world);
+ if(exit)return exit.point;
  if(world.scene)return state.scannerLoaned&&!state.servoClaimed?patchDriveLead(world):undefined;
  if(state.suppliesDelivered){
   const separated=Math.hypot(state.position.x-world.player.x,state.position.y-world.player.y)>450;
