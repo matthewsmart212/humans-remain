@@ -96,12 +96,12 @@
     {
       "id": "06-yard-foundry",
       "focus": [
-        7830,
-        -4110
+        12732.64,
+        -8161.9
       ],
       "feet": [
-        7677,
-        -3950
+        12053.81,
+        -7907.34
       ],
       "light": "day",
       "zoom": 0.79,
@@ -109,71 +109,24 @@
         1280,
         720
       ],
-      "at": 20.63
+      "at": 20.63,
+      "show": [
+        "robot-yard:terrace-foundry"
+      ],
+      "patch": [
+        12147.15,
+        -7884.71
+      ]
     },
     {
       "id": "07-yard-freight",
       "focus": [
-        8940,
-        -2660
+        12449.79,
+        -7378.42
       ],
       "feet": [
-        8940,
-        -2595
-      ],
-      "light": "day",
-      "zoom": 0.73,
-      "size": [
-        1060,
-        650
-      ],
-      "at": 13.2
-    },
-    {
-      "id": "08-yard-gate",
-      "focus": [
-        10620,
-        -990
-      ],
-      "feet": [
-        10492,
-        -950
-      ],
-      "light": "day",
-      "zoom": 0.74,
-      "size": [
-        1060,
-        650
-      ],
-      "at": 22
-    },
-    {
-      "id": "09-yard-foundry-night",
-      "focus": [
-        7830,
-        -4110
-      ],
-      "feet": [
-        7677,
-        -3950
-      ],
-      "light": "night",
-      "zoom": 0.79,
-      "size": [
-        1280,
-        720
-      ],
-      "at": 20.63
-    },
-    {
-      "id": "10-yard-freight-rain",
-      "focus": [
-        8940,
-        -2660
-      ],
-      "feet": [
-        8940,
-        -2595
+        11714.4,
+        -7146.49
       ],
       "light": "day",
       "zoom": 0.73,
@@ -182,7 +135,77 @@
         650
       ],
       "at": 13.2,
-      "weather": "rain"
+      "show": [
+        "robot-yard:terrace-press"
+      ]
+    },
+    {
+      "id": "08-yard-gate",
+      "focus": [
+        11502.27,
+        -6391.3
+      ],
+      "feet": [
+        11502.27,
+        -6068.86
+      ],
+      "light": "day",
+      "zoom": 0.74,
+      "size": [
+        1060,
+        650
+      ],
+      "at": 22,
+      "show": [
+        "robotYardGate"
+      ]
+    },
+    {
+      "id": "09-yard-foundry-night",
+      "focus": [
+        12732.64,
+        -8161.9
+      ],
+      "feet": [
+        12053.81,
+        -7907.34
+      ],
+      "light": "night",
+      "zoom": 0.79,
+      "size": [
+        1280,
+        720
+      ],
+      "at": 20.63,
+      "show": [
+        "robot-yard:terrace-foundry"
+      ],
+      "patch": [
+        12147.15,
+        -7884.71
+      ]
+    },
+    {
+      "id": "10-yard-freight-rain",
+      "focus": [
+        12449.79,
+        -7378.42
+      ],
+      "feet": [
+        11714.4,
+        -7146.49
+      ],
+      "light": "day",
+      "zoom": 0.73,
+      "size": [
+        1060,
+        650
+      ],
+      "at": 13.2,
+      "weather": "rain",
+      "show": [
+        "robot-yard:terrace-press"
+      ]
     }
   ]
 }
