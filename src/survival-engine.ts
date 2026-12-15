@@ -109,17 +109,14 @@ export function moveBody(w:World,p:Vec,dx:number,dy:number,r=19){
 }
 export const SPRINT_SPEED=1.55;
 const WALK_SPEED=285;
-// One complete left/right step cycle, measured in world distance. At full speed
-// the Hunter walks in ~632 ms and runs in ~498 ms; sprinting lengthens the stride
-// while increasing cadence. Actual travel also slows the feet under load/on a
-// partial stick and holds the phase when collision stops movement.
-const HUNTER_WALK_STRIDE=180,HUNTER_SPRINT_STRIDE=220;
+// All roles use the same painted feet. At full speed one left/right cycle
+// takes ~632 ms walking and ~498 ms sprinting. Using actual travel keeps the
+// cadence in sync under load, at partial stick and against a wall.
+const WALK_STRIDE=180,SPRINT_STRIDE=220;
 
 function advancePlayerGait(w:World,travelled:number){
  const p=w.player;
- const hunter=w.survivorRole==='hunter';
- const walkStride=hunter?HUNTER_WALK_STRIDE:160,sprintStride=hunter?HUNTER_SPRINT_STRIDE:200;
- const stride=walkStride+(sprintStride-walkStride)*p.runBlend;
+ const stride=WALK_STRIDE+(SPRINT_STRIDE-WALK_STRIDE)*p.runBlend;
  p.walkDistance=(p.walkDistance+travelled*112/stride)%112;
 }
 /** A short, committed sidestep. Dodge cannot pass through authored collision,

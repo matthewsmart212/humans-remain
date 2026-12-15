@@ -77,18 +77,19 @@ function measureStride(role,running,input={x:1,y:0},prepare=()=>{}){
 function assertStride(gait,expected,message){
  assert(gait.distance>=expected-1e-7&&gait.distance<expected+gait.speed*STEP+1e-7,message);
 }
-const survivorRun=measureStride('survivor',true);
 const hunterRun=measureStride('hunter',true);
-assert.deepEqual(hunterRun.poses,HUNTER_ART.right.run,'All east run poses appear in order before wrapping');
-assert(Math.abs(hunterRun.speed-survivorRun.speed)<1e-8,'Hunter and Survivor cover the same ground per second');
-assertStride(hunterRun,220,'Hunter completes a sprint stride in 220 world units');
-for(const role of ['survivor','medic','engineer']){
- const gait=role==='survivor'?survivorRun:measureStride(role,true);
- assertStride(gait,200,role+' keeps its 200-unit sprint stride');
- assertStride(measureStride(role,false),160,role+' keeps its 160-unit walking stride');
-}
 const hunterWalk=measureStride('hunter',false);
+assert.deepEqual(hunterRun.poses,HUNTER_ART.right.run,'All east run poses appear in order before wrapping');
+assertStride(hunterRun,220,'Hunter completes a sprint stride in 220 world units');
 assertStride(hunterWalk,180,'Hunter completes a walking stride in 180 world units');
+for(const role of ['survivor','medic','engineer']){
+ for(const running of [false,true]){
+  const gait=measureStride(role,running),reference=running?hunterRun:hunterWalk;
+  assertStride(gait,running?220:180,role+' follows the shared painted stride');
+  assert.equal(gait.seconds,reference.seconds,role+' matches the Hunter cadence');
+  assert.equal(gait.speed,reference.speed,role+' covers the same ground per second');
+ }
+}
 assert(hunterRun.seconds<hunterWalk.seconds,'Sprinting cycles the feet faster than walking');
 
 // Reduced travel must stretch frame delays without changing the ground covered per stride.
