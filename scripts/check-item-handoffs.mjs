@@ -154,6 +154,10 @@ for(const [direction,angle] of Object.entries(game.DIRECTION_ANGLES))for(const g
     const low=pose.hand[1]-9*Math.sin(pose.pitch)+37*Math.abs(Math.cos(pose.pitch));
     assert(low<0,direction+' '+gait+' lower tip below the boots');
    }
+   if(game.isSword(id)){
+    const tip=(id==='woodenSword'?1255:1215)*.055;
+    assert(pose.hand[1]-tip*Math.cos(pose.pitch)<0,direction+' '+gait+' carried tip below the boots');
+   }
    if(id==='torch'&&i>=11&&direction==='down')assert(pose.hand[1]+25<-8,'Lens clears the toes');
    advance(1);
   }

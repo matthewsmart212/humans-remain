@@ -11,7 +11,7 @@ const native=process.argv.includes('--native');
 const skia=resolve(native?'native':'.','node_modules/@shopify/react-native-skia');
 const require=createRequire(join(skia,'package.json')),temp=mkdtempSync(join(tmpdir(),'field-attachments-'));
 const modules=['world-layout','survival-engine','survivor-roles','worker-renderer','field-pose','field-art','field-gear','spears',
- 'patch-art','patch-scanner','patch-scanner-renderer','torch','fishing','fishing-renderer','skia-adapter','bow-art','bow-combat'];
+ 'patch-art','patch-scanner','patch-scanner-renderer','torch','fishing','fishing-renderer','skia-adapter','bow-art','bow-combat','quick-items'];
 const cuts=JSON.parse(readFileSync('src/field-upper.json','utf8'));
 const images={};
 let adapter,surface,font,ctx;
@@ -205,7 +205,41 @@ try{
   w.weather={reducedMotion:true};state.holding=true;w.tick+=7;assert.deepEqual(crank(),b);
   w.weather.reducedMotion=false;
  }
- console.log('PASS',native?'Expo CanvasKit':'Web CanvasKit',count,'painted grips and beam origins,',casts,'two-handed casts,',releases,'bow releases, all roles and 8 views, carry depth, partial casts, line endpoints and crank motion');
+ // At the back of a sprint stride the wrist starts behind the hip. Sample
+ // the actual texture over Hunter's eye during a lift from that position.
+ let lifts=0;
+ for(const id of ['repairHammer','woodenAxe','axe','woodenPickaxe','metalPickaxe','woodenSword','metalSword']){
+  const image=images[id==='axe'?'campAxe':id],pixels=image.readPixels();
+  const head=cuts['hunter/right/head'];
+  let eye;
+  ctx.drawImage=(sheet,...args)=>{
+   if(sheet===images.fieldUpper&&head.slice(0,4).every((v,i)=>v===args[i]))eye=project(21,-71);
+   if(sheet===image){
+    assert(eye,'Expected a painted profile');
+    const inverse=kit.Matrix.invert(canvas.getTotalMatrix().get());
+    const [x,y]=kit.Matrix.mapPoints(inverse,eye),[u,v,width,height]=args;
+    const i=Math.floor((x-u)*image.width()/width),j=Math.floor((y-v)*image.height()/height);
+    if(i>=0&&i<image.width()&&j>=0&&j<image.height()){
+     assert(pixels[4*(j*image.width()+i)+3]<128,id+' covers the eye during a sprint equip');
+    }
+    lifts++;
+   }
+   draw(sheet,...args);
+  };
+  for(const direction of ['right','left']){
+   const run=g.createWorld(g.emptyLayout());
+   run.survivorRole='hunter';run.gear.bag[id]=1;run.tick=75;
+   Object.assign(run.player,{x:144,y:148,direction,walkBlend:1,runBlend:1,moving:true,sprinting:true});
+   assert(g.selectQuickItem(run,id));
+   for(let i=0;i<=6;i++,run.tick++)for(const phase of [91,104,0]){
+    eye=undefined;
+    run.player.walkDistance=(phase+i*3.75)%112;
+    g.drawWorker(ctx,images,run);
+   }
+  }
+ }
+ assert.equal(lifts,294,'One carried item per profile sample');
+ console.log('PASS',native?'Expo CanvasKit':'Web CanvasKit',count,'painted grips and beam origins,',casts,'two-handed casts,',releases,'bow releases,',lifts,'sprint lifts, all roles and 8 views, carry depth, partial casts, line endpoints and crank motion');
 }finally{
  ctx?.dispose();surface?.dispose();font?.dispose();adapter?.disposeLighting();
  for(const image of Object.values(images))image?.dispose();
