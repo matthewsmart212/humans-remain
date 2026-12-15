@@ -1,0 +1,343 @@
+{
+  "builds": [
+    {
+      "label": "candidate",
+      "commit": "79cc79dc0c068170a80ae59613272a04060d0297",
+      "bundleSha256": "79aae2f36b819412921f04500859a35879b5d0c14e96d337274a0e05c2aab74b",
+      "imageSha256": {
+        "/survival/field-motion/stride.webp": "7014140609d8dbbebce82eebc0b9c0a61594a170dcc7aa67cf66548ffef8fb28",
+        "/survival/field-motion/upper.webp": "16a3a0b63dd5805b10969f54fc1947646bdfa0a7a8bf051011da197c53aaa005",
+        "/survival/field-gear/wooden-axe.webp": "6ac1d23f7de3e93c27fd904c26b45e12aaac3e0e1536dd6047398e74fcadb96a",
+        "/survival/field-gear/camp-axe.webp": "246c28398e070cbcb3b69db4c60b3bee31c5a8f99d8a8d2c1b329ffd3faa7f61",
+        "/survival/field-gear/wooden-pick.webp": "90dc425e965ce09c2e0b71b590ff145968a61e08b2c65eefad148188fd4ddf41",
+        "/survival/field-gear/metal-pick.webp": "d7251b11302f52adc859d85fe103d8f31a43e1228af1d276e3c462d9a5e59a9b",
+        "/survival/field-gear/repair-hammer.webp": "a7b7006e5986ac01bce1bc824ad19396f1b7b1c5ff055fc1e04d93d1fa9ddf1c",
+        "/survival/field-gear/torch.webp": "af48b3a125523ad6a37e86b74506737041353e6e46689bfa9c414bca52acc9d0",
+        "/survival/patch-v6/scenery.webp": "5e1eb0089f2943245f67424a2dfa75fabe156a2f47827f5138656e813a50ffe4",
+        "/survival/field-gear/bow.webp": "1963286faa47096583374842eade1f4ae9d4edfdd41ff6e9dd30f669ab7d7f97",
+        "/survival/field-gear/arrow.webp": "61cb306d1d9cc2f6ff28ddf4c9919cda186f937fb4796ad2efc2199bc2619c7e",
+        "/survival/field-gear/wooden-knife.webp": "2260b0a5955428c77ce7325943f488d500e41babcaf1dcb705b446a4b1ccde0d",
+        "/survival/field-gear/scrap-knife.webp": "88f68818e9868f739600c9ab04e433412035a1be54634bd7e1b03fdd0a154647",
+        "/survival/field-gear/wooden-spear.webp": "e335171f43d049925dad9a4e287be516874b4c33ce0bfa6bf9c0f9ecd6aa31de",
+        "/survival/field-gear/metal-spear.webp": "d0361301c6893710794d1b30e094bc95405e87ae003fbf6f8ddf8ada1ec542f0",
+        "/survival/field-gear/wooden-sword.webp": "9d2e05be1153085b90cc1f26c54afb06aa7fa0300b3dcd667987f06415e09533",
+        "/survival/field-gear/metal-sword.webp": "cb5c6b5abaae347c5d3148ebe130ac5a4a047a7fcf80a3ad596ce982fedccad5",
+        "/survival/chicken-food-v1/cooked-chicken.webp": "e80f39181c5742d6e9c88a9185ee7e68ebb58616513e4657d241d300fbda08a8",
+        "/survival/rabbit-food-v1/cooked-rabbit.webp": "c7b50114e053f3ee2fc15d6cbbc88f0b95dd267ed5c73792cc95058d95f59f55",
+        "/survival/venison-food-v1/cooked-venison.webp": "c7dd41a23639932dd894fa4797fc9339cd66a38acb2da773d1af0c4ee828c8e6",
+        "/survival/fishing-gameplay-v1/cooked-perch.webp": "7ea616be1a02404af5708eba0a66aafda840f45bc8b315d5e8954689dad81890",
+        "/survival/fishing-gameplay-v2/cooked-carp.webp": "6157b6576ab919befc886f4c09c315a306e16a811750df47aae978d6f1d0c810",
+        "/survival/fishing-gameplay-v2/cooked-pike.webp": "b240e11eedbbadf3a80afd2dba284e97d0a7a2227aa66a21791a49afecc2390a",
+        "/survival/food-provisions-v1/berries.webp": "4cd537ec5a594a00c4b9339e1828be9e4e6350e8d85700f38fba819e278f7bac",
+        "/survival/food-provisions-v1/apple.webp": "f6b61a9814e0e3ec5c23e77a43a628180e120fd4cea2f90bb31ddf63c8d08a1e",
+        "/survival/vegetable-crops-v1/potato-item.webp": "6c08e2659a6ba41952f9d4c5a592705e2a73bc27479f2aadd218802e93b3359e",
+        "/survival/vegetable-crops-v1/carrot-item.webp": "37d1418a22c32e6199a361abe38677a8f90500f8a6058f2fb9cb81508fda2495",
+        "/survival/food-provisions-v1/old-tin-of-beans.webp": "0f195f8f901334555a3a122815a86cdc10006f3ccce39cf27d5c6a64637ef1b1",
+        "/survival/food-provisions-v1/energy-bar.webp": "82e3ccb71507dc9b9a76f4eb8050e68cbd2e1c3d44db8d30b3a0e3eaa98c0958",
+        "/survival/food-provisions-v1/hunters-meal.webp": "2f2c535874982a983fe4dd0855fbe68963ea2d78bd1b642b603a286aa8cfb61b",
+        "/survival/camp-ground-v3/bonfire-clearing.webp": "27a11f98608f854b070c778d3957af86567440ace173de74c7e52912276c3ef3",
+        "/survival/world-ground-v3/clear-earth.webp": "e906d407a055b37d397260c6695422f92b933c3487974ea6dcb7df496c6bcdf3"
+      }
+    }
+  ],
+  "simulationHz": 60,
+  "directions": [
+    "right",
+    "down-right",
+    "down",
+    "down-left",
+    "left",
+    "up-left",
+    "up",
+    "up-right"
+  ],
+  "renderer": "drawWorker via Skia / CanvasKit",
+  "takes": [
+    {
+      "id": "kit",
+      "roles": [
+        "hunter",
+        "survivor",
+        "engineer",
+        "medic"
+      ],
+      "routine": [
+        [
+          0,
+          "fists",
+          4,
+          0,
+          21
+        ],
+        [
+          62,
+          "woodenAxe",
+          3,
+          1
+        ],
+        [
+          112,
+          "woodenAxe",
+          2,
+          2
+        ],
+        [
+          156,
+          "metalPickaxe",
+          1,
+          0,
+          18
+        ],
+        [
+          230,
+          "woodenKnife",
+          0,
+          1,
+          20
+        ],
+        [
+          295,
+          "metalSpear",
+          7,
+          1,
+          21
+        ],
+        [
+          370,
+          "metalSword",
+          6,
+          0,
+          18
+        ],
+        [
+          437,
+          "bow",
+          5,
+          0,
+          19
+        ],
+        [
+          527,
+          "fishingRod",
+          3,
+          0,
+          20
+        ],
+        [
+          643,
+          "repairHammer",
+          2,
+          0,
+          17
+        ],
+        [
+          715,
+          "torch",
+          1,
+          2
+        ],
+        [
+          788,
+          "scanner",
+          4,
+          1
+        ],
+        [
+          845,
+          "carrot",
+          3,
+          0,
+          18
+        ],
+        [
+          927,
+          "apple",
+          4,
+          0,
+          21
+        ],
+        [
+          1010,
+          "fists",
+          5,
+          1,
+          "dodge"
+        ],
+        [
+          1072,
+          "fists",
+          4,
+          0
+        ]
+      ],
+      "clip": {
+        "width": 1344,
+        "height": 394,
+        "frames": 555,
+        "fps": 30
+      },
+      "sheets": [
+        {
+          "file": "tools.png",
+          "items": [
+            [
+              "fists",
+              3,
+              6
+            ],
+            [
+              "woodenAxe",
+              2,
+              13
+            ],
+            [
+              "axe",
+              1,
+              18
+            ],
+            [
+              "woodenPickaxe",
+              7,
+              12
+            ],
+            [
+              "metalPickaxe",
+              2,
+              20
+            ],
+            [
+              "repairHammer",
+              3,
+              13
+            ],
+            [
+              "torch",
+              5,
+              2
+            ],
+            [
+              "scanner",
+              4,
+              6
+            ],
+            [
+              "fishingRod",
+              3,
+              32
+            ]
+          ]
+        },
+        {
+          "file": "field-gear.png",
+          "items": [
+            [
+              "bow",
+              2,
+              23
+            ],
+            [
+              "woodenKnife",
+              5,
+              6
+            ],
+            [
+              "scrapKnife",
+              3,
+              6
+            ],
+            [
+              "woodenSpear",
+              7,
+              7
+            ],
+            [
+              "metalSpear",
+              2,
+              8
+            ],
+            [
+              "woodenSword",
+              6,
+              7
+            ],
+            [
+              "metalSword",
+              3,
+              7
+            ]
+          ]
+        },
+        {
+          "file": "food.png",
+          "items": [
+            [
+              "meal",
+              3,
+              0
+            ],
+            [
+              "rabbitMeal",
+              5,
+              0
+            ],
+            [
+              "venisonMeal",
+              2,
+              0
+            ],
+            [
+              "fishMeal",
+              6,
+              0
+            ],
+            [
+              "carpMeal",
+              4,
+              0
+            ],
+            [
+              "pikeMeal",
+              3,
+              0
+            ],
+            [
+              "berries",
+              5,
+              0
+            ],
+            [
+              "apple",
+              2,
+              0
+            ],
+            [
+              "potato",
+              6,
+              0
+            ],
+            [
+              "carrot",
+              4,
+              0
+            ],
+            [
+              "beans",
+              3,
+              0
+            ],
+            [
+              "energyBar",
+              5,
+              0
+            ],
+            [
+              "huntersMeal",
+              2,
+              0
+            ]
+          ]
+        }
+      ]
+    }
+  ]
+}

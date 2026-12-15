@@ -332,7 +332,9 @@ async function fieldKit(game){
   label(ctx,22,28,'HUMANS REMAIN    /    FIELD CREW',21,'#ffda98');
   ctx.textAlign='right';ctx.fillStyle='#d1e5d6';
   ctx.fillText(item.label.toUpperCase()+'    /    '+g.drill.bearings[first.facing],1320,28);
+  // The infinite floor extends above the crop as the actors move.
   ctx.save();ctx.translate(0,40);
+  ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(1344,0);ctx.lineTo(1344,354);ctx.lineTo(0,354);ctx.closePath();ctx.clip();
   drawFormation(ctx,images,team);
   for(const [i,role] of roles.entries()){
    if(i)fill(ctx,336*i,0,1,354,'#08170b60');
