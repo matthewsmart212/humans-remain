@@ -35,9 +35,13 @@ export async function hunter(){
   const f=frames[i];
   await part(prefix+'head',f,base,scale,face);
   if(i<3){
+   if(!i)for(const [n,j] of [6,10,15,19].entries()){
+    const lift=await crop("hunter-v1/idle-v1/down.webp",j%8*283,Math.floor(j/8)*436,283,436);
+    await part(prefix+"look"+(n+1),lift,base,scale,face);
+   }
    const index=[26,44,27][i];
    const alt=await crop('hunter-v1/idle-v1/'+view+'.webp',index%8*283,Math.floor(index/8)*436,283,436);
-   await part(prefix+(i?'blink':'look'),alt,base,scale,face);
+   await part(prefix+(i?'blink':'look5'),alt,base,scale,face);
   }
   await part(prefix+'collar',f,base,scale,collar);
   // Carry the original painted cloak into the parts normally behind the arms.

@@ -191,9 +191,13 @@ export function fieldPose(w:World,carried=false){
   const gap=pole?17:12;
   off=between(off,add(hand,-Math.sin(pitch)*gap,Math.cos(pitch)*gap),brace);
  }
+ // Sample the original 56-frame upward glance on relaxed beats.
+ const lookTime=t%7.54;
+ const glance=!reduced&&active&&!moving&&!carry&&!jab&&view==="down"
+  ?smooth(Math.min(lookTime-1.2,3.54-lookTime))*smooth(1-walk)*smooth(changed/.3):0;
  const shoulder=(s:Point):Point=>add(s,x,y+lean*s[0]);
  return {direction,view,mirror,behind,item,hand,off,pitch,flip,near:shoulder(k.near),far:shoulder(k.far),
   stride,x,y,lean,run,drive,load,follow,breath,swing,bowDraw,aim,shooting,jab,fishingBlend,brace,
-  blink:!reduced&&active&&!drive&&!load&&t%3.77>3.628};
+  glance,blink:!reduced&&active&&!drive&&!load&&!aim&&t%3.77>3.638};
 }
 export type FieldPose=ReturnType<typeof fieldPose>;

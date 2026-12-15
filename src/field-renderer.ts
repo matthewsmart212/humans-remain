@@ -165,8 +165,9 @@ export function drawFieldActor(ctx:Context,imgs:Images,w:World,held?:{x:number;y
  if((twoHands&&!behind)||view==='down')sleeve(ctx,art,other,far,off);
  piece('collar');
  if(forward&&item==='bow'&&view==='right')prop();
- const face=pose.blink&&cuts[key+'blink']?'blink':view==='down'&&pose.blink&&cuts[key+'look']?'look':'head';
- piece(face,lean*-.45+pose.swing*.016+pose.breath*.01,pose.drive*1.5-pose.load-.5*pose.breath);
+ const look=role==='hunter'?Math.round(pose.glance*5):0;
+ const face=pose.blink&&cuts[key+'blink']?'blink':look?'look'+look:'head';
+ piece(face,lean*-.45+pose.swing*.016+pose.breath*.01-pose.glance*.017,pose.drive*1.5-pose.load-.5*pose.breath-pose.glance*.9);
  if(forward&&(item!=='bow'||view!=='right'))prop();
  if((twoHands&&!behind)||view==='down')palm(ctx,art,prefix,far,off,twoHands);
  if(view!=='up')palm(ctx,art,prefix,near,hand,!!item||pose.jab,1+pose.drive*(pose.jab?.21:.05));

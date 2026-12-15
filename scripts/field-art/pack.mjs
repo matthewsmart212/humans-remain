@@ -1,3 +1,4 @@
+import {blinkCel} from './expressions.mjs';
 // Register cuts once at build time. All paths are in the source artist's pixels.
 // Gameplay needs only ordinary atlas draws, including on the native Skia adapter.
 import sharp from 'sharp';
@@ -36,6 +37,10 @@ export async function pack(){
  await mkdir(output,{recursive:true});
  let x=2,y=2,row=0;
  const entries={},layers=[];
+ for(const p of parts.filter(p=>p.name.endsWith("/head"))){
+  const blink=await blinkCel(p);
+  if(blink)parts.push(blink);
+ }
  for(const {name,input,width,height,dest} of parts.sort((a,b)=>b.height-a.height)){
   if(x+width+2>2048){x=2;y+=row+4;row=0}
   entries[name]=[x,y,width,height,...dest];
