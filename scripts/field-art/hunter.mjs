@@ -1,3 +1,4 @@
+import {portrait} from './portraits.mjs';
 import {directions,part,mask,layer,crop} from './pack.mjs';
 
 const base=[141.5,432],scale=112/410;
@@ -66,6 +67,7 @@ export async function hunter(){
   }
  }
  const front=frames[0];
+ await portrait('hunter',front);
  await part('hunter/sleeve',front,[210,253],scale,'M188 249 L225 238 Q248 261 253 288 L203 303 L192 272Z',5);
  await part('hunter/cuff',front,[227,288],scale,'M197 292 Q219 278 245 275 Q256 282 256 297 Q226 301 204 312Z',4);
  await part('hunter/hand',front,[234,320],scale,'M207 308 Q228 296 253 295 Q269 315 256 332 Q251 344 226 343 Q211 343 207 308Z',3);

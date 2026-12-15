@@ -33,7 +33,11 @@ function paint(ctx:Context,image:HTMLImageElement,key:string){
 function sleeve(ctx:Context,art:HTMLImageElement,prefix:string,socket:Point,hand:Point){
  const x=hand[0]-socket[0],y=hand[1]-socket[1],length=Math.hypot(x,y);
  ctx.save();ctx.translate(...socket);ctx.rotate(Math.atan2(-x,y));
- ctx.save();ctx.scale(1,Math.max(.5,(length-4)/13));ctx.rotate(.34);
+ // Keep the rounded shoulder cap at the socket when the support hand
+ // reaches across the chest. Stretch only towards the cuff.
+ const stretch=Math.max(.5,(length-4)/13);
+ ctx.save();ctx.translate(0,Math.max(0,stretch-1)*5.6);
+ ctx.scale(1,Math.min(1.95,stretch));ctx.rotate(.34);
  paint(ctx,art,prefix+'sleeve');ctx.restore();
  ctx.translate(0,Math.max(1,length-7.8));ctx.rotate(.34);
  paint(ctx,art,prefix+'cuff');ctx.restore();
@@ -105,6 +109,7 @@ export function drawFieldActor(ctx:Context,imgs:Images,w:World,held?:{x:number;y
  const {hand,near,far,item,x,y,lean,behind,view,stride,mirror}=pose;
  const p=w.player,t=timeOf(w),art=imgs.fieldUpper,role=w.survivorRole??'survivor';
  const prefix=role+'/',key=prefix+view+'/';
+ const other=role==='survivor'?prefix+'other-':prefix;
  const fishing=held?null:fishingRenderState(w);
  const rig=item==='fishingRod'&&fishing?fishingRodRig(w,fishing,hand,view,mirror):undefined;
  const reel=rig&&fishing&&w.fishingSession?fishingReelHand(w,fishing,rig):undefined;
@@ -136,8 +141,11 @@ export function drawFieldActor(ctx:Context,imgs:Images,w:World,held?:{x:number;y
  const forward=rig?!rig.behind:!behind;
  if(!forward)prop();
  if(!behind)cape();
- if((!twoHands||behind)&&view!=='down'){
-  sleeve(ctx,art,prefix,far,off);palm(ctx,art,prefix,far,off,twoHands);
+ if(!twoHands&&view!=='down'){
+  sleeve(ctx,art,other,far,off);palm(ctx,art,prefix,far,off,false);
+ }else if(twoHands&&behind){
+  // A reach across the chest is foreshortened behind the back.
+  sleeve(ctx,art,other,[x,y-47],off);palm(ctx,art,prefix,far,off,true);
  }
  drawCharacterSprite(ctx,imgs.fieldStride,stride.sprite);
  if(behind&&view==='up'){
@@ -146,7 +154,7 @@ export function drawFieldActor(ctx:Context,imgs:Images,w:World,held?:{x:number;y
  piece('body');
  if(behind)cape();
  if(view!=='up')sleeve(ctx,art,prefix,near,hand);
- if((twoHands&&!behind)||view==='down')sleeve(ctx,art,prefix,far,off);
+ if((twoHands&&!behind)||view==='down')sleeve(ctx,art,other,far,off);
  piece('collar');
  if(forward&&item==='bow'&&view==='right')prop();
  const face=pose.blink&&cuts[key+'blink']?'blink':view==='down'&&pose.blink&&cuts[key+'look']?'look':'head';
