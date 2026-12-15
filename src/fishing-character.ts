@@ -1,5 +1,5 @@
 import type {FishingRenderState} from './fishing-types';
-import {drawFishingAim,drawFishingAirborneTackle,drawFishingLine,drawFishingRod,fishingRodRig} from './fishing-renderer';
+import {drawFishingAim,drawFishingAirborneTackle,drawFishingLine,drawFishingRod,fishingReelHand,fishingRodRig,fishingWindup} from './fishing-renderer';
 import {runnerFacing,type RunnerSprite} from './runner-cycles';
 import {SURVIVOR_ART} from './survivor-art';
 import {timeOf,type World} from './survival-engine';
@@ -71,7 +71,7 @@ export function drawFishingSurvivor(ctx:CanvasRenderingContext2D,imgs:Record<str
  const facing=runnerFacing(state.direction),view=facing.view as WeaponView,base=SURVIVOR_ART[view].idle;
  if(!imgs[base.sheet])return false;
  const reduced=!!w.weather?.reducedMotion,now=reduced?0:timeOf(w),breath=reduced?0:Math.sin(now*2.3)*.32;
- const windup=state.phase==='aiming'?state.charge:state.phase==='casting'?Math.max(0,1-state.phaseProgress*2.7):0;
+ const windup=fishingWindup(state.phase,state.charge,state.phaseProgress);
  const landing=state.phase==='landing'?state.phaseProgress:0,reeling=state.phase==='reeling';
  const brace=reeling&&state.holding?Math.min(1,state.tension*.85+(state.surge??0)*.45):reeling?-.22:0;
  const follow=state.phase==='casting'?Math.sin(state.phaseProgress*Math.PI):0,side=view==='right'||view==='up-right'||view==='down-right'?1:.35;
@@ -79,8 +79,7 @@ export function drawFishingSurvivor(ctx:CanvasRenderingContext2D,imgs:Record<str
  const posed=(p:Point):Point=>[leanX+p[0]*c-(p[1]+20)*s,leanY-20+p[0]*s+(p[1]+20)*c];
  const g=posed(grips[view]),hand:WeaponPoint=[g[0]+follow*3,g[1]+breath-windup*9-landing*5];
  const rig=fishingRodRig(w,state,hand,view,facing.mirror),layers=registered[view],near=layers[view==='up'||view==='up-right'?1:0];
- const crank=reeling&&state.holding&&!reduced?now*13:.65;
- const nearHand:Point=[rig.reel.x+Math.cos(crank)*5.3,rig.reel.y+Math.sin(crank)*4.4],nearShoulder=posed(near.shoulder),farShoulder=posed(layers[layers.length-1].shoulder);
+ const nearHand=fishingReelHand(w,state,rig),nearShoulder=posed(near.shoulder),farShoulder=posed(layers[layers.length-1].shoulder);
  ctx.save();if(facing.mirror)ctx.scale(-1,1);
  drawFishingAim(ctx,w,state,facing.mirror);
  drawFishingLine(ctx,w,state,rig);

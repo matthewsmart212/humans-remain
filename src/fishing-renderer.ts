@@ -1,4 +1,4 @@
-import {fishingRenderState} from './fishing';
+import {FISHING_LANDING_SECONDS,fishingRenderState} from './fishing';
 import type {FishingRenderState,FishingVisualFish} from './fishing-types';
 import {drawFishingFishAt} from './fishing-water-life';
 import {riverWaterContains} from './river-collision';
@@ -13,15 +13,14 @@ const SIDES=[-1,1] as const,GUIDES=[5,10,15,19] as const;
 const directions:Record<Direction,Point>={down:{x:0,y:1},'down-right':{x:.707,y:.707},right:{x:1,y:0},'up-right':{x:.707,y:-.707},up:{x:0,y:-1},'up-left':{x:-.707,y:-.707},left:{x:-1,y:0},'down-left':{x:-.707,y:.707}};
 const stroke=(ctx:RoundedContext)=>ctx.strokeRounded?ctx.strokeRounded():ctx.stroke();
 const lerp=(a:number,b:number,t:number)=>a+(b-a)*t;
-const active=(s:FishingRenderState)=>s.phase!=='equipped'&&s.phase!=='ready'&&s.phase!=='caught'&&s.phase!=='escaped';
 type FloatPoint=Point&{waterY:number;height:number;dip:number};
-type DrawingCache={rig:FishingRodRig;float:FloatPoint;aim:Point[];waterFish:FishingVisualFish;airFish:FishingVisualFish;aftermathFish:FishingVisualFish};
+type DrawingCache={rig:FishingRodRig;crank:[number,number];float:FloatPoint;aim:Point[];waterFish:FishingVisualFish;airFish:FishingVisualFish;aftermathFish:FishingVisualFish};
 const geometry=new WeakMap<World,DrawingCache>();
 function drawing(w:World){
  let value=geometry.get(w);if(value)return value;
  const points=Array.from({length:21},()=>({x:0,y:0}));
  const fish=():FishingVisualFish=>({x:0,y:0,angle:0,size:1,variant:0});
- value={rig:{hand:[0,0],butt:{x:0,y:0},tip:points[20],reel:{x:0,y:0},points,angle:0,behind:false,mirror:false},float:{x:0,y:0,waterY:0,height:0,dip:0},aim:Array.from({length:33},()=>({x:0,y:0})),waterFish:fish(),airFish:fish(),aftermathFish:fish()};
+ value={rig:{hand:[0,0],butt:{x:0,y:0},tip:points[20],reel:{x:0,y:0},points,angle:0,behind:false,mirror:false},crank:[0,0],float:{x:0,y:0,waterY:0,height:0,dip:0},aim:Array.from({length:33},()=>({x:0,y:0})),waterFish:fish(),airFish:fish(),aftermathFish:fish()};
  geometry.set(w,value);return value;
 }
 function castPoint(w:World,s:FishingRenderState,t:number,out:Point){
@@ -58,28 +57,67 @@ export function fishingFloatPosition(w:World,s:FishingRenderState){
  return Object.assign(drawing(w).float,{x,y:y+bob+dip*7,waterY:p.y,height,dip});
 }
 
+/** Begin the throw at the actual held angle, even on a short tap. */
+export function fishingWindup(phase:FishingRenderState['phase'],charge:number,progress:number){
+ return phase==='aiming'?charge:phase==='casting'?charge*clamp(1-progress*2.7):0;
+}
+
+/** Both hands and rod turn together. A short tap carries the aiming time
+ * into casting because the fishing session resets its clock on release. */
+export function fishingSettle(phase:FishingRenderState['phase'],charge:number,age:number){
+ if(phase==='equipped'||phase==='ready'||phase==='caught')return 0;
+ const t=clamp((phase==='aiming'?age:phase==='casting'?charge*1.2+age:
+  phase==='landing'?FISHING_LANDING_SECONDS-age:phase==='escaped'?.18-age:1)/.18);
+ return t*t*(3-2*t);
+}
+
+const carryReach:Record<WeaponView,number>={down:-44,'down-right':-66,right:82,'up-right':44,up:44};
+const castReach:Record<WeaponView,number>={down:104,'down-right':106,right:80,'up-right':12,up:-14};
+
 /** A shared three-dimensional-looking rod projected into the painted world.
  * No image, canvas, shader or readback is allocated during animation. */
 export function fishingRodRig(w:World,s:FishingRenderState,hand:WeaponPoint,view:WeaponView,mirror=false):FishingRodRig{
- const now=w.weather?.reducedMotion?0:timeOf(w),fishing=active(s),dir=directions[s.direction];
+ const now=w.weather?.reducedMotion?0:timeOf(w),dir=directions[s.direction];
+ const settle=fishingSettle(s.phase,s.charge,s.age);
  let dx=dir.x*(mirror?-1:1)*128,dy=dir.y*92-70;
- if(view==='down'){dx=55;dy=27}
+ const side=view==='down'&&hand[0]<0?-1:1;
+ if(view==='down'){dx=side*55;dy=27}
  if(view==='up')dx=17;
- if(!fishing){dx=view==='up'||view==='up-right'?31:43;dy=-131}
- const charge=s.phase==='aiming'?clamp(s.charge):s.phase==='casting'?1-clamp(s.phaseProgress*2.7):0;
- if(charge){dx=lerp(dx,-24,charge*.84);dy=lerp(dy,-139,charge)}
+ const windup=fishingWindup(s.phase,s.charge,s.phaseProgress);
+ if(windup){
+  const reach=castReach[view];
+  dx=lerp(dx,side*reach,windup);dy=lerp(dy,-Math.sqrt(139**2-reach**2),windup);
+ }
  if(s.phase==='reeling'){dx*=1-s.tension*.12;dy-=11+s.tension*15}
  if(s.phase==='landing'){dx*=1-s.phaseProgress*.32;dy-=s.phaseProgress*48}
+ if(settle<1){
+  // Carry over the outside shoulder. The front diagonal swings toward
+  // the camera and down past the waist instead of cutting across the eyes.
+  const carry=carryReach[view];
+  dx=lerp(carry,dx,settle);dy=lerp(-Math.sqrt(138**2-carry**2),dy,settle);
+  if(view==='down-right')dy+=106*4*settle*(1-settle);
+ }
  const length=Math.hypot(dx,dy),ux=dx/length,uy=dy/length;
- const bend=fishing?(s.phase==='reeling'?clamp(s.tension)*31:s.phase==='bite'?10:s.phase==='nibble'?(s.nibbleAmount??0)*3.5:2):1;
+ const bend=lerp(1,s.phase==='reeling'?clamp(s.tension)*31:s.phase==='bite'?10:s.phase==='nibble'?(s.nibbleAmount??0)*3.5:2,settle);
  const tremor=w.weather?.reducedMotion?0:s.phase==='reeling'?Math.sin(now*(s.fightBehavior==='surge'?24:13))*s.tension*(s.fightBehavior==='surge'?1.15:.45):Math.sin(now*2.1)*.22;
  const rig=drawing(w).rig,points=rig.points;
  for(let i=0;i<=20;i++){
   const t=i/20;
   points[i].x=hand[0]+dx*t;points[i].y=hand[1]+dy*t-4*t*(1-t)*bend+t*t*bend*.72+t*t*t*tremor;
  }
- rig.butt.x=hand[0]-ux*20;rig.butt.y=hand[1]-uy*20;rig.reel.x=hand[0]-ux*9-uy*5;rig.reel.y=hand[1]-uy*9+ux*5;
- rig.hand=hand;rig.angle=Math.atan2(dy,dx);rig.behind=!fishing&&(view==='up'||view==='up-right');rig.mirror=mirror;return rig;
+ rig.butt.x=hand[0]-ux*20;rig.butt.y=hand[1]-uy*20;
+ // Fit the second palm on the inside of the handle, clear of the grip.
+ rig.reel.x=hand[0]-ux*11+side*uy*9;rig.reel.y=hand[1]-uy*11-side*ux*9;
+ rig.hand=hand;rig.angle=Math.atan2(dy,dx);rig.behind=view==='up'||view==='up-right';rig.mirror=mirror;return rig;
+}
+
+/** The painted crank and the reeling hand follow the very same point. */
+export function fishingReelHand(w:World,s:FishingRenderState,rig:FishingRodRig):WeaponPoint{
+ const hand=drawing(w).crank;
+ const angle=s.phase==='reeling'&&s.holding&&!w.weather?.reducedMotion?timeOf(w)*13:.65;
+ hand[0]=rig.reel.x+Math.cos(angle)*4.2;
+ hand[1]=rig.reel.y+Math.sin(angle)*3.6;
+ return hand;
 }
 
 /** Intent overlay is drawn in the actor pass, so an invalid aim onto a deck
@@ -143,7 +181,7 @@ export function drawFishingRod(ctx:CanvasRenderingContext2D,w:World,s:FishingRen
  ctx.fillStyle='#a88a50';ctx.beginPath();ctx.ellipse(reel.x-.35,reel.y-.5,4.5,4.1,0,0,TAU);ctx.fill();
  ctx.fillStyle='#4a584b';ctx.beginPath();ctx.ellipse(reel.x,reel.y,2.9,2.6,0,0,TAU);ctx.fill();
  ctx.strokeStyle='#d3bc87';ctx.lineWidth=.7;ctx.beginPath();ctx.arc(reel.x-.2,reel.y-.3,3.3,Math.PI*1.05,Math.PI*1.75);ctx.stroke();
- const crank=s.holding&&!w.weather?.reducedMotion?timeOf(w)*13:.65,cx=reel.x+Math.cos(crank)*5.3,cy=reel.y+Math.sin(crank)*4.4;
+ const [cx,cy]=fishingReelHand(w,s,rig);
  ctx.strokeStyle='#b8a471';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(reel.x,reel.y);ctx.lineTo(cx,cy);ctx.stroke();
  ctx.fillStyle='#463a29';ctx.beginPath();ctx.ellipse(cx,cy,1.65,1.45,0,0,TAU);ctx.fill();
  ctx.restore();
