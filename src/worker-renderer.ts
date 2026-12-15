@@ -31,7 +31,7 @@ import {drawFishingAim,drawFishingAftermathAir,drawFishingAirborneTackle,drawFis
 
 /** Character rendering shared by gameplay, world editor and art yard. */
 export function drawWorker(ctx:CanvasRenderingContext2D,imgs:Record<string,HTMLImageElement>,w:World,_atlas?:Atlas,held?:{x:number;y:number;tilt?:number}){
- if(fieldAnimationAvailable(w,imgs)&&w.survivorRole!=='medic')return drawFieldActor(ctx,imgs,w,held);
+ if(fieldAnimationAvailable(w,imgs))return drawFieldActor(ctx,imgs,w,held);
  const p=w.player,t=timeOf(w),animation=held?{direction:p.direction,pose:'idle' as const}:workerAnimation(w);
  const engineer=w.survivorRole==='engineer',hunter=w.survivorRole==='hunter';
  const ownSprite=engineer||hunter;
