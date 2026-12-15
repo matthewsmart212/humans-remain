@@ -84,11 +84,14 @@ function exercise(role,id){
    assert(!game.useBackpackItem(w,food),food+' waits until hands are free');
    assert.equal(game.itemCount(w,cooked[food]??food),1);
   }
+  const bag=()=>game.backpackItems(kit.sample(w)).filter(item=>item.useLabel);
+  assert(bag().every(item=>item.useDisabled&&item.useLabel==='Busy'),'Paused backpack reflects occupied hands');
   const interrupted=reload(w);
   assert(!interrupted.axeSwing&&!interrupted.swordThrust&&!interrupted.spearThrust&&!interrupted.bowShot);
   assert.equal(interrupted.attackReady,w.attackReady,'Reload preserves recovery');
   step(w,65);
   if(id==='bow')assert.equal(w.gear.bag.arrows,1,'A tap fires once');
+  assert(bag().every(item=>!item.useDisabled),'Resume play to finish the current action');
   assert(game.useBackpackItem(w,'meal'),'Eating resumes after the action ends');
   assert.equal(w.cooked,0);
  }else if(id==='torch')assert(!w.torchOn);

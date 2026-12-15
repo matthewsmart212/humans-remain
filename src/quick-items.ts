@@ -1,9 +1,9 @@
 import {setEquippedItem} from './equipment-change';
 import {PICKAXE_GEAR} from './pickaxes';
-import {hasGear,isGear,GEAR,AXE_GEAR,KNIFE_GEAR,SPEAR_GEAR,SWORD_GEAR,type GearInventory} from './player-gear';
+import {canChangeEquipment,hasGear,isGear,GEAR,AXE_GEAR,KNIFE_GEAR,SPEAR_GEAR,SWORD_GEAR,type GearInventory} from './player-gear';
 import {BONFIRE_FOOD_IMAGES} from './bonfire-food-art';
 import {RABBIT_FOOD_IMAGES,VENISON_FOOD_IMAGES,FISH_FOOD_IMAGES} from './food-items';
-import {clearAttackQueue,timeOf,type World} from './survival-engine';
+import {clearAttackQueue,type World} from './survival-engine';
 import {PROVISION_IDS,PROVISIONS,isProvision,type ProvisionId} from './food-provisions-data';
 import {provisionCounts} from './expedition-inventory';
 import {ACTION_HEX} from './action-hex';
@@ -66,7 +66,7 @@ export function availableQuickItems({scanner=false,torch=false,cooked,cookedRabb
 }
 export function selectedQuickItem(w:World):QuickItem{if(isProvision(w.player.equipped)&&provisionCounts(w,'bag')[w.player.equipped]>0)return w.player.equipped;return w.player.equipped==='scanner'&&w.patchQuest?.scannerLoaned?'scanner':w.player.equipped==='torch'&&w.tools.torch?'torch':isGear(w.player.equipped)&&hasGear(w,w.player.equipped)?w.player.equipped:w.player.equipped==='carpMeal'&&(w.cookedCarp||0)>0?'carpMeal':w.player.equipped==='pikeMeal'&&(w.cookedPike||0)>0?'pikeMeal':w.player.equipped==='fishMeal'&&(w.cookedFish||0)>0?'fishMeal':w.player.equipped==='meal'&&w.cooked>0?'meal':w.player.equipped==='rabbitMeal'&&w.cookedRabbit>0?'rabbitMeal':w.player.equipped==='venisonMeal'&&w.cookedVenison>0?'venisonMeal':'fists'}
 export function selectQuickItem(w:World,item:QuickItem){
- if(w.stationPanel||w.phase==='over'||w.player.hp<=0||w.player.downedUntil||w.dodge||w.axeSwing||w.bowShot||timeOf(w)<w.attackUntil)return false;
+ if(!canChangeEquipment(w))return false;
  if(isProvision(item)&&provisionCounts(w,'bag')[item]<=0)return false;
  if(item==='torch'&&!w.tools.torch)return false;
  if(item==='scanner'&&!w.patchQuest?.scannerLoaned)return false;

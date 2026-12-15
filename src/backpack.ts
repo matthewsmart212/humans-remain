@@ -18,7 +18,7 @@ export type BagItemId='fishingRod'|'fishRaw'|'fishMeal'|'carpRaw'|'carpMeal'|'pi
 export type BagFilter='All'|'Food'|'Materials'|'Gear';
 export type BagItem={id:BagItemId;name:string;category:Exclude<BagFilter,'All'>;count:number;image:string;description:string;facts:readonly [string,string][];hint:string;food?:number;health?:number;water?:number;stamina?:number;healthOverTime?:number;duration?:number;raw?:boolean;useLabel?:string;useDisabled:boolean;droppable:boolean};
 export const BAG_IMAGES={fishingRod:GEAR.fishingRod.image,fishRaw:FISH_FOOD_IMAGES.fishRaw,fishMeal:FISH_FOOD_IMAGES.fishCooked,carpRaw:FISH_FOOD_IMAGES.carpRaw,carpMeal:FISH_FOOD_IMAGES.carpCooked,pikeRaw:FISH_FOOD_IMAGES.pikeRaw,pikeMeal:FISH_FOOD_IMAGES.pikeCooked,repairHammer:GEAR.repairHammer.image,ironOre:IRONWORKS_MATERIALS.ironOre.image,ironIngot:IRONWORKS_MATERIALS.ironIngot.image,stone:STONE_IMAGE,woodenPickaxe:PICKAXE_GEAR.woodenPickaxe.image,metalPickaxe:PICKAXE_GEAR.metalPickaxe.image,...Object.fromEntries(PROVISION_IDS.map(id=>[id,PROVISIONS[id].image])) as Record<ProvisionId,string>,bow:BOW_GEAR.bow.image,arrows:BOW_GEAR.arrows.image,woodenSword:SWORD_GEAR.woodenSword.image,metalSword:SWORD_GEAR.metalSword.image,woodenSpear:SPEAR_GEAR.woodenSpear.image,metalSpear:SPEAR_GEAR.metalSpear.image,woodenKnife:KNIFE_GEAR.woodenKnife.image,scrapKnife:KNIFE_GEAR.scrapKnife.image,woodenAxe:AXE_GEAR.woodenAxe.image,axe:'/survival/ui-field-kit-v1/axe.png',raw:BONFIRE_FOOD_IMAGES.bonfireRaw,meal:BONFIRE_FOOD_IMAGES.bonfireCooked,rabbitRaw:RABBIT_FOOD_IMAGES.rabbitRaw,rabbitMeal:RABBIT_FOOD_IMAGES.rabbitCooked,venisonRaw:VENISON_FOOD_IMAGES.venisonRaw,venisonMeal:VENISON_FOOD_IMAGES.venisonCooked,logs:'/survival/ui-field-kit-v1/logs.png',scrap:'/survival/ui-backpack-v1/scrap.png',fuel:'/survival/ui-backpack-v1/fuel.png'} as const;
-export type BackpackContents=Pick<FieldKitSnapshot,'axes'|'selected'|'downed'|'raw'|'cooked'|'rawRabbit'|'cookedRabbit'|'rawVenison'|'cookedVenison'|'logs'|'scrap'|'fuel'|'mealCooldown'|'health'|'hunger'>&Partial<Pick<FieldKitSnapshot,'ironOre'|'ironIngot'|'stone'|'provisions'|'stamina'|'thirst'|'mealRecoveryRemaining'|'creativeMode'>>&{rawFish?:number;cookedFish?:number;rawCarp?:number;cookedCarp?:number;rawPike?:number;cookedPike?:number};
+export type BackpackContents=Pick<FieldKitSnapshot,'axes'|'selected'|'downed'|'raw'|'cooked'|'rawRabbit'|'cookedRabbit'|'rawVenison'|'cookedVenison'|'logs'|'scrap'|'fuel'|'mealCooldown'|'health'|'hunger'>&Partial<Pick<FieldKitSnapshot,'canEquip'|'canEat'|'ironOre'|'ironIngot'|'stone'|'provisions'|'stamina'|'thirst'|'mealRecoveryRemaining'|'creativeMode'>>&{rawFish?:number;cookedFish?:number;rawCarp?:number;cookedCarp?:number;rawPike?:number;cookedPike?:number};
 export function currentBagItem(items: BagItem[], selection: BagItemId | undefined, held: string) {
  return items.find(item => item.id === selection)
   ?? items.find(item => item.id === held)
@@ -78,6 +78,13 @@ export function backpackItems(s:BackpackContents):BagItem[]{
   ['scrap','scrap',s.scrap,'Recovered metal pieces. Recycle 3 scrap into 1 iron ingot at the camp furnace.','Unload at a camp chest to free carrying weight.'],
   ['fuel','fuel',s.fuel,'Recovered fuel for camp equipment.','Campfire cooking uses logs. Store fuel at camp.'],
  ] as const){const weight=ITEM_RULES[kind].weight;items.push({id,name:ITEM_RULES[kind].name,category:'Materials',count,image:BAG_IMAGES[id],description,facts:[['Each',`${weight} kg`],['Stack',s.creativeMode?'∞ Creative supplies':`${(count*weight).toFixed(2)} kg`]],hint:s.creativeMode?'Creative Mode · Unlimited supplies. Turn it off to see original quantities.':hint,useDisabled:true,droppable:!s.creativeMode})}
+ // The backpack pauses play, including the current action and its cooldown.
+ for(const item of items){
+  if(!item.useLabel||item.useDisabled)continue;
+  if((item.category==='Gear'?s.canEquip:s.canEat)===false){
+   item.useDisabled=true;item.useLabel='Busy';item.hint='Close the backpack to finish the current action.';
+  }
+ }
  return items.filter(i=>i.count>0);
 }
 export function useBackpackItem(w:World,id:BagItemId){

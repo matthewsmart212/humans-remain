@@ -1,5 +1,5 @@
 import {setEquippedItem} from './equipment-change';
-import type {World} from './survival-engine';
+import {timeOf,type World} from './survival-engine';
 import {atHeadquartersStorage,nearbyChest} from './station-access';
 import {placementBounds,placementPoint} from './world-layout';
 import {packWeight,PACK_CAPACITY} from './expedition-inventory';
@@ -49,8 +49,11 @@ export function transferGear(w:World,id:GearKind,take:boolean,quantity=1){
  if(!take&&w.player.equipped===id&&!from[id])setEquippedItem(w,null);
  return true;
 }
+export function canChangeEquipment(w:World){
+ return !w.stationPanel&&w.phase!=='over'&&w.player.hp>0&&!w.player.downedUntil&&!w.dodge&&!w.axeSwing&&!w.bowShot&&timeOf(w)>=w.attackUntil;
+}
 export function equipGear(w:World,id:GearKind){
- if(id==='arrows'||!hasGear(w,id)||w.stationPanel||w.phase==='over'||w.player.hp<=0||w.player.downedUntil||w.axeSwing||w.bowShot||w.dodge||w.tick/60<w.attackUntil)return false;
+ if(id==='arrows'||!hasGear(w,id)||!canChangeEquipment(w))return false;
  w.attackQueuedUntil=undefined;setEquippedItem(w,w.player.equipped===id?null:id);return true;
 }
 
