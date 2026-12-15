@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "qa:characters": "node scripts/check-field-motion.mjs && node scripts/check-item-handoffs.mjs && node scripts/check-field-attachments.mjs && node scripts/check-field-portraits.mjs",
     "qa:solo": "node scripts/check-solo-alpha.mjs",
     "env:world": "node scripts/environment-world.mjs",
     "env:capture": "node scripts/check-depot-render.mjs",
