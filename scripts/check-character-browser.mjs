@@ -92,8 +92,22 @@ try{
  for(const texture of ['upper','stride',role,role+'-badge',role+'-map']){
   assert(assets.has('/survival/field-motion/'+texture+'.webp'),texture);
  }
+ // Opening a sandbox must preserve the active character, even when a
+ // continued save has a different role from the title preference.
+ const pause=()=>tap('Open game settings. Pauses game');
+ const badge=()=>page.locator('.kit-vitals-toggle img[src$="/'+role+'-badge.webp"]').waitFor();
+ await pause();
+ const dev=page.locator('summary').filter({hasText:'Dev tools'}).first();
+ if(!await dev.evaluate(el=>el.parentElement.open))await dev.tap();
+ await tap('Open testing sandbox');
+ await button('Return to Survival').waitFor();
+ await tap('Resume game');await badge();
+ await shot('11-sandbox');
+ await pause();await tap('Return to Survival');
+ await button('Open game settings. Pauses game').waitFor();await badge();
+ await shot('12-return');
  assert.deepEqual(errors,[]);
- console.log('PASS',role,'fresh touch selection, chest gear, axe use, pick, repair hammer, stow, map and save');
+ console.log('PASS',role,'fresh touch selection, chest gear, axe use, pick, repair hammer, stow, map, save and sandbox return');
 }catch(e){
  if(page&&out)await shot('failure').catch(()=>{});
  throw e;

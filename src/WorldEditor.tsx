@@ -283,6 +283,11 @@ export default function WorldEditor({externalStart=false,onExternalStartState,on
  };
  const selectedSurvivor=()=>{try{return readStartProfile(localStorage.getItem(START_PROFILE_KEY)).role}catch{return 'survivor' as const}};
  const [characterRole,setCharacterRole]=useState<SurvivorRoleId>(()=>selectedSurvivor());
+ // The editor may have been created before the title selection, or restored
+ // after a character change in Play. Never overwrite a continued run's role.
+ useEffect(()=>{
+  if(ready&&!startScreen&&mode!=='play'&&modeRef.current!=='play')world.current.survivorRole=selectedSurvivor();
+ },[mode,startScreen,ready]);
  const changeCharacter=async(next:SurvivorRoleId)=>{
   const r=renderer.current,w=world.current;
   if(modeRef.current!=='play'||!r||w.phase==='over')throw Error('Character switching is available when your run is paused.');
@@ -388,14 +393,16 @@ export default function WorldEditor({externalStart=false,onExternalStartState,on
   if(!travel.current||travel.current.busy){setSaveNotice('Finish travelling before opening the sandbox.');return}
   if(!saveRun())return;
   clearInput();sandboxOrigin.current=travel.current.capture();
-  world.current=createCampPlaySession(layoutRef.current);world.current.playTestTools={...playTestToolsRef.current};applyPlayTestVitals(world.current);bindTravel(world.current);setSaveNotice('Sandbox changes stay here. Return to your Survival run from this menu.');setPaused(true);updateView({playing:true,follow:true,zoom:1,x:world.current.player.x,y:world.current.player.y})};
+  world.current=createCampPlaySession(layoutRef.current);
+  world.current.survivorRole=characterRole;
+  world.current.playTestTools={...playTestToolsRef.current};applyPlayTestVitals(world.current);bindTravel(world.current);setSaveNotice('Sandbox changes stay here. Return to your Survival run from this menu.');setPaused(true);updateView({playing:true,follow:true,zoom:1,x:world.current.player.x,y:world.current.player.y})};
  const leaveSandbox=async()=>{
   if(returning||!sandboxOrigin.current)return;
   setReturning(true);
   const sandbox=world.current;
   try{await restoreSurvival(sandboxOrigin.current);sandboxOrigin.current=null}
   catch{
-   world.current=sandbox;bindTravel(sandbox);setPaused(true);
+   world.current=sandbox;bindTravel(sandbox);setCharacterRole(sandbox.survivorRole??'survivor');setPaused(true);
    setSaveNotice('Could not load the Survival scene. Check your connection and retry.');
   }finally{setReturning(false)}
  };
