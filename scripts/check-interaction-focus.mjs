@@ -17,6 +17,9 @@ try{
  loadout.w.cooked=1;
  loadout.w.cookedRabbit=1;
  loadout.w.cookedVenison=1;
+ loadout.w.cookedFish=loadout.w.cookedCarp=loadout.w.cookedPike=1;
+ assert(!m.selectQuickItem(loadout.w,'scanner'),'The scanner needs a loan from Patch');
+ loadout.w.patchQuest={scannerLoaned:true,diagnosed:true,servoClaimed:true,position:{x:0,y:0}};
  for(const item of m.QUICK_ITEMS){
   if(m.isGear(item.id))loadout.w.gear.bag[item.id]=1;
   if(m.isProvision(item.id))m.setItemCount(loadout.w,item.id,1);
@@ -26,11 +29,17 @@ try{
   for(const item of m.QUICK_ITEMS){
    assert(m.selectQuickItem(loadout.w,item.id),'Can select '+item.label);
    const {action}=loadout.c.sample(loadout.w);
-   assert.equal(action.image??m.fieldKitArt(action.icon),item.image,item.label+' action artwork, combat='+inCombat);
+   // Both HUDs render a power glyph for the scanner instead of the tool's sprite atlas.
+   if(item.id==='scanner'){
+    assert.equal(action.key,'scanner-power:on');
+    assert.equal(action.label,'TURN OFF');
+    assert(!action.attack);
+   }else assert.equal(action.image??m.fieldKitArt(action.icon),item.image,item.label+' action artwork, combat='+inCombat);
    assert(fs.existsSync('public'+item.image),item.label+' has a bundled illustration');
   }
  }
- const dropped=make(),dropItems={pallets:'logs',rawMeat:'raw',rawRabbit:'rabbitRaw',rawVenison:'venisonRaw',cookedMeat:'meal',cookedRabbit:'rabbitMeal',cookedVenison:'venisonMeal'};
+ const dropped=make(),dropItems={pallets:'logs',rawMeat:'raw',rawRabbit:'rabbitRaw',rawVenison:'venisonRaw',cookedMeat:'meal',cookedRabbit:'rabbitMeal',cookedVenison:'venisonMeal',
+  rawFish:'fishRaw',rawCarp:'carpRaw',rawPike:'pikeRaw',cookedFish:'fishMeal',cookedCarp:'carpMeal',cookedPike:'pikeMeal'};
  for(const kind of m.INVENTORY_KINDS){
   dropped.w.loot=[{kind,id:100,x:dropped.w.player.x,y:dropped.w.player.y,amount:1}];
   const {action}=dropped.c.sample(dropped.w);
