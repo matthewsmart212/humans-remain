@@ -141,7 +141,6 @@ export function drawFieldActor(ctx:Context,imgs:Images,w:World,held?:{x:number;y
  const {hand,near,far,item,x,y,lean,behind,view,stride,mirror}=pose;
  const p=w.player,t=timeOf(w),art=imgs.fieldUpper,role=w.survivorRole??'survivor';
  const prefix=role+'/',key=prefix+view+'/';
- const other=role==='survivor'?prefix+'other-':prefix;
  const fishing=held?null:fishingRenderState(w);
  const rig=item==='fishingRod'&&fishing?fishingRodRig(w,fishing,hand,view,mirror):undefined;
  const reel=rig&&fishing&&w.fishingSession?fishingReelHand(w,fishing,rig):undefined;
@@ -156,9 +155,11 @@ export function drawFieldActor(ctx:Context,imgs:Images,w:World,held?:{x:number;y
  if(!held&&p.downedUntil)ctx.scale(1,87/142);
  if(fishing?.aftermath)drawFishingAftermathAir(ctx,w,fishing);
  if(mirror)ctx.scale(-1,1);
- const piece=(part:string,tilt=0,offset=0)=>{
+ const piece=(part:string,tilt=0,offset=0,detail?:string)=>{
   ctx.save();ctx.translate(x,y-48);ctx.rotate(lean+tilt);ctx.translate(0,48+offset);
-  paint(ctx,art,key+part);ctx.restore();
+  paint(ctx,art,key+part);
+  if(detail)paint(ctx,art,key+detail);
+  ctx.restore();
  };
  const prop=()=>{
   if(fishing&&rig){
@@ -166,7 +167,15 @@ export function drawFieldActor(ctx:Context,imgs:Images,w:World,held?:{x:number;y
    drawFishingRod(ctx,w,fishing,rig);drawFishingAirborneTackle(ctx,w,fishing,mirror);
   }else drawHeld(ctx,imgs,w,pose);
  };
- const cape=()=>piece('cape',Math.cos(DIRECTION_ANGLES[view])*(pose.run*.53+pose.swing*.055+pose.breath*.02));
+ // The upper edge remains tucked beneath the shoulder wrap. From the
+ // front or rear the hem swings across the stride and clears the heels.
+ const cape=()=>{
+  const forward=Math.cos(DIRECTION_ANGLES[view]),across=Math.sin(DIRECTION_ANGLES[view]);
+  const gust=w.weather?.reducedMotion?0:1;
+  const drift=gust*(pose.swing*(.052+.03*pose.run)+pose.breath*.018);
+  const lift=gust*(Math.abs(across)*pose.run*2.4+Math.abs(pose.swing)*.9+pose.drive*1.2);
+  piece('cape',forward*pose.run*.48+drift*(forward-across*.84),-lift);
+ };
  if(isSpear(item)&&!behind&&imgs[item]){
   drawSpear(ctx,imgs[item],{hand,angle:pose.pitch,view,behind,striking:!!w.spearThrust,item},'tail',pose.brace);
  }
@@ -174,10 +183,10 @@ export function drawFieldActor(ctx:Context,imgs:Images,w:World,held?:{x:number;y
  if(!forward)prop();
  if(!behind)cape();
  if(!twoHands&&view!=='down'){
-  sleeve(ctx,art,other,far,off);palm(ctx,art,prefix,far,off,false);
+  sleeve(ctx,art,prefix,far,off);palm(ctx,art,prefix,far,off,false);
  }else if(twoHands&&behind){
   // A reach across the chest is foreshortened behind the back.
-  sleeve(ctx,art,other,[x,y-47],off);palm(ctx,art,prefix,far,off,true);
+  sleeve(ctx,art,prefix,[x,y-47],off);palm(ctx,art,prefix,far,off,true);
  }
  drawCharacterSprite(ctx,imgs.fieldStride,stride.sprite);
  if(behind&&view==='up'){
@@ -186,12 +195,12 @@ export function drawFieldActor(ctx:Context,imgs:Images,w:World,held?:{x:number;y
  piece('body');
  if(behind)cape();
  if(view!=='up')sleeve(ctx,art,prefix,near,hand);
- if((twoHands&&!behind)||view==='down')sleeve(ctx,art,other,far,off);
+ if((twoHands&&!behind)||view==='down')sleeve(ctx,art,prefix,far,off);
  piece('collar');
  if(forward&&item==='bow'&&view==='right')prop();
- const look=role==='hunter'?Math.round(pose.glance*5):0;
- const face=pose.blink&&cuts[key+'blink']?'blink':look?'look'+look:'head';
- piece(face,lean*-.45+pose.swing*.016+pose.breath*.01-pose.glance*.017,pose.drive*1.5-pose.load-.5*pose.breath-pose.glance*.9);
+ const look=Math.round(pose.glance*5);
+ const expression=pose.blink&&cuts[key+'blink']?'blink':look?'look'+look:undefined;
+ piece('head',lean*-.45+pose.swing*.016+pose.breath*.01-pose.glance*.017,pose.drive*1.5-pose.load-.5*pose.breath-pose.glance*.9,expression);
  if(forward&&(item!=='bow'||view!=='right'))prop();
  if((twoHands&&!behind)||view==='down')palm(ctx,art,prefix,far,off,twoHands);
  if(view!=='up')palm(ctx,art,prefix,near,hand,!!item||pose.jab,1+pose.drive*(pose.jab?.21:.05));

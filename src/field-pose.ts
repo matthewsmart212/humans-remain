@@ -212,7 +212,7 @@ export function fieldPose(w:World,carried=false){
  // behind the handle on the return, clear of the cutting edge.
  const brace=!behind&&(pole||attack&&!hammer)?smooth(drive):0;
  if(brace){
-  const gap=pole?17:12;
+  const gap=pole?17:15;
   off=between(off,add(hand,-Math.sin(pitch)*gap,Math.cos(pitch)*gap),brace);
  }
  // Sample the original 56-frame upward glance on relaxed beats.

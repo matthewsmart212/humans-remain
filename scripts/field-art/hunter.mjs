@@ -1,37 +1,58 @@
-import {portrait} from './portraits.mjs';
-import {directions,part,mask,layer,crop} from './pack.mjs';
+import sharp from 'sharp';
+import {directions,mask,layer,crop,svg} from './pack.mjs';
 
 const base=[141.5,432],scale=112/410;
 const cuts=[
  {face:'M0 0 H283 V230 H216 L203 219 Q144 207 78 219 L69 229 H0Z',
-  collar:'M56 210 Q133 222 220 209 L246 248 Q250 257 226 256 L224 261 L206 258 L203 266 L185 260 L181 267 L144 248 L118 263 L115 258 L91 267 L80 266 L78 258 L48 258 Q34 255 44 243Z',
+  collar:'M67 216 Q139 226 213 214 L239 245 Q247 253 229 252 L227 259 L208 257 L205 265 L187 259 L181 266 L143 247 L116 264 L114 259 L92 266 L90 260 L77 261 L77 256 L61 256 L60 251 L46 252Z',
   body:'M63 230 L202 223 L191 261 L204 311 L200 344 L168 344 L159 351 L144 342 L128 350 L121 353 Q114 366 71 356 Q60 355 62 340 L80 299 L93 297 L90 262Z'},
  {face:'M0 0 H283 V228 L225 225 L211 214 Q179 203 124 214 L86 219 L48 210 H0Z',
-  collar:'M54 204 L208 210 L240 252 L237 261 L221 260 L221 268 L209 259 L207 267 L175 249 L145 263 L143 258 Q122 268 112 264 L110 258 L88 261 L91 253 L41 262Z',
+  collar:'M67 214 L215 210 L237 255 L222 253 L222 262 L211 257 L209 262 L191 250 L177 243 L154 252 L149 251 L134 262 L130 257 L109 262 L107 253 L88 254 L88 248 L65 251 L66 248 L55 255 L58 248 L43 257Z',
   body:'M67 228 L202 229 L219 296 L222 338 L199 337 L191 343 L184 340 L176 347 L165 341 L154 350 Q145 365 94 356 L82 350 L96 310 L107 297 L119 296 L118 265Z'},
  {face:'M0 0 H283 V218 L209 224 L180 220 L143 216 L84 218 L64 211 H0Z',
-  collar:'M48 208 L210 207 L218 234 L210 239 L220 267 L204 263 L201 274 L184 267 L175 261 L157 263 L142 261 L130 264 L122 260 L105 268 L100 264 L72 277 L61 273Z',
-  body:'M119 226 L198 220 L219 266 Q229 281 231 348 L216 360 L164 362 L154 349 L137 342 L169 318 L178 299 L170 254Z'},
+  collar:'M76 211 L200 207 L213 225 L204 237 Q212 242 218 263 L203 255 L199 259 L195 271 L189 264 L183 270 L174 258 L163 262 L159 258 L146 261 L144 254 L124 259 L113 264 L110 260 L99 268 L96 266 L81 276 L81 270 L65 273 L84 244Z',
+  body:'M173 239 L197 236 Q221 245 226 302 L227 355 L211 361 L179 361 L159 355 L162 342 Q181 331 176 305 L181 259Z'},
  {face:'M0 0 H283 V227 L224 223 L169 211 L134 222 L81 222 L50 215 H0Z',
-  collar:'M57 209 L201 214 L229 239 L228 264 L210 258 L197 264 L187 261 L181 272 L166 272 L161 287 L145 282 L131 298 L120 285 L96 299 L79 281 L65 287 L65 280 L52 284 L54 272 L33 269Z',
+  collar:'M77 212 L204 213 L215 231 L206 233 L225 257 L210 254 L210 259 L199 258 L185 260 L178 268 L161 269 L149 281 L142 278 L129 290 L122 283 L119 286 L101 294 L92 291 L82 279 L69 284 L68 278 L56 278 L57 268 L41 268 L71 236Z',
   body:'M86 231 L185 239 L210 297 L224 362 L176 365 L146 373 L110 371 L79 344Z'},
  {face:'M0 0 H283 V202 L209 214 L144 203 L81 213 L0 201Z',
-  collar:'M46 199 H227 L236 236 L222 242 L218 250 L206 251 L205 263 L183 260 L181 269 L166 265 L153 282 L139 272 L121 282 L108 265 L96 269 L96 262 L79 266 L78 251 L62 249 L62 242 L48 239Z',
+  collar:'M71 207 H208 L212 216 L200 218 L227 237 L217 238 L217 245 L205 245 L204 255 L195 256 L192 263 L181 258 L169 275 L158 268 L147 277 L137 269 L125 277 L110 259 L100 264 L96 259 L81 259 L80 249 L66 246 L66 238 L53 235 L79 216Z',
   body:'M77 236 H210 L210 333 L194 353 L146 341 L109 351 L81 332Z'}
 ];
-const capes=[
- 'M63 256 L219 256 L249 367 L211 350 L172 346 L137 363 L92 349 L61 351 L31 369 L39 302Z',
- 'M57 248 L174 250 L180 333 L125 352 L98 370 L86 355 L59 379 L52 344 L18 354 L26 310Z',
- 'M82 229 L178 266 L143 335 L121 354 L98 386 L87 358 L77 373 L62 349 L47 364 L39 341 L64 272Z',
- 'M82 217 L181 225 L206 349 L187 345 L189 362 L163 354 L149 378 L134 359 L119 375 L107 351 L89 365 L71 345 L56 356 L61 307Z',
- 'M72 237 L202 232 L230 360 L206 354 L190 356 L179 350 L171 379 L154 358 L139 379 L124 358 L100 378 L89 349 L72 363 L63 354 L50 364Z'
-];
+// Three intact falls of fabric. Follow the painted hem between the boots,
+// without including a stationary forearm or tiling a rectangular cloth sample.
+const backHem='M93 250 H195 C211 273 225 320 227 352 L205 339 L200 359 L181 346 Q180 362 171 377 L156 357 L146 372 L135 357 L121 376 Q110 364 110 346 L105 349 L103 346 L89 358 L83 335 L59 351 Q60 323 79 289Z';
+const quarterHem='M74 251 L150 241 Q181 297 182 363 L164 352 L158 369 L146 355 L141 370 L130 385 L116 359 L104 371 L98 362 L80 383 L72 355 L65 366 L60 359 L43 380 Q38 370 42 334 L24 345 Q27 312 74 251Z';
+const profileHem='M92 244 L116 251 Q107 293 125 337 L120 360 L115 357 L111 366 L98 382 Q89 371 92 345 L83 355 L81 344 L60 373 Q53 360 59 333 L42 341 Q48 314 92 244Z';
+const capes=[backHem,quarterHem,profileHem,quarterHem,backHem];
 
-export async function hunter(){
+// Continue a small patch of uninterrupted painted wool under the moving
+// shoulder. It covers the collar shadow and the arm behind the old seam.
+// The original outline, creases and entire hem remain in the source layer.
+async function mantle(frame,back,view){
+ const {data,info}=await sharp(frame).ensureAlpha().raw().toBuffer({resolveWithObject:true});
+ const wool=await sharp(back).ensureAlpha().raw().toBuffer();
+ const side=view==='right',quarter=view==='up-right';
+ const limit=side?277:quarter?302:286;
+ const centre=side?88:quarter?107:143;
+ for(let y=223;y<=limit+10;y++)for(let x=12;x<256;x++){
+  const weight=Math.min(1,(limit+10-y)/10);
+  const u=144+Math.round((x-centre)*.61);
+  const v=286+Math.round((limit+10-y)*.42);
+  const k=(y*283+x)*4,p=(v*283+u)*4;
+  const shade=.77+.23*Math.max(0,(y-limit+24)/34);
+  for(let c=0;c<3;c++)data[k+c]=Math.round(data[k+c]*(1-weight)+wool[p+c]*weight*shade);
+ }
+ return sharp(data,{raw:info}).png().toBuffer();
+}
+
+export async function hunter(part){
  const frames=await Promise.all(directions.map(d=>crop('hunter-v1/idle-v1/'+d+'.webp',0,0,283,436)));
- const back=frames[4];
+ const back=frames[4],coat=await mantle(back,back,'up');
+ const quarter=await mantle(frames[3],back,'up-right');
+ const profile=await mantle(frames[2],back,'right');
  for(const [i,view] of directions.entries()){
-  const {face,collar,body}=cuts[i],prefix='hunter/'+view+'/';
+  const {face,collar,body}=cuts[i],prefix=view+'/';
   const f=frames[i];
   await part(prefix+'head',f,base,scale,face);
   if(i<3){
@@ -43,38 +64,29 @@ export async function hunter(){
    const alt=await crop('hunter-v1/idle-v1/'+view+'.webp',index%8*283,Math.floor(index/8)*436,283,436);
    await part(prefix+(i?'blink':'look5'),alt,base,scale,face);
   }
-  await part(prefix+'collar',f,base,scale,collar);
+  await part(prefix+'collar',f,base,scale,collar,3.5);
   // Carry the original painted cloak into the parts normally behind the arms.
   // In profile the satchel obscures the tunic. Use matching cloth under the strap.
-  let tunic=f;
   if(i===2){
-   const leather=await mask(back,'M84 226 H185 L167 357 H82Z');
-   tunic=await layer(leather,await mask(f,body));
-   await part(prefix+'body',tunic,base,scale,'M88 234 L191 232 L218 273 L229 338 L221 357 L177 361 L143 357 L82 344Z',4);
+   // Set the unobstructed front tunic under the side satchel. Do not
+   // carry the front bag (or the static hand) through the arm swing.
+   const panel=await sharp(frames[0]).extract({left:126,top:239,width:62,height:112})
+    .resize(80,112,{fit:'fill'}).png().toBuffer();
+   const tunic=await layer(svg(283,436,''),{input:panel,left:104,top:239},await mask(f,body));
+   await part(prefix+'body',tunic,base,scale,'M119 246 L196 239 C222 259 228 315 227 354 L215 360 L169 361 L157 340 L149 346 L137 339 L125 348 L115 339 L107 343 L105 307Z',4);
   }else if(i<2)await part(prefix+'body',f,base,scale,body,4);
   else{
    // The cape lifts on a sprint, revealing the same leather pack and belt.
    await part(prefix+'body',frames[0],base,scale,'M93 238 L191 237 L194 281 L203 344 L177 350 L165 345 L155 349 L143 343 L128 349 L104 358 L72 356 L73 314 L89 293Z',5);
   }
-  const cloak=await mask(back,'M62 224 H222 L233 351 L161 352 L139 368 L94 352 L54 358Z');
-  const texture=await crop('hunter-v1/idle-v1/up.webp',86,278,107,64);
-  const panels=[];
-  for(let left=2;left<280;left+=105)for(let top=244;top<=372;top+=61)panels.push({input:texture,left,top});
-  const coat=await layer(cloak,...panels,await mask(back,'M87 230 H192 L219 345 L167 327 L136 352 L66 335Z'));
-  if(i===4){
-   await part(prefix+'cape',back,base,scale,'M78 222 H205 L221 288 L236 333 L233 361 L214 353 L210 356 L190 362 L182 351 L170 379 L153 361 L139 374 L123 361 L97 380 L89 355 L83 350 L68 363 L60 355 L49 364 L51 328 L72 283Z',4);
-  }else if(i===3){
-   await part(prefix+'cape',f,base,scale,'M76 230 L149 223 L163 282 L179 325 L185 363 L168 353 L158 374 L148 363 L132 389 L117 367 L102 376 L96 395 L76 374 L68 390 L52 375 L50 363 L38 383 L38 345 L18 353 L23 315Z',4);
-  }else{
-   const hem=await mask(f,i===2?'M88 268 L110 285 L116 352 L99 388 L83 374 L82 351 L60 380 L52 343 L34 345Z':i===1?'M39 311 L60 348 L67 360 L43 381 L24 358 L15 357Z':'M42 346 H55 L46 357Z');
-   await part(prefix+'cape',await layer(coat,hem),base,scale,capes[i],7);
-  }
+  const cloth=[coat,quarter,profile,quarter,coat][i];
+  await part(prefix+'cape',cloth,base,scale,capes[i],5);
  }
  const front=frames[0];
- await portrait('hunter',front);
- await part('hunter/sleeve',front,[210,253],scale,'M188 249 L225 238 Q248 261 253 288 L203 303 L192 272Z',5);
- await part('hunter/cuff',front,[227,288],scale,'M197 292 Q219 278 245 275 Q256 282 256 297 Q226 301 204 312Z',4);
- await part('hunter/hand',front,[234,320],scale,'M207 308 Q228 296 253 295 Q269 315 256 332 Q251 344 226 343 Q211 343 207 308Z',3);
+ await part('sleeve',front,[210,253],scale,'M188 249 L225 238 Q248 261 253 288 L203 303 L192 272Z',5);
+ await part('cuff',front,[227,288],scale,'M197 292 Q219 278 245 275 Q256 282 256 297 Q226 301 204 312Z',4);
+ await part('hand',front,[234,320],scale,'M207 308 Q228 296 253 295 Q269 315 256 332 Q251 344 226 343 Q211 343 207 308Z',3);
  const fist=await crop('hunter-v1/run-v5/down.webp',0,0,288,400);
- await part('hunter/grip',fist,[204,269],.30,'M180 271 Q183 245 201 244 Q215 242 225 257 Q237 278 216 290 Q207 295 198 287 L192 282 Q179 282 180 271Z',4);
+ await part('grip',fist,[204,269],.30,'M180 271 Q183 245 201 244 Q215 242 225 257 Q237 278 216 290 Q207 295 198 287 L192 282 Q179 282 180 271Z',4);
+ return front;
 }
