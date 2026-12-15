@@ -23,7 +23,7 @@ try{
  assert.deepEqual(m.chestItems(fresh,'chest').filter(i=>i.category==='Food').map(i=>i.id).sort(),[...ids].sort());
  // Use a clear, reachable headquarters chest to test the actual transfer path.
  const chest={...m.newPlacement('art_hq_storage_chest',1600,1600),id:'food-check-chest'};
- const w=m.createWorld({...m.emptyLayout(),spawn:{x:1600,y:1690},items:[chest]});
+ const w=m.createWorld({...m.emptyLayout(),spawn:m.chestDock(chest),items:[chest]});
  w.loot=[];w.enemies=[];w.animals=[];m.stockFoodChest(w);w.stationPanel='storage';
  for(const key of Object.keys(w.gear.bag))w.gear.bag[key]=0;
  assert(m.atStorage(w));
@@ -37,6 +37,8 @@ try{
  assert.equal(JSON.stringify(w.kit.provisions.chest),taken,'Opening or rendering chest does not refill food');
  w.stationPanel=undefined;Object.assign(w.player,{x:1900,y:1900});
  const controller=new m.FieldKitController();
+ // Harvested vegetables are available in the field, outside the starter chest.
+ for(const crop of ['potato','carrot'])m.setItemCount(w,crop,1);
  for(const id of m.PROVISION_IDS){
   w.tick+=600;w.hunger=20;w.thirst=20;w.player.hp=30;w.player.stamina=20;
   assert(m.availableQuickItems(controller.sample(w)).some(i=>i.id===id));
@@ -52,11 +54,18 @@ try{
  assert.equal(m.useBackpackItem(w,'raw'),false,'Raw chicken is a cooking ingredient');
  assert.equal(m.useBackpackItem(w,'venisonRaw'),false,'Raw meat is a cooking ingredient');
  // Existing hunting/cooking IDs still consume the right ingredient and produce the right meal.
- const cook=m.createWorld();cook.bag.rawMeat=1;cook.bag.rawVenison=1;cook.camp.hearth.fuel=180;
+ const cook=m.createWorld();cook.loot=[];cook.bag.rawMeat=1;cook.bag.rawVenison=1;cook.camp.hearth.fuel=180;
  Object.assign(cook.player,m.stationFront(cook.camp,'hearth'));
  assert(m.doAction(cook,'cook','chicken'));assert(m.doAction(cook,'cook','venison'));
  assert.equal(cook.bag.rawMeat,0);assert.equal(cook.bag.rawVenison,0);
- cook.tick=1800;m.stepKitchen(cook);assert.equal(m.collectFood(cook),2);
+ cook.tick=1920;m.stepKitchen(cook);
+ assert.deepEqual(cook.loot.map(item=>item.kind),['cookedMeat','cookedVenison']);
+ for(let remaining=2;remaining>0;remaining--){
+  assert.equal(cook.loot.length,remaining);
+  const {x,y}=cook.loot[0];
+  Object.assign(cook.player,{x,y});assert(m.pickup(cook));
+ }
+ assert.equal(cook.loot.length,0);
  assert.equal(cook.cooked,1);assert.equal(cook.cookedVenison,1);
  for(const id of ids){const url=m.BAG_IMAGES[id];assert(fs.existsSync('public'+url),`Artwork exists: ${id}`)}
  for(const id of m.PROVISION_IDS)assert.equal(m.EDITOR_IMAGE_SOURCES[m.provisionImageKey(id)],m.PROVISIONS[id].image);
