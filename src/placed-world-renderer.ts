@@ -1,3 +1,4 @@
+import {fieldAnimationAvailable} from './field-pose';
 import {yardBounds,yardOverlaps} from './yard-shell-art';
 import {yardVergeGrade} from './yard-approach';
 import {EAST_TERRAIN_SCALE} from './east-approach';
@@ -382,7 +383,7 @@ export function editorCamera(width:number,height:number,w:World,view:EditorView,
 function drawGroundedWorker(ctx:CanvasRenderingContext2D,imgs:Record<string,HTMLImageElement>,w:World,atlas:Atlas){
  // Keep the footprint at the ground point, outside gait, held-sprite and outline transforms.
  const yard=!w.scene&&depotEnabled(w.layout)&&yardOverlaps({x:w.player.x,y:w.player.y,width:1,height:1},yardBounds,650);
- if(w.survivorRole==='hunter'||yard)drawActorGroundShadow(ctx,w.player.x,w.player.y+2,26,7.5);
+ if(fieldAnimationAvailable(w,imgs)||w.survivorRole==='hunter'||yard)drawActorGroundShadow(ctx,w.player.x,w.player.y+2,26,7.5);
  drawWorker(ctx,imgs,w,atlas);
 }
 export function drawWorldEditor(ctx:CanvasRenderingContext2D,atlas:Atlas,imgs:Record<string,HTMLImageElement>,w:World,view:EditorView,fade=0,peers:readonly import('./coop-protocol').CoopPeer[]=[]){
@@ -407,7 +408,8 @@ export function drawWorldEditor(ctx:CanvasRenderingContext2D,atlas:Atlas,imgs:Re
  const scanFrame=view.playing?samplePatchScan(w):undefined;
  const scanner=scanFrame&&imgs.patchScenery?heldPatchScanner(w,scanFrame,imgs):undefined;
  const scan=scanFrame&&scanner?{...scanFrame,aperture:scanner.lens}:scanFrame;
- if(scan&&scanner)placed.push({y:w.player.y+(scanner.behind?-.01:.01),draw:()=>drawHeldPatchScanner(ctx,imgs.patchScenery,scanner,scan.opacity)});
+ const legacyScanner=scanner&&!fieldAnimationAvailable(w,imgs);
+ if(scan&&scanner&&legacyScanner)placed.push({y:w.player.y+(scanner.behind?-.01:.01),draw:()=>drawHeldPatchScanner(ctx,imgs.patchScenery,scanner,scan.opacity)});
  // Chest and effects now share one depth-sorted drawable, behind players in front.
  const pickupCues=view.playing?visiblePickupCues(w,{x:c.x,y:c.y,width:ctx.canvas.width/c.scale,height:ctx.canvas.height/c.scale,scale:c.scale}):[];
  const groundLoot=[...stoneDrawables(ctx,imgs,w,viewport),...scrapDrawables(ctx,imgs,w,viewport),...treeLogDrawables(ctx,imgs,w,viewport)];
@@ -420,7 +422,7 @@ export function drawWorldEditor(ctx:CanvasRenderingContext2D,atlas:Atlas,imgs:Re
    if(Math.abs(chest.x-w.player.x)<160&&Math.abs(chest.y-w.player.y)<250)outline.addCover({y:chest.y,draw:chest.mask},{x:chest.x-90,y:chest.y-150,width:180,height:170});
   }
  }
- const draws:WorldDraw[]=[...patchDrawables(ctx,imgs,w,viewport,!view.playing),...groundLoot,...predatorDrawables(ctx,imgs,w,viewport),...placed,...chests,...bonfireFoodDrawables(ctx,imgs,w),...combatDrawables(ctx,imgs,w),...chickenDrawables(ctx,imgs,w,viewport),...deerDrawables(ctx,imgs,w,viewport),...rabbitDrawables(ctx,imgs,w,viewport)];if(!brutePlayerCarried(w))draws.push({y:w.player.y,draw:()=>drawGroundedWorker(ctx,imgs,scanner?{...w,player:{...w.player,equipped:null}}:w,atlas)});
+ const draws:WorldDraw[]=[...patchDrawables(ctx,imgs,w,viewport,!view.playing),...groundLoot,...predatorDrawables(ctx,imgs,w,viewport),...placed,...chests,...bonfireFoodDrawables(ctx,imgs,w),...combatDrawables(ctx,imgs,w),...chickenDrawables(ctx,imgs,w,viewport),...deerDrawables(ctx,imgs,w,viewport),...rabbitDrawables(ctx,imgs,w,viewport)];if(!brutePlayerCarried(w))draws.push({y:w.player.y,draw:()=>drawGroundedWorker(ctx,imgs,legacyScanner?{...w,player:{...w.player,equipped:null}}:w,atlas)});
  draws.push(...bowArrowDrawables(ctx,imgs,w));
  // Co-op phase 1: visual peers only. No peer is inserted into the local simulation.
  for(const peer of peers){
