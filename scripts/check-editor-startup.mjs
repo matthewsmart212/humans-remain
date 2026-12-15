@@ -33,7 +33,10 @@ try{
 
  // The real camp must draw while every deferred download is held indefinitely.
  let releaseBackground;const barrier=new Promise(resolve=>releaseBackground=resolve),requests=[];
- const unavailable=new Set([Object.values(detail)[0],Object.values(m.EDITOR_MOVEMENT_IMAGES).find(url=>deferred.has(url))]);
+ // The two actor sheets are already loaded. Fail a layer that Walk actually
+ // prepares instead of whichever spare tool happens to be first in the atlas.
+ const unavailable=new Set([Object.values(detail)[0],m.EDITOR_MOVEMENT_IMAGES.repairHammer]);
+ for(const url of unavailable)assert(deferred.has(url),'The offline fixture must use deferred artwork');
  delete globalThis.CanvasKit;globalThis.window={};process.type='renderer';globalThis.devicePixelRatio=1;
  globalThis.fetch=async url=>{
   url=String(url);if(url.startsWith('blob:'))return oldFetch(url);requests.push(url);
@@ -53,20 +56,27 @@ try{
  let settled=false;
  const blocked=Promise.allSettled([renderer.loadImages(detail,undefined,'background'),m.prepareEditorMovement(renderer,layout,'background')]).then(r=>{settled=true;return r});
  await tick();assert(!settled,'Optional work is still blocked');world.tick=17;renderer.draw(world);assert.equal(drawables,firstDrawables,'Every placed object remains drawn without the next animation frame');
- releaseBackground();const failures=await blocked;assert(failures.every(r=>r.status==='rejected'),'Both simulated background failures reached their own callers');
+ releaseBackground();const failures=await m.loadingDeadline(blocked,30000);
+ assert(failures.every(r=>r.status==='rejected'),'Both simulated background failures reached their own callers');
  renderer.draw(world);assert.equal(drawables,firstDrawables,'Failed optional loads leave the editor drawable');
  // Retry via the same foreground Play path. Frames are warmed on the real
  // drawing surface; Play cannot resolve before they are available.
  unavailable.clear();let prepared=false,problem;
  const recovered=Promise.all([renderer.loadImages(detail,undefined,'background'),m.prepareEditorMovement(renderer,layout)]).then(()=>prepared=true,e=>{problem=e});
  for(let frames=0;frames<100&&!prepared&&!problem;frames++){await tick();renderer.draw(world)}
+ assert(prepared||problem,'Movement warmup did not settle after 100 frames');
  await recovered;if(problem)throw problem;assert(prepared);assert.equal(drawables,firstDrawables);
+ // Walk streams nearby animation frames separately from movement now.
+ renderer.updateGameplay(world,true);
+ const pending=()=>{const {active,queued,warming}=renderer.textureStats().artwork;return active+queued+warming};
+ for(let frames=0;frames<150&&pending();frames++){await tick();renderer.draw(world,true)}
+ await tick();assert.equal(pending(),0,'Nearby artwork should be ready before comparing pixels');renderer.draw(world);
  const restored=await screenshot('camp-full-detail');renderer.dispose();
  // Identical full-quality output to loading every original image up front.
  const full=await m.createWebWorld(canvas,draw,{...placed,...detail},{sources:m.EDITOR_IMAGE_SOURCES});full.draw(world);
  const image=surface.makeImageSnapshot(),reference=Buffer.from(image.encodeToBytes());image.delete();
  assert((await sharp(restored).raw().toBuffer()).equals(await sharp(reference).raw().toBuffer()),'Final pixels must match the full upfront load');full.dispose();
  assert.equal(JSON.stringify(layout),originalLayout,'Startup must not alter placements or world data');
- const report={result:'pass',fixture:`Saved camp with ${layout.items.length} placements`,before:{images:unique(before).length,bytes:baselineBytes},entry:{images:unique(entry).length,bytes:entryBytes},deferredBytes:baselineBytes-entryBytes,reductionPercent:+((1-entryBytes/baselineBytes)*100).toFixed(1),checks:['Foreground promotion without duplicate fetches','Bounded shared loader queue','Custom terrain required at entry','Camp draws before optional downloads','Every object stays visible through missing animation frames','Failed detail and animation loads leave editor usable','Play preparation retries and warms textures','Final image pixels equal full upfront load','Saved placement data unchanged'],limitations:'Software CanvasKit rendering and deterministic delayed downloads; not a browser or physical iPhone timing measurement. Byte totals cover artwork only, excluding JavaScript, graphics WASM, fonts and metadata.'};
+ const report={result:'pass',fixture:`Saved camp with ${layout.items.length} placements`,before:{images:unique(before).length,bytes:baselineBytes},entry:{images:unique(entry).length,bytes:entryBytes},deferredBytes:baselineBytes-entryBytes,reductionPercent:+((1-entryBytes/baselineBytes)*100).toFixed(1),checks:['Foreground promotion without duplicate fetches','Bounded shared loader queue','Custom terrain required at entry','Camp draws before optional downloads','Every object stays visible through missing animation frames','Failed detail and gear loads leave editor usable','Play preparation retries and warms textures','Final image pixels equal full upfront load','Saved placement data unchanged'],limitations:'Software CanvasKit rendering and deterministic delayed downloads; not a browser or physical iPhone timing measurement. Byte totals cover artwork only, excluding JavaScript, graphics WASM, fonts and metadata.'};
  fs.writeFileSync(path.join(qa,'checks.json'),JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify(report,null,2));
 }finally{globalThis.fetch=oldFetch;globalThis.window=oldWindow;process.type=oldType;fs.rmSync(temp,{recursive:true,force:true})}
