@@ -2,15 +2,16 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import {createRequire} from 'node:module';import {build} from 'esbuild';
 const require=createRequire(import.meta.url),temp=fs.mkdtempSync(path.join(os.tmpdir(),'spear-equipment-'));
 try{
- await build({stdin:{contents:`export * from './src/survival-engine';export * from './src/studio-play';export * from './src/world-layout';export * from './src/quick-items';export * from './src/player-gear';export * from './src/backpack';export * from './src/chest-inventory';export * from './src/field-kit';export * from './src/worker-animation';export * from './src/spear-combat';export * from './src/expedition-inventory';`,resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'test.cjs')});
+ await build({stdin:{contents:`export * from './src/survival-engine';export {chestDock} from './src/station-access';export * from './src/studio-play';export * from './src/world-layout';export * from './src/quick-items';export * from './src/player-gear';export * from './src/backpack';export * from './src/chest-inventory';export * from './src/field-kit';export * from './src/worker-animation';export * from './src/spear-combat';export * from './src/expedition-inventory';`,resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'test.cjs')});
  const m=require(path.join(temp,'test.cjs'));
  const make=()=>{const w=m.createWorld(m.emptyLayout());Object.assign(w.player,{x:1600,y:1600,direction:'right'});w.animals=[];w.breakables=[];w.enemies=[];return w};
  const enemy=(id,x,y=1600)=>({id,x,y,hp:100,maxHp:100,attackAt:999,path:[],repathAt:999,flashUntil:0});
  const at=(w,t)=>{w.tick=t*60;m.stepSpear(w)};
- // The starting chest is the only source of knives. Taking/storing uses the
+ // The sandbox HQ chest contains knives. Taking and storing uses the
  // same path as the web/native chest UI, including equipped-item fallback.
  const chest={...m.newPlacement('art_hq_storage_chest',1600,1600),id:'chest'};
- const storage=m.createWorld({...m.emptyLayout(),spawn:{x:1600,y:1690},items:[chest]});storage.animals=[];storage.enemies=[];storage.loot=[];
+ const storage=m.createWorld({...m.emptyLayout(),spawn:m.chestDock(chest),items:[chest]});storage.animals=[];storage.enemies=[];storage.loot=[];
+ assert(m.atHeadquartersChest(storage),'Start at the current authored storage approach');
  for(const id of ['woodenKnife','scrapKnife']){
   let s=new m.FieldKitController().sample(storage);
   assert(!m.backpackItems(s).some(i=>i.id===id));assert(!m.availableQuickItems(s).some(i=>i.id===id));
