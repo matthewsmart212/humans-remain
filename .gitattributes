@@ -337,3 +337,7 @@ public/survival/expedition-menu-v2/loading-panel.webp -filter -diff -merge
 
 # Playthrough evidence can be viewed without a Git LFS checkout.
 /docs/qa/solo-rail-alpha/media/* -filter -diff -merge -text
+
+# Shared character sheets and motion review captures ship as ordinary binary files.
+/public/survival/field-motion/** -filter -diff -merge -text
+/docs/qa/character-motion/** -filter -diff -merge -text
