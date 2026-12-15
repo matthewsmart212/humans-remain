@@ -10,8 +10,10 @@ import {dirname,join,resolve} from 'node:path';
 import assert from 'node:assert/strict';
 const require=createRequire(process.cwd()+'/package.json');
 const {build}=require('esbuild');
-const [mode='probe',role='hunter',base='.qa/pair',world='published.json']=process.argv.slice(2);
-assert(['hunter','engineer'].includes(role));
+const [mode='probe',role='hunter',base='.qa/pair',world='published.json',variant]=process.argv.slice(2);
+// The crew comparison keeps the camera at Play scale and includes the pickup.
+const crew=variant==='crew',ticks=crew?864:832;
+assert(['hunter','engineer','survivor','medic'].includes(role));
 const output=resolve(base,role);
 mkdirSync(output,{recursive:true});
 const started=Date.now();
@@ -41,7 +43,7 @@ m.installImportedArt(saved.records);
 const layout=m.prepareAuthoredWorld(saved.layout);
 const w=m.createCampPlaySession(layout,undefined,'survival'),player=w.player;
 w.survivorRole=role;
-if(role==='engineer'&&process.argv[6]==='alternate')w.engineerStyle={head:'bun',palette:'rust'};
+if(role==='engineer'&&variant==='alternate')w.engineerStyle={head:'bun',palette:'rust'};
 w.outdoorReady=new Set(m.OUTDOOR_TILES.map(tile=>tile.key));
 const controller=new m.FieldKitController(),travel=new m.SceneTravel(w,{pin(){},ready:()=>true});
 const xy=p=>[Math.round(p.x),Math.round(p.y)].join(',');
@@ -57,7 +59,7 @@ function step(input={x:0,y:0},sprint=false){
  m.stepCampPlaySession(w,input,sprint,controller.holdingAttack);
  travel.tick(m.STEP);
  assert(!travel.busy&&travel.current===w&&w.phase!=='over'&&player.hp>0);
- if(w.tick>=first&&w.tick-first<832){
+ if(w.tick>=first&&w.tick-first<ticks){
   const pose=m.fieldPose(w);
   trace.push([w.tick,player.x,player.y,player.direction,player.moving,player.sprinting,
    player.walkDistance,pose.hand,pose.off,pose.pitch,pose.item,pose.stride.sprite.crop]);
@@ -165,11 +167,12 @@ function play(){
  mark('Drop',xy(logs),logs.amount);wait(55);
  mark('End',w.tick-first+1);
  assert.equal(w.tick-first+1,833);
- assert.equal(trace.length,832);assert.equal(m.withinActionReach(w,logs),true);tap('pickup:'+logs.id);
+ assert.equal(m.withinActionReach(w,logs),true);tap('pickup:'+logs.id);
  assert.equal(m.itemCount(w,'pallets'),4);
- writeFileSync(join(output,'trace.json'),JSON.stringify(trace));
-
  mark('Collected',m.itemCount(w,'pallets'));
+ if(crew)wait(30);
+ assert.equal(trace.length,ticks);
+ writeFileSync(join(output,'trace.json'),JSON.stringify(trace));
  writeFileSync(join(output,'events.json'),JSON.stringify(events,null,2));
 }
 let first=Infinity;
@@ -198,7 +201,9 @@ const images=new Proxy({}, {get(_,key){
  }
  keys.set(image,key);return image;
 }});
-const width=704,height=646,fullWidth=1600,fullHeight=900;
+const fullWidth=1600,fullHeight=900;
+const [width,height,feet]=crew?[380,412,262]:[704,646,394];
+const left=(fullWidth-width)/2,top=fullHeight*.53-feet;
 const view={x:0,y:0,zoom:1,playing:true,fullZoom:false,follow:true,grid:false,collision:false,selected:null,ghost:null,placingSpawn:false};
 const bounds={x:-2200,y:1190,width:2490,height:1530,scale:1};
 const streams=m.createTerrainArtStreams(async assets=>{Object.assign(sources,assets)},keys=>{for(const key of keys)delete sources[key]});
@@ -247,12 +252,15 @@ const record=mode==='record';
 let count=0;
 const raw=record?openSync(join(output,'harvest.rgba'),'w'):null;
 capture=()=>{
- if(record&&(w.tick<first||w.tick-first>=832||(w.tick-first)%2))return;
+ if(record&&(w.tick<first||w.tick-first>=ticks||(w.tick-first)%2))return;
  if(!record&&!preview.includes(w.tick))return;
  const t=performance.now();
  const camera=m.editorCamera(fullWidth,fullHeight,w,view,1);
  assert(Math.abs(camera.scale-1)<.0001);
- ctx.save();ctx.translate((width-fullWidth)/2,394-fullHeight*.53);ctx.riverTime=w.tick/60;
+ if(crew){
+  assert(Math.abs(player.x-camera.x-left-width/2)<1&&Math.abs(player.y-camera.y-top-feet)<1,'Play camera left the actor at tick '+w.tick);
+ }
+ ctx.save();ctx.translate(-left,-top);ctx.riverTime=w.tick/60;
  m.drawWorldEditor(ctx,{},images,w,view);
  ctx.restore();surface.flush();
  const shot=surface.makeImageSnapshot();
@@ -270,6 +278,7 @@ capture=()=>{
  }
 };
 play();
-if(record){closeSync(raw);assert.equal(count,416)}log('captured',count);
+if(record){closeSync(raw);assert.equal(count,ticks/2)}log('captured',count);
+if(crew)writeFileSync(join(output,'capture.json'),JSON.stringify({width:fullWidth,height:fullHeight,zoom:1,crop:[left,top,width,height],first,ticks,frames:count}));
 paint.dispose();for(const plate of tiles.values())plate.art.dispose();ctx.dispose();surface.dispose();font.dispose();typeface.dispose();streams.dispose();adapter.disposeLighting();
 for(const image of decoded.values())image.dispose();
