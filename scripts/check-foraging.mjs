@@ -74,7 +74,12 @@ try{
  assert.equal(JSON.stringify(snapshot.layout),original,'Planting never edits its input');assert.equal(layout.forageVersion,1);assert.equal(m.prepareAuthoredWorld(layout),layout,'Upgrade is idempotent');
  for(const art of m.FORAGE_ART)assert(plants.some(p=>p.assetId===art.id),`Authored map includes ${art.name}`);
  assert(layout.items.length<=5000);assert.equal(m.validateLayout(layout).errors.length,0);assert.equal(m.validateLayout(layout).layout.forageVersion,1);
- assert.deepEqual(layout.items,snapshot.layout.items,'An up-to-date authored map keeps its original placements');
+ // The snapshot can still need unrelated upgrades, including new crops.
+ // A completed planting pass must preserve every original forage placement.
+ assert.equal(m.addForagingPlants(snapshot.layout),snapshot.layout);
+ const byId=new Map(plants.map(p=>[p.id,p]));
+ for(const p of snapshot.layout.items.filter(p=>m.FORAGE_BY_ID.has(p.assetId)))
+  assert.deepEqual(byId.get(p.id),p,'Existing forage placement '+p.id);
  const nearest=Math.min(...plants.filter(p=>p.assetId===m.FORAGE_ART[0].id).map(p=>Math.hypot(p.x-layout.spawn.x,p.y-layout.spawn.y)));assert(nearest<1000,`A first bush is discoverable near spawn: ${nearest}`);
  let accessible=0;
  const w=m.createWorld(layout);w.animals=[];w.enemies=[];w.loot=[];w.breakables=[];

@@ -13,12 +13,16 @@ function setup(locked=false,confirm=true,drag=false){
  const original={items:[{id:'selected',assetId:'asset',locked},{id:'other',assetId:'asset',locked:false}]},history=[],messages=[];
  const context={mobile:false,setInspectorOpen(){},sprint:{reset(){}},attackHeld:{current:true},viewRef:{current:{selected:'selected'}},layoutRef:{current:structuredClone(original)},ASSET_BY_ID:new Map([['asset',{name:'Wall'}]]),keys:{current:new Set(['w'])},touchInput:{current:{x:1,y:0}},window:{confirm:()=>{context.confirmations++;return confirm}},confirmations:0,
  cancelGesture(){if(drag)context.layoutRef.current=structuredClone(original);context.cancelled=true},cancelPlace(){context.placing=false},setCurrent(next){history.push(context.layoutRef.current);context.layoutRef.current=next},select(id){context.viewRef.current.selected=id},setCollisionEdit(value){context.collisionEdit=value},show(message){messages.push(message)}};
+ context.world={current:{}};
+ context.clearAttackQueue=w=>{assert.equal(w,context.world.current);context.attackCleared=true};
  return{run:vm.runInNewContext('('+handler+')',context),context,original,history,messages};
 }
 for(const locked of [false,true])for(const drag of [false,true]){
  const test=setup(locked,true,drag);test.run();assert.deepEqual(test.context.layoutRef.current.items.map(p=>p.id),['other']);assert.equal(test.context.viewRef.current.selected,null);assert.equal(test.context.confirmations,locked?1:0);assert.equal(test.context.keys.current.size,0);assert.equal(test.context.touchInput.current.x,0);assert.equal(test.history.length,1);assert.deepEqual(test.history[0],test.original,'Undo retains deleted item');assert(test.messages[0].includes('removed'));
+ assert(!test.context.attackHeld.current&&test.context.attackCleared,'Removal releases held and queued attacks');
 }
 const cancelled=setup(true,false);cancelled.run();assert.equal(cancelled.history.length,0);assert.equal(cancelled.context.layoutRef.current.items.length,2);
+assert(cancelled.context.attackHeld.current&&!cancelled.context.attackCleared,'Cancelled removal leaves the current input alone');
 const noSelection=setup();noSelection.context.viewRef.current.selected=null;noSelection.run();assert.equal(noSelection.history.length,0);
 const explicit=setup();explicit.context.viewRef.current.selected=null;explicit.run('selected');assert.deepEqual(explicit.context.layoutRef.current.items.map(p=>p.id),['other'],'Inspector removes its own item even if canvas selection changes');
 assert(source.includes('onClick={()=>remove(selectedItem.id)}'),'Remove is bound to the inspected item');
