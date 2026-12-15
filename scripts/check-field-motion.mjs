@@ -144,6 +144,19 @@ replay('movement',(role,d,sample)=>{
  assert(sample(w).stride.phase!==0,'Motion resumes on travel');
 });
 
+// The rear end of the 1536px shaft runs from the 875px grip to the
+// butt. A low carry used to let the end peek through a boot for one frame.
+for(const item of ['woodenSpear','metalSpear']){
+ replay(item+' clearance',(role,d,sample)=>{
+  const w=ground(role,d,item),input=stick(d);
+  for(let tick=0;tick<100;tick++){
+   const p=sample(w),end=p.hand[1]+Math.cos(p.pitch)*(1536-875)*.094;
+   assert(end<-5,item+' '+d+' clears the boots at tick '+tick+' ('+end+')');
+   step(w,input,tick>=40);
+  }
+ });
+}
+
 replay('blocked sprint',(role,d,sample)=>{
  const layout=game.emptyLayout(),{x,y}=layout.spawn,input=stick(d);
  layout.items.push({id:'well',assetId:game.CAMP_REPAIRS.well.assetId,x:x+175,y:y+15,scale:1,solid:true,role:'well'});

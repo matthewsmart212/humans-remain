@@ -128,7 +128,8 @@ export function fieldPose(w:World,carried=false){
   }
   if(view==='up'||view==='up-right'){
    hand=view==='up'?[32,-44]:[31,-43];
-   if(pole)pitch=view==='up'?.79:.92;
+   // Keep the butt above a lifted boot even at the low point of a sprint.
+   if(pole)pitch=1.06;
   }
  }
  if(carry){
@@ -138,7 +139,8 @@ export function fieldPose(w:World,carried=false){
  // Lift from the belt and settle. Performing an action takes priority immediately.
  if(equip<1){
   hand=between([k.near[0]*.85,-28],hand,equip);
-  pitch-=(1-equip)*.48*flip;
+  // A long shaft comes out across the belt, clear of both feet.
+  pitch=pole?mix(view==='down'?-1.34:1.34,pitch,equip):pitch-(1-equip)*.48*flip;
  }
  const attack=tool?w.axeSwing:undefined;
  const repair=hammer&&(w.buildingRepair?.held||t<(w.repairHammerUntil??0));
