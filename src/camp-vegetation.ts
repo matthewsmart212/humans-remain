@@ -137,7 +137,9 @@ function campContext(layout:WorldLayout){
  if(layout.terrain!=='home'||!usesPaintedHomeTerrain(layout.terrainImage))return;
  const hearth=layout.items.find(p=>p.id===plan.hearthPlacementId&&p.role==='hearth');
  if(!hearth)return;
- const walls=layout.items.filter(p=>!!ASSET_BY_ID.get(p.assetId)?.perimeter).map(wallShape);
+ // The smallholding rails use perimeter collision, but their foreground
+ // sprites intentionally overlap the crops. Keep those harvests on Continue.
+ const walls=layout.items.filter(p=>!p.assetId.startsWith('smallholding-yard-rail-')&&ASSET_BY_ID.get(p.assetId)?.perimeter).map(wallShape);
  if(!walls.length)return;
  return {hearth,walls};
 }

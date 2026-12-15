@@ -12,13 +12,16 @@ try{
  const modules=['world-assets','world-layout','imported-art','authored-world','camp-vegetation','studio-play','run-save','scene-travel','world-scenes','player-map'];
  await build({stdin:{contents:modules.map(id=>`export * from './src/${id}';`).join('')+"export * from './native/game-world';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'model.cjs'),logLevel:'error'});
  const m=createRequire(import.meta.url)(path.join(temp,'model.cjs'));
- // Read the committed fixture so an in-progress native snapshot update cannot
- // silently replace the migration input. Clear only this migration's marker
- // so the regression also exercises a pre-version save after future commits.
+ // Apply unrelated upgrades before simulating a pre-vegetation save. The
+ // bundled snapshot can predate the yard, relay and smallholding repairs.
  const saved=JSON.parse(execFileSync('git',['show','HEAD:native/assets/world-snapshot.json'],{encoding:'utf8',maxBuffer:32*1024*1024}));
- delete saved.layout.campVegetationVersion;
  m.installImportedArt(saved.records);
+ saved.layout=m.prepareAuthoredWorld(saved.layout);
+ delete saved.layout.campVegetationVersion;
  const original=JSON.stringify(saved),expected=m.refineCampVegetation(saved.layout);
+ const garden=layout=>layout.items.filter(p=>/^smallholding-(carrot|potato)-\d+$/.test(p.id));
+ assert(garden(saved.layout).length>0);
+ assert.deepEqual(garden(expected),garden(saved.layout),'Garden crops survive clearance around camp walls');
  assert.equal(expected.campVegetationVersion,1);
  assert(expected.items.length<saved.layout.items.length,'The old camp fixture contains vegetation to remove');
  assert.equal(JSON.stringify(saved),original,'Migrating never mutates the source snapshot');
@@ -42,8 +45,9 @@ try{
  Object.assign(before.player,{hp:73,stamina:61,direction:'down-right',moving:false,sprinting:false,hurtUntil:12});
  const tree=before.layout.items.find(p=>m.ASSET_BY_ID.get(p.assetId)?.id.startsWith('art_tree_'));
  if(tree)before.treeChops={[tree.id]:{hp:0,hitAt:2,direction:1,felledAt:2}};
- const forage=before.layout.items.find(p=>p.assetId.startsWith('art_forage_'));
- if(forage)before.forage={[forage.id]:{remaining:0,regrowRound:before.round+2,pickedAt:3,picked:1,to:{x:before.player.x,y:before.player.y}}};
+ const forage=before.layout.items.find(p=>p.id==='smallholding-carrot-5');
+ assert(forage,'Fixture includes a harvest beside the garden rail');
+ before.forage={[forage.id]:{remaining:0,regrowRound:before.round+2,pickedAt:3,picked:1,to:{x:before.player.x,y:before.player.y}}};
  const protectedState=w=>JSON.stringify({player:w.player,progression:w.progression,bag:w.bag,stock:w.stock,gear:w.gear,tools:w.tools,cycle:w.cycle,tick:w.tick,phase:w.phase,phaseLeft:w.phaseLeft,round:w.round,survived:w.survived,hunger:w.hunger,thirst:w.thirst,treeChops:w.treeChops,forage:w.forage,loot:w.loot,fire:w.fire});
  const expectedRun=m.refineCampVegetation(before.layout);
  const state=protectedState(before),encoded=m.encodeRun(new m.SceneTravel(before,resources));
@@ -52,6 +56,7 @@ try{
  raw.route=[{sceneId:m.CAMP_SCENE_ID,spawn:{...saved.layout.spawn,direction:'down'}}];
  const oldText=JSON.stringify(raw),resumed=m.decodeRun(oldText),camp=resumed.worlds.find(([id])=>id===m.CAMP_SCENE_ID)[1];
  assert.equal(camp.layout.campVegetationVersion,1,'Existing expeditions receive the vegetation update');
+ assert.deepEqual(garden(camp.layout),garden(saved.layout),'All crops keep their harvest IDs on the first load');
  assert.deepEqual(camp.layout.items,expectedRun.items,'Runtime expedition placements survive alongside the reduced authored scenery');
  assert.equal(protectedState(camp),state,'Migration preserves the survivor, progress, inventory, harvests and local drops');
  assert.deepEqual(resumed.route,raw.route,'Vegetation removal never shifts return landings');
