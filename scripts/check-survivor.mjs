@@ -1,17 +1,18 @@
 import {build} from 'esbuild';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import sharp from 'sharp';
 import os from 'node:os';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'survivor-check-'));
 try{
- await build({stdin:{contents:`export * from './src/survivor-animation';export * from './src/survivor-art';export * from './src/runner-cycles';export * from './src/runner-leg-motion';export * from './src/player-presentation';export * from './src/world-layout';export {default as SprintButton} from './src/SprintButton';export * from './src/survival-engine';export * from './src/worker-renderer';`,resolveDir:process.cwd()},loader:{'.css':'empty'},bundle:true,platform:'node',format:'esm',outfile:path.join(dir,'check.mjs')});
+ await build({stdin:{contents:`export * from './src/survivor-animation';export * from './src/survivor-art';export * from './src/runner-cycles';export * from './src/runner-leg-motion';export * from './src/player-presentation';export * from './src/world-layout';export {worldBounds} from './src/world-bounds';export {default as SprintButton} from './src/SprintButton';export * from './src/survival-engine';export * from './src/worker-renderer';`,resolveDir:process.cwd()},loader:{'.css':'empty'},bundle:true,platform:'node',format:'esm',outfile:path.join(dir,'check.mjs')});
  const m=await import(pathToFileURL(path.join(dir,'check.mjs')));
  const imgs=Object.fromEntries(Object.keys(m.SURVIVOR_IMAGE_SOURCES).map(key=>[key,{name:key}]));
  for(const direction of Object.keys(m.DIRECTION_ANGLES)){
   const w=m.createWorld();w.player.direction=direction;
-  const calls=[],ctx={save(){},restore(){},translate(){},scale(){},rotate(){},beginPath(){},moveTo(){},lineTo(){},closePath(){},clip(){},drawImage(...args){calls.push(args)}};
+  const calls=[],scales=[],ctx={save(){},restore(){},translate(){},scale(...args){scales.push(args)},rotate(){},beginPath(){},moveTo(){},lineTo(){},closePath(){},clip(){},drawImage(...args){calls.push(args)}};
   m.drawWorker(ctx,imgs,w);assert.equal(calls.length,1,'one complete idle sprite');
   const idle=calls[0];
   for(const run of [false,true])for(let step=0;step<4;step++){
@@ -30,7 +31,10 @@ try{
   assert.deepEqual(calls.at(-1),idle,'stopping restores the dedicated planted pose');
   // New worlds now equip an axe; this fixture specifically covers unarmed punch.
   w.player.equipped=null;w.tick=6;w.attackReady=.52;w.attackAngle=m.DIRECTION_ANGLES[direction];
-  m.drawWorker(ctx,imgs,w);const punch=m.SURVIVOR_ART[direction].punch;
+  scales.length=0;
+  m.drawWorker(ctx,imgs,w);
+  const punch=m.SURVIVOR_ART[direction.replace('left','right')].punch;
+  assert.equal(scales.some(([x,y])=>x===-1&&y===1),direction.includes('left'),'Westward poses mirror the right-facing drawings');
   assert.equal(calls.at(-1)[0],imgs[punch.sheet]);assert.deepEqual(calls.at(-1).slice(1,5),punch.crop);
  }
  // Body/arm artwork and the affected legs share four selected, held poses;
@@ -42,13 +46,18 @@ try{
   assert.equal(changes,3,'four even phases with no repeated kicks');
   for(let i=0;i<4;i++)assert.equal(frames.filter(f=>f.frame===i).length,28,'even step rhythm');
  }
+ // The local and published servers resolve the original PNG URLs to lossless WebP.
+ const redirects=JSON.parse(fs.readFileSync('server/lossless-artwork-redirects.json','utf8'));
+ const metadata=async url=>sharp('public'+(redirects[url]??url)).metadata();
  let count=0;
  for(const frames of Object.values(m.RUNNER_CYCLES)){
   assert.equal(frames.length,16,'eight walk and eight sprint source drawings');
+  const info=await metadata(m.SURVIVOR_IMAGE_SOURCES[frames[0].sheet]);
+  assert(info.hasAlpha&&info.channels===4,'genuine RGBA source');
   for(const f of frames){
-   const png=fs.readFileSync('public'+m.SURVIVOR_IMAGE_SOURCES[f.sheet]),[x,y,w,h]=f.crop;
-   assert.equal(png[25],6,'genuine RGBA source');
-   assert(x>=0&&y>=0&&x+w<=png.readUInt32BE(16)&&y+h<=png.readUInt32BE(20),'entire source crop available');
+   assert.equal(f.sheet,frames[0].sheet);
+   const [x,y,w,h]=f.crop;
+   assert(x>=0&&y>=0&&x+w<=info.width&&y+h<=info.height,'entire source crop available');
    assert(w*f.scale<115&&h*f.scale<130,'no enormous feet or elongated body');
    assert(Math.abs(f.anchor[1]*f.scale-112)<2,'hair registers to a stable height');
    assert(f.anchor[0]>0&&f.anchor[0]<w,'head centre stays inside crop');count++;
@@ -98,12 +107,12 @@ try{
   }
  }
  const legLayers=JSON.parse(fs.readFileSync('src/runner-leg-layers.json','utf8'));
- const legPng=fs.readFileSync('public'+m.SURVIVOR_IMAGE_SOURCES.runnerLegLayers);
- assert.equal(legPng[25],6,'separate legs retain genuine alpha');
+ const legs=await metadata(m.SURVIVOR_IMAGE_SOURCES.runnerLegLayers);
+ assert(legs.hasAlpha&&legs.channels===4,'separate legs retain genuine alpha');
  for(const pair of Object.values(legLayers)){
   assert.equal(pair.length,2);
   for(const {crop:[x,y,w,h],outline} of pair){
-   assert(x>=0&&y>=0&&x+w<=legPng.readUInt32BE(16)&&y+h<=legPng.readUInt32BE(20));
+   assert(x>=0&&y>=0&&x+w<=legs.width&&y+h<=legs.height);
    assert(Math.max(...outline.map(p=>p[1]))===h-1,'outline includes the entire boot sole');
   }
  }
@@ -120,7 +129,7 @@ try{
  const stopped=m.createWorld();Object.assign(stopped.player,{walkDistance:43,walkBlend:1});const position={x:stopped.player.x,y:stopped.player.y};let blend=1;
  for(let i=0;i<20;i++){m.movePlayer(stopped,{x:0,y:0});assert(stopped.player.walkBlend<=blend);blend=stopped.player.walkBlend;assert.equal(stopped.player.walkDistance,43,'stop preserves gait phase');assert.equal(stopped.player.moving,false)}
  assert.equal(blend,0,'settles fully to idle');assert.deepEqual({x:stopped.player.x,y:stopped.player.y},position);
- const blocked=m.createWorld();Object.assign(blocked.player,{x:19,y:1000,walkDistance:43,walkBlend:1});m.movePlayer(blocked,{x:-1,y:0});
+ const blocked=m.createWorld(m.emptyLayout()),edge=m.worldBounds(blocked).right-19;Object.assign(blocked.player,{x:edge,y:1000,walkDistance:43,walkBlend:1});m.movePlayer(blocked,{x:1,y:0});
  assert.equal(blocked.player.moving,false,'wall stops footstep progression');assert.equal(blocked.player.walkDistance,43);assert(blocked.player.walkBlend<1,'blocked movement eases down');
  // Exercise simulation independently of rendering: sprint is faster, diagonals
  // are normalised, walls still stop the capsule, and downed players cannot run.
@@ -135,9 +144,9 @@ try{
  const stopPhase=run.player.walkDistance;
  for(let i=0;i<40;i++)m.movePlayer(run,{x:0,y:0},true);
  assert(!run.player.sprinting);assert.equal(run.player.runBlend,0);assert.equal(run.player.walkBlend,0);assert.equal(run.player.walkDistance,stopPhase);
- const againstWall=open();Object.assign(againstWall.player,{x:19,y:1000});
- for(let i=0;i<60;i++)m.movePlayer(againstWall,{x:-1,y:0},true);
- assert.equal(againstWall.player.x,19);assert.equal(againstWall.player.walkDistance,0);assert(!againstWall.player.sprinting);
+ const againstWall=open();Object.assign(againstWall.player,{x:edge,y:1000});
+ for(let i=0;i<60;i++)m.movePlayer(againstWall,{x:1,y:0},true);
+ assert.equal(againstWall.player.x,edge);assert.equal(againstWall.player.walkDistance,0);assert(!againstWall.player.sprinting);
  const downed=open();downed.player.downedUntil=10;
  for(let i=0;i<60;i++)m.movePlayer(downed,{x:1,y:0},true);
  assert(Math.abs(downed.player.x-1565)<.01);assert(!downed.player.sprinting);assert.equal(downed.player.runBlend,0);
