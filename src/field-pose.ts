@@ -50,7 +50,7 @@ const provisions:Record<WeaponView,Point>={
 // Keep the serving below the eyes. At the back the food passes behind
 // the cheek, and the raised elbow still reads against the silhouette.
 const chin:Record<WeaponView,Point>={
- down:[-5,-53],'down-right':[8,-53],right:[26,-54],'up-right':[24,-53],up:[12,-52]
+ down:[-1,-51],'down-right':[9,-52],right:[26,-54],'up-right':[24,-53],up:[12,-52]
 };
 const downswing=.118;
 

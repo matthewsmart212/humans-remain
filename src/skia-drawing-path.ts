@@ -2,6 +2,7 @@ import type {SkPath,SkRect} from '@shopify/react-native-skia';
 
 type Commands={
  moveTo(x:number,y:number):unknown;lineTo(x:number,y:number):unknown;close():unknown;reset():unknown;
+ quadTo(cx:number,cy:number,x:number,y:number):unknown;
  addArc(rect:SkRect,start:number,sweep:number):unknown;addOval(rect:SkRect):unknown;
  build?():SkPath;dispose():void;
 };
@@ -17,6 +18,7 @@ export function createDrawingPath(Skia:PathApi){
  return{
   moveTo:(x:number,y:number)=>edit(()=>commands.moveTo(x,y)),
   lineTo:(x:number,y:number)=>edit(()=>commands.lineTo(x,y)),
+  quadTo:(cx:number,cy:number,x:number,y:number)=>edit(()=>commands.quadTo(cx,cy,x,y)),
   close:()=>edit(()=>commands.close()),
   reset:()=>edit(()=>commands.reset()),
   addArc:(rect:SkRect,start:number,sweep:number)=>edit(()=>commands.addArc(rect,start,sweep)),

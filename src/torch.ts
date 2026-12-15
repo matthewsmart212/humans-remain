@@ -38,6 +38,13 @@ export function torchBeam(w:World,images?:Readonly<Record<string,unknown>>):Torc
 export function drawTorch(ctx:CanvasRenderingContext2D,image:HTMLImageElement,pose:NonNullable<ReturnType<typeof torchPose>>,on:boolean){
  ctx.save();ctx.translate(...pose.hand);ctx.rotate(pose.angle);
  ctx.drawImage(image,-11,-5.625,36,11.25);
- if(on){ctx.fillStyle='#fff0b5';ctx.beginPath();ctx.ellipse(24,0,1.4,3.3,0,0,Math.PI*2);ctx.fill()}
+ if(on){
+  // Warm local spill exactly at the end of the world-space light cone.
+  // Keep the gradient local and constant so Skia can reuse its shader.
+  const glow=ctx.createRadialGradient(25,0,0,25,0,14);
+  glow.addColorStop(0,'#fffbded9');glow.addColorStop(.35,'#ffd8846b');glow.addColorStop(1,'#ffb84e00');
+  ctx.fillStyle=glow;ctx.fillRect(11,-14,28,28);
+  ctx.fillStyle='#fff6cf';ctx.beginPath();ctx.ellipse(24,0,1.4,3.3,0,0,Math.PI*2);ctx.fill();
+ }
  ctx.restore();
 }

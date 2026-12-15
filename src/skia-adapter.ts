@@ -561,6 +561,7 @@ class SkiaContext extends DrawingState{
  fillRect(x:number,y:number,w:number,h:number){this.c.drawRect({x,y,width:w,height:h},this.paint())}
  strokeRect(x:number,y:number,w:number,h:number){this.c.drawRect({x,y,width:w,height:h},this.paint(true))}
  beginPath(){this.drawing?.reset()}
+ quadraticCurveTo(cx:number,cy:number,x:number,y:number){this.path.quadTo(cx,cy,x,y)}
  moveTo(x:number,y:number){this.path.moveTo(x,y)}lineTo(x:number,y:number){this.path.lineTo(x,y)}closePath(){this.path.close()}
  clip(){this.c.clipPath(this.path.path(),ClipOp.Intersect,true)}
  clipStaticPolygon(points:StaticPolygon){this.c.clipPath(polygonPath(points),ClipOp.Intersect,true)}

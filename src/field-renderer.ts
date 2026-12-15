@@ -1,3 +1,5 @@
+import {drawEdgeLight,drawRush} from './field-accents';
+import {BOW_SHOT} from './bow-combat';
 import {engineerPreview,type EngineerStyle} from './engineer-style';
 import {drawAxe} from './axe-renderer';
 import {drawCharacterSprite} from './character-sprite';
@@ -52,12 +54,17 @@ function palm(ctx:Context,art:HTMLImageElement,prefix:string,socket:Point,hand:P
 }
 
 const bowCuts=[[0,127,32],[32,105,446],[478,127,34]] as const;
-function bow(ctx:Context,images:Images,pose:FieldPose){
+function bow(ctx:Context,images:Images,pose:FieldPose,w:World){
  const {hand,pitch,bowDraw,aim,shooting}=pose;
  // Register the nock and two limb tips in bow space. The forward end of the
  // projectile leaves the drawn hand on the same tick the simulation releases it.
  ctx.save();ctx.translate(...hand);ctx.rotate(pitch);
- const depth=-9-bowDraw*23;
+ // Let the string settle after the glove returns. Leave the held nock
+ // and the first released frame exactly where the simulation put them.
+ const age=shooting?.released?timeOf(w)-shooting.started-BOW_SHOT.release-.062:-1;
+ const settle=age>0&&age<.18&&!w.weather?.reducedMotion?
+  3.8*Math.sin(95*age)*Math.exp(-15*age)*(1-age/.18):0;
+ const depth=-9-bowDraw*23+settle;
  ctx.strokeStyle='#37281c';ctx.lineWidth=1.7;
  const string=()=>{
   ctx.beginPath();ctx.moveTo(-9,-37);ctx.lineTo(depth,0);ctx.lineTo(-9,37);ctx.stroke();
@@ -103,13 +110,14 @@ function drawHeld(ctx:Context,imgs:Images,w:World,pose:FieldPose){
  const {item,hand,pitch:angle,flip,behind,view}=pose;
  if(!item&&!pose.bite)return;
  const image=item&&imgs[item==='axe'?'campAxe':item];
- if(item==='bow'){if(imgs.bowCarry)bow(ctx,imgs,pose);return}
+ if(item==='bow'){if(imgs.bowCarry)bow(ctx,imgs,pose,w);return}
  if(item==='scanner'){if(imgs.patchScenery)drawFieldScanner(ctx,imgs.patchScenery,w,pose);return}
  if(item==='torch'){
   const light=torchPose(w,imgs,pose);
   if(light&&image)drawTorch(ctx,image,light,w.torchOn);
   return;
  }
+ if(image)drawRush(ctx,w,pose);
  if(isAxe(item)||item==='repairHammer'||isPickaxe(item)){
   const draw=item==='repairHammer'?drawRepairHammer:isPickaxe(item)?drawPickaxe:drawAxe;
   if(image){paintTrail(ctx,w,pose);draw(ctx,image,{hand,angle,flip,behind,elapsed:-1})}
@@ -131,10 +139,11 @@ function drawHeld(ctx:Context,imgs:Images,w:World,pose:FieldPose){
  // Register the painted base against the fingers, including the final
  // portion after the corresponding slot has cleared in the simulation.
  ctx.save();ctx.translate(...hand);
- const size=bite?.scale??1;
+ const lift=bite?.lift??0;
+ const size=(bite?.scale??1)*(1-lift*.15);
  if(size>0){
   ctx.save();ctx.scale(size,size);
-  ctx.translate(flip*4*(1-(bite?.lift??0)),-12);
+  ctx.translate(flip*4*(1-lift),-12+(view==='down'?2:0)*lift);
   if(portion==='potato'||portion==='carrot')drawRootVegetable(ctx,food,portion,0,0);
   else if(portion==='fish'||portion==='carp'||portion==='pike')ctx.drawImage(food,-16,-14,32,32);
   else ctx.drawImage(food,-12,-10,24,22);
@@ -182,7 +191,10 @@ export function drawFieldActor(ctx:Context,imgs:Images,w:World & {engineerStyle?
   if(fishing&&rig){
    drawFishingAimPath(ctx,w,fishing,mirror);drawFishingLine(ctx,w,fishing,rig);
    drawFishingRod(ctx,w,fishing,rig);drawFishingAirborneTackle(ctx,w,fishing,mirror);
-  }else drawHeld(ctx,imgs,w,pose);
+  }else{
+   drawHeld(ctx,imgs,w,pose);
+   if(item&&imgs[item==='axe'?'campAxe':item])drawEdgeLight(ctx,w,pose);
+  }
  };
  // The upper edge remains tucked beneath the shoulder wrap. From the
  // front or rear the hem swings across the stride and clears the heels.
