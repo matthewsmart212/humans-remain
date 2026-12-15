@@ -110,9 +110,16 @@ export default function NativeEntryFlow({initialMenuVisible,onPlay,onFriends,loa
  };
  const onBackgroundFrame=useCallback(()=>setMenuFrameReady(true),[]);
  const onBackgroundError=useCallback(()=>setMenuVideoFailed(true),[]);
- // The intro never unmounts over an unprepared or black video surface.
+ // The poster is already mounted behind the loop. After the full title
+ // transition, even a decoder that emits no frame or error must let us in.
+ const menuReady=menuFrameReady||menuVideoFailed||!motion||reduced;
  useEffect(()=>{
-  if(openingGone||menuRequested==='none'||(!menuFrameReady&&!menuVideoFailed&&motion&&!reduced))return;
+  if(openingGone||menuRequested==='none'||menuReady)return;
+  const timer=setTimeout(()=>setMenuVideoFailed(true),800);
+  return()=>clearTimeout(timer);
+ },[openingGone,menuRequested,menuReady]);
+ useEffect(()=>{
+  if(openingGone||menuRequested==='none'||!menuReady)return;
   // Skip/Continue bring all the controls in with the short handoff; a
   // naturally finishing intro already animated them over its final 4s.
   if(menuRequested!=='natural')setMenuUiPhase('revealing');
@@ -124,7 +131,7 @@ export default function NativeEntryFlow({initialMenuVisible,onPlay,onFriends,loa
   });
   animation.start(({finished})=>{if(finished)setOpeningGone(true)});
   return()=>animation.stop();
- },[openingGone,menuRequested,menuFrameReady,menuVideoFailed,motion,reduced,openingOpacity]);
+ },[openingGone,menuRequested,menuReady,openingOpacity]);
  // Three distinct layers on iOS: one menu video at the back, the intro
  // above it, and the REAL menu UI over both during its final four seconds.
  // None of these players/UI trees are remounted during the natural handoff.

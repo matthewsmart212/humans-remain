@@ -49,6 +49,51 @@ check(gate.includes("import GameStart from './GameStart'"),'browser entry uses G
 check(gate.includes("lazy(()=>import('./WorldEditor'))"),'full Skia world bundle is deferred until player requests it');
 check(gate.includes("if(!request||ready)return;"),'published world artwork is not fetched at title screen load');
 check(gate.includes("onBack={()=>open('editor')}"),'World Editor remains accessible via starting screen settings');
-check(gate.includes("onPlay={()=>open('play')}"),'Play triggers lazy world hydration');
-check(gate.includes("if(action==='play')controls.current.play();"),'deferred Play is forwarded once the editor is mounted');
+check(gate.includes('onPlay={open}')&&gate.includes('setRequest(mode);'),'Play triggers lazy world hydration');
+check(gate.includes("if(action!=='editor')controls.current.play(action);"),'deferred Play is forwarded once the editor is mounted');
 console.log('PASS: browser silent Watch transition, movie-playing audio trigger, Continue tap audio, title animation, Safari fallback and menu handoff.');
+
+// Optional integration check with Playwright installed. Keep API traffic and
+// external requests out of this test, and leave MP4 requests pending forever.
+if(process.argv.includes('--chromium')){
+ const {createRequire}=await import('node:module');
+ const {chromium}=createRequire(import.meta.url)('playwright');
+ const {createServer}=await import('vite');
+ const server=await createServer({server:{host:'127.0.0.1',port:5187,hmr:false}});
+ let browser;
+ try{
+  await server.listen();
+  const origin=new URL(server.resolvedUrls.local[0]).origin;
+  browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE_PATH});
+  for(const watch of [false,true]){
+   const page=await browser.newPage({reducedMotion:'no-preference'});
+   const stalled=new Set(),blocked=[];
+   await page.route('**/*',route=>{
+    const {origin:host,pathname}=new URL(route.request().url());
+    if(host!==origin||pathname.startsWith('/api/')){blocked.push(pathname);return route.abort()}
+    if(pathname.endsWith('.mp4')){stalled.add(pathname);return}
+    return route.continue();
+   });
+   if(!watch)await page.addInitScript(()=>document.addEventListener('animationend',e=>{
+    if(e.animationName==='hr-opening-title-logo')e.stopImmediatePropagation();
+   },true));
+   await page.goto(origin,{waitUntil:'domcontentloaded'});
+   const button=name=>page.getByRole('button',{name});
+   await button(watch?/Watch intro/:/Continue to main menu/).click({timeout:12000});
+   if(watch){
+    await page.waitForFunction(()=>document.querySelector('.game-start-welcome')?.style.opacity==='0',null,{timeout:8000});
+    assert(stalled.has('/previews/the-reclamation/intro.mp4'));
+    assert(await page.locator('audio').evaluate(el=>el.paused),'Buffering cannot start music');
+    await button(/Skip introduction/).click();
+   }
+   await page.locator('.game-start-menu-ui:not([inert])').waitFor({timeout:8000});
+   assert(stalled.has('/previews/dawn-camp/start-scene.mp4'));
+   assert(await page.locator('.game-start-scene').evaluate(el=>!el.error&&el.readyState===0&&el.style.opacity==='0'));
+   await button('Starting screen settings').click();
+   await button('Close panel').click();
+   assert.deepEqual(blocked,[]);
+   console.log('PASS',watch?'Skip stalled intro':'Continue after missed logo animationend','and use menu with no video frame or error');
+   await page.close();
+  }
+ }finally{await browser?.close();await server.close()}
+}

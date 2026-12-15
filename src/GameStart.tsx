@@ -44,7 +44,7 @@ export default function GameStart({onPlay,onBack,busy,notice,playDisabled,loadin
  // One opening reveal per page visit, not every return from gameplay.
  const [openingStage,setOpeningStage]=useState<'pending'|'playing'|'done'>(()=>hasVisitedMenuThisPage?'done':'pending');
  const [introUiPhase,setIntroUiPhase]=useState<IntroUiPhase>(()=>hasVisitedMenuThisPage?'shown':'hidden');
- const [introHasFrame,setIntroHasFrame]=useState(false);
+ const [introHasFrame,setIntroHasFrame]=useState(false),[waitingOnIntro,setWaitingOnIntro]=useState(false);
  // Defer decoding the 25 MB cinematic until Watch Intro is selected.
  // The four-second title transition gives Safari time to buffer its first frame.
  const [introRequested,setIntroRequested]=useState(false);
@@ -102,6 +102,14 @@ export default function GameStart({onPlay,onBack,busy,notice,playDisabled,loadin
   if(!bounds||bounds.width===0||bounds.height===0)return;
   setLogoTravel({x:innerWidth/2-bounds.left-bounds.width/2,y:innerHeight/2-bounds.top-bounds.height/2});
   setOpeningStage(reduced?'done':'playing');
+ },[visualsReady,phase,openingStage,reduced]);
+
+ // A hidden tab, missing image dimensions or a cancelled CSS animation
+ // can lose the logo's animationend event. Keep the normal four-second reveal.
+ useEffect(()=>{
+  if(!visualsReady||phase!=='landing'||openingStage==='done')return;
+  const timer=setTimeout(()=>setOpeningStage('done'),reduced?0:INTRO_TITLE_TRANSITION_MS+250);
+  return()=>clearTimeout(timer);
  },[visualsReady,phase,openingStage,reduced]);
 
  // Install the streaming player before either entry button can receive a tap.
@@ -170,7 +178,7 @@ export default function GameStart({onPlay,onBack,busy,notice,playDisabled,loadin
    // Safari may require a fresh gesture to play narrated video after a timer.
    // Other transient playback rejections must not silently skip the film.
    // Keep the black title screen and offer an explicit one-tap retry.
-   setIntroNeedsGesture(true);
+   if(!finished.current)setIntroNeedsGesture(true);
   });
  };
  const retryIntroPlayback=()=>{
@@ -228,8 +236,23 @@ export default function GameStart({onPlay,onBack,busy,notice,playDisabled,loadin
   if(remaining<=.5)playMenuVideo();
  };
 
+ // Keep Skip on the poster when the film buffers before its first frame.
+ // The film can still start, and only its playing event starts the music.
+ useEffect(()=>{
+  if(phase!=='watching'||introHasFrame)return;
+  const timer=setTimeout(()=>setWaitingOnIntro(true),1000);
+  return()=>clearTimeout(timer);
+ },[phase,introHasFrame]);
+ // A pending play() may deliver neither a frame nor an error. After the
+ // full title transition, let the already loaded camp poster carry the menu.
+ useEffect(()=>{
+  if(!handoffRequested||menuFrameReady||menuFailed)return;
+  const timer=setTimeout(()=>setMenuFailed(true),800);
+  return()=>clearTimeout(timer);
+ },[handoffRequested,menuFrameReady,menuFailed]);
  useEffect(()=>{
   if(!handoffRequested||(!menuFrameReady&&!menuFailed))return;
+  setHandoffRequested(false);
   hasVisitedMenuThisPage=true;
   // Continue/Skip use the same staggered menu entrance as the film outro.
   // Preserve the finished outro when it has already revealed the controls.
@@ -267,13 +290,14 @@ export default function GameStart({onPlay,onBack,busy,notice,playDisabled,loadin
   return()=>editor?.removeAttribute('inert');
  },[gameMounted]);
 
+ const canSkip=!introHasFrame||skipVisible;
  const portrait={uri:profile.role==='hunter'?'/survival/hunter-v1/portrait.png':profile.role==='engineer'?'/survival/engineer-v2/portrait.webp':'/survival/starting-screen-ui-v2/survivor-profile.png'};
  return createPortal(<div className="game-start" onKeyDown={e=>e.stopPropagation()}
   style={{opacity:phase==='landing'||phase==='transition'||visualsReady?1:0,transition:'opacity 180ms ease-out',...(loadingProgress===1?{backgroundColor:'transparent',backgroundImage:'none'}:{})}}>
   <div className="game-start-media" aria-hidden="true">
    <audio ref={soundtrack} src={SOUNDTRACK_URL} preload="none" loop/>
    <video ref={menuVideo} className="game-start-scene"
-    style={{opacity:menuFrameReady||phase==='menu'?1:0}}
+    style={{opacity:menuFrameReady?1:0}}
     poster={MENU_POSTER_URL} loop muted playsInline preload="none"
     onPlaying={()=>setMenuFrameReady(true)}
     onError={()=>setMenuFailed(true)}/>
@@ -296,7 +320,7 @@ export default function GameStart({onPlay,onBack,busy,notice,playDisabled,loadin
     introUiPhase={introUiPhase} transparentBackground
     background={null} shade={<div className="game-start-shade"/>}/>
   </div>
-  <div className={'game-start-welcome'+(watchPressed.current?' is-transitioning':'')+(openingStage!=='done'?' is-opening':'')+(openingStage==='playing'?' is-opening-active':'')} style={{opacity:phase==='landing'||phase==='transition'||(phase==='watching'&&!introHasFrame)?1:0,pointerEvents:phase==='landing'?'auto':'none',...({'--intro-logo-dx':logoTravel.x+'px','--intro-logo-dy':logoTravel.y+'px'} as React.CSSProperties)}}>
+  <div className={'game-start-welcome'+(watchPressed.current?' is-transitioning':'')+(openingStage!=='done'?' is-opening':'')+(openingStage==='playing'?' is-opening-active':'')} style={{opacity:phase==='landing'||phase==='transition'||(phase==='watching'&&!introHasFrame&&!waitingOnIntro)?1:0,pointerEvents:phase==='landing'?'auto':'none',...({'--intro-logo-dx':logoTravel.x+'px','--intro-logo-dy':logoTravel.y+'px'} as React.CSSProperties)}}>
     <div className="game-start-welcome-content">
      <img ref={introLogo} src={LOGO_URL} className="game-start-welcome-logo" alt="Humans Remain"
       onAnimationEnd={event=>{if(event.animationName==='hr-opening-title-logo')setOpeningStage('done')}}/>
@@ -318,7 +342,7 @@ export default function GameStart({onPlay,onBack,busy,notice,playDisabled,loadin
   {phase==='watching'&&introNeedsGesture&&<button className="game-start-intro-retry" type="button" onClick={retryIntroPlayback}>TAP TO BEGIN THE RECLAMATION ▶</button>}
   {phase==='watching'&&introHasFrame&&!introNeedsGesture&&<div className="game-start-intro-tap-area" onClick={onIntroSurfaceTap} aria-hidden="true"/>}
   {phase==='watching'&&<button className="game-start-skip game-start-skip-art" type="button" onClick={onSkip}
-   style={{opacity:skipVisible?1:0,pointerEvents:skipVisible?'auto':'none'}}
-   disabled={!skipVisible} aria-label="Skip introduction and open the main menu"><img src="/survival/intro-ui/skip.webp" alt="" aria-hidden="true"/></button>}
+   style={{opacity:canSkip?1:0,pointerEvents:canSkip?'auto':'none'}}
+   disabled={!canSkip} aria-label="Skip introduction and open the main menu"><img src="/survival/intro-ui/skip.webp" alt="" aria-hidden="true"/></button>}
  </div>,document.body);
 }

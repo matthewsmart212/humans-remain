@@ -303,6 +303,15 @@ function Cinematic({active,insets,onDone,onFirstFrame,onFilmPlaying,onPrepareMen
   if(active&&firstFrame&&state==='playing')onFrame.current();
  },[active,firstFrame,state]);
 
+ // A stalled first frame used to leave Skip hidden under the opaque logo.
+ // Reveal the existing poster and controls without starting or skipping audio.
+ const waitingForPicture=!firstFrame||state==='loading';
+ useEffect(()=>{
+  if(!active||!waitingForPicture)return;
+  const timer=setTimeout(()=>{if(!leaving.current)onFrame.current()},1000);
+  return()=>clearTimeout(timer);
+ },[active,waitingForPicture]);
+
  useEffect(()=>{
   if(!active||started.current||leaving.current)return;
   if(state==='error'||state==='unavailable'){onFrame.current();return}
@@ -321,7 +330,7 @@ function Cinematic({active,insets,onDone,onFirstFrame,onFilmPlaying,onPrepareMen
   <View pointerEvents="none" style={[StyleSheet.absoluteFill,{backgroundColor:'#02090dc9'}]}/>
   <VideoView player={video} contentFit="cover" nativeControls={false} allowsPictureInPicture={false} fullscreenOptions={{enable:false}} onFirstFrameRender={()=>{setFirstFrame(true);if(activeRef.current)onFrame.current()}} style={[StyleSheet.absoluteFill,{opacity:firstFrame?1:0,backgroundColor:'#020a0c'}]}/>
   {active&&state==='playing'&&<Pressable accessible={false} onPress={wakeSkip} style={StyleSheet.absoluteFill}/>}
-  {active&&state!=='error'&&state!=='unavailable'&&<Animated.View pointerEvents={skipTouchable?'auto':'none'} style={[s.skip,{top:insets.top+12,right:insets.right+16,width:skipWidth,height:skipHeight,opacity:skipOpacity}]}>
+  {active&&state!=='error'&&state!=='unavailable'&&<Animated.View pointerEvents={waitingForPicture||skipTouchable?'auto':'none'} style={[s.skip,{top:insets.top+12,right:insets.right+16,width:skipWidth,height:skipHeight,opacity:waitingForPicture?1:skipOpacity}]}>
    <Pressable accessibilityRole="button" accessibilityLabel="Skip introduction" onPress={()=>leave('skip')} style={({pressed})=>[s.skipTouchTarget,pressed&&s.skipPressed]}>
     <Image accessibilityIgnoresInvertColors source={skipArtwork} resizeMode="contain" style={s.skipArtwork}/>
    </Pressable>
