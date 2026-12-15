@@ -1,0 +1,9 @@
+{
+ "version":1,"id":"east-rail-relay","coordinates":"yard-survey",
+ "views":[
+  {"id":"east-line","focus":[1510,1050],"feet":[1609,1055],"light":"day","at":12,"zoom":0.46,"size":[1320,720]},
+  {"id":"front-step","focus":[1610,982],"feet":[1610,1055],"light":"day","at":8,"zoom":1,"size":[1040,580]},
+  {"id":"relay-night","focus":[1610,982],"feet":[1604,1057],"light":"night","at":8,"zoom":1,"size":[1040,580]},
+  {"id":"behind-house","focus":[1610,969],"feet":[1610,998],"light":"day","at":8,"zoom":1,"size":[1040,580]}
+ ]
+}

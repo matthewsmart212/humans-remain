@@ -1,3 +1,4 @@
+import {placeEastRelay} from './east-relay';
 import {terraceCycle,terracePeriod,trainBlocked} from './terrace-cycle';
 import {scanReach} from './yard-scan';
 import {restoreYardResidents} from './yard-residents';
@@ -223,7 +224,7 @@ export function decodeRun(text:string):TravelSnapshot{
    const oldLayout=w.layout;
    w.layout=placeRailworks(refineCampVegetation(oldLayout));
    if(w.layout.railworksVersion===5||w.layout.yardCanopyVersion||w.layout.yardWorldStyleVersion){
-    w.layout=plantYardWorldStyle(w.layout);
+    w.layout=placeEastRelay(plantYardWorldStyle(w.layout));
    }
    if(depotEnabled(w.layout)&&w.layout!==oldLayout){
     const activeIds=new Set(w.layout.items.map(p=>p.id));

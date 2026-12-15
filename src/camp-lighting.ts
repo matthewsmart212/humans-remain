@@ -1,3 +1,4 @@
+import {relayLights} from './east-relay';
 import {withLanterns} from './camp-lanterns';
 import {depotEnabled} from './depot-layout';
 import {yardLights,type YardLights} from './robot-yard-works-lighting';
@@ -72,7 +73,8 @@ export function drawCampLighting(ctx:CanvasRenderingContext2D,world:World,view:L
  const works=!world.scene&&depotEnabled(world.layout)?yardLights(world,view):undefined;
  // Camp and factory are far apart. Do not make the low-resolution cached
  // mask span dead miles just to light the other end of the map.
- const lights=works?visibleCampLights(ordinary,view):ordinary;
+ const relay=!world.scene&&world.layout?.eastRelayVersion?relayLights(world.layout,view):[];
+ const lights=works||relay.length?visibleCampLights(ordinary,view).concat(relay):ordinary;
  // Ordinary camps retain one world-space lightmap across the entire camera
  // journey. Only unusually dense maps need a smaller visible-light budget.
  (ctx as CampLightingContext).drawNightLighting(lights.length<=MAX_NIGHT_LIGHTS?lights:visibleCampLights(lights,view),amount,view,torch,bomberLights(world),amount>0?patchNightLight(world,view,images):undefined,scan,works);
