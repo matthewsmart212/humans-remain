@@ -31,14 +31,22 @@ const fishRadius=(fish:FishingVisualFish)=>Math.max(28,Math.min(68,fish.size*(fi
 type Runtime={serial:number;event?:FishingEvent;hidden?:Map<string,number>;aftermath?:(Omit<FishingAftermath,'age'>&{started:number});
  receipt?:(Omit<FishingCatchReceipt,'age'>&{started:number});
  feeding?:{tick:number;layout:World['layout'];x:number;y:number;reduced:boolean;caught:number;salvagedAt:number;spots:FishingFeedingSpot[]}};
-const runtimes=new WeakMap<World,Runtime>();
+// The presentation world and its player are interpolated copies. The same
+// fishing progress survives those draws, but a restored save gets a new one.
+// Until a run has tackle, read-only feeding previews can use the world itself.
+const runtimes=new WeakMap<FishingProgress|World,Runtime>();
+const readRuntime=(w:World)=>runtimes.get(w.fishing??w);
 const salvageAnchors=new WeakMap<Placement,{geometry:ReturnType<typeof fishingPierGeometry>;epoch:number;point?:Vec}>();
-function runtime(w:World){let r=runtimes.get(w);if(!r){r={serial:0};runtimes.set(w,r)}return r}
+function runtime(w:World){
+ let r=readRuntime(w);
+ if(!r){r={serial:0};runtimes.set(w.fishing??w,r)}
+ return r;
+}
 function emit(w:World,type:FishingEventType){const r=runtime(w);r.event={id:++r.serial,type,at:now(w)}}
 function notice(w:World,message:string){w.notice=message;w.noticeUntil=now(w)+4}
 /** Reading a receipt never creates an award or restarts its lifetime. */
 export function fishingCatchReceipt(w:World):FishingCatchReceipt|undefined{
- const receipt=runtimes.get(w)?.receipt;if(!receipt)return;
+ const receipt=readRuntime(w)?.receipt;if(!receipt)return;
  const age=now(w)-receipt.started;if(age<0||age>=receipt.duration)return;
  return{id:receipt.id,catch:receipt.catch,rewardLabel:receipt.rewardLabel,rewardWeight:receipt.rewardWeight,age,duration:receipt.duration};
 }
@@ -46,7 +54,7 @@ export function fishingCatchReceipt(w:World):FishingCatchReceipt|undefined{
 export function fishingFishUnavailable(w:World,pierId:string,index:number){
  if(index<0)return false;
  const caught=w.fishing?.pendingCatch;
- return caught?.pierId===pierId&&caught.fishIndex===index||(runtimes.get(w)?.hidden?.get(pierId+':'+index)??0)>now(w);
+ return caught?.pierId===pierId&&caught.fishIndex===index||(readRuntime(w)?.hidden?.get(pierId+':'+index)??0)>now(w);
 }
 
 /** Progress and undecided rewards are saved; contacts, feedback and casts are not. */
@@ -387,11 +395,11 @@ export function fishingHud(w:World):FishingHud|null{
  return{phase:phaseName,action,command,detail,hint:command+' · '+detail,tone,bait:progress.bait,tension:s?.tension??0,charge:s?.charge??0,holding:s?.holding??false,active:!!s||!!caught,disabled,
   progress:s&&s.initialDistance>0?clamp(1-s.distance/s.initialDistance):caught?1:0,fightBehavior:s?.phase==='reeling'?s.fightBehavior:undefined,castValid:s?.castValid??!disabled,castHint:s?.castHint??'',nibbleAmount:s?.nibbleAmount??0,species,
   canKeep:!!caught&&canKeepFishingCatch(w,caught),catch:caught,rewardLabel:caught?fishingCatchRewardLabel(caught):undefined,rewardWeight:caught?fishingCatchRewardWeight(caught):undefined,receipt:fishingCatchReceipt(w),
-  assists:{autoHook:progress.autoHook,toggleReel:progress.toggleReel},caught:progress.caught,bestKg:progress.bestKg,event:runtimes.get(w)?.event};
+  assists:{autoHook:progress.autoHook,toggleReel:progress.toggleReel},caught:progress.caught,bestKg:progress.bestKg,event:readRuntime(w)?.event};
 }
 export function fishingRenderState(w:World):FishingRenderState|null{
- const s=w.fishingSession,r=runtimes.get(w),effect=r?.aftermath,effectAge=effect?now(w)-effect.started:Infinity;
- const aftermath: FishingAftermath|undefined=effect&&effectAge<effect.duration?{kind:effect.kind,age:effectAge,duration:effect.duration,from:effect.from,to:effect.to,fish:effect.fish,pierId:effect.pierId,fishIndex:effect.fishIndex}:undefined;
+ const s=w.fishingSession,r=readRuntime(w),effect=r?.aftermath,effectAge=effect?now(w)-effect.started:Infinity;
+ const aftermath: FishingAftermath|undefined=effect&&effectAge>=0&&effectAge<effect.duration?{kind:effect.kind,age:effectAge,duration:effect.duration,from:effect.from,to:effect.to,fish:effect.fish,pierId:effect.pierId,fishIndex:effect.fishIndex}:undefined;
  const equippedRod=w.player.equipped==='fishingRod'&&hasGear(w,'fishingRod');
  if(!s){
   if(!equippedRod&&!aftermath)return null;

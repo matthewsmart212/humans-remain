@@ -2,7 +2,7 @@ import {FISHING_LANDING_SECONDS,fishingRenderState} from './fishing';
 import type {FishingRenderState,FishingVisualFish} from './fishing-types';
 import {drawFishingFishAt} from './fishing-water-life';
 import {riverWaterContains} from './river-collision';
-import {timeOf,type Direction,type World} from './survival-engine';
+import {facing,timeOf,type Direction,type World} from './survival-engine';
 import type {WeaponPoint,WeaponView} from './weapon-grip';
 
 type Point={x:number;y:number};
@@ -37,6 +37,11 @@ export function fishingAimCurve(w:World,s:FishingRenderState){
  const points=drawing(w).aim;for(let i=0;i<points.length;i++)castPoint(w,s,i/(points.length-1),points[i]);return points;
 }
 
+// End the landing with the catch clear of the actor, then bring the
+// same suspended fish into the pack as the rod returns to its shoulder.
+const hoistX=(distance:number,direction:Direction)=>lerp(distance,directions[direction].x*24,.88);
+const hoistY=-40,hookOffset=13;
+
 /** The same endpoint drives the airborne float and the line, on both renderers. */
 export function fishingFloatPosition(w:World,s:FishingRenderState){
  const p=s.bobber??s.target;if(!p)return;
@@ -46,8 +51,8 @@ export function fishingFloatPosition(w:World,s:FishingRenderState){
   x=point.x;y=point.y;const groundY=lerp(w.player.y+direction.y*14,p.y,t);height=groundY-y;
  }
  if(s.phase==='landing'){
-  const t=clamp((s.phaseProgress-.52)/.48),direction=directions[s.direction];
-  x=lerp(p.x,w.player.x+direction.x*24,t*.88);y=lerp(p.y,w.player.y-40,t);
+  const t=clamp((s.phaseProgress-.52)/.48);
+  x=lerp(p.x,w.player.x+hoistX(p.x-w.player.x,s.direction),t);y=lerp(p.y,w.player.y+hoistY,t);
   height=Math.sin(t*Math.PI)*22;y-=height;
  }
  const now=w.weather?.reducedMotion?0:timeOf(w);
@@ -353,8 +358,13 @@ export function drawFishingAftermathAir(ctx:CanvasRenderingContext2D,w:World,s:F
   Object.assign(fish,a.fish,{x:lerp(a.from.x,a.to.x,t)-w.player.x,y:lerp(a.from.y-36,a.to.y,t)-w.player.y-Math.sin(t*Math.PI)*43,angle:Math.atan2(dy,dx)+Math.sin(t*Math.PI)*.16});
   catchObject(ctx,fish,timeOf(w),false,2,1,true);droplets(ctx,fish.x,fish.y,t,.42,false,false);
  }else{
-  Object.assign(fish,a.fish,{x:a.from.x-w.player.x+16-progress*23,y:a.from.y-w.player.y-38-Math.sin(progress*Math.PI)*8,angle:-.35,size:a.fish.size*(1-progress*.2)});
-  ctx.save();ctx.globalAlpha*=1-progress;catchObject(ctx,fish,reduced?0:timeOf(w),reduced,.7,1,true);ctx.restore();
+  if(reduced)return;
+  const dx=a.to.x-a.from.x,side=hoistX(dx,facing(dx,a.to.y-a.from.y));
+  const tuck=progress*progress*(3-2*progress);
+  const angle=a.fish.species==='drone'?-.35:lerp(-Math.PI/2,side<0?-.35:.35-Math.PI,tuck);
+  Object.assign(fish,a.fish,{x:side*(1-tuck),y:hoistY+hookOffset-Math.sin(tuck*Math.PI)*11,
+   angle,size:a.fish.size*(1-tuck*.2)});
+  ctx.save();ctx.globalAlpha*=1-tuck;catchObject(ctx,fish,timeOf(w),false,.7,1,true);ctx.restore();
  }
 }
 
@@ -368,7 +378,7 @@ export function drawFishingAirborneTackle(ctx:CanvasRenderingContext2D,w:World,s
  if(s.phase!=='landing'||s.phaseProgress<=.52||!s.fish)return;
  const float=fishingFloatPosition(w,s);if(!float)return;
  const reduced=!!w.weather?.reducedMotion,p=drawing(w).airFish,drone=s.species==='drone'||s.fish.variant===3;
- Object.assign(p,s.fish,{x:(float.x-w.player.x)*(mirror?-1:1),y:float.y-w.player.y+13,angle:drone?-.35: -Math.PI/2+(reduced?0:Math.sin(s.age*17)*.18)});
+ Object.assign(p,s.fish,{x:(float.x-w.player.x)*(mirror?-1:1),y:float.y-w.player.y+hookOffset,angle:drone?-.35: -Math.PI/2+(reduced?0:Math.sin(s.age*17)*.18)});
  catchObject(ctx,p,reduced?0:timeOf(w),reduced,1.8,1,true);
  droplets(ctx,p.x,p.y,(s.phaseProgress-.52)/.48,drone?.65:.45,reduced,false);
 }

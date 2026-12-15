@@ -10,7 +10,7 @@ import {build} from 'esbuild';
 const require=createRequire(import.meta.url),root=process.cwd(),temporary=fs.mkdtempSync(path.join(os.tmpdir(),'fishing-v2-render-'));
 const output=path.resolve(process.argv.find(a=>a.startsWith('--output='))?.slice(9)||'.qa/fishing-gameplay-v2/render');
 const native=path.resolve('native/node_modules/@shopify/react-native-skia'),nativeRequire=createRequire(path.join(native,'package.json'));
-const file=path.join(temporary,'model.cjs'),modules=['fishing','fishing-renderer','fishing-water-life','fishing-character','fishing-site-art','fishing-site-geometry','fishing-site-placement','skia-adapter','studio-play','player-gear','imported-art','worker-renderer'];
+const file=path.join(temporary,'model.cjs'),modules=['fishing','fishing-renderer','fishing-water-life','fishing-character','fishing-site-art','fishing-site-geometry','fishing-site-placement','skia-adapter','studio-play','player-gear','imported-art','worker-renderer','player-presentation'];
 let adapter,font,typeface;const images={};
 try{
  await build({stdin:{contents:modules.map(name=>`export * from './src/${name}';`).join('\n')+'\nexport {JsiSkApi} from '+JSON.stringify(path.join(native,'lib/module/skia/web/JsiSkia.js'))+';',resolveDir:root},bundle:true,platform:'node',format:'cjs',outfile:file,logLevel:'error',plugins:[{name:'native-skia-platform',setup(b){
@@ -80,7 +80,40 @@ try{
  });
  const valid=aimFrame(validAim),invalid=aimFrame(invalidAim);assert(!valid.equals(invalid),'The unavailable aim changes the actual marker and trajectory colour');
  fs.writeFileSync(path.join(output,'aim-valid.png'),valid);fs.writeFileSync(path.join(output,'aim-invalid.png'),invalid);
- const report={passed:true,renderer:'Production native Skia adapter via CanvasKit platform',physicalIPhoneTested:false,checks:['preview endpoint and airborne trajectory agree','bounded reused rod and aim geometry','nibble is shallow and bite is decisive','native water cues differ visibly','stable reduced-motion fish and effects','three weighted species and separate drone object','valid/invalid marker colour and shape'],nativeSupportedDrawingOnly:true};
+ // Simulate the last landing tick and then render the interpolated player.
+ // Catch feedback and temporary school removal must survive the new wrapper.
+ const session=world.fishingSession;
+ Object.assign(session,{phase:'landing',started:world.tick/60-m.FISHING_LANDING_SECONDS-.001});
+ m.stepFishing(world,1/60);
+ const presented=m.presentPlayer(world,m.samplePlayer(world),.5);
+ assert.notEqual(presented,world);
+ assert(m.fishingCatchReceipt(presented));
+ assert(m.fishingFishUnavailable(presented,session.pierId,session.fishIndex));
+ const kept=m.fishingRenderState(presented);
+ assert.equal(kept.aftermath.kind,'keep');
+ const restored=structuredClone(world);
+ assert(!m.fishingRenderState(restored).aftermath&&!m.fishingCatchReceipt(restored),'Transient effects stay out of saves');
+
+ // Inspect the first translation of the real painted catch on both banks.
+ function centre(draw){
+  let position;
+  render(160,120,ctx=>{
+   ctx.translate(80,80);
+   const translate=ctx.translate.bind(ctx);
+   ctx.translate=(x,y)=>{position??=[x,y];translate(x,y)};
+   draw(ctx);
+  });
+  return position;
+ }
+ for(const sign of [-1,1]){
+  const from=kept.aftermath.from,to={x:from.x+sign*196,y:from.y+48};
+  const end={...waterState,phase:'landing',phaseProgress:1,direction:sign<0?'left':'right',bobber:to};
+  const last=centre(ctx=>m.drawFishingAirborneTackle(ctx,presented,end,sign<0));
+  const start={...kept,aftermath:{...kept.aftermath,to,age:0}};
+  const first=centre(ctx=>m.drawFishingAftermathAir(ctx,presented,start));
+  assert(Math.hypot(first[0]-sign*last[0],first[1]-last[1])<.001,'The same catch continues from the line into the bag');
+ }
+ const report={passed:true,renderer:'Production native Skia adapter via CanvasKit platform',physicalIPhoneTested:false,checks:['preview endpoint and airborne trajectory agree','bounded reused rod and aim geometry','nibble is shallow and bite is decisive','native water cues differ visibly','stable reduced-motion fish and effects','three weighted species and separate drone object','valid/invalid marker colour and shape','interpolated catch receipt and school removal','both sides of the hoist to bag handoff'],nativeSupportedDrawingOnly:true};
  fs.writeFileSync(path.join(output,'report.json'),JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify(report,null,2));
 }finally{
  for(const image of Object.values(images))image?.dispose();font?.dispose();typeface?.dispose();adapter?.disposeLighting();fs.rmSync(temporary,{recursive:true,force:true});
