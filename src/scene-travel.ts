@@ -118,7 +118,7 @@ export class SceneTravel{
   if(!from.scene){stepYardResponse(from,false);delete from.yardScan;delete from.middleScan}
   shareRun(from,next);
   next.player={...from.player,...spawn,moving:false,sprinting:false,walkBlend:0,runBlend:0};
-  next.furnaceId=undefined;next.smithyId=undefined;next.stationPanel=undefined;next.axeSwing=undefined;next.spearThrust=undefined;next.swordThrust=undefined;next.attackUntil=0;next.attackQueuedUntil=undefined;next.dodge=undefined;next.dodgeReady=from.dodgeReady;next.combatStats=from.combatStats;
+  next.furnaceId=undefined;next.smithyId=undefined;next.stationPanel=undefined;next.axeSwing=undefined;next.spearThrust=undefined;next.swordThrust=undefined;next.bowShot=undefined;next.bowLock=undefined;next.attackUntil=0;next.attackQueuedUntil=undefined;next.dodge=undefined;next.dodgeReady=from.dodgeReady;next.combatStats=from.combatStats;
   // An inactive map must not resume a half-finished strike at the doorway.
   // New attacks always get a fresh, visible wind-up after the arrival fade.
   for(const enemy of next.enemies){resetHound(next,enemy);if(enemy.brute){enemy.brute.phase='stalk';enemy.brute.since=timeOf(next);enemy.brute.hook=undefined;enemy.brute.jump=undefined;enemy.brute.meleeAt=timeOf(next)+.75;enemy.brute.sample=undefined;enemy.brute.velocity=undefined;enemy.brute.recovery=undefined}enemy.path=[];enemy.repathAt=timeOf(next)+.3;enemy.attackAt=Math.max(enemy.attackAt,timeOf(next)+.75);if(enemy.motion){enemy.motion.phase='recover';enemy.motion.since=timeOf(next);enemy.motion.resolved=true}}

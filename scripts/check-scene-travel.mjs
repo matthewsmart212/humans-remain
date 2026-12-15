@@ -3,7 +3,7 @@ import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
 import {createRequire} from 'node:module';import {build} from 'esbuild';
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'scene-travel-'));
 try{
- await build({stdin:{contents:`export * from './src/scene-travel';export * from './src/scene-resources';export * from './src/world-scenes';export * from './src/scene-collision';export * from './src/world-layout';export * from './src/world-assets';export * from './src/imported-art';export * from './src/studio-play';export * from './src/player-presentation';export {worldBlocked,createWorld,movePlayer,STEP} from './src/survival-engine';export {placedAnimationFrame} from './src/step-on-animation';`,resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'model.cjs')});
+ await build({stdin:{contents:`export * from './src/scene-travel';export * from './src/scene-resources';export * from './src/world-scenes';export * from './src/scene-collision';export * from './src/world-layout';export * from './src/world-assets';export * from './src/imported-art';export * from './src/studio-play';export * from './src/player-presentation';export {selectQuickItem} from './src/quick-items';export {requestAttack,worldBlocked,createWorld,movePlayer,STEP} from './src/survival-engine';export {placedAnimationFrame} from './src/step-on-animation';`,resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'model.cjs')});
  const m=createRequire(import.meta.url)(path.join(temp,'model.cjs'));
  const fixture=JSON.parse(fs.readFileSync('scripts/fixtures/bunker-step-on.json')),record=fixture.record,savedLayout=process.argv[3]?JSON.parse(fs.readFileSync(process.argv[3])).draft:null,placement=savedLayout?.items.find(p=>p.assetId===fixture.placement.assetId)??fixture.placement;m.installImportedArt(process.argv[2]?JSON.parse(fs.readFileSync(process.argv[2])).records:[record]);
  const assetPortal=(world,p)=>{const portal=m.scenePortals(world).find(portal=>portal.id==='asset:'+p.id);assert(portal,'The placed bunker has its own registered portal');return portal};
@@ -32,9 +32,17 @@ try{
  assert.equal(camp.phase,'night');assert.equal(camp.nightAmount,1,'Return preserves the outdoor lighting');
  const exit=assetPortal(camp,placement).returnSpawn;assert(Math.hypot(camp.player.x-exit.x,camp.player.y-exit.y)<1);assert.equal(camp.player.hp,73);assert(camp.loot.some(l=>l.id===1234));assert.equal(camp.chestMotions.chest.target,1);assert.equal(camp.gateMotions.gate.amount,1,'Gate state survives a bunker trip');
  tick(120);assert.equal(travel.current,camp,'Return cannot immediately re-enter');
+ const arrows=camp.gear.bag.arrows;
  for(let i=0;i<5;i++){
-  walk(door,'camp');tick(40);assert.equal(travel.current,inside,'Revisit retains the interior instance');
+  walk(door,'camp');
+  if(i===0){
+   // A last press while the stairs are opening must not survive the transition.
+   assert(!travel.busy);assert(m.selectQuickItem(camp,'bow'));assert(m.requestAttack(camp));
+  }
+  tick(40);assert.equal(travel.current,inside,'Revisit retains the interior instance');
+  assert.equal(camp.gear.bag.arrows,arrows);
   tick(60);walk({x:969,y:492},'bunker');tick(40);assert.equal(travel.current,camp);tick(60);
+  assert.equal(camp.gear.bag.arrows,arrows,'Returning to a room cannot release a cancelled shot');
  }
  assert.equal(JSON.stringify(layout),before,'Trips never mutate the authored draft');
  // Geometry follows artwork changes, including copies, frozen dimensions and flips.
