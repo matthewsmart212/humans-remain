@@ -66,7 +66,7 @@ export function visibleCampLights(lights:CampLight[],view:LightViewport):CampLig
  const cx=view.x+view.width/2,cy=view.y+view.height/2;
  return visible.sort((a,b)=>Math.hypot(a.x-cx,a.y-cy)/a.radius-Math.hypot(b.x-cx,b.y-cy)/b.radius).slice(0,MAX_NIGHT_LIGHTS);
 }
-export type CampLightingContext=CanvasRenderingContext2D&{drawNightLighting:(lights:CampLight[],amount:number,viewport:LightViewport,torch?:TorchBeam,warningLights?:CampLight[],rescueLight?:CampLight,scan?:PatchScanFrame,yard?:YardLights)=>void};
+export type CampLightingContext=CanvasRenderingContext2D&{drawNightLighting:(lights:CampLight[],amount:number,viewport:LightViewport,torch?:TorchBeam,warningLights?:CampLight[],rescueLight?:CampLight,scan?:PatchScanFrame,yard?:YardLights,footing?:CampLight)=>void};
 export function drawCampLighting(ctx:CanvasRenderingContext2D,world:World,view:LightViewport,images?:Readonly<Record<string,unknown>>,scan?:PatchScanFrame){
  const amount=nightStrength(world),torch=torchBeam(world,images);if(amount<=0&&!torch)return;
  const ordinary=withLanterns(world,campLights(world));
@@ -77,5 +77,8 @@ export function drawCampLighting(ctx:CanvasRenderingContext2D,world:World,view:L
  const lights=works||relay.length?visibleCampLights(ordinary,view).concat(relay):ordinary;
  // Ordinary camps retain one world-space lightmap across the entire camera
  // journey. Only unusually dense maps need a smaller visible-light budget.
- (ctx as CampLightingContext).drawNightLighting(lights.length<=MAX_NIGHT_LIGHTS?lights:visibleCampLights(lights,view),amount,view,torch,bomberLights(world),amount>0?patchNightLight(world,view,images):undefined,scan,works);
+ // Leave enough moonlight to read a melee telegraph and its target together.
+ // Keep this moving falloff separate from the baked camp lights.
+ const footing=world.cycle&&amount>0?{x:world.player.x,y:world.player.y-32,radius:240,strength:.48}:undefined;
+ (ctx as CampLightingContext).drawNightLighting(lights.length<=MAX_NIGHT_LIGHTS?lights:visibleCampLights(lights,view),amount,view,torch,bomberLights(world),amount>0?patchNightLight(world,view,images):undefined,scan,works,footing);
 }

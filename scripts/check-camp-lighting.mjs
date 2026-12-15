@@ -43,7 +43,7 @@ try{
  const init=require('canvaskit-wasm'),kit=await init({locateFile:f=>path.join(path.dirname(require.resolve('canvaskit-wasm')),f)});globalThis.CanvasKit=kit;
  const skia=m.JsiSkApi(kit),lighting=m.createNightLighting(skia),surface=skia.Surface.Make(844,390),canvas=surface.getCanvas(),view={x:0,y:0,width:844,height:390},source=[{x:260,y:190,radius:270,strength:1}];
  console.log('CanvasKit cached light field initialized.');
- const paint=(sources=source,amount=1,transform,warningLights=[],rescueLight)=>{canvas.clear(skia.Color('#ffffff'));canvas.save();if(transform){canvas.scale(transform.zoom,transform.zoom);canvas.translate(-transform.x,-transform.y)}lighting.draw(canvas,sources,amount,view,undefined,warningLights,rescueLight);canvas.restore();surface.flush();const im=surface.makeImageSnapshot(),pixels=im.readPixels();im.dispose();return(x,y)=>Array.from(pixels.slice((y*844+x)*4,(y*844+x)*4+4))};
+ const paint=(sources=source,amount=1,transform,warningLights=[],rescueLight,footing)=>{canvas.clear(skia.Color('#ffffff'));canvas.save();if(transform){canvas.scale(transform.zoom,transform.zoom);canvas.translate(-transform.x,-transform.y)}lighting.draw(canvas,sources,amount,view,undefined,warningLights,rescueLight,undefined,undefined,footing);canvas.restore();surface.flush();const im=surface.makeImageSnapshot(),pixels=im.readPixels();im.dispose();return(x,y)=>Array.from(pixels.slice((y*844+x)*4,(y*844+x)*4+4))};
  const luminance=p=>p[0]*.2126+p[1]*.7152+p[2]*.0722;
  const day=paint(source,0);assert.deepEqual(day(260,190),[255,255,255,255]);
  const night=paint(),levels=[0,50,120,200,270,340].map(d=>luminance(night(260+d,190)));
@@ -63,6 +63,20 @@ try{
  const cached=lighting.shaderBuilds;
  for(let i=0;i<20;i++)paint([],1,undefined,[{...warning[0],x:260+i*4}]);
  assert.equal(lighting.shaderBuilds,cached,'Moving warning lights do not rebuild the camp lightmap');
+ // Probe the actual Survival parameters and shader, including the falloff
+ // at melee range, a distant unlit patch and movement without rebaking.
+ const getFooting=()=>{let light;m.drawCampLighting({drawNightLighting(...args){light=args[8]}},world,view);return light};
+ assert.equal(getFooting(),undefined,'Editor preview has no player glow');
+ world.cycle={seed:1,front:0,pattern:0,warning:false};
+ const footing=getFooting();
+ assert.equal(footing.x,world.player.x);
+ const feet={...footing,x:260,y:190},moon=paint([],1,undefined,[],undefined,feet);
+ assert(luminance(moon(260,190))>110&&luminance(moon(260,190))<175,'Nearby ground stays readable but dimmer than a lamp');
+ assert(luminance(moon(370,190))>luminance(unlit(370,190))+35,'The attacker stays visible at melee range');
+ assert.deepEqual(moon(550,190),unlit(550,190),'The effect stops before torch range');
+ assert.deepEqual(paint([],1,undefined,[],undefined,{...feet,x:600})(260,190),unlit(260,190));
+ assert.equal(lighting.shaderBuilds,cached,'Walking does not rebuild the night mask');
+ delete world.cycle;
  const rescue={x:240,y:190,radius:140,strength:.8},amber=paint([],1,undefined,[],rescue);
  assert(luminance(amber(240,190))>luminance(unlit(240,190))+50,'Patch lights his immediate surroundings');
  assert(amber(240,190)[0]>amber(240,190)[2],'The rescue lamp casts amber on nearby terrain');

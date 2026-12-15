@@ -33,6 +33,7 @@ export function createNightLighting(Skia:Pick<typeof SkiaApi,'Paint'|'Shader'|'S
  uniform float scanHalfAngle;
  uniform float scanReach;
  uniform float scanPower;
+ uniform float4 footing;
  ${PATCH_SCAN_FEATHER}
  float ultraviolet(float2 p){
   if(scanPower<=0.0)return 0.0;
@@ -54,6 +55,7 @@ export function createNightLighting(Skia:Pick<typeof SkiaApi,'Paint'|'Shader'|'S
   float uv=ultraviolet(p);
   float freight=max(warningLight(p,engine),warningLight(p,steel));
   float light=max(max(freight,max(warningLight(p,watch),warningLight(p,middleWatch))),max(uv,max(amber,max(torchLight,red))));
+  light=max(light,warningLight(p,footing));
   half4 night=field.eval(p)*darkness*(1.0-light*0.96);
   float glow=max(amber*darkness*0.11,torchLight*(0.035+darkness*0.025));
   half4 shaded=half4(half3(1.0,0.77,0.39)*glow,glow)+night*(1.0-glow);
@@ -113,15 +115,15 @@ export function createNightLighting(Skia:Pick<typeof SkiaApi,'Paint'|'Shader'|'S
  return{
   // Upload the small cached mask to the actual surface before the first frame.
   warm(canvas:SkCanvas,lights:CampLight[]){if(disposed)return;prepare(lights);paint.setAlphaf(1);canvas.drawRect(Skia.XYWHRect(0,0,1,1),paint)},
-  draw(canvas:SkCanvas,lights:CampLight[],amount:number,view:LightViewport,torch?:TorchBeam,warningLights:CampLight[]=[],rescueLight?:CampLight,scan?:PatchScanFrame,yard?:YardLights){
+  draw(canvas:SkCanvas,lights:CampLight[],amount:number,view:LightViewport,torch?:TorchBeam,warningLights:CampLight[]=[],rescueLight?:CampLight,scan?:PatchScanFrame,yard?:YardLights,footing?:CampLight){
    if(disposed||(amount<=0&&!torch))return;prepare(lights,yard);
    const warningUniforms=[0,1].flatMap(i=>{const l=warningLights[i];return l?[l.x,l.y,Math.max(1,l.radius),Math.max(0,Math.min(1,l.strength))]:[0,0,1,0]});
    const lamp=(l?:CampLight)=>l?[l.x,l.y,l.radius,l.strength]:[0,0,1,0];
-   const shader=torch||warningLights.length||rescueLight||scan||yard?.engine||yard?.steel||yard?.watch||yard?.middleWatch?effect.makeShaderWithChildren([
+   const shader=torch||warningLights.length||rescueLight||scan||yard?.engine||yard?.steel||yard?.watch||yard?.middleWatch||footing?effect.makeShaderWithChildren([
     torch?.x??0,torch?.y??0,torch?.dx??1,torch?.dy??0,torch?.range??1,
     Math.max(0,Math.min(1,amount)),torch?1:0,...warningUniforms,...lamp(rescueLight),...lamp(yard?.engine),...lamp(yard?.steel),...lamp(yard?.watch),...lamp(yard?.middleWatch),
     (scan?.aperture??scan?.origin)?.x??0,(scan?.aperture??scan?.origin)?.y??0,Math.cos(scan?.angle??0),Math.sin(scan?.angle??0),
-    scan?.halfAngle??1,scan?.radius??1,scan?.opacity??0,
+    scan?.halfAngle??1,scan?.radius??1,scan?.opacity??0,...lamp(footing),
    ],[field]):undefined;
    paint.setShader(shader??field);paint.setAlphaf(shader?1:Math.min(1,amount));
    canvas.drawRect(Skia.XYWHRect(view.x,view.y,view.width,view.height),paint);
