@@ -41,7 +41,7 @@ import React,{useEffect,useId,useMemo,useRef,useState} from 'react';
 import {Leaf,ArrowLeft,MousePointer2,Footprints,Search,Save,Play,Undo2,Redo2,Trash2,Copy,LocateFixed,Grid2X2,Shield,Sun,Moon,CloudRain,CloudFog,CloudLightning,Download,Upload,X,MapPin,Layers,Plus,Minus,PanelLeft,SlidersHorizontal,Hand,MoreHorizontal,Maximize2,Minimize2,ArrowUp,ArrowDown,ArrowRight,RotateCw,RotateCcw,Lock,Unlock,FlipHorizontal2,FlipVertical2,LibraryBig,Square,Pause,RotateCcw as Restart,PanelRight,ChevronRight,Box,FolderOpen,Flame,Droplets,Heart,HelpCircle,Check} from 'lucide-react';
 import {WORLD_ASSETS,imageDimensions,ASSET_BY_ID,ROLE_LABELS,requiredImages,type WorldAsset,type WorldRole} from './world-assets';
 import {emptyLayout,invalidateLayoutCollision,newPlacement,newPlacementId,placementPoint,placementBounds,placementHitStack,preferredPlacementHit,placementEditable,normalizeRotation,placementGeometryAsset,fetchWorldLayout,saveWorldLayout,validateLayout,LAYOUT_KEY,type Placement,type WorldLayout} from './world-layout';
-import {readEditorDraft,resolveEditorDraft,offlineEditorDraft,persistEditorDraft} from './world-draft-recovery';
+import {readEditorDraft,resolveStartingLayout,EditorDraftCache} from './world-draft-recovery';
 import {drawWorldEditor,editorCamera,type EditorView} from './placed-world-renderer';
 import {clampPlayZoom,FULL_PLAY_ZOOM,MIN_PLAY_ZOOM,FULL_ZOOM_SETTING_KEY} from './play-zoom';
 import {attachPlayZoom} from './play-zoom-web';
@@ -143,11 +143,8 @@ export default function WorldEditor({externalStart=false,onExternalStartState,on
  const patchAudio=useRef<PatchAudio|null>(null);
  const combatAudio=useRef<CombatAudio|null>(null);
  const [axeEquipped,setAxeEquipped]=useState(true);
- const [initialDraft]=useState(()=>{
-  try{return readEditorDraft(localStorage)}
-  catch{return{layout:null,raw:null,unconfirmedEmpty:false}}
- });
- const [layout,setLayout]=useState<WorldLayout>(()=>initialDraft.layout||emptyLayout()),layoutRef=useRef(layout),draftHydrated=useRef(false);
+ const [initialDraft]=useState(()=>readEditorDraft()),[draftCache]=useState(()=>new EditorDraftCache());
+ const [layout,setLayout]=useState<WorldLayout>(()=>initialDraft.layout||emptyLayout()),layoutRef=useRef(layout);
  const world=useRef<World>({...createWorld(layout),editorPreview:true}),canvas=useRef<HTMLCanvasElement>(null),keys=useRef(new Set<string>()),renderer=useRef<Awaited<ReturnType<typeof import('./skia-web')['createWebWorld']>>|undefined>(undefined);
  const [ready,setReady]=useState(false),[error,setError]=useState(''),[status,setStatus]=useState('Opening local draft…'),[cloudLoaded,setCloudLoaded]=useState(false),[busy,setBusy]=useState(false),revision=useRef(0),savingRef=useRef(false);
  const [publishedAt,setPublishedAt]=useState<string|null>(null);
@@ -157,6 +154,7 @@ export default function WorldEditor({externalStart=false,onExternalStartState,on
  const startingWorld=useRef({ready:false,error:'',loaded:0,total:0});
  const enterPreparedWorld=useRef<(choice:SoloStart)=>Promise<boolean|undefined>>(async()=>false);
  const [preview,setPreview]=useState(!externalStart);
+ const previewRef=useRef(preview);previewRef.current=preview;
  const soloSlot=useRef<BrowserRunSlot|null>(null),pendingSlot=useRef<BrowserRunSlot|null>(null);
  const sandboxOrigin=useRef<TravelSnapshot|null>(null),[returning,setReturning]=useState(false);
  const primaryKey=useRef<string|null>(null);
@@ -458,8 +456,19 @@ export default function WorldEditor({externalStart=false,onExternalStartState,on
   try{await r.loadImages(detail,p=>{if(renderer.current===r)setDetailProgress(p)},'background');if(renderer.current===r)setTerrainDetail('ready')}
   catch(e){if(renderer.current===r){setTerrainDetail('error');console.warn('Terrain detail will retry on request',e)}}
  };
- useEffect(()=>{const flush=()=>{if(draftHydrated.current)try{persistEditorDraft(layoutRef.current)}catch{}};window.addEventListener('beforeunload',flush);return()=>{flush();window.removeEventListener('beforeunload',flush)}},[]);
- useEffect(()=>{if(!draftHydrated.current)return;const timeout=setTimeout(()=>{try{persistEditorDraft(layout)}catch{setStatus('Local storage full · use Export to keep your draft')}},350);return()=>clearTimeout(timeout)},[layout,ready]);
+ useEffect(()=>{
+  const flush=()=>{try{draftCache.flush(layoutRef.current)}catch{}};
+  window.addEventListener('beforeunload',flush);
+  return()=>{flush();window.removeEventListener('beforeunload',flush)};
+ },[draftCache]);
+ useEffect(()=>{
+  if(!draftCache.hydrated)return;
+  const timeout=setTimeout(()=>{
+   try{draftCache.flush(layoutRef.current)}
+   catch{setStatus('Local storage full · use Export to keep your draft')}
+  },350);
+  return()=>clearTimeout(timeout);
+ },[layout,ready,draftCache]);
  useEffect(()=>{
   const companion=new PatchAudio();patchAudio.current=companion;
   const unlockPatch=()=>{if(modeRef.current==='play')companion.unlock()};
@@ -473,7 +482,7 @@ export default function WorldEditor({externalStart=false,onExternalStartState,on
    document.removeEventListener('pointerdown',unlock,true);document.removeEventListener('keydown',unlock,true);window.removeEventListener('camp-combat-sound',settings);audio.dispose();combatAudio.current=null};
  },[]);
  useEffect(()=>{let previous:PlayerSample|undefined;let alive=true,raf=0,last=0,acc=0;const localAt=layoutRef.current.updatedAt,controller=new AbortController();
-  const local=draftHydrated.current?{layout:layoutRef.current,raw:JSON.stringify(layoutRef.current),unconfirmedEmpty:false}:initialDraft;
+  const local=draftCache.hydrated?{layout:layoutRef.current,raw:JSON.stringify(layoutRef.current),unconfirmedEmpty:false}:initialDraft;
   const resetMeter=()=>{if(document.hidden)patchAudio.current?.stop();frameMeter.current.reset();gamePerformance.setActivity(document.hidden?'background':gameActivity.current,performance.now());renderer.current?.setActive(!document.hidden);last=0;acc=0};document.addEventListener('visibilitychange',resetMeter);resetMeter();
   const startupTimeout=setTimeout(()=>controller.abort(new Error('Loading took too long. Your draft is safe; please retry.')),90000);
   (async()=>{
@@ -483,11 +492,12 @@ export default function WorldEditor({externalStart=false,onExternalStartState,on
    let saved:Awaited<ReturnType<typeof fetchWorldLayout>>|undefined;
    try{saved=await fetchWorldLayout()}catch{if(alive)setStatus('Cloud unavailable · local draft is still editable')}
    if(!alive)return;
-   const source=saved?(externalStart&&!saved.canEdit&&saved.applied?validateLayout(saved.applied).layout||resolveEditorDraft(local,saved.applied):resolveEditorDraft(local,saved.draft?.items.length?saved.draft:saved.applied?.items.length?saved.applied:saved.draft)):offlineEditorDraft(local);
+   const source=resolveStartingLayout(local,saved,externalStart);
    if(layoutRef.current.updatedAt===localAt){layoutRef.current=source;setLayout(source);world.current={...createWorld(source),editorPreview:true};updateView({x:source.spawn.x,y:source.spawn.y})}
-   draftHydrated.current=true;
-   if(saved){ownerCanSave=saved.canEdit;revision.current=saved.revision;setCloudLoaded(true);setPublishedAt(saved.applied?.updatedAt||null);setStatus(initialDraft.unconfirmedEmpty&&source.items.length?'Saved camp restored · all objects loaded':'Draft ready · saved locally as you edit')}
+   // Only an open owner editor can sync automatic scenery migrations.
+   if(saved){ownerCanSave=saved.canEdit&&previewRef.current;revision.current=saved.revision;setCloudLoaded(true);setPublishedAt(saved.applied?.updatedAt||null);setStatus(initialDraft.unconfirmedEmpty&&source.items.length?'Saved camp restored · all objects loaded':'Draft ready · saved locally as you edit')}
    if(!alive)return;const before=layoutRef.current,dressed=lockMapScenery(prepareAuthoredWorld(before));if(dressed!==before){setCurrent(dressed);setStatus(dressed.railworksVersion!==before.railworksVersion?'Reclamation Yard walls and terraces updated':dressed.smallholdingVersion!==before.smallholdingVersion?'Overgrown smallholding added southeast of camp':dressed.ironMineVersion!==before.ironMineVersion?'Iron mine added at the northwest logging road':dressed.abandonedCampVersion!==before.abandonedCampVersion?'Abandoned woodland camp added beside the northwest exit':dressed.forageSceneryVersion!==before.forageSceneryVersion?'Wild crops made clearer · scenery opened into natural pockets':dressed.campWorksitesVersion!==before.campWorksitesVersion?'Furnace and warehouse placed · clear approaches and grounded foundations':dressed.headquartersSouthVersion!==before.headquartersSouthVersion?'Headquarters faces south · Northern camp entrance cleared':dressed.campVegetationVersion!==before.campVegetationVersion?'Outside foliage thinned · Camp walls cleared':dressed.campGardenVersion!==before.campGardenVersion?'Abandoned vegetable patch added beneath the treatment centre':dressed.ironworksVersion!==before.ironworksVersion?'Furnace placed beside the workshop · central clearing opened':dressed.forageVersion!==before.forageVersion?'Wild food added · Pick berries and apples around the woodland':dressed.treeVariantsVersion!==before.treeVariantsVersion?'Tree variety added · matching designs in each grove':dressed.campFringeVersion!==before.campFringeVersion?'Camp foliage softened · natural woodland edges':dressed.worldPlantingVersion!==before.worldPlantingVersion?'World scenery planted · regional groves ready to explore':dressed.woodlandZonesVersion!==before.woodlandZonesVersion?'Woodland zones refined · matching tree groves and foliage':dressed.campRiverVersion!==before.campRiverVersion?'River approach planted · woodland and bank clearings ready':dressed.campOutskirtsVersion!==before.campOutskirtsVersion?'Camp outskirts planted · nearby groves ready to explore':dressed.campPerimeterVersion!==before.campPerimeterVersion?'Circular camp wall installed · six road entrances remain open':dressed.terrainPuddleVersion!==before.terrainPuddleVersion?'Puddles spaced out · camp updated':dressed.terrainFoliageVersion!==before.terrainFoliageVersion?'Woodland refined · inner fire circle cleared':dressed.foliageTrialVersion!==before.foliageTrialVersion?'Fuller woodland leaf patches added around the bonfire · try Walk or Play':'Camp updated · approved camp props added');if(ownerCanSave&&(dressed.railworksVersion!==before.railworksVersion||dressed.smallholdingVersion!==before.smallholdingVersion||dressed.ironMineVersion!==before.ironMineVersion||dressed.abandonedCampVersion!==before.abandonedCampVersion||dressed.forageSceneryVersion!==before.forageSceneryVersion||dressed.campWorksitesVersion!==before.campWorksitesVersion||dressed.headquartersSouthVersion!==before.headquartersSouthVersion||dressed.campVegetationVersion!==before.campVegetationVersion||dressed.potatoGardenVersion!==before.potatoGardenVersion||dressed.campGardenVersion!==before.campGardenVersion||dressed.ironworksVersion!==before.ironworksVersion||dressed.forageVersion!==before.forageVersion||dressed.treeVariantsVersion!==before.treeVariantsVersion||dressed.campFringeVersion!==before.campFringeVersion||dressed.worldPlantingVersion!==before.worldPlantingVersion||dressed.woodlandZonesVersion!==before.woodlandZonesVersion||dressed.campRiverVersion!==before.campRiverVersion||dressed.campOutskirtsVersion!==before.campOutskirtsVersion||dressed.campPerimeterVersion!==before.campPerimeterVersion||dressed.terrainPuddleVersion!==before.terrainPuddleVersion||dressed.terrainFoliageVersion!==before.terrainFoliageVersion||dressed.campCentreVersion!==before.campCentreVersion||dressed.foliageTrialVersion!==before.foliageTrialVersion)){savingRef.current=true;setBusy(true);void saveWorldLayout(layoutRef.current,revision.current,'save').then(result=>{revision.current=result.revision;if(alive)setStatus('Camp update saved · ready to play')}).catch(e=>{if(alive)setStatus('Camp updated locally · '+(e as Error).message)}).finally(()=>{savingRef.current=false;if(alive)setBusy(false)});}}
+   draftCache.hydrate(layoutRef.current);
    const {createWebWorld}=await rendererModule;
    const r=await createWebWorld(canvas.current!,(ctx,atlas,imgs,w)=>drawWorldEditor(ctx,atlas,imgs,w,{...viewRef.current,hideFoliage:modeRef.current!=='play'&&foliageHiddenRef.current},travel.current?.opacity||0),editorEntryArtwork(layoutRef.current,externalStart?1650:undefined),{sources:EDITOR_ENTRY_IMAGES,signal:controller.signal,diagnostics:gamePerformance,onProgress:(stage,p)=>{if(alive)setLoadProgress({stage,loaded:p?.loaded||0,total:p?.total||0})}});
    clearTimeout(startupTimeout);if(!alive){r.dispose();return}renderer.current=r;
@@ -653,12 +663,12 @@ if(k==='e'){e.preventDefault();if(!e.repeat){const gate=nearbyGate(world.current
  const save=async(action:'save'|'apply'='save')=>{
   if(tierBusyRef.current){show('Wait for tier artwork to finish loading before saving.');return}
   if(savingRef.current)return;
-  if(action==='apply'&&!canEdit){try{persistEditorDraft(layoutRef.current)}catch{};await access.unlock();return}
+  if(action==='apply'&&!canEdit){try{draftCache.save(layoutRef.current)}catch{};await access.unlock();return}
   if(action==='apply'&&!window.confirm('Publish the current world to all players starting a new game? Your existing live world will be replaced.'))return;
   const draft=layoutRef.current,check=validateLayout(draft);if(check.errors.length){show(check.errors.join(' '));return}
   if(action==='apply'&&!draft.items.length){show('An empty world cannot be published.');return}
   // Device saves must work even when site storage is unavailable.
-  try{persistEditorDraft(draft)}catch{show('Could not save on this device. Use Workspace → Export world to keep your changes.');return}
+  try{draftCache.save(draft)}catch{show('Could not save on this device. Use Workspace → Export world to keep your changes.');return}
   if(!canEdit){setStatus('Saved on this device only · site sync unavailable');show(access.state==='owner'?'Saved on this device. Site storage is unavailable; retry Save to sync.':'Saved on this device. Unlock publishing with your private Cloudflare editor key to share changes.');return}
   savingRef.current=true;setBusy(true);
   try{
@@ -670,7 +680,7 @@ if(k==='e'){e.preventDefault();if(!e.repeat){const gate=nearbyGate(world.current
    if(layoutRef.current===draft){
     const saved={...draft,updatedAt:result.updatedAt};layoutRef.current=saved;setLayout(saved);
     if(modeRef.current!=='play'&&!world.current.scene)world.current.layout=saved;
-    persistEditorDraft(saved);
+    draftCache.save(saved);
     setStatus(action==='apply'?publishStatus:'Draft saved to site · '+new Date(result.updatedAt).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}));
    }else setStatus(action==='apply'?publishStatus+' · newer edits remain on this device':'Earlier changes saved to site · newer edits remain on this device');
    show(action==='apply'?(result.bundle==='published'
