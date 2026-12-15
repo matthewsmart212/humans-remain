@@ -9,7 +9,7 @@ import {furnaceLights} from './furnace-renderer';
 import {campLootChest,lootChestOpened,lootChestRemaining} from './loot-chest';
 import {torchBeam,type TorchBeam} from './torch';
 import type {World} from './survival-engine';
-import {RUN_DAY_SECONDS,RUN_NIGHT_SECONDS} from './survival-cycle';
+import {daylightSeconds,RUN_NIGHT_SECONDS} from './survival-cycle';
 import {ASSET_BY_ID,type WorldAsset} from './world-assets';
 import {placementBounds,placementPoint,type WorldLayout,type Placement} from './world-layout';
 
@@ -21,7 +21,7 @@ export function readTimeOfDay():TimeOfDay{try{return localStorage.getItem(PREFER
 export function rememberTimeOfDay(value:TimeOfDay){try{localStorage.setItem(PREFERENCE,value)}catch{/* The preview also works with storage disabled. */}}
 export function setWorldTimeOfDay(world:World,value:TimeOfDay,immediate=false){
  const previous=world.phase==='night'?1:0;world.phase=value;
- if(world.cycle){world.phaseLeft=value==='night'?RUN_NIGHT_SECONDS:RUN_DAY_SECONDS;world.cycle.warning=false}
+ if(world.cycle){world.phaseLeft=value==='night'?RUN_NIGHT_SECONDS:daylightSeconds(world.cycle);world.cycle.warning=false}
  world.nightAmount=immediate?(value==='night'?1:0):world.nightAmount??previous;
 }
 /** Visual time, separate from simulation: preview fades also work while paused. */

@@ -1,5 +1,5 @@
 import type {FieldKitSnapshot} from './field-kit';
-import {RUN_DAY_SECONDS,RUN_NIGHT_SECONDS,DUSK_SECONDS,DAWN_SECONDS} from './survival-cycle';
+import {EXPEDITION_DAY_SECONDS,RUN_DAY_SECONDS,RUN_NIGHT_SECONDS,DUSK_SECONDS,DAWN_SECONDS} from './survival-cycle';
 import {FIELD_KIT_TOP,FIELD_KIT_UTILITY} from './field-kit-vitals-layout';
 export type SkyCycle=NonNullable<FieldKitSnapshot['cycle']>;
 // Shared artwork coordinates. Both platforms scale this same little instrument.
@@ -33,15 +33,15 @@ function orbit(duration:number){
  const y=curve(times,[h.lip+h.orbRadius,h.baseline,h.baseline-h.rise,h.lip,h.lip+h.orbRadius]);
  return(icon:SkyOrb['icon'],elapsed:number):SkyOrb=>({icon,travel:(x(elapsed)-h.inset)/(h.width-h.inset*2),altitude:(h.baseline-y(elapsed))/h.rise,opacity:smooth((elapsed+h.handover)/h.handover)*smooth((duration-elapsed)/h.handover),setting:elapsed>=duration-h.handover});
 }
-const sunOrbit=orbit(RUN_DAY_SECONDS),moonOrbit=orbit(RUN_NIGHT_SECONDS);
+const expeditionOrbit=orbit(EXPEDITION_DAY_SECONDS),sunOrbit=orbit(RUN_DAY_SECONDS),moonOrbit=orbit(RUN_NIGHT_SECONDS);
 /** Read the simulation's phase directly. There is no separate UI clock. */
 export function skyClockView(cycle:SkyCycle){
- const progress=clamp(cycle.progress),duration=cycle.night?RUN_NIGHT_SECONDS:RUN_DAY_SECONDS,elapsed=(1-progress)*duration,remaining=progress*duration,icon=cycle.night?'moon':'sun';
+ const progress=clamp(cycle.progress),duration=cycle.night?RUN_NIGHT_SECONDS:cycle.longDay?EXPEDITION_DAY_SECONDS:RUN_DAY_SECONDS,elapsed=(1-progress)*duration,remaining=progress*duration,icon=cycle.night?'moon':'sun';
  // Both bodies stay mounted. The incoming one starts below the painted rim
  // eight seconds before the change, while the outgoing disc is half hidden.
  // Its rise continues straight into its own phase, without a hold or restart.
  const incoming=-Math.min(remaining,HORIZON.handover);
- const orbs=[sunOrbit('sun',cycle.night?incoming:elapsed),moonOrbit('moon',cycle.night?elapsed:incoming)];
+ const orbs=[(cycle.longDay?expeditionOrbit:sunOrbit)('sun',cycle.night?incoming:elapsed),moonOrbit('moon',cycle.night?elapsed:incoming)];
  const window=cycle.night?DAWN_SECONDS:DUSK_SECONDS;
  const twilight=clamp(1-remaining/window);
  return {icon,progress,elapsed,orbs,nightMix:cycle.night?1-twilight:twilight,dayTag:String(cycle.day).padStart(2,'0'),stage:cycle.stage.toLowerCase(),label:`Day ${cycle.day}. ${cycle.stage.toLowerCase()}. ${cycle.weather.toLowerCase()}.`} as const;

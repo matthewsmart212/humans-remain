@@ -61,7 +61,16 @@ try{
  at(w,m.headquartersDock(bench));assert(m.openHeadquarters(w));w.progression.hqHp=150;w.progression.defence=30;m.setStoredCount(w,'pallets',2);m.setStoredCount(w,'stone',1);assert(m.repairCamp(w));assert.equal(w.progression.hqHp,220);assert.equal(w.progression.defence,95);w.phase='night';m.setStoredCount(w,'pallets',99);m.setStoredCount(w,'stone',99);assert(!m.repairCamp(w),'Cannot repair during attack');w.phase='day';m.setStoredCount(w,'ironIngot',2);m.openHeadquarters(w);assert(m.blueprintLearned(w,'reinforced-camp'));assert(m.repairCamp(w,true));assert.equal(w.progression.defenceMax,220);assert(!m.repairCamp(w,true));checks.push('Daytime repair and one-time paid reinforcement');
  // Real time-of-day transitions, exact wave counts, and resume during a wave.
  w=make();w.animals=[];w.survivalEnabled=false;w.player.hurtUntil=1e9;w.progression.metalCrafted=true;
- const waveTotals=[];let reloaded=false;for(let frame=0;frame<60*811&&w.survived<3;frame++){
+ const long=make();long.phase='night';long.phaseLeft=m.STEP;long.round=m.FIRST_CAMP_RAID_NIGHT;
+ m.stepSurvivalCycle(long,m.STEP);
+ assert.equal(long.round,3);assert.equal(long.phaseLeft,m.EXPEDITION_DAY_SECONDS);
+ assert.equal(m.cycleStatus(long).time,'10:00');assert.equal(m.cycleStatus(long).progress,1);
+ long.phaseLeft-=100;
+ const resumed=m.decodeRun(m.encodeRun(new m.SceneTravel(long,resources))).worlds[0][1];
+ assert.deepEqual(m.cycleStatus(resumed),m.cycleStatus(long));
+ delete resumed.cycle.longDay;resumed.phaseLeft=90;
+ assert.equal(m.cycleStatus(resumed).progress,.5,'Legacy clocks keep their fraction until the next dawn');
+ const waveTotals=[];let reloaded=false;for(let frame=0;frame<60*(2*m.RUN_DAY_SECONDS+m.EXPEDITION_DAY_SECONDS+3*m.RUN_NIGHT_SECONDS+1)&&w.survived<3;frame++){
   tick(w);const s=w.progression.siege;if(w.phase==='night'){w.progression.hqHp=w.progression.hqMax;w.progression.defence=w.progression.defenceMax;
    if(s.spawned===2&&!reloaded){const old=w.enemies.length,tr=new m.SceneTravel(w,resources),st=m.decodeRun(m.encodeRun(tr));w=st.worlds[0][1];assert.equal(w.enemies.length,old);assert.equal(w.progression.siege.spawned,2);reloaded=true}
    waveTotals[s.night-1]=Math.max(waveTotals[s.night-1]??0,s.spawned);
