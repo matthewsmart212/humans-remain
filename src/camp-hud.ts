@@ -38,7 +38,11 @@ export class CampThreatTracker{
    return title?{compact:true,title,detail:'Return to camp to defend headquarters',critical:false,approaching:true}:null;
   }
   if(this.started===undefined||t<this.started){this.started=t;this.attackedAt=undefined}
-  if(hits.length&&this.attackedAt===undefined)this.attackedAt=t;
+  // A raider can switch to its survivor target before it hits a building.
+  // Do not call it approaching once the player is already in melee.
+  if(this.attackedAt===undefined&&(hits.length||camp.enemies.some(e=>
+   e.hp>0&&e.siegeNight===camp.round&&(e.hp<e.maxHp||Math.hypot(e.x-camp.player.x,e.y-camp.player.y)<260)
+  )))this.attackedAt=t;
   const destroyed=hits.filter(id=>buildingHp(camp,id)<=0&&t-(camp.buildingHits?.[id]??0)<3).sort((a,b)=>(camp.buildingHits?.[b]??0)-(camp.buildingHits?.[a]??0))[0];
   const approaching=this.attackedAt===undefined;
   const names=hits.map(id=>CAMP_REPAIRS[id].name);

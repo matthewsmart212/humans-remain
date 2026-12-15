@@ -5,12 +5,17 @@ import {campLootChest,lootChestOpened,lootChestRemaining} from './loot-chest';
 import {timeOf,type World} from './survival-engine';
 import {EXPEDITION_DAY_SECONDS,FIRST_CAMP_RAID_NIGHT,RUN_DAY_SECONDS,RUN_NIGHT_SECONDS} from './survival-cycle';
 
+const findTools='Open the chest by the firepit for your tools.';
+export function guidanceForInput(message:string|undefined,touch:boolean){
+ return touch&&message===findTools?'Drag on the left to move. Open the chest by the firepit.':message;
+}
+
 function nextCampStep(w:World){
  if(w.scene||!w.progression||w.creativeMode||w.round>FIRST_CAMP_RAID_NIGHT)return;
  const level=campAccessLevel(w);
  if(level===0){
   if(!campLootChest(w))return;
-  if(!lootChestOpened(w))return 'Open the chest by the firepit for your tools.';
+  if(!lootChestOpened(w))return findTools;
   if(lootChestRemaining(w))return 'Take all three tools from the camp chest.';
   const cost=CAMP_REPAIRS.headquarters.cost.pallets!;
   return materialTotal(w,'pallets')<cost?

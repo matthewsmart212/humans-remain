@@ -1,3 +1,4 @@
+import {guidanceForInput} from './solo-guidance';
 import PatchScannerControl,{ScannerPowerGlyph} from './PatchScannerControl';
 import {togglePatchScanner} from './patch-scanner';
 import {PatchChatHUD} from './PatchPanel';
@@ -128,7 +129,7 @@ export default function FieldKitHUD({world,controller,enabled,mobile,input,sprin
   <FieldKitVitals stats={stats}/>
   {!stats.stationPanel&&!bagOpen&&!mapOpen&&<ExpeditionStatus threat={stats.campThreat}/>}
   {!stats.stationPanel&&!bagOpen&&<div className="kit-utilities">{stats.cycle&&<SkyClock cycle={stats.cycle} world={world} paused={!enabled} onExpanded={setDayExpanded}/>}<div className="kit-utility-buttons">{navigation.target&&<KitButton activateOnClick glyph={<WaypointGuide world={world}/>} label="" ariaLabel="Waypoint direction. Open map to edit or remove" className="kit-utility kit-waypoint-toggle" disabled={disabled} onDown={()=>onMap(true)}/>}<KitButton icon="settings" label="" ariaLabel="Open game settings. Pauses game" className="kit-utility" onDown={onPause}/><KitButton icon="backpack" label="" ariaLabel={'Open backpack'+(stats.loadLabel==='Comfortable'?'':'. '+stats.loadLabel)} loadBadge={stats.loadLabel==='Comfortable'?undefined:stats.loadLabel} className="kit-utility" onDown={()=>{world.current!.stationPanel=undefined;onBag(true)}}/><KitButton activateOnClick glyph={<MapIcon size={21} strokeWidth={1.8}/>} label="" ariaLabel="Open map (M)" className="kit-utility kit-map-toggle" disabled={!enabled||stats.downed} onDown={()=>onMap(true)}/></div></div>}
-  {!!(stats.notice||stats.guidance)&&<div className="kit-notice" role="status">{stats.notice||stats.guidance}</div>}
+  {!!(stats.notice||stats.guidance)&&<div className="kit-notice" role="status">{stats.notice||guidanceForInput(stats.guidance,mobile)}</div>}
   </>}
   {!bagOpen&&!stats.stationPanel&&!stats.patchChat&&<div className="kit-action-cluster" style={{width:ACTION_HEX.width,height:ACTION_HEX.height}}>
    {!disabled&&stats.selected==='scanner'&&<PatchScannerControl hint={stats.scannerHint} powered={!!stats.scannerOn} onToggle={!scannerPrimary&&stats.scannerAvailable?scannerPower:undefined}/>}

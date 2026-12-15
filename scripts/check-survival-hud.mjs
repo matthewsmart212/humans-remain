@@ -6,13 +6,16 @@ import {createRequire} from 'node:module';
 import {build} from 'esbuild';
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'survival-hud-'));
 try{
- const modules=['camp-hud','field-kit','field-kit-target','studio-play','authored-world','imported-art','camp-repair-site','camp-restoration','camp-materials','expedition-inventory','building-damage','survival-engine','building-repair','camp-siege','building-condition-renderer','world-layout'];
+ const modules=['solo-guidance','camp-hud','field-kit','field-kit-target','studio-play','authored-world','imported-art','camp-repair-site','camp-restoration','camp-materials','expedition-inventory','building-damage','survival-engine','building-repair','camp-siege','building-condition-renderer','world-layout'];
  await build({stdin:{contents:modules.map(m=>`export * from './src/${m}';`).join('\n'),resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(dir,'model.cjs'),logLevel:'error'});
  const m=createRequire(import.meta.url)(path.join(dir,'model.cjs')),snapshot=JSON.parse(fs.readFileSync('native/assets/world-snapshot.json'));
  m.installImportedArt(snapshot.records);const layout=m.prepareAuthoredWorld(snapshot.layout);
  const make=()=>{const w=m.createCampPlaySession(layout,undefined,'survival');w.tick=600;w.enemies=[];w.loot=[];w.animals=[];w.notice='';w.noticeUntil=0;w.progression.campLevel=2;w.progression.restoredBuildings=['headquarters','well','fire'];w.gear.bag.repairHammer=1;w.player.equipped='repairHammer';w.player.hurtUntil=0;Object.assign(w.player,m.campRepairSite(w,'warehouse'));return w};
  const start=m.createCampPlaySession(layout,undefined,'survival'),guide=new m.FieldKitController();
- assert.match(guide.sample(start).guidance,/chest/);
+ const prompt=guide.sample(start).guidance;
+ assert.match(prompt,/chest/);
+ assert.match(m.guidanceForInput(prompt,true),/Drag on the left.*chest/);
+ assert.equal(m.guidanceForInput(prompt,false),prompt);
  start.tick=600;assert.equal(guide.sample(start).guidance,'','First hint clears without moving');
  assert(!start.waypoint,'Do not take control of navigation');
  const repairs=make(),step=new m.FieldKitController();
@@ -55,6 +58,10 @@ try{
  const next=make();next.phase='night';next.enemies=[{hp:30,siegeNight:1}];const approaching=new m.CampThreatTracker();assert.equal(approaching.sample(next),null,'A stale first-night robot cannot raise a raid alert');
  next.round=2;next.enemies[0].siegeNight=2;assert.equal(approaching.sample(next).title,'Robots approaching');
  const inside=make();inside.scene={id:'bunker'};inside.enemies=[];m.setCampThreatSource(inside,next);assert.equal(new m.CampThreatTracker().sample(inside).title,'Robots approaching','Camp raids remain visible from an interior');
+ Object.assign(next.enemies[0],{x:next.player.x+100,y:next.player.y,maxHp:30});
+ assert.equal(approaching.sample(next).title,'Camp under attack','The raider is already fighting the survivor');
+ next.enemies[0].x+=500;next.enemies[0].hp--;
+ assert.equal(new m.CampThreatTracker().sample(next).title,'Camp under attack','Reload preserves contact with an injured attacker');
  next.progression.restoredBuildings.push('warehouse');m.damageBuilding(next,'warehouse',210);assert(new m.CampThreatTracker().sample(inside).critical,'Interior alerts use actual outdoor building health');
  assert.equal(approaching.sample(next).title,'Warehouse critical','One critical site is named directly');m.damageBuilding(next,'well',10);assert.equal(approaching.sample(next).title,'Camp under attack','Multiple attacked buildings share one camp warning');
 
