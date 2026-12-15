@@ -48,6 +48,8 @@ export class SoloGuidance {
   else if(w.round===FIRST_CAMP_RAID_NIGHT&&w.phase==='day'&&w.phaseLeft>RUN_DAY_SECONDS-20)
    next=buildingRestored(w,'workshop')?'Raid tonight. Craft at the workshop and return before dark.':
     'Raid tonight. Finish camp repairs and return before dark.';
+  else if(w.round===FIRST_CAMP_RAID_NIGHT&&w.phase==='day'&&w.phaseLeft<=90&&w.phaseLeft>60&&!w.scene)
+   next='Face the robots and hold Attack. Dodge out of orange arcs.';
   else if(w.cycle?.longDay&&w.phase==='day'&&w.phaseLeft>EXPEDITION_DAY_SECONDS-20)
    next='Long day · Drink at the well and pack food for the road.';
   else if((q?.discovered&&!q.suppliesDelivered)||relayLead(w))next=tracker;

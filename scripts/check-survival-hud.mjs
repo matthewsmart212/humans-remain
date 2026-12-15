@@ -25,6 +25,9 @@ try{
  repairs.round=2;repairs.phase='day';repairs.phaseLeft=180;
  assert.match(step.sample(repairs).guidance,/Raid tonight. Finish camp repairs/);
  repairs.phaseLeft=156;assert.match(step.sample(repairs).guidance,/Camp 3 at headquarters/);
+ repairs.phaseLeft=90;assert.match(step.sample(repairs).guidance,/Face the robots.*Dodge/);
+ repairs.phaseLeft=80;repairs.tick+=600;assert.equal(step.sample(repairs).guidance,'','The first combat tip is brief');
+ repairs.phaseLeft=60;assert.equal(step.sample(repairs).guidance,'','The raid countdown has priority');
  const trip=make();trip.round=3;trip.cycle.longDay=true;trip.phaseLeft=120;
  assert.equal(m.campRaidNotice(trip),undefined,'No extra warning near camp');
  trip.player.x+=12000;
