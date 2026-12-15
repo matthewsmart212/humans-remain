@@ -32,16 +32,16 @@ export const PATCH_SCENERY_FRAMES={
 
 export const PATCH_ROBOT_CELL=256;
 export const PATCH_ROBOT_ANCHOR=[128,228] as const;
-// Crown-to-sole heights measured on the playable sheets. Match those to
-// Patch’s solid carry handle, allowing his thin beacon to stand above the player.
-const playerStandingHeight:Record<SurvivorRoleId,number>={survivor:112,medic:112,engineer:114,hunter:118};
+// All field outfits now share Hunter's crown-to-sole height. Keep Patch
+// and his light the same size when the player changes character.
+const playerStandingHeight=118;
 const standingHandleHeight=189; // Median across the eight registered facings.
 // Extents of the painted sprites, including the beacon and swinging hands.
 const upright={height:202,halfWidth:82} as const;
 const running={height:214,halfWidth:86} as const;
 const seated={height:160,halfWidth:72} as const;
-export function patchSpriteScale(role:SurvivorRoleId='survivor'){
- return playerStandingHeight[role]/standingHandleHeight;
+export function patchSpriteScale(_role?:SurvivorRoleId){
+ return playerStandingHeight/standingHandleHeight;
 }
 export function patchSilhouette(damaged:boolean,isRunning=false){return damaged?seated:isRunning?running:upright}
 export const PATCH_ROBOT_FRAMES:Record<Direction,number>={down:0,'down-right':1,right:2,'up-right':3,up:4,'up-left':5,left:6,'down-left':7};

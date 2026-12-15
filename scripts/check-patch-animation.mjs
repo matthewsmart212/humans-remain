@@ -113,7 +113,9 @@ try{
      assert(Math.abs(highest-(228-body.height))<=2,`${mode} ${direction}: crown height matches pose`);
      assert(Math.abs(lowest-227)<=1,`${mode} ${direction}: soles sit on the common ground line`);
      if(mode==='idle'){
-      for(const [role,playerHeight] of Object.entries({survivor:112,medic:112,engineer:114,hunter:118})){
+      for(const role of ['hunter','medic','survivor','engineer']){
+       const playerHeight=118;
+       assert.equal(m.patchSpriteScale(role),m.patchSpriteScale('hunter'));
        const bodyHeight=(lowest-highestBody+1)*m.patchSpriteScale(role);
        assert(Math.abs(bodyHeight-playerHeight)<2,`${direction}: Patch’s carry handle aligns with the ${role}’s crown`);
       }
@@ -254,7 +256,7 @@ try{
    assert.deepEqual(damaged.calls.find(c=>c[0]==='drawImage').slice(6),[ground.x-128*artScale,ground.y-228*artScale,256*artScale,256*artScale],'The damaged pose uses the same scale as the standing robot');
    world.patchRepair={worked:3,duration:6,held:true};const half=render('repair-half');
    const arc=half.calls.filter(c=>c[0]==='moveTo'||c[0]==='lineTo');assert.equal(arc.length,21);
-   assert.equal(arc[0][0],'moveTo');assert.equal(arc[0][1],ground.x);assert(Math.abs(arc[0][2]-(ground.y-8*artScale/.3))<1e-7);assert(Math.abs(arc.at(-1)[1]-128)<1e-7);assert.equal(arc.at(-1)[2],ground.y+12*artScale/.3,'Half repair draws only the right half of the larger ring');
+   assert.equal(arc[0][0],'moveTo');assert.equal(arc[0][1],ground.x);assert(Math.abs(arc[0][2]-(ground.y-8*artScale/.3))<1e-7);assert(Math.abs(arc.at(-1)[1]-128)<1e-7);assert(Math.abs(arc.at(-1)[2]-(ground.y+12*artScale/.3))<1e-7,'Half repair draws only the right half of the larger ring');
    world.patchRepair=undefined;
    assert.equal(m.patchDrawables({},images,world,{x:4000,y:4000,width:100,height:100}).length,0,'Distant actors do no GPU work');
    q.servoInstalled=true;assert.equal(m.patchDrawables({},images,world,{x:80,y:55,width:96,height:20}).length,1,'Expanded cull bounds retain visible head/lamp edges');
@@ -273,11 +275,17 @@ try{
     assert.equal(text.map(call=>call[1]).join(' '),expected,'Wrapping preserves the complete authored response');
     assert(!shot.calls.some(call=>call[0]==='strokeText'),'Readable bubble text does not need a heavy outline');
     assert(shot.calls.some(call=>call[0]==='closePath'),'A closed background and pointer protect text from world detail');
-    let inkPixels=0;
-    for(let y=0;y<65;y++)for(let x=0;x<width;x++){
-     const at=(y*width+x)*4;if(shot.pixels[at]>210&&shot.pixels[at+1]>200&&shot.pixels[at+2]>165)inkPixels++;
+    // On short screens the larger actor can move the card below its feet.
+    // Check each actual baseline instead of assuming it lives in the top 65px.
+    for(const [,,cx,y] of text){
+     assert(cx>=8&&cx<width-8&&y>=20&&y<height-8,'Speech stays inside its viewport');
+     let inkPixels=0;
+     for(let v=Math.floor(y)-15;v<=Math.floor(y)+2;v++)for(let x=8;x<width-8;x++){
+      const at=(v*width+x)*4;
+      if(shot.pixels[at]>210&&shot.pixels[at+1]>200&&shot.pixels[at+2]>165)inkPixels++;
+     }
+     assert(inkPixels>30,'Each line paints cream glyphs inside the bubble');
     }
-    assert(inkPixels>30,'Cream speech glyphs must actually paint inside the bubble');
     if(target==='browser'){browserFrames.set(name,shot.pixels);browserCalls.set(name,shot.calls)}
     else{
      assert.deepEqual(shot.calls,browserCalls.get(name),'Native and web use the same bubble paths and text baselines');
