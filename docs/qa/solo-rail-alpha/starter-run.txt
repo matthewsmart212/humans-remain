@@ -1,0 +1,18 @@
+hr-published.json c1027a0887af73cb4af9f7c0a80e4dc9f7e5f157a63c80bd0f2a557b163c3c96 3295 prepared placements
+t0.0 1694,1139 Fresh Survival | 0 logs 0 stone 0 scrap 0 kg 100 HP 100 food 100 water
+t2.4 1731,1351 Claimed starter tools and read P-04 note | 0 logs 0 stone 0 scrap 3.7 kg 100 HP 100 food 100 water
+t100.9 -188,1128 Gathered west-near-tree-4 | 4 logs 0 stone 0 scrap 8.7 kg 100 HP 95 food 92 water
+t142.2 -175,1200 Gathered west-near-rock-2 | 4 logs 4 stone 0 scrap 11.7 kg 100 HP 92 food 89 water
+t184.9 -542,1264 Gathered west-near-tree-5 | 8 logs 4 stone 0 scrap 16.7 kg 100 HP 90 food 86 water
+t227.2 -536,1397 Gathered west-near-rock-1 | 8 logs 9 stone 0 scrap 20.45 kg 100 HP 88 food 83 water
+t267.1 1714,410 Restored headquarters | 4 logs 9 stone 0 scrap 15.45 kg 100 HP 86 food 79 water
+t306.3 2377,1036 Restored well | 2 logs 8 stone 0 scrap 12.2 kg 100 HP 83 food 76 water
+t345.4 1728,1621 Restored fire | 1 logs 6 stone 0 scrap 9.45 kg 100 HP 81 food 73 water
+t345.4 1728,1621 Still Camp 1. No workshop, spear or smelting | 1 logs 6 stone 0 scrap 9.45 kg 100 HP 81 food 73 water
+t450.0 1728,1621 Night 2 begins | 1 logs 6 stone 0 scrap 9.45 kg 100 HP 75 food 65 water
+t454.5 1728,1621 Engage scrap-walker 2209,1217 | 1 logs 6 stone 0 scrap 9.45 kg 100 HP 75 food 65 water
+t465.0 2386,1166 Engage scrap-hound 1189,1082 | 1 logs 6 stone 0 scrap 9.45 kg 100 HP 74 food 64 water
+t475.5 1603,1137 Engage scrap-walker 2205,298 | 1 logs 6 stone 0 scrap 9.45 kg 100 HP 74 food 63 water
+t486.0 2103,564 Engage scrap-walker 2400,758 | 1 logs 6 stone 0 scrap 9.45 kg 100 HP 73 food 62 water
+t540.0 2458,726 Night 2 survived. Day 3 starts with 600s daylight | 1 logs 6 stone 0 scrap 9.45 kg 100 HP 70 food 58 water
+PASS 32400 steps, 4 raid kills, HQ 240 Camp 1

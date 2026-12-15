@@ -1,0 +1,85 @@
+native/assets/world-snapshot.json dd810f2273efd25aeab47b8fe329662f466cb93aa41206df3ae0a167183dbbf1 3129 prepared placements
+t0.0 1694,1139 Fresh Survival | 0 logs 0 stone 0 scrap 0 kg 100 HP 100 food 100 water
+t2.4 1731,1351 Claimed starter tools and read P-04 note | 0 logs 0 stone 0 scrap 3.7 kg 100 HP 100 food 100 water
+t16.9 -188,1128 Gathered west-near-tree-4 | 4 logs 0 stone 0 scrap 8.7 kg 100 HP 99 food 99 water
+t22.2 -175,1200 Gathered west-near-rock-2 | 4 logs 4 stone 0 scrap 11.7 kg 100 HP 98 food 98 water
+t28.9 -542,1264 Gathered west-near-tree-5 | 8 logs 4 stone 0 scrap 16.7 kg 100 HP 98 food 98 water
+t35.2 -536,1397 Gathered west-near-rock-1 | 8 logs 9 stone 0 scrap 20.45 kg 100 HP 98 food 97 water
+t45.0 1714,410 Restored headquarters | 4 logs 9 stone 0 scrap 15.45 kg 100 HP 97 food 96 water
+t54.3 2377,1036 Restored well | 2 logs 8 stone 0 scrap 12.2 kg 100 HP 95 food 95 water
+t63.4 1728,1621 Restored fire | 1 logs 6 stone 0 scrap 9.45 kg 100 HP 95 food 94 water
+t75.8 -46,2553 Gathered west-lower-tree-2 | 5 logs 6 stone 0 scrap 14.45 kg 100 HP 93 food 93 water
+t82.5 -393,2536 Gathered west-lower-tree-4 | 9 logs 6 stone 0 scrap 19.45 kg 100 HP 93 food 93 water
+t93.5 1714,413 Camp level 2 | 1 logs 2 stone 0 scrap 6.45 kg 100 HP 92 food 91 water
+t105.9 1714,-385 Gathered north-near-tree-2 | 4 logs 2 stone 0 scrap 10.2 kg 100 HP 91 food 90 water
+t111.5 1794,-509 Gathered north-near-rock-3 | 4 logs 6 stone 0 scrap 13.2 kg 100 HP 90 food 89 water
+t115.9 1982,-506 Gathered north-near-tree-3 | 7 logs 6 stone 0 scrap 16.95 kg 100 HP 89 food 89 water
+t125.6 2890,1439 Collected scrap | 7 logs 6 stone 4 scrap 17.75 kg 100 HP 89 food 88 water
+t135.9 2703,2397 Restored warehouse | 3 logs 6 stone 4 scrap 12.75 kg 100 HP 87 food 87 water
+t136.0 2703,2397 Stocked warehouse | 3 logs 0 stone 0 scrap 7.45 kg 100 HP 87 food 87 water
+t147.1 769,2456 Restored garden | 0 logs 0 stone 0 scrap 3.7 kg 100 HP 86 food 86 water
+t156.2 -47,2571 Gathered west-lower-tree-2 | 4 logs 0 stone 0 scrap 8.7 kg 100 HP 85 food 85 water
+t163.1 -390,2547 Gathered west-lower-tree-4 | 8 logs 0 stone 0 scrap 13.7 kg 100 HP 85 food 84 water
+t172.4 -581,1335 Gathered west-near-tree-5 | 12 logs 0 stone 0 scrap 18.7 kg 100 HP 84 food 84 water
+t179.3 -307,1150 Gathered west-near-tree-4 | 16 logs 0 stone 0 scrap 23.7 kg 100 HP 84 food 83 water
+t197.7 2704,2402 Stored logs for Camp 3 | 0 logs 0 stone 0 scrap 3.7 kg 100 HP 83 food 100 water
+t200.3 2119,2812 Collected scrap | 0 logs 0 stone 4 scrap 4.5 kg 100 HP 82 food 100 water
+t205.8 2434,3511 Collected scrap | 0 logs 0 stone 7 scrap 5.1 kg 100 HP 82 food 99 water
+t209.0 2029,4388 Collected scrap | 0 logs 0 stone 10 scrap 5.7 kg 100 HP 81 food 99 water
+t217.0 1633,3573 Gathered south-near-rock-2 | 0 logs 4 stone 10 scrap 8.7 kg 100 HP 80 food 98 water
+t270.1 1714,413 Camp level 3 | 0 logs 0 stone 8 scrap 5.3 kg 100 HP 75 food 94 water
+t280.6 768,1243 Restored workshop | 0 logs 0 stone 8 scrap 5.3 kg 100 HP 74 food 92 water
+t292.0 -452,1719 Gathered west-near-tree-1 | 4 logs 0 stone 8 scrap 10.3 kg 100 HP 73 food 91 water
+t297.6 724,1260 Crafted and equipped wooden spear | 2 logs 0 stone 8 scrap 8.9 kg 100 HP 73 food 91 water
+t309.7 -188,1128 Gathered west-near-tree-4 | 6 logs 0 stone 8 scrap 13.9 kg 100 HP 71 food 89 water
+t320.0 589,1986 Restored furnace | 2 logs 0 stone 4 scrap 8.1 kg 100 HP 70 food 88 water
+t320.1 589,1986 Queued two ingots | 1 logs 0 stone 0 scrap 6.05 kg 100 HP 70 food 88 water
+t354.7 724,1263 Crafted metal pickaxe | 0 logs 0 stone 0 scrap 6.9 kg 100 HP 68 food 86 water
+t367.7 3570,1667 Picked three apples at forage-v1-apple-18 | 0 logs 0 stone 0 scrap 7.44 kg 100 HP 68 food 84 water
+t371.2 4054,1285 Picked three apples at forage-v1-apple-19 | 0 logs 0 stone 0 scrap 7.98 kg 100 HP 67 food 84 water
+t403.7 1759,783 Ate three apples and packed three for the road | 0 logs 0 stone 0 scrap 7.44 kg 100 HP 100 food 100 water
+t450.0 1759,783 Night 2 begins | 0 logs 0 stone 0 scrap 7.44 kg 100 HP 98 food 97 water
+t454.5 1759,783 Engage scrap-walker 2209,1217 | 0 logs 0 stone 0 scrap 7.44 kg 100 HP 98 food 97 water
+t465.0 2319,1073 Engage scrap-hound 1179,1082 | 0 logs 0 stone 0 scrap 7.44 kg 100 HP 97 food 96 water
+t475.5 922,1150 Engage scrap-walker 2205,298 | 0 logs 0 stone 0 scrap 7.44 kg 100 HP 96 food 95 water
+t486.0 1932,689 Engage scrap-walker 2400,758 | 0 logs 0 stone 0 scrap 7.44 kg 100 HP 95 food 94 water
+t540.0 2426,706 Night 2 survived. Day 3 starts with 600s daylight | 0 logs 0 stone 0 scrap 7.44 kg 100 HP 92 food 90 water
+PASS 32400 steps, 4 raid kills, HQ 240 Camp 3
+native/assets/world-snapshot.json dd810f2273efd25aeab47b8fe329662f466cb93aa41206df3ae0a167183dbbf1 3129 prepared placements
+Resuming camp/09-dawn.json
++0.0s start 32400 camp 2426 706 100HP woodenSpear THRUST  92 food 90 water
++45.7s scanner 35143 camp -3713 7340 100HP scanner TALK Maintenance hatch 90 food 86 water
++143.7s west-hatch 41019 camp 10066 -6512 100HP scanner CLIMB Maintenance hatch 85 food 79 water
++144.8s tunnel 41087 depot-escape-shaft 260 2188 100HP scanner TURN OFF Yard ladder 85 food 79 water
++161.0s yard 42061 camp 9870 -7342 100HP scanner CLIMB Restoration Hall 84 food 77 water
++171.8s hall 42710 robot-yard-restoration-hall 1888 1943 100HP scanner TURN OFF W-6 workbench 84 food 77 water
++182.1s yardkeeper-down 43325 robot-yard-restoration-hall 1951 1732 100HP woodenAxe ATTACK  83 food 76 water
++186.7s matched 43601 robot-yard-restoration-hall 1900 1088 100HP scanner TAKE  83 food 76 water
++186.8s w6-claimed 43606 robot-yard-restoration-hall 1900 1088 100HP scanner TURN OFF South doors 83 food 75 water
++191.7s back-outside 43901 camp 11622 -8598 100HP scanner TURN OFF Yard hatch 83 food 75 water
++201.8s inner-hatch 44510 camp 9874 -7409 100HP scanner CLIMB Yard hatch 82 food 74 water
++203.1s tunnel-return 44588 depot-escape-shaft 4010 310 100HP scanner TURN OFF West stairs 82 food 74 water
++219.5s left-yard 45573 camp 10063 -6442 100HP scanner CLIMB P-04 81 food 73 water
++323.1s fitted 51785 camp -3713 7340 100HP scanner TALK  76 food 65 water
++365.6s escort-home 54336 camp 1717 1363 100HP scanner LOOT  74 food 62 water
++366.1s parcel-claimed 54369 camp 1717 1322 100HP scanner LOOT East rail relay 74 food 62 water
+PASS ordinary-gear W-6 route, escort and one-time parcel. 240 HQ health
+native/assets/world-snapshot.json dd810f2273efd25aeab47b8fe329662f466cb93aa41206df3ae0a167183dbbf1 3129 prepared placements
+Resuming patch/16-parcel-claimed.json
++0.0s clue 54369 camp 1717 1322 100HP scanner LOOT East rail relay 74 food 62 water
++69.8s door 58559 camp 14035 -6296 100HP scanner INSPECT East rail relay 71 food 57 water
++71.6s log 58665 camp 14033 -6291 100HP scanner TURN OFF Camp chest 71 food 57 water
++141.5s return 62859 camp 1717 1361 100HP scanner LOOT Camp chest 67 food 51 water
++141.5s claimed 62859 camp 1717 1361 100HP scanner LOOT  67 food 51 water
++143.3s torch-lit 62964 camp 1696 1138 100HP torch OFF  67 food 51 water
+PASS East rail relay, return, one-time reward and lit torch. 91 seconds left in day
+native/assets/world-snapshot.json dd810f2273efd25aeab47b8fe329662f466cb93aa41206df3ae0a167183dbbf1 3129 prepared placements
+Resuming relay/06-torch-lit.json
++0.0s resumed 62964 camp 1696 1138 100HP torch OFF  67 food 51 water
++30.7s warning 64807 camp 1749 759 100HP torch OFF  93 food 99 water
++90.6s dusk 68400 camp 1749 759 100HP torch OFF  90 food 94 water
++96.8s attack 68775 camp 2273 1034 100HP woodenSpear ATTACK  90 food 94 water
++180.6s day-four 73800 camp 1579 1375 100HP woodenSpear THRUST  84 food 87 water
++182.2s home 73895 camp 1592 1340 100HP torch TALK  84 food 87 water
+PASS Night 3, 5 raid kills, HQ 240 Patch returned in 0.37s
+PASS from the first camp chest through Night 3 and Patch’s return

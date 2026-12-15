@@ -1,0 +1,166 @@
+{
+  "renderer": "Shared drawWorldEditor in Play mode using Skia via CanvasKit on the host. These are offline camera captures. Frame rate is for review and does not measure iPhone or browser performance.",
+  "worldSha256": "c1027a0887af73cb4af9f7c0a80e4dc9f7e5f157a63c80bd0f2a557b163c3c96",
+  "weather": "clear",
+  "encoding": "H.264, yuv420p, faststart, no interpolated frames or cuts",
+  "actors": "Hunter and recruited Patch posed on clear footing for scale. Freight and access controls step at 60 Hz. Camera and actor positions use yard survey coordinates.",
+  "clips": [
+    {
+      "file": "yard-freight-compact.mp4",
+      "sha256": "7a6a5917fb46855503735f4a2056314311144fe39ae7bb9ad07c495e263d07b6",
+      "size": [
+        800,
+        512
+      ],
+      "seconds": 50.5,
+      "frames": 505,
+      "fps": 10,
+      "unchangedAdjacentFrames": 0,
+      "commit": "4a6f6d2900126a27d2ed0c08115b54977c24f69f",
+      "dirtyWhenBundled": "M tools/environment/world-style-anchors.capture.json",
+      "light": "day",
+      "zoom": 0.88,
+      "hunter": [
+        791,
+        753
+      ],
+      "patch": [
+        786,
+        814
+      ],
+      "start": 46.5,
+      "camera": "Follow the final pour to the press, the crane, the relay and back to the yard.",
+      "captureScriptSha256": "57673832ffd8999955abcbb86cfd3f9aa87bfbf2e5dc47f71a22b009a671f83f",
+      "railGateClearInClipSeconds": [
+        [
+          27.7,
+          31.1
+        ],
+        [
+          44.6,
+          47.7
+        ]
+      ],
+      "cargoChanges": [
+        {
+          "clipSecond": 7.5,
+          "freightSecond": 6,
+          "wagonBars": 1
+        },
+        {
+          "clipSecond": 15.5,
+          "freightSecond": 14,
+          "wagonBars": 2
+        },
+        {
+          "clipSecond": 23.5,
+          "freightSecond": 22,
+          "wagonBars": 3
+        },
+        {
+          "clipSecond": 35.5,
+          "freightSecond": 34,
+          "wagonBars": 2
+        },
+        {
+          "clipSecond": 37.5,
+          "freightSecond": 36,
+          "wagonBars": 1
+        },
+        {
+          "clipSecond": 39.5,
+          "freightSecond": 38,
+          "wagonBars": 0
+        }
+      ],
+      "sourcePngSequenceSha256": "319c62a13352e1cf8950741a6b123a3bd001bd99f44dd718d613c96bf05b27eb"
+    },
+    {
+      "file": "night-press.mp4",
+      "sha256": "a7194013975064ac061791d2a19ee78011d209152ec502cb028af9044bb2efdb",
+      "size": [
+        928,
+        520
+      ],
+      "seconds": 7.0,
+      "frames": 56,
+      "fps": 8,
+      "unchangedAdjacentFrames": 0,
+      "commit": "c20446b8b44e70ce923e0010759c3f6647aa1c8e",
+      "sourceIsDirty": false,
+      "light": "night",
+      "zoom": 1,
+      "hunter": [
+        791,
+        753
+      ],
+      "patch": [
+        786,
+        814
+      ],
+      "camera": [
+        1013,
+        714
+      ],
+      "start": 16,
+      "recipeSha256": "d692732e39389cafb88bd8f984f523630c4d3a3d0a08f9e009cc2914954b6f1b",
+      "cargoChanges": [
+        {
+          "clipSecond": 6.0,
+          "freightSecond": 22,
+          "wagonBars": 3
+        }
+      ],
+      "sourcePngSequenceSha256": "8f533757b49e544ea415f62f344a02c1ec5352b30f23619aae2d16c1a059420e"
+    },
+    {
+      "file": "night-relay.mp4",
+      "sha256": "86d80ede6e09211f72df12ee96963c678ee848d756e8d760b7ad01063d1ea0c1",
+      "size": [
+        800,
+        512
+      ],
+      "seconds": 7.5,
+      "frames": 60,
+      "fps": 8,
+      "unchangedAdjacentFrames": 0,
+      "commit": "612e4255a5fc8cc0fe90901f288145994d9ea256",
+      "sourceIsDirty": true,
+      "light": "night",
+      "zoom": 0.88,
+      "hunter": [
+        1586,
+        1049
+      ],
+      "patch": [
+        1545,
+        1057
+      ],
+      "camera": [
+        1623,
+        1018
+      ],
+      "start": 33,
+      "recipeSha256": "150aea4f7d7eab927301bdc8f6b07f268d30081c012dd4b4b323246fd796a5ac",
+      "cargoChanges": [
+        {
+          "clipSecond": 1.0,
+          "freightSecond": 34,
+          "wagonBars": 2
+        },
+        {
+          "clipSecond": 3.0,
+          "freightSecond": 36,
+          "wagonBars": 1
+        },
+        {
+          "clipSecond": 5.0,
+          "freightSecond": 38,
+          "wagonBars": 0
+        }
+      ],
+      "sourcePngSequenceSha256": "ee5626069d162cd35167c1f1880f54c53cbb9ef8e65344cef5b7ab4b30b2ec60"
+    }
+  ],
+  "layoutUpdatedAt": "2026-11-21T12:30:17.545Z"
+}

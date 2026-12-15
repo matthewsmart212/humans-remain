@@ -334,3 +334,6 @@ public/survival/expedition-menu-v2/loading-panel.webp -filter -diff -merge
 /docs/qa/world-art-walkthrough/*.zip -filter -diff -merge -text
 /public/survival/reclamation-walls-v1/*.webp -filter -diff -merge -text
 /public/survival/reclamation-robot-yard/*.webp -filter -diff -merge -text
+
+# Playthrough evidence can be viewed without a Git LFS checkout.
+/docs/qa/solo-rail-alpha/media/* -filter -diff -merge -text
