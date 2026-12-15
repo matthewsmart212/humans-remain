@@ -40,17 +40,22 @@ try{
    button.props.onPointerDown(e);button.props.onPointerUp(e);button.props.onClick({detail:1,nativeEvent:{pointerType:'touch'},stopPropagation(){}});
   };
   assert(!m.availableQuickItems({cooked:0}).some(item=>item.id==='scanner'),'The scanner stays out of the toolbar before acquisition');assert(!m.selectQuickItem(world,'scanner'),'An unacquired scanner cannot be equipped');
-  let tree=draw();assert.equal(slots(tree).length,1);assert.equal(text(slots(tree)[0]),'Axe');assert.equal(m.QUICK_BAR_LAYOUT.height,72*1.2,'Quick selector matches the 20% larger main control');assert.equal(m.QUICK_BAR_LAYOUT.closedIconSize,34*1.2);assert.equal(m.quickBarWidth(1),120);assert.deepEqual(expandedEvents,[false],'HUD starts with captions available');
+  let tree=draw(),focusReturns=0;
+  if(platform==='web')toggle(tree).props.ref.current={focus(){focusReturns++}};
+  assert.equal(slots(tree).length,1);assert.equal(text(slots(tree)[0]),'Axe');assert.equal(m.QUICK_BAR_LAYOUT.height,72*1.2,'Quick selector matches the 20% larger main control');assert.equal(m.QUICK_BAR_LAYOUT.closedIconSize,34*1.2);assert.equal(m.quickBarWidth(1),120);assert.deepEqual(expandedEvents,[false],'HUD starts with captions available');
   press(toggle(tree));tree=draw();assert.deepEqual(slots(tree).map(n=>text(n)),['Fists','Axe','Chicken3','Rabbit2']);assert.deepEqual(expandedEvents,[false,true],'Opening informs the HUD once');draw();assert.deepEqual(expandedEvents,[false,true],'A fresh callback identity cannot cause repeated expansion notifications');
   if(platform==='web'){
    const food=slots(tree)[2],e={button:0,pointerId:8,clientX:10,clientY:10,currentTarget:{setPointerCapture(){}},stopPropagation(){},preventDefault(){}};
    food.props.onPointerDown(e);food.props.onPointerMove({...e,clientX:40});food.props.onPointerUp({...e,clientX:40});assert.equal(selections,0,'Swiping cannot equip food');
   }
   press(slots(tree)[2]);tree=draw();assert.equal(selections,1,'One physical tap must select exactly once');assert.equal(world.cooked,3,'Selecting food must not consume it');assert.equal(m.selectedQuickItem(world),'meal');assert.equal(slots(tree).length,1);assert.equal(text(slots(tree)[0]),'Chicken3');assert.equal(expandedEvents.at(-1),false,'Selecting an item restores the HUD captions');
+  assert.equal(focusReturns,0,'Selecting with a pointer must leave Space available for gameplay');
   const controller=new m.FieldKitController();for(let i=0;i<3;i++){assert(controller.press(world,controller.sample(world).action));controller.release();world.tick+=480;tree=draw()}
   assert.equal(world.cooked,0);assert.equal(text(slots(tree)[0]),'Fists','Last meal returns the compact selector to fists');
   press(slots(tree)[0],true);tree=draw();assert.equal(slots(tree).length,3);assert(!slots(tree).some(n=>text(n).startsWith('Chicken')));
-  press(slots(tree)[1],true);tree=draw();assert.equal(m.selectedQuickItem(world),'axe');assert.equal(slots(tree).length,1);
+  press(slots(tree)[1],true);tree=draw();
+  if(platform==='web')assert.equal(focusReturns,1,'Keyboard selection returns focus to the toggle');
+  assert.equal(m.selectedQuickItem(world),'axe');assert.equal(slots(tree).length,1);
   press(toggle(tree));tree=draw();disabled=true;tree=draw();assert.equal(slots(tree).length,1);assert(buttons(tree).every(n=>n.props.disabled));assert.equal(expandedEvents.at(-1),false,'Disabling an open selector restores the captions');const before=selections;press(toggle(tree));press(slots(tree)[0]);assert.equal(selections,before);disabled=false;tree=draw();assert.equal(slots(tree).length,1,'Resuming starts closed');
   world.gear.bag.woodenAxe=1;world.cooked=2;world.cookedVenison=5;maxWidth=160;press(toggle(tree));tree=draw();assert.equal(slots(tree).length,6);if(platform==='native')assert.equal(tree.props.style.at(-1).width.value,160,'Narrow native row stays inside available width');
   Object.assign(world.gear.bag,{woodenSpear:1,metalSpear:1,woodenKnife:0,scrapKnife:0});tree=draw();
