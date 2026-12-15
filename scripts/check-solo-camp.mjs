@@ -19,7 +19,7 @@ const modules=[
  'field-kit','quick-items','camp-materials','camp-restoration','camp-repair-site',
  'expedition-inventory','camp-smithy','warehouse-storage','run-progression',
  'tree-chopping','patch-quest','placement-contact','outdoor-terrain',
- 'scene-travel','run-save','camp-furnace','furnace-menu',
+ 'scene-travel','run-save','camp-furnace','furnace-menu','survival-cycle','foraging',
 ];
 const built=await build({
  stdin:{contents:modules.map(n=>"export * from './src/"+n+"';").join('\n'),resolveDir:process.cwd()},
@@ -52,6 +52,9 @@ function checkpoint(name){
  assert(text,'Cannot save '+name);
  const restored=m.decodeRun(text).worlds[0][1];
  assert.equal(restored.tick,w.tick);
+ assert.equal(restored.phaseLeft,w.phaseLeft);
+ assert.equal(m.daylightSeconds(restored.cycle),m.daylightSeconds(w.cycle));
+ assert.equal(m.itemCount(restored,'apple'),m.itemCount(w,'apple'));
  assert.equal(restored.player.hp,player.hp);
  assert.equal(restored.progression.hqHp,w.progression.hqHp);
  assert.equal(restored.patchQuest.noteRead,true);
@@ -268,10 +271,36 @@ tap('smithy:');
 assert(m.craftSmithyGear(w,'metalPickaxe'));
 close();
 log('Crafted metal pickaxe');
+
+// Pack fruit for the longer expedition before the raid ties us to camp.
+for(const id of ['forage-v1-apple-18','forage-v1-apple-19']){
+ const tree=w.layout.items.find(p=>p.id===id);
+ assert(tree,'Missing orchard tree '+id);
+ walk(tree,54);
+ assert.equal(m.forageRemaining(w,tree),3);
+ for(let remaining=2;remaining>=0;remaining--){
+  tap('forage:'+id);
+  assert.equal(m.forageRemaining(w,tree),remaining);
+  wait(26); // Allow the gather cooldown to elapse.
+ }
+ log('Picked three apples at '+id);
+}
+assert.equal(m.itemCount(w,'apple'),6);
 visit('well');
 tap('camp:drink');
 equip('woodenSpear');
 walk(w.progression.camp,32);
+while(w.phaseLeft>50)step();
+equip('apple');
+const foodBefore=w.hunger;
+for(let count=5;count>=3;count--){
+ tap('eat:apple:');
+ assert.equal(m.itemCount(w,'apple'),count);
+ wait(73); // Allow the eating cooldown to elapse.
+}
+assert(w.hunger>foodBefore+25);
+equip('woodenSpear');
+log('Ate three apples and packed three for the road');
 while(w.phaseLeft>45)step();
 checkpoint('07-before-raid');
 while(w.phase==='day')step();
@@ -305,6 +334,11 @@ assert.deepEqual([...seen.values()],['scrap-walker','scrap-hound','scrap-walker'
 assert.equal(w.kills-killsBefore,4);
 assert.equal(w.progression.siege.ended,2);
 assert.equal(w.round,3);
+assert.equal(w.phase,'day');
+assert.equal(m.daylightSeconds(w.cycle),m.EXPEDITION_DAY_SECONDS);
+assert.equal(w.phaseLeft,m.EXPEDITION_DAY_SECONDS);
+assert.equal(m.itemCount(w,'apple'),3);
+assert(w.hunger>85&&w.thirst>85,'Enough provisions for the journey');
 assert.equal(w.tick,540*60);
 assert(w.progression.hqHp>0);
 assert.equal(w.progression.ingotsSmelted,2);
@@ -312,6 +346,6 @@ assert.equal(w.gear.bag.metalPickaxe,1);
 assert.equal(w.gear.bag.woodenSpear,1);
 assert(!w.creativeMode&&!w.playTestTools);
 assert(JSON.stringify(layout)===before,'Run changed the authored map');
-log('Night 2 survived');
+log('Night 2 survived. Day 3 starts with '+w.phaseLeft+'s daylight and three apples');
 checkpoint('09-dawn');
 console.log('PASS',w.tick,'steps,',seen.size,'raid kills, HQ',w.progression.hqHp,'workshop',w.progression.buildingHp.workshop);
