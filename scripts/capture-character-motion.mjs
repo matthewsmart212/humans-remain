@@ -12,16 +12,17 @@ import {dirname,join,resolve} from 'node:path';
 import {parseArgs} from 'node:util';
 import {build} from 'esbuild';
 
-const {values:options,positionals}=parseArgs({allowPositionals:true,options:{
+const {values:options,positionals,tokens}=parseArgs({tokens:true,allowPositionals:true,options:{
  roles:{type:'string',default:'hunter'},items:{type:'string',default:'none,woodenAxe,woodenSpear,woodenSword,scrapKnife,bow'},
  directions:{type:'string',default:'all'},scales:{type:'string'},fps:{type:'string'},compare:{type:'string'},
- 'boards-only':{type:'boolean'},'clips-only':{type:'boolean'},help:{type:'boolean'},
+ 'boards-only':{type:'boolean'},'clips-only':{type:'boolean'},lineup:{type:'boolean'},help:{type:'boolean'},
 }});
 if(options.help){
  console.log(`Usage: node scripts/capture-character-motion.mjs [empty-output-directory]
   --roles=hunter --items=none,woodenAxe --directions=right,up-left --scales=play,close
   --boards-only | --clips-only       Default is both. MP4 export requires ffmpeg.
   --compare=../before                Split before/after clips from a second checkout.
+  --lineup                          Four roles on one continuous movement and gear timeline.
   --fps=20                           10, 12, 15, 20, 30 or 60. Comparison defaults to 60.
 Lists accept all. Items use quickbar ids, including fists (or none), scanner and meals.`);
  process.exit(0);
@@ -30,6 +31,7 @@ const output=resolve(positionals[0]??'.qa/character-motion');
 const fps=Number(options.fps??(options.compare?60:20));
 assert(!(options['boards-only']&&options['clips-only']),'Choose boards or clips, or omit both switches.');
 assert(!options.compare||(!options.scales&&!options['boards-only']),'Comparison clips always include both scales.');
+assert(!options.lineup||tokens.every(t=>t.type!=='option'||['lineup','fps'].includes(t.name)),'Use --lineup with an optional --fps.');
 assert(positionals.length<=1&&[10,12,15,20,30,60].includes(fps),'Expected one output directory and a supported fps.');
 if(!options['boards-only'])assert.equal(spawnSync('ffmpeg',['-version']).status,0,'Install ffmpeg or use --boards-only.');
 const require=createRequire(import.meta.url),temp=mkdtempSync(join(tmpdir(),'character-motion-'));
@@ -238,6 +240,46 @@ async function movie(take,actors,seq,{scale,width,height}){
  });
 }
 
+// One continuous take. Change direction and equipment through Play's own
+// inputs so the turns, follow-through and stow blend are visible together.
+async function lineup(game){
+ const {g}=game,roles=['hunter','survivor','engineer','medic'];
+ const columns=roles.map(role=>{
+  const {w}=actor(g,role,'none','down');
+  Object.assign(g.gear(w).bag,{woodenAxe:1,bow:1,arrows:4});
+  return {w,g,role,images:imagesFor(game,w),used:new Set()};
+ });
+ const turns=[[0],[230,'down'],[258,'down-right'],[295,'right'],[325,'up-right'],[349,'up'],
+  [379,'up-left'],[403,'left'],[436],[512,'down-left'],[537,'down'],[556,'down-right'],
+  [580,'right'],[604],[683,'down-right'],[710,'down'],[737]];
+ const changes=new Map([[412,'woodenAxe'],[524,'fists'],[564,'bow'],[680,'fists']]);
+ const beats=[[0,'At rest'],[230,'Walk'],[305,'Sprint'],[412,'Wood axe'],[444,'Double cut'],
+  [524,'Stow'],[564,'Bow'],[610,'Draw and release'],[680,'Stow'],[737,'At rest']];
+ function advanceColumn(w,target){
+  while(w.tick<target){
+   const tick=w.tick,[,direction]=turns.findLast(([start])=>start<=tick);
+   const angle=g.DIRECTION_ANGLES[direction];
+   const stick=direction?{x:Math.cos(angle),y:Math.sin(angle)}:{x:0,y:0};
+   g.stepCampPlaySession(w,stick,tick>=305&&tick<403,false);
+   assert.equal(w.tick,tick+1);
+   if(changes.has(w.tick))assert(g.selectQuickItem(w,changes.get(w.tick)),'Change item on '+w.tick);
+   if([444,456,610].includes(w.tick))assert(g.requestAttack(w),'Action on '+w.tick);
+  }
+ }
+ const width=400,height=344,scale=2,first=60,ticks=720;
+ const clip=await video('lineup',roles.length*width,height+64,ticks*fps/60,(ctx,index)=>{
+  const tick=first+index*60/fps;
+  label(ctx,20,42,'HUMANS REMAIN',27,'#f2c983');
+  label(ctx,width*roles.length-214,42,beats.findLast(([t])=>tick>=t)[1],23,'#aad2c6');
+  for(const [i,column] of columns.entries()){
+   advanceColumn(column.w,tick);
+   cell(ctx,i*width,64,width,height,scale,column,column.w,i);
+   label(ctx,i*width+18,97,column.role.toUpperCase(),20,'#f2dcb4');
+  }
+ });
+ return {id:'lineup',roles,first,ticks,scale,clip,artwork:columns.map(c=>[...c.used].sort())};
+}
+
 // Two directions per page. Both columns use the same ticks and input schedule.
 // Each column includes an independent landscape-scale draw beside the detail draw.
 async function compare(id,sides,directions,seq,dimensions){
@@ -282,7 +324,10 @@ try{
  try{typeface=skia.Typeface.MakeFreeTypeFaceFromData(data);assert(typeface)}finally{data.dispose()}
  font=skia.Font(typeface,15);
  const report={builds:builds.map(b=>b.info),simulationHz:1/g.STEP,directions,renderer:'drawWorker via Skia / CanvasKit',takes:[]};
- for(const role of roles)for(const item of items){
+ if(options.lineup){
+  report.takes.push(await lineup(game));
+  writeFileSync(join(output,'report.json'),JSON.stringify(report,null,2)+'\n');
+ }else for(const role of roles)for(const item of items){
   const seq=sequence(g,item);
   const title=role.toUpperCase()+'   /   '+(g.GEAR[item]?.name??g.QUICK_ITEMS.find(i=>i.id===item)?.label??'Empty hands');
   const sides=builds.map(build=>{
