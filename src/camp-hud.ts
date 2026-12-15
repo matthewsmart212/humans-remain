@@ -1,5 +1,6 @@
 import {timeOf,type World} from './survival-engine';
-import {isCampRaidNight} from './survival-cycle';
+import {wavePlan} from './camp-siege';
+import {FIRST_CAMP_RAID_NIGHT,isCampRaidNight} from './survival-cycle';
 import {CAMP_BUILDING_IDS,CAMP_REPAIRS,buildingEstablished,buildingHp,buildingMaxHp,type CampBuildingId} from './camp-restoration';
 
 export type CampThreat={compact:boolean;title:string;detail:string;critical:boolean;approaching:boolean};
@@ -7,14 +8,31 @@ const HIT_VISIBILITY=4;
 const campSources=new WeakMap<World,World>();
 /** Interior HUDs observe the live outdoor raid without copying local entities. */
 export function setCampThreatSource(world:World,camp:World){campSources.set(world,camp)}
-/** An alert follows a real raid or recent damage, rather than the night clock. */
+// The map and sheltered interiors keep ticking. Show the warning there too,
+// without taking over the player's own compass destination.
+export function campRaidNotice(world:World){
+ const w=campSources.get(world)??world;
+ if(!w.progression||w.phase==='over'||w.round<FIRST_CAMP_RAID_NIGHT||w.playTestTools?.freezeDayNight)return;
+ if(w.phase==='day'){
+  if(w.phaseLeft<=60)return `Raid at dusk · ${Math.max(1,Math.ceil(w.phaseLeft-1e-7))}s`;
+  return;
+ }
+ const siege=w.progression.siege;
+ if(w.enemies.some(e=>e.hp>0&&e.siegeNight===w.round))return 'Camp under attack';
+ if(siege.night!==w.round||siege.spawned===0)return 'Defend camp';
+ if(siege.spawned<wavePlan(w.round).length)return 'More robots incoming';
+}
+/** Damage and live enemies take priority over the scheduled warning. */
 export class CampThreatTracker{
  private started:number|undefined;
  private attackedAt:number|undefined;
  sample(w:World):CampThreat|null{
   const camp=campSources.get(w)??w,t=timeOf(w),hits=CAMP_BUILDING_IDS.filter(id=>{const age=t-(camp.buildingHits?.[id]??-Infinity);return age>=0&&age<HIT_VISIBILITY});
   const raiders=isCampRaidNight(camp)&&camp.enemies.some(e=>e.hp>0&&e.siegeNight===camp.round);
-  if(!w.progression||w.phase==='over'||(!raiders&&!hits.length)){this.started=undefined;this.attackedAt=undefined;return null}
+  if(!w.progression||w.phase==='over'||(!raiders&&!hits.length)){this.started=undefined;this.attackedAt=undefined;
+   const title=campRaidNotice(w);
+   return title?{compact:true,title,detail:'Return to camp to defend headquarters',critical:false,approaching:true}:null;
+  }
   if(this.started===undefined||t<this.started){this.started=t;this.attackedAt=undefined}
   if(hits.length&&this.attackedAt===undefined)this.attackedAt=t;
   const destroyed=hits.filter(id=>buildingHp(camp,id)<=0&&t-(camp.buildingHits?.[id]??0)<3).sort((a,b)=>(camp.buildingHits?.[b]??0)-(camp.buildingHits?.[a]??0))[0];

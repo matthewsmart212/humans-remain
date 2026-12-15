@@ -97,3 +97,8 @@
 }
 .player-map-beacon::before{content:'';position:absolute;inset:1.5px;background:#322c24;clip-path:inherit}
 .player-map-beacon i{position:relative;width:5px;height:5px;border-radius:50%;background:#ffe1a0}
+.player-map-raid {
+ position:absolute;z-index:4;left:50%;transform:translateX(-50%);top:max(12px,env(safe-area-inset-top));
+ padding:6px 12px;border-radius:5px;border-bottom:2px solid #d89f53;background:#102c2aee;
+ font:700 15px 'Barlow Condensed',sans-serif;color:#ffdc97;pointer-events:none;white-space:nowrap;
+}

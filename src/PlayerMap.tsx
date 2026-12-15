@@ -1,3 +1,4 @@
+import {campRaidNotice} from './camp-hud';
 import React,{useEffect,useLayoutEffect,useId,useMemo,useRef,useState,type RefObject,type CSSProperties} from 'react';
 import {Archive,Crosshair,DoorClosed,Droplets,Expand,BrickWall,Fish,House,Map as MapIcon,Minus,Pickaxe,Plus,Tent,Truck,Warehouse,X,MapPinPlus,Trash2} from 'lucide-react';
 import type {Direction,Vec,World} from './survival-engine';
@@ -15,8 +16,8 @@ import './player-map.css';
 import {stationCSSColors} from './station-css-colors';
 
 type Props={world:RefObject<World>;open:boolean;onClose:()=>void;continuous?:{zoom:number;entry:number;opacity:number;focus:Vec}};
-type Position={world:World;layout:World['layout'];scene:World['scene'];x:number;y:number;direction:Direction;waypoint:World['waypoint'];lead?:PatchMapLead;night:number;fireLit:boolean};
-const readPosition=(world:World):Position=>({world,layout:world.layout,scene:world.scene,x:world.player.x,y:world.player.y,direction:world.player.direction,waypoint:world.waypoint,lead:patchMapLead(world),night:playerMapNightAmount(world),fireLit:world.camp.hearth.fuel>0});
+type Position={world:World;layout:World['layout'];scene:World['scene'];x:number;y:number;direction:Direction;waypoint:World['waypoint'];lead?:PatchMapLead;raid?:string;night:number;fireLit:boolean};
+const readPosition=(world:World):Position=>({world,layout:world.layout,scene:world.scene,x:world.player.x,y:world.player.y,direction:world.player.direction,waypoint:world.waypoint,lead:patchMapLead(world),raid:campRaidNotice(world),night:playerMapNightAmount(world),fireLit:world.camp.hearth.fuel>0});
 const clampZoom=(zoom:number)=>Math.max(1,Math.min(12,zoom));
 const headingName=(direction:Direction)=>({'up':'N','up-right':'NE','right':'E','down-right':'SE','down':'S','down-left':'SW','left':'W','up-left':'NW'}[direction]);
 export function preloadPlayerMap(world:World){prefetchPlayerMapImages([...new Set(playerMapScene(world).images.map(image=>image.url)),...(!world.scene?[PLAYER_MAP_ART_URL]:[]),PLAYER_MAP_PORTRAIT_URL])}
@@ -51,7 +52,7 @@ function PlayerMapContent({world,onClose,continuous}:Props&{titleId:string}){
  const paths=useMemo(()=>features.paths.map(feature=>({...feature,shape:new Path2D(feature.path)})),[features]);
  const footprint=useMemo(()=>{const shape=new Path2D();for(const polygon of model.footprint){if(!polygon.length)continue;shape.moveTo(polygon[0].x,polygon[0].y);for(const p of polygon.slice(1))shape.lineTo(p.x,p.y);shape.closePath()}return shape},[model]);
 
- useEffect(()=>{const sample=()=>{const next=readPosition(world.current);setPosition(old=>old.world===next.world&&old.layout===next.layout&&old.scene===next.scene&&old.x===next.x&&old.y===next.y&&old.direction===next.direction&&old.waypoint===next.waypoint&&samePatchMapLead(old.lead,next.lead)&&old.night===next.night&&old.fireLit===next.fireLit?old:next)};sample();const timer=setInterval(sample,50);return()=>clearInterval(timer)},[world]);
+ useEffect(()=>{const sample=()=>{const next=readPosition(world.current);setPosition(old=>old.world===next.world&&old.layout===next.layout&&old.scene===next.scene&&old.x===next.x&&old.y===next.y&&old.direction===next.direction&&old.waypoint===next.waypoint&&samePatchMapLead(old.lead,next.lead)&&old.night===next.night&&old.fireLit===next.fireLit&&old.raid===next.raid?old:next)};sample();const timer=setInterval(sample,50);return()=>clearInterval(timer)},[world]);
  useEffect(()=>{if(sceneId.current===model.id)return;sceneId.current=model.id;setCamera({zoom:position.world.scene?1:2.5,focus:{x:position.x,y:position.y}});setFollowing(true);fingers.current.clear();gesture.current=null},[model.id]);
  // Layout dimensions exclude the dialog's entrance transform. Measuring its
  // animated bounding box stretches only the canvas and makes DOM pins drift.
@@ -154,6 +155,7 @@ function PlayerMapContent({world,onClose,continuous}:Props&{titleId:string}){
   <button type="button" className="player-map-close" aria-label="Exit map" title="Exit map (M / Esc)" onClick={onClose}><X size={22} strokeWidth={2}/></button>
   <button type="button" className="player-map-close player-map-place" aria-label={placingWaypoint?'Cancel waypoint placement':'Place waypoint'} aria-pressed={placingWaypoint} title="Place waypoint" onPointerDown={e=>e.stopPropagation()} onClick={()=>{waypointTap.current.cancel();setPlacingWaypoint(v=>!v)}}><MapPinPlus size={23}/></button>
   {position.waypoint&&<button type="button" className="player-map-close player-map-clear" aria-label="Remove waypoint" title="Remove waypoint" onPointerDown={e=>e.stopPropagation()} onClick={removeDestination}><Trash2 size={20}/></button>}
+  {position.raid&&<div className="player-map-raid" role="status">{position.raid}</div>}
   {patchJournalStage(position.world)&&<PatchFieldJournal world={position.world}/>}
   {lead&&<button type="button" className="player-map-lead" onClick={showLead} aria-label={`Show ${lead.label} on the map`}>
    <Crosshair size={20} aria-hidden="true"/><span><small>{PATCH_QUEST_TITLE}</small><strong>Locate {lead.label}</strong></span>

@@ -1,0 +1,50 @@
+import {campAccessLevel,buildingRestored,CAMP_REPAIRS} from './camp-restoration';
+import {materialTotal} from './camp-materials';
+import {campLootChest,lootChestOpened,lootChestRemaining} from './loot-chest';
+import {timeOf,type World} from './survival-engine';
+import {EXPEDITION_DAY_SECONDS,FIRST_CAMP_RAID_NIGHT,RUN_DAY_SECONDS,RUN_NIGHT_SECONDS} from './survival-cycle';
+
+function nextCampStep(w:World){
+ if(w.scene||!w.progression||w.creativeMode||w.round>FIRST_CAMP_RAID_NIGHT)return;
+ const level=campAccessLevel(w);
+ if(level===0){
+  if(!campLootChest(w))return;
+  if(!lootChestOpened(w))return 'Open the chest by the firepit for your tools.';
+  if(lootChestRemaining(w))return 'Take all three tools from the camp chest.';
+  const cost=CAMP_REPAIRS.headquarters.cost.pallets!;
+  return materialTotal(w,'pallets')<cost?
+   `Select the wood axe below. Cut a tree and collect ${cost} logs.`:
+   'Head north from the chest. Repair headquarters at the table.';
+ }
+ if(level===1){
+  if(!buildingRestored(w,'fire')||!buildingRestored(w,'well'))return 'Mine stone with the wood pick. Repair the well and campfire.';
+  return 'Return to headquarters to expand to Camp 2.';
+ }
+ if(level===2)return 'Repair the warehouse and garden. Stored supplies count toward upgrades.';
+ if(level===3&&!buildingRestored(w,'workshop'))return 'Repair the workshop to craft equipment.';
+}
+
+/** Brief prompts follow actual milestones. No quest flags, pinned waypoints or
+ * timeouts survive the player controller. A station cannot eat the next cue. */
+export class SoloGuidance {
+ private seen=new Set<string>();
+ private current='';
+ private until=0;
+ sample(w:World,tracker:string|undefined,occupied:boolean){
+  if(!w.progression||w.phase==='over'||occupied||w.stationPanel||w.buildingRepair||w.patchRepair)return '';
+  const t=timeOf(w),q=w.patchQuest;
+  let next:string|undefined;
+  if(w.round===FIRST_CAMP_RAID_NIGHT-1&&w.phase==='night'&&w.phaseLeft<RUN_NIGHT_SECONDS-2&&w.phaseLeft>RUN_NIGHT_SECONDS-17)
+   next='No raid tonight. Prepare for the second night.';
+  else if(w.round===FIRST_CAMP_RAID_NIGHT&&w.phase==='day'&&w.phaseLeft>RUN_DAY_SECONDS-20)
+   next='Raid tonight. Craft at the workshop and return before dark.';
+  else if(w.cycle?.longDay&&w.phase==='day'&&w.phaseLeft>EXPEDITION_DAY_SECONDS-20)
+   next='Long day · Drink at the well and pack food for the road.';
+  else if(q?.discovered&&!q.suppliesDelivered)next=tracker;
+  else next=nextCampStep(w);
+  if(next&&!this.seen.has(next)){
+   this.seen.add(next);this.current=next;this.until=t+8;
+  }
+  return next===this.current&&t<this.until?next:'';
+ }
+}
