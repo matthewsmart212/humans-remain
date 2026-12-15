@@ -101,7 +101,15 @@ function drawHeld(ctx:Context,imgs:Images,w:World,pose:FieldPose){
  if(isSword(item)){if(image)drawSword(ctx,image,{hand,angle,item});return}
  const provision=heldProvision(w),meal=heldMeal(w);
  const food=provision?imgs[provisionImageKey(provision)]:meal?imgs[foodImageKey(meal,true)]:undefined;
- if(food)ctx.drawImage(food,hand[0]-12,hand[1]-19,24,20);
+ if(food){
+  // Two crop icons have transparent margins several times the size of
+  // the drawing. Register their painted base directly above the fingers.
+  const cx=hand[0]+(hand[0]<0?-4:4),cy=hand[1]-12;
+  if(provision==='potato')ctx.drawImage(food,69,119,100,85,cx-10,cy-7,20,17);
+  else if(provision==='carrot')ctx.drawImage(food,75,80,119,137,cx-10,cy-12,20,23);
+  else if(meal==='fish'||meal==='carp'||meal==='pike')ctx.drawImage(food,cx-16,cy-14,32,32);
+  else ctx.drawImage(food,cx-12,cy-10,24,22);
+ }
 }
 
 export function drawFieldActor(ctx:Context,imgs:Images,w:World,held?:{x:number;y:number;tilt?:number}){

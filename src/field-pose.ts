@@ -43,6 +43,9 @@ const returnStroke:Record<WeaponView,Key>={
  down:[-4,-28,-4.18],'down-right':[10,-39,-5.12],right:[14,-28,2.66],
  'up-right':[30,-33,2.02],up:[37,-47,1.21]
 };
+const provisions:Record<WeaponView,Point>={
+ down:[-30,-37],'down-right':[-28,-36],right:[24,-37],'up-right':[34,-38],up:[33,-39]
+};
 const drawBow:Record<WeaponView,Point>={
  down:[-5,-21],'down-right':[17,-28],right:[34,-46],'up-right':[37,-60],up:[23,-68]
 };
@@ -85,12 +88,11 @@ export function fieldPose(w:World,carried=false){
  let off=idleArm(k.loose,-1),pitch=k.carry[2],load=0,drive=0,follow=0,bowDraw=0,aim=0;
  const flip=view==='down'||view==='down-right'?-1:1;
  const behind=view==='up'||view==='up-right';
- if(light||provision){
-  hand=between(hand,k.reach,provision?.24:.42);
-  hand=add(hand,0,provision?-6:-2);
-  if(view==='up')hand=[32,-47];
-  if(view==='up-right')hand=[32,-43];
-  if(view==='down'&&light)hand=[-23,-31];
+ if(provision){
+  hand=provisions[view];
+ }else if(light){
+  // Keep the lens outside the tunic, especially in the south-east view.
+  hand=view==='down'?[-25,-32]:view==='down-right'?[15,-36]:view==='up'?[36,-47]:view==='up-right'?[32,-43]:[23,-43];
  }else if(item==='bow'){
   pitch=bowPitch[view];
   hand=add(hand,view==='right'?7:0,view==='right'?-2:1);
@@ -98,7 +100,10 @@ export function fieldPose(w:World,carried=false){
   hand=add(hand,view==='right'?3:0,0);
  }else if(blade||pole||knife){
   pitch=view==='down'?-1.93:view==='down-right'?1.83:view==='right'?1.22:view==='up-right'?.87:.52;
-  if(view==='down-right')hand=[-6,-32];
+  if(view==='down-right'){
+   hand=knife?[-23,-34]:[-6,-32];
+   if(knife)pitch=-1.72;
+  }
   if(view==='up'||view==='up-right'){
    hand=view==='up'?[32,-44]:[31,-43];
    if(pole)pitch=view==='up'?.79:.92;
