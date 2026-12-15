@@ -6,14 +6,9 @@ import {visiblePlacements} from './layout-views';
 import type {TerrainView} from './outdoor-terrain';
 import {wavePlan} from './camp-siege';
 import {spawnImages,type SpawnKind} from './play-spawns';
-import {AXE_IMAGE_SOURCES} from './axe-renderer';
 import {FIELD_MOTION_IMAGES} from './field-art';
-import {BOW_IMAGES} from './bow-art';
-import {SWORD_IMAGES} from './swords';
-import {SPEAR_IMAGES} from './spears';
-import {KNIFE_IMAGES} from './knives';
-import {MINING_IMAGES} from './pickaxes';
-import {REPAIR_HAMMER_IMAGES} from './repair-hammer';
+import {FIELD_GEAR_IMAGES} from './field-gear';
+import {STONE_IMAGE} from './pickaxes';
 import {FURNACE_FIRE_IMAGES} from './ironworks-data';
 import {furnaceWorking} from './camp-furnace';
 import {PROVISION_IMAGES,provisionImageKey} from './food-provisions-art';
@@ -29,10 +24,11 @@ import {RESTORATION_HALL_ID} from './robot-yard-rooms';
 const campfireFoodImages={...BONFIRE_FOOD_IMAGES,...RABBIT_FOOD_IMAGES,...VENISON_FOOD_IMAGES,...FISH_FOOD_IMAGES};
 /** Gear layers are independent of the character. Old full-body weapon
  * animations belong to the reference renderer, outside the warm set. */
-export const CARRIED_BOW_IMAGES={bowCarry:BOW_IMAGES.bowCarry,bowArrow:BOW_IMAGES.bowArrow};
+const {repairHammer,torch,bowCarry,bowArrow,...carriedTools}=FIELD_GEAR_IMAGES;
+export const CARRIED_BOW_IMAGES={bowCarry,bowArrow};
 export const PLAYER_MOVEMENT_IMAGES:Record<string,string>={
- ...FIELD_MOTION_IMAGES,...REPAIR_HAMMER_IMAGES,...LOOT_CHEST_IMAGES,...campfireFoodImages,
- stone:MINING_IMAGES.stone,torch:'/survival/equipment/torch-v1.png',
+ ...FIELD_MOTION_IMAGES,repairHammer,torch,...LOOT_CHEST_IMAGES,...campfireFoodImages,
+ stone:STONE_IMAGE,
  // First-frame fruit and scrap drops are pinned, so streaming skips them.
  provision_apple:PROVISION_IMAGES.provision_apple,provision_berries:PROVISION_IMAGES.provision_berries,
  bagScrap:'/survival/ui-backpack-v1/scrap.png',bagFuel:'/survival/ui-backpack-v1/fuel.png'
@@ -69,8 +65,8 @@ export function activeBruteImages(w:World):Record<string,string>{
  return active?spawnImages('iron-brute'):{};
 }
 
-const equipment:Record<string,string>={...MINING_IMAGES,...KNIFE_IMAGES,...SWORD_IMAGES,...SPEAR_IMAGES};
-/** Prefetch carried tools and nearby creatures, preserving the original art. */
+const equipment:Record<string,string>={...carriedTools,stone:STONE_IMAGE};
+/** Prefetch the field layers for carried tools and nearby creatures. */
 export function gameplayImageSources(w:World):Record<string,string>{
  const out:Record<string,string>=w.layout&&!w.scene?{...LOOT_CHEST_IMAGES}:{},gear=new Set(Object.entries(w.gear?.bag??{}).filter(([,count])=>!!count).map(([id])=>id));
  if(w.fishing?.claimed)out.fishingScoutDrone=FISHING_ART.scoutDrone;
@@ -81,11 +77,10 @@ export function gameplayImageSources(w:World):Record<string,string>{
  // equipped or dropped, including directly after resuming a saved game.
  for(const id of PROVISION_IDS)if(w.kit?.provisions?.bag?.[id])gear.add(id);
  for(const id of gear){
-  if(equipment[id])out[id]=equipment[id];
+  const toolKey=id==='axe'?'campAxe':id;
+  if(equipment[toolKey])out[toolKey]=equipment[toolKey];
   if(isProvision(id)){const key=provisionImageKey(id);out[key]=PROVISION_IMAGES[key]}
   if(id==='bow')Object.assign(out,CARRIED_BOW_IMAGES);
-  if(id==='woodenAxe')out.woodenAxe=AXE_IMAGE_SOURCES.woodenAxe;
-  if(id==='axe')out.campAxe=AXE_IMAGE_SOURCES.campAxe;
  }
  if(w.bowArrows?.length)Object.assign(out,CARRIED_BOW_IMAGES);
  const kinds=new Set<SpawnKind>();

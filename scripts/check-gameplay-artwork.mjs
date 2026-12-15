@@ -8,7 +8,7 @@ import {build} from 'esbuild';
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'gameplay-art-'));
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 try{
- await build({stdin:{contents:`export * from './src/gameplay-artwork';export * from './src/field-art';export {SURVIVOR_ROLES} from './src/survivor-roles';export * from './src/depot-art-stream';export * from './src/robot-yard-rooms';export * from './src/depot-space';export * from './src/depot-shaft';export * from './src/world-scenes';export * from './src/yard-shell-art';export * from './src/robot-yard-ground';export * from './src/robot-yard-fixtures';export * from './src/editor-image-sources';export * from './src/play-spawns';export * from './src/studio-play';export * from './src/imported-art';export * from './src/authored-world';export * from './src/ironworks-data';export * from './src/world-assets';`,resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'model.cjs'),logLevel:'error'});
+ await build({stdin:{contents:`export * from './src/gameplay-artwork';export * from './src/field-art';export * from './src/field-gear';export {GEAR} from './src/player-gear';export {SURVIVOR_ROLES} from './src/survivor-roles';export * from './src/depot-art-stream';export * from './src/robot-yard-rooms';export * from './src/depot-space';export * from './src/depot-shaft';export * from './src/world-scenes';export * from './src/yard-shell-art';export * from './src/robot-yard-ground';export * from './src/robot-yard-fixtures';export * from './src/editor-image-sources';export * from './src/play-spawns';export * from './src/studio-play';export * from './src/imported-art';export * from './src/authored-world';export * from './src/ironworks-data';export * from './src/world-assets';`,resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'model.cjs'),logLevel:'error'});
  const m=createRequire(import.meta.url)(path.join(temp,'model.cjs'));
  const snapshot=JSON.parse(fs.readFileSync('native/assets/world-snapshot.json'));m.installImportedArt(snapshot.records);
  const w=m.createCampPlaySession(m.prepareAuthoredWorld(snapshot.layout),undefined,'survival');w.animals=[];
@@ -51,6 +51,23 @@ try{
  }
  assert.deepEqual(loaded,m.PLAYER_MOVEMENT_IMAGES,'The web warm set includes every pinned item');
  for(const key of ['provision_berries','provision_apple','bagScrap','bagFuel'])assert.equal(loaded[key],m.EDITOR_IMAGE_SOURCES[key]);
+ // Exercise each art path in isolation. Retain the original inventory
+ // illustrations and never decode one as the small rotating field sprite.
+ let gearBytes=0;
+ assert.equal(Object.keys(m.FIELD_GEAR_IMAGES).length,14);
+ for(const [key,url] of Object.entries(m.FIELD_GEAR_IMAGES)){
+  const id=key.startsWith('bow')?'bow':key==='campAxe'?'axe':key;
+  const held=m.gameplayImageSources({...w,gear:{bag:{}},player:{...w.player,equipped:id}});
+  assert.equal(held[key]??loaded[key],url,key+' available directly after a save restore');
+  assert.equal(m.EDITOR_IMAGE_SOURCES[key],url);
+  assert.equal(m.EDITOR_ENTRY_IMAGES[key]??m.EDITOR_MOVEMENT_IMAGES[key],url);
+  if(m.GEAR[id])assert(!m.GEAR[id].image.includes('/field-gear/'),id+' has its independent menu icon');
+  const {width,height,hasAlpha}=await sharp('public'+url).metadata();
+  assert(hasAlpha&&width<=224&&height<=512,url+' fits the field texture budget');
+  if(key==='bowCarry')assert.deepEqual([width,height],[127,512],'The string cuts use exact pixels');
+  gearBytes+=width*height*4;
+ }
+ assert(gearBytes<2*1024*1024,'Full carried set stays below 2 MiB decoded');
  const preparedSets=[m.EDITOR_ENTRY_IMAGES,m.EDITOR_IMAGE_SOURCES,m.PLAYER_MOVEMENT_IMAGES,loaded];
  for(const {id} of m.SURVIVOR_ROLES){
   const movement=m.playerMovementImagesForRole(id);

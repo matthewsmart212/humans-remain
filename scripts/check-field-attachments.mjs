@@ -10,7 +10,7 @@ import {build} from 'esbuild';
 const native=process.argv.includes('--native');
 const skia=resolve(native?'native':'.','node_modules/@shopify/react-native-skia');
 const require=createRequire(join(skia,'package.json')),temp=mkdtempSync(join(tmpdir(),'field-attachments-'));
-const modules=['world-layout','survival-engine','survivor-roles','worker-renderer','field-pose','field-art',
+const modules=['world-layout','survival-engine','survivor-roles','worker-renderer','field-pose','field-art','field-gear','spears',
  'patch-art','patch-scanner','patch-scanner-renderer','torch','fishing','fishing-renderer','skia-adapter'];
 const cuts=JSON.parse(readFileSync('src/field-upper.json','utf8'));
 const images={};
@@ -26,9 +26,28 @@ try{
  adapter=g.createSkiaAdapter(api);font=api.Font(undefined,14);surface=api.Surface.Make(288,240);
  const canvas=surface.getCanvas();
  ctx=new adapter.SkiaContext(canvas,288,240,font);
- for(const [key,url] of Object.entries({...g.FIELD_MOTION_IMAGES,torch:'/survival/equipment/torch-v1.png',patchScenery:g.PATCH_SCENERY_IMAGE})){
+ for(const [key,url] of Object.entries({...g.FIELD_MOTION_IMAGES,...g.FIELD_GEAR_IMAGES,patchScenery:g.PATCH_SCENERY_IMAGE})){
   const data=api.Data.fromBytes(readFileSync('public'+url));
   try{images[key]=api.Image.MakeImageFromEncoded(data);assert(images[key],url)}finally{data.dispose()}
+ }
+ // The long shaft has two independently drawn sections. As the second
+ // hand closes, their seam moves. Keep all source pixels in range and both
+ // destinations registered to exactly the original full-size pivot.
+ for(const item of ['woodenSpear','metalSpear'])for(const brace of [0,.47,1]){
+  const sample=(image,part)=>{
+   let crop;
+   const capture={save(){},restore(){},translate(){},rotate(){},drawImage:(_, ...args)=>{crop=args}};
+   g.drawSpear(capture,image,{item,hand:[0,0],angle:0},part,brace);
+   return crop;
+  };
+  const image=images[item],tip=sample(image,'tip'),tail=sample(image,'tail');
+  assert.equal(tip[1],0);assert.equal(tip[2],image.width());
+  assert.equal(tip[3],tail[1]);assert.equal(tail[1]+tail[3],image.height());
+  for(const part of ['whole','tip','tail']){
+   const full=sample({width:1024},part),small=sample(image,part);
+   assert.deepEqual(small.slice(4),full.slice(4),item+' preserves the grip');
+   assert.deepEqual(small.slice(0,4),full.slice(0,4).map(v=>v*image.width()/1024));
+  }
  }
  const w=g.createWorld(g.emptyLayout()),p=w.player;
  w.progression={};w.patchQuest={scannerLoaned:true,diagnosed:true,scannerOn:true};w.tools.torch=w.torchOn=true;

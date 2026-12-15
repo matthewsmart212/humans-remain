@@ -18,5 +18,11 @@ export function drawSpear(ctx:CanvasRenderingContext2D,image:HTMLImageElement,po
  // When both hands close, keep the section between them above the jacket.
  const seam=875+Math.round(brace*184);
  const k=.094,y=part==='tail'?seam:0,height=part==='tip'?seam:1536-y;
- ctx.drawImage(image,0,y,1024,height,-512*k,(y-875)*k,1024*k,height*k);ctx.restore();
+ // Skia exposes width() and DOM images expose a number. Scale just the
+ // source crop so both the compact field texture and original art join
+ // at exactly the same point on the grip, even during the brace blend.
+ const source=image as unknown as {width:number|(()=>number)};
+ const width=typeof source.width==='function'?source.width():source.width;
+ const ratio=width/1024;
+ ctx.drawImage(image,0,y*ratio,width,height*ratio,-512*k,(y-875)*k,1024*k,height*k);ctx.restore();
 }

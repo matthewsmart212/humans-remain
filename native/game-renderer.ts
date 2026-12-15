@@ -15,9 +15,24 @@ import {CROP_NATIVE_ART} from './crop-art';
 import {FORAGE_NATIVE_ART} from './forage-art';
 import {BUNDLED_ART} from './bundled-art';
 import {FIELD_MOTION_IMAGES} from '../src/field-art';
+import {FIELD_GEAR_IMAGES} from '../src/field-gear';
 const fieldModules:Record<string,number>={
  [FIELD_MOTION_IMAGES.fieldUpper]:require('../public/survival/field-motion/upper.webp'),
  [FIELD_MOTION_IMAGES.fieldStride]:require('../public/survival/field-motion/stride.webp'),
+ [FIELD_GEAR_IMAGES.woodenAxe]:require('../public/survival/field-gear/wooden-axe.webp'),
+ [FIELD_GEAR_IMAGES.campAxe]:require('../public/survival/field-gear/camp-axe.webp'),
+ [FIELD_GEAR_IMAGES.woodenPickaxe]:require('../public/survival/field-gear/wooden-pick.webp'),
+ [FIELD_GEAR_IMAGES.metalPickaxe]:require('../public/survival/field-gear/metal-pick.webp'),
+ [FIELD_GEAR_IMAGES.woodenKnife]:require('../public/survival/field-gear/wooden-knife.webp'),
+ [FIELD_GEAR_IMAGES.scrapKnife]:require('../public/survival/field-gear/scrap-knife.webp'),
+ [FIELD_GEAR_IMAGES.woodenSword]:require('../public/survival/field-gear/wooden-sword.webp'),
+ [FIELD_GEAR_IMAGES.metalSword]:require('../public/survival/field-gear/metal-sword.webp'),
+ [FIELD_GEAR_IMAGES.woodenSpear]:require('../public/survival/field-gear/wooden-spear.webp'),
+ [FIELD_GEAR_IMAGES.metalSpear]:require('../public/survival/field-gear/metal-spear.webp'),
+ [FIELD_GEAR_IMAGES.repairHammer]:require('../public/survival/field-gear/repair-hammer.webp'),
+ [FIELD_GEAR_IMAGES.torch]:require('../public/survival/field-gear/torch.webp'),
+ [FIELD_GEAR_IMAGES.bowCarry]:require('../public/survival/field-gear/bow.webp'),
+ [FIELD_GEAR_IMAGES.bowArrow]:require('../public/survival/field-gear/arrow.webp'),
 };
 import {BOW_NATIVE_ART} from './bow-art';
 import {PROVISION_NATIVE_ART} from './food-art';
