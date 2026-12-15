@@ -87,12 +87,15 @@ try{
   assert.deepEqual(pixels,rendered[direction].at(-1),'no carry-pose flash between shots');im.dispose();c.dispose();s.dispose();
  }
 
+ // Legacy pose reference. The live rig is covered by check-field-motion.
+ const out=process.argv[2]||'docs/qa/bow-v1';
+ fs.mkdirSync(out,{recursive:true});
  const equipmentSurface=skia.Surface.Make(1800,1100),equipmentCtx=new SkiaContext(equipmentSurface.getCanvas(),1800,1100,font);
  for(const [row,view]of ['up','up-right','right','down-right','down'].entries())for(let frame=0;frame<6;frame++){
   equipmentCtx.save();equipmentCtx.translate(frame*300,row*220);equipmentCtx.fillStyle='#18352c';equipmentCtx.fillRect(0,0,300,220);equipmentCtx.translate(150,195);equipmentCtx.scale(1.5,1.5);
   m.drawBowLayers(equipmentCtx,layerImages,view,frame,images['runnerBow-'+view]);equipmentCtx.restore();
  }
- equipmentSurface.flush();const equipmentShot=equipmentSurface.makeImageSnapshot();fs.writeFileSync('docs/qa/bow-v1/equipment-only.png',equipmentShot.encodeToBytes());equipmentShot.dispose();equipmentCtx.dispose();equipmentSurface.dispose();
+ equipmentSurface.flush();const equipmentShot=equipmentSurface.makeImageSnapshot();fs.writeFileSync(path.join(out,'equipment-only.png'),equipmentShot.encodeToBytes());equipmentShot.dispose();equipmentCtx.dispose();equipmentSurface.dispose();
  clearImage.dispose();clearSurface.dispose();
  const rows=[['Original',-1],['Bow idle',-2],['Walk',-3],['Sprint',-4],['Raise',.1],['Half draw',.2],['Aim',.3],['Release',.46],['Lower',.65]];
  const surface=skia.Surface.Make(2240,1980),ctx=new SkiaContext(surface.getCanvas(),2240,1980,font);
@@ -103,7 +106,7 @@ try{
   ctx.save();ctx.translate(col*280,row*220);ctx.fillStyle='#18352c';ctx.fillRect(0,0,280,220);ctx.fillStyle='#e9dcbf';ctx.font='11px sans-serif';ctx.fillText(direction+' / '+label,140,18);ctx.translate(140,184);ctx.scale(1.3,1.3);
   m.drawWorker(ctx,images,w);ctx.restore();
  }
- surface.flush();const shot=surface.makeImageSnapshot();fs.mkdirSync('docs/qa/bow-v1',{recursive:true});fs.writeFileSync('docs/qa/bow-v1/production-poses.png',shot.encodeToBytes());shot.dispose();ctx.dispose();surface.dispose();
+ surface.flush();const shot=surface.makeImageSnapshot();fs.writeFileSync(path.join(out,'production-poses.png'),shot.encodeToBytes());shot.dispose();ctx.dispose();surface.dispose();
  for(const image of Object.values(images))image.dispose();font.dispose();
  console.log('PASS: same-size translated head and original boots across 64 poses; five shared textures, mirrored directions, uniform arm scale, ready pose between shots, production Skia comparisons.');
 }finally{fs.rmSync(temp,{recursive:true,force:true})}
