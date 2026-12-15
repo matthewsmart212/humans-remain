@@ -8,7 +8,7 @@ import {build} from 'esbuild';
 
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'web-solo-save-'));
 try{
- const contents=['solo-run','run-save','scene-travel','studio-play','imported-art'].map(id=>"export * from './src/"+id+"';").join('');
+ const contents=['solo-run','run-save','scene-travel','studio-play','imported-art','survival-engine','field-kit','loot-chest'].map(id=>"export * from './src/"+id+"';").join('');
  await build({stdin:{contents,resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'model.cjs'),logLevel:'error'});
  const m=createRequire(import.meta.url)(path.join(temp,'model.cjs'));
  const authored=JSON.parse(fs.readFileSync('native/assets/world-snapshot.json','utf8'));
@@ -30,6 +30,16 @@ try{
  const two=open('continue'),resumed=trip();
  await resumed.restore(m.decodeRun(two.text));
  assert.equal(resumed.current.bag.pallets,4);
+ const quiet=resumed.current,box=m.campLootChest(quiet);
+ assert.equal(quiet.player.hurtUntil,travel.current.player.hurtUntil);
+ assert(!m.encodeRun(resumed).includes('resumeProtectionUntil'));
+ assert(!m.damagePlayer(quiet,3),'The first second is still protected');
+ Object.assign(quiet.player,{x:box.x,y:box.y+60});
+ const kit=new m.FieldKitController();
+ assert.equal(kit.sample(quiet).action.key,'rare-chest:'+box.id,'A safe Continue can interact immediately');
+ quiet.tick+=60;
+ assert(m.damagePlayer(quiet,3),'Grace expires after one second');
+ assert.notEqual(kit.sample(quiet).action.key,'rare-chest:'+box.id,'Actual damage still has priority');
  resumed.current.bag.pallets=7;
  storage.full=true;
  assert.throws(()=>two.write(m.encodeRun(resumed)),/quota/);
