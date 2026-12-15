@@ -6,7 +6,7 @@ import {hasGear} from './player-gear';
 import {ORE_BONUS_CHANCE} from './ironworks-data';
 import {visiblePlacements} from './layout-views';
 import {placementBodies,placementBounds,type Placement} from './world-layout';
-import {lineClear,worldBlocked,timeOf,type World,type Vec} from './survival-engine';
+import {withinActionReach,lineClear,worldBlocked,timeOf,type World,type Vec} from './survival-engine';
 import {chooseInteractionFocus} from './interaction-focus';
 
 import {drawRockFace,rockMaterials} from './rock-surface';
@@ -34,6 +34,26 @@ export function nearbyMineableRock(w:World,angle?:number,reach=76):MiningTarget|
  }
  return chooseInteractionFocus(w,candidates.map(value=>({id:`rock:${value.placement.id}`,...value.point,available:canMineRock(w,value),value})));
 }
+// Keep drops in reach on clear ground beside the boots. Prefer the
+// source side of the player's depth plane, so they don't cross a face.
+// Split ore and stone, then try the remaining angles in a narrow gap.
+function mineralLanding(w:World,from:Vec,index:number){
+ const {x,y}=w.player;
+ const horizontal=(from.x<x?-1:1)*(index?-1:1),vertical=from.y<y?-1:1;
+ let fallback:Vec|undefined;
+ for(const distance of [58,44,30]){
+  for(const side of [horizontal,-horizontal])for(const turn of [1,-1,3,-3,5,-5]){
+   const angle=turn*Math.PI/12;
+   const point={x:x+side*distance*Math.cos(angle),y:y+vertical*distance*Math.sin(angle)};
+   if(worldBlocked(w,point.x,point.y,12)||!withinActionReach(w,point))continue;
+   const gap=w.loot.reduce((smallest,l)=>Math.min(smallest,Math.hypot(l.x-point.x,l.y-point.y)),Infinity);
+   if(gap>=45&&Math.abs(point.x-x)>=42)return point;
+   if(!fallback&&gap>=28)fallback=point;
+  }
+ }
+ return fallback??{x,y};
+}
+
 /** A contact resolves once. Damage and yield cannot be supplied by another weapon or repeated on depleted nodes. */
 export function mineRock(w:World,angle:number){
  const tool=w.player.equipped;
@@ -52,8 +72,8 @@ export function mineRock(w:World,angle:number){
   // Only this run's collision is opened. The authored placement and editor stay intact.
   const ignored=w.minedRockColliders??=new Set<string>();for(const c of placementBodies(p))ignored.add(c.id);
   for(const [index,kind,amount]of [[0,'stone',target.stone],[1,'ironOre',ore]] as const){
-   if(!amount)continue;let drop={x:w.player.x,y:w.player.y};
-   for(let i=0;i<24;i++){const a=Math.atan2(w.player.y-p.y,w.player.x-p.x)+(i+index*4)*Math.PI/6,r=48+Math.floor(i/12)*28,q={x:w.player.x+Math.cos(a)*r,y:w.player.y+Math.sin(a)*r};if(!worldBlocked(w,q.x,q.y,12)&&lineClear(w.player,q,w)&&!w.loot.some(l=>Math.hypot(l.x-q.x,l.y-q.y)<28)){drop=q;break}}
+   if(!amount)continue;
+   const drop=mineralLanding(w,target.point,index);
    w.loot.push({...drop,id:w.serial++,kind,amount,sourceRockId:p.id,flight:{from:target.point,born:t,lands:t+.45+index*.08}});
   }
   w.notice=`Boulder broken · ${target.stone} stone${ore?` + ${ore} iron ore`:''}`;w.noticeUntil=t+2.5;

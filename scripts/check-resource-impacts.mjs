@@ -8,7 +8,7 @@ import {build} from 'esbuild';
 import {collectStarterTools,reachCampLevel,supply} from './fixtures/camp-progression.mjs';
 
 async function load(){
- const modules=['resource-impacts','resource-impact-renderer','survival-engine','studio-play','world-layout',
+ const modules=['resource-flight','mining-renderer','resource-impacts','resource-impact-renderer','survival-engine','studio-play','world-layout',
   'authored-world','imported-art','player-gear','field-pose','survivor-roles','combat-renderer',
   'tree-chopping','rock-mining','foraging','loot-chest','camp-materials','run-progression','building-repair',
   'camp-levels','camp-restoration','expedition-inventory','scene-travel','run-save'];
@@ -84,6 +84,30 @@ for(const [direction,angle] of Object.entries(m.DIRECTION_ANGLES)){
  const dy=w.player.y+hand[1]-Math.cos(pitch)*39-y;
  assert(Math.hypot(dx,dy)<7,direction+' spark begins on the pick');
  assert(w.effects.at(-1).y-100<=w.player.y-118,'Mining label clears the head');
+ // Force the bonus as well. Each arc must land outside the coat on the
+ // unblocked fixture, on the ground position used by manual pickup.
+ w.rockMining[p.id].ore=1;w.rockMining[p.id].hp=1;
+ assert(m.mineRock(w,angle));
+ assert.deepEqual(w.loot.map(l=>l.kind),['stone','ironOre']);
+ assert.equal(m.pickupTarget(w),undefined);
+ for(const drop of w.loot){
+  const {x,y,flight}=drop;
+  assert(Math.abs(x-w.player.x)>42,direction+' visible ground');
+  assert(m.withinActionReach(w,drop),direction+' within reach');
+  assert.deepEqual(m.resourceFlight({...w,weather:{reducedMotion:true}},drop,30),{x,y,rise:0});
+  const middle={...w,tick:60*(flight.born+.39*(flight.lands-flight.born))};
+  const ground=m.resourceFlight(middle,drop,30);
+  assert(Math.abs(ground.rise-30)<.001);
+  assert(Math.abs(ground.y-(flight.from.y*.55+y*.45))<.001);
+  const drawable=m.stoneDrawables({}, {},middle)[w.loot.indexOf(drop)];
+  assert.equal(drawable.y,ground.y,'Depth follows the contact shadow');
+  assert.equal(drawable.x,ground.x);
+  const settled={...w,tick:Math.ceil(flight.lands*60)};
+  assert.deepEqual(m.resourceFlight(settled,drop,30),{x,y,rise:0});
+ }
+ w.tick+=40;
+ assert(m.pickup(w));assert(m.pickup(w));
+ assert(!w.loot.length);assert(!m.pickup(w));
 }
 for(const [id,spec] of m.MINEABLE_ROCKS){
  const {w}=target(id);w.player.equipped='metalPickaxe';w.gear.bag.metalPickaxe=1;
@@ -131,4 +155,4 @@ advance(w,1);const final=verify(w,'repair');assert(m.recentResourceImpact(w).fin
 assert(final.length>normal.length,'The last paid stroke has a wider fan');
 const travel=new m.SceneTravel(w,{pin(){},prepare:async()=>{},ready:()=>true});
 assert.deepEqual(paint(m.decodeRun(m.encodeRun(travel)).worlds[0][1]),[],'No transient effect in a save');
-console.log('PASS',m.TREE_ART.size,'trees,',m.MINEABLE_ROCKS.size,'boulders, both crops, held and completed repairs, 4 roles × 8 directions, missed hits, movement, pause, motion preference and reload.');
+console.log('PASS',m.TREE_ART.size,'trees,',m.MINEABLE_ROCKS.size,'boulders, both crops, held and completed repairs, 4 roles × 8 directions, paired mineral landings, missed hits, movement, pause, motion preference and reload.');

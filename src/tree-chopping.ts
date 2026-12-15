@@ -97,7 +97,13 @@ export function chopTree(w:World,angle:number,reach:number,halfArc:number,damage
    const a=away+i*Math.PI/6,q={x:player.x+Math.cos(a)*dropRadius,y:player.y+Math.sin(a)*dropRadius};
    if(Math.hypot(q.x-root.x,q.y-root.y)<65*p.scale||worldBlocked(w,q.x,q.y,12)||!withinActionReach(w,q))continue;
    const cover=leaves.filter(b=>q.x>b.x-20&&q.x<b.x+b.width+20&&q.y>b.y&&q.y<b.y+b.height+25).length;
-   const score=cover*10+i*.01;if(score<best){best=score;point=q;}
+   // A log behind the centre of a standing character is hidden by the coat.
+   const coveredByPlayer=q.y<player.y+8&&Math.abs(q.x-player.x)<43;
+   // A depth change is fine beside the survivor. Right under their feet
+   // it makes the entire log jump from behind the coat to the foreground.
+   const t=(player.y-root.y)/(q.y-root.y);
+   const crosses=t>0&&t<1&&Math.abs(root.x+(q.x-root.x)*t-player.x)<50;
+   const score=cover*10+(coveredByPlayer?4:0)+(crosses?3:0)+i*.01;if(score<best){best=score;point=q;}
   }
   w.loot.push({...point,id:w.serial++,kind:'pallets',appearance:'logs',sourceTreeId:p.id,amount:art.hp>=140?4:art.hp>=100?3:2,flight:{from:root,born:t,lands:t+fallSeconds}});
  }

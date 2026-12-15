@@ -24,10 +24,20 @@ function polygon(ctx:CanvasRenderingContext2D,points:readonly (readonly [number,
 export function drawFieldKitTarget(ctx:CanvasRenderingContext2D,world:object,scale:number){
  const target=getFieldKitTarget(world);
  if(!target||typeof target.id==='string'&&target.id.startsWith('rare-chest:'))return;
- ctx.save();
- ctx.translate(target.x,target.y);
  const unit=1/Math.max(.05,scale);
- ctx.scale(unit,unit);
+ // A reach point can be behind the character. Keep the hand badge off
+ // the painted face and point inwards from the nearer edge of the hood.
+ // The actual action target and distance check remain at the contact.
+ const player=(world as {player?:{x:number;y:number}}).player;
+ let x=target.x,side=1;
+ if(player&&target.y>player.y-119&&target.y-24*unit<player.y-47&&
+    x+24*unit>player.x-39&&x<player.x+39){
+  side=x<player.x?-1:1;
+  x=player.x+side*Math.max(39,Math.abs(x-player.x));
+ }
+ ctx.save();
+ ctx.translate(x,target.y);
+ ctx.scale(side*unit,unit);
  polygon(ctx,pinOutline);
  ctx.fillStyle=target.blocked?'#39352e':'#233d36';
  ctx.fill();

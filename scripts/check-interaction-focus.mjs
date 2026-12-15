@@ -79,6 +79,17 @@ try{
   assert(!calls.some(([op])=>['ellipse','arc','fillText','drawImage'].includes(op)));
   assert(calls.filter(([op])=>op==='lineTo').flatMap(([, ...coords])=>coords).every(Number.isFinite));
  }
+ // A berry behind the head may still have focus while wood is in flight.
+ for(const scale of [.4,1,2])for(const dx of [-25,-1,0,25]){
+  const world={player:{x:pin.x-dx,y:pin.y+72}};
+  m.setFieldKitTarget(world,{...pin});
+  calls.length=0;m.drawFieldKitTarget(ctx,world,scale);
+  const [,x,y]=calls.find(([op])=>op==='translate');
+  const [,sx,sy]=calls.find(([op])=>op==='scale');
+  assert(Math.abs(x-world.player.x)>=39&&Math.sign(sx)===Math.sign(x-world.player.x));
+  assert.equal(y,pin.y);assert.equal(Math.abs(sx),1/scale);assert.equal(sy,1/scale);
+  assert.deepEqual(m.getFieldKitTarget(world),pin);
+ }
  calls.length=0;
  m.drawFieldKitTarget(ctx,{},1);
  assert.equal(calls.length,0,'No marker without an action target');
