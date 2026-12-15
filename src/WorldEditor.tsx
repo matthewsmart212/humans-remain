@@ -105,7 +105,7 @@ import {CAMP_SCENE_ID,SCENES,sceneId,sceneName,sceneSize,invalidateScenePortals}
 
 function ArtThumb({asset}:{asset:WorldAsset}){const clip=useId();const [x,y,width,height]=asset.crop;return <svg viewBox={asset.crop.join(' ')} aria-hidden="true" preserveAspectRatio="xMidYMid meet"><defs><clipPath id={clip}><rect x={x} y={y} width={width} height={height}/></clipPath></defs><image clipPath={`url(#${clip})`} href={asset.image} width={imageDimensions[asset.image]?.[0]} height={imageDimensions[asset.image]?.[1]}/></svg>}
 const clone=(l:WorldLayout):WorldLayout=>JSON.parse(JSON.stringify(l));
-export type ExternalStartState={preview:boolean;visible:boolean;busy:boolean;progress?:number;notice:string;disabled:boolean};
+export type ExternalStartState={preview:boolean;visible:boolean;busy:boolean;progress?:number;notice:string};
 export type ExternalStartActions={play:(choice:SoloStart)=>void;back:()=>void;complete:()=>void};
 type WorldEditorProps={externalStart?:boolean;onExternalStartState?:(state:ExternalStartState)=>void;onExternalStartActions?:(actions:ExternalStartActions)=>void};
 export default function WorldEditor({externalStart=false,onExternalStartState,onExternalStartActions}:WorldEditorProps={}){
@@ -349,8 +349,12 @@ export default function WorldEditor({externalStart=false,onExternalStartState,on
  };
  enterPreparedWorld.current=enterPlay;
  const startPlay=()=>{if(modeRef.current==='play')return;cancelGesture();cancelPlace();clearInput();setToolsOpen(false);setAssetBrowser(false);setHelpOpen(false);setStartNotice('');setStartScreen(true);setRoute('#start')};
+ // The editor's Retry button sits behind the title overlay. Give Play the
+ // same recovery path while preserving the selected save and start mode.
+ const titleNotice=error?error.replace(/\s*Please retry\.$/,'')+' Press Play to retry.':startNotice;
  const enterFromStart=async(choice:SoloStart)=>{
   if(startingGame.current)return;
+  if(error)retryLoading();
   startingGame.current=true;setEnteringGame(true);setStartNotice('');setStartProgress(.04);
   // Paint the panel transition before preparation can occupy the JS thread.
   await new Promise<void>(resolve=>setTimeout(resolve,440));
@@ -376,8 +380,8 @@ export default function WorldEditor({externalStart=false,onExternalStartState,on
   });
  },[onExternalStartActions]);
  useEffect(()=>{
-  onExternalStartState?.({preview,visible:startScreen,busy:enteringGame,progress:startProgress,notice:startNotice||error,disabled:!!error});
- },[onExternalStartState,preview,startScreen,enteringGame,startProgress,startNotice,error]);
+  onExternalStartState?.({preview,visible:startScreen,busy:enteringGame,progress:startProgress,notice:titleNotice});
+ },[onExternalStartState,preview,startScreen,enteringGame,startProgress,titleNotice]);
 
  const restartPlay=()=>{gamePerformance.stop(performance.now(),'New Survival run');try{clearInput();world.current=createCampPlaySession(layoutRef.current,undefined,'survival');world.current.playTestTools={...playTestToolsRef.current};applyPlayTestVitals(world.current);world.current.creativeMode=creativeMode;world.current.survivorRole=selectedSurvivor();setCharacterRole(world.current.survivorRole);bindTravel(world.current);saveBlocked.current=false;setSaveNotice('');setPaused(false);setAxeEquipped(true);updateView({playing:true,follow:true,zoom:1,x:world.current.player.x,y:world.current.player.y});saveRun();canvas.current?.focus({preventScroll:true})}catch(e){show((e as Error).message)}};
  const openSandbox=()=>{
@@ -738,7 +742,7 @@ if(k==='e'){e.preventDefault();if(!e.repeat){const gate=nearbyGate(world.current
    <button className="studio-world-plan" title="Open the world plan in a new tab" onClick={()=>{clearInput();window.open('/world-plan.html','_blank','noopener,noreferrer')}}><MapPin size={17}/><span>World plan</span></button>
    <button className="studio-help-button" aria-label="Controls and shortcuts" onClick={()=>{clearInput();setHelpOpen(true)}}><HelpCircle size={18}/>{mobile&&<span>Controls & help</span>}</button></>;
  return <main className="world-editor camp-studio" style={mobile?{height:display.height,'--studio-viewport-height':`${display.height}px`} as React.CSSProperties:undefined} data-map-open={mapOpen} data-mobile={mobile} data-tools-open={toolsOpen} data-mobile-dock={toolsOpen||(mode==='play'?monitorOpen:libraryOpen||(mode==='edit'&&inspectorOpen))} data-library-open={libraryOpen} data-monitor-open={monitorOpen} data-inspector-open={inspectorOpen} data-mode={mode} data-objects={layout.items.length}>
-  {startScreen&&!externalStart&&<GameStart preview={preview} onPlay={enterFromStart} onBack={closeStart} busy={enteringGame} loadingProgress={startProgress} onLoadingComplete={finishStart} playDisabled={!!error} notice={startNotice||error}/> }
+  {startScreen&&!externalStart&&<GameStart preview={preview} onPlay={enterFromStart} onBack={closeStart} busy={enteringGame} loadingProgress={startProgress} onLoadingComplete={finishStart} notice={titleNotice}/> }
   <EditorOnly playing={mode==='play'}>
   <header className="we-top studio-top">
    <button className="studio-brand" aria-label="Humans Remain — world settings" title="World settings" onClick={()=>openPanel('world')}><Box size={23}/><span>HUMANS<span>REMAIN</span></span></button>
@@ -783,7 +787,7 @@ if(k==='e'){e.preventDefault();if(!e.repeat){const gate=nearbyGate(world.current
    {controlsAvailable&&mode==='walk'&&bonfireAction&&!nearbyChest&&!nearbyGateId&&<button className="we-chest-action" disabled={bonfireAction.startsWith('COOKING')||bonfireAction==='CLEAR DROP AREA'} onClick={previewCooking}>{bonfireAction}{!mobile&&' · E'}</button>}
    {controlsAvailable&&mode==='walk'&&<div className="we-axe-controls"><AxeToggle equipped={axeEquipped} onToggle={equipAxe}/><AxeSwingButton equipped={axeEquipped} world={world} onHeld={held=>attackHeld.current=held} onSwing={()=>requestAttack(world.current)}/></div>}
    {ready&&!error&&terrainDetail!=='ready'&&mode!=='play'&&!libraryOpen&&!inspectorOpen&&<div className="we-terrain-status" role="status">{terrainDetail==='error'?<button onClick={()=>void loadTerrainDetail()}>Retry map detail</button>:<span>Map detail {detailProgress.loaded}/{detailProgress.total}</span>}</div>}
-   {mode!=='play'&&(!ready||error)&&<div className="we-loading" role="status" aria-live="polite"><b>{error?'The workspace couldn’t finish loading.':'Opening your world…'}</b><span>{error||loadProgress.stage}</span>{!error&&loadProgress.total>0&&<progress aria-label="Camp artwork loaded" value={loadProgress.loaded} max={loadProgress.total}/>}<div className="we-loading-actions">{error&&<button className="we-primary" onClick={retryLoading}>Retry loading</button>}<button onClick={exportDraft}><Download size={16}/>Export draft</button></div></div>}
+   {!startScreen&&mode!=='play'&&(!ready||error)&&<div className="we-loading" role="status" aria-live="polite"><b>{error?'The workspace couldn’t finish loading.':'Opening your world…'}</b><span>{error||loadProgress.stage}</span>{!error&&loadProgress.total>0&&<progress aria-label="Camp artwork loaded" value={loadProgress.loaded} max={loadProgress.total}/>}<div className="we-loading-actions">{error&&<button className="we-primary" onClick={retryLoading}>Retry loading</button>}<button onClick={exportDraft}><Download size={16}/>Export draft</button></div></div>}
   </section>
   {mode==='edit'&&inspectorOpen&&<div className="studio-inspector-dock">{objectInspector||<aside className="studio-inspector-empty"><header><span>OBJECT INSPECTOR</span><button aria-label="Close inspector" onClick={()=>setInspectorOpen(false)}><X size={17}/></button></header><div><MousePointer2 size={30}/><h2>Select an object</h2><p>Click an object in your world or choose it from the Scene list.</p><p>Adjust its position, rotation, tier, layers and collision here.</p><button onClick={()=>openPanel('scene')}><Layers size={17}/>Browse scene</button></div></aside>}</div>}
   <EditorOnly playing={mode==='play'}>

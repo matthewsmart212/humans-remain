@@ -17,7 +17,7 @@ export default function AssetWorldGate(){
  const controls=useRef<ExternalStartActions>({play:()=>{},back:()=>{},complete:()=>{}});
  const syncActions=useCallback((actions:ExternalStartActions)=>{controls.current=actions},[]);
  const syncStart=useCallback((next:ExternalStartState)=>{
-  setStart(previous=>previous?.visible===next.visible&&previous.preview===next.preview&&previous.busy===next.busy&&previous.progress===next.progress&&previous.notice===next.notice&&previous.disabled===next.disabled?previous:next);
+  setStart(previous=>previous?.visible===next.visible&&previous.preview===next.preview&&previous.busy===next.busy&&previous.progress===next.progress&&previous.notice===next.notice?previous:next);
  },[]);
  const open=(mode:Exclude<RequestedMode,null>)=>{
   setError('');
@@ -70,7 +70,7 @@ export default function AssetWorldGate(){
     onLoadingComplete={()=>controls.current.complete()}
     busy={loading||!!start?.busy}
     loadingProgress={start?.progress??(loading?0.04:undefined)}
-    playDisabled={!!error||!!start?.disabled}
+    playDisabled={!!error}
     notice={error||start?.notice}
    />}
   {!!error&&!ready&&<div className="art-gate" role="alert" style={{zIndex:1200}}>
