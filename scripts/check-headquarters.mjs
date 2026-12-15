@@ -95,7 +95,7 @@ try{
  checks.push('Legacy saves keep working facilities and access; malformed blueprint IDs are rejected');
 
  w=make();reachCampLevel(m,w,4);establishBuilding(m,w,'bunker');
- const portal=m.scenePortals(w)[0];Object.assign(w.player,portal.area.reduce((p,[x,y])=>({x:p.x+x/portal.area.length,y:p.y+y/portal.area.length}),{x:0,y:0}));
+ const portal=m.scenePortals(w).find(p=>p.destination.sceneId==='bunker');assert(portal,'Restored bunker portal');Object.assign(w.player,portal.area.reduce((p,[x,y])=>({x:p.x+x/portal.area.length,y:p.y+y/portal.area.length}),{x:0,y:0}));
  w.stationPanel=undefined;w.stepOnMotions={[portal.animationPlacementId]:{position:99,active:true}};
  const travel=new m.SceneTravel(w,resources);for(let i=0;i<40;i++)travel.tick(1/60);
  assert.equal(travel.current.scene?.id,'bunker');assert(m.blueprintLearned(travel.current,'metalworking'));

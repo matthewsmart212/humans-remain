@@ -61,11 +61,17 @@ try{
  Object.assign(w.player,m.stationFront(w.camp,'hearth'));fund(w,{pallets:1});assert(m.feedFire(w));assert(m.scenePortals(w).length>0);
  assert(m.recipeUnlocked(w,'metalPickaxe'));assert.equal(m.campAccessLevel(load(w)),4);
  checks.push('Repairs unlock their facilities and persist at Camp level 4');
- const portal=m.scenePortals(w)[0];w.stationPanel=undefined;Object.assign(w.player,portal.area.reduce((p,[x,y])=>({x:p.x+x/portal.area.length,y:p.y+y/portal.area.length}),{x:0,y:0}));w.stepOnMotions={[portal.animationPlacementId]:{position:99,active:true}};
+ const portal=m.scenePortals(w).find(p=>p.destination.sceneId==='bunker');assert(portal,'Restored bunker portal');w.stationPanel=undefined;Object.assign(w.player,portal.area.reduce((p,[x,y])=>({x:p.x+x/portal.area.length,y:p.y+y/portal.area.length}),{x:0,y:0}));w.stepOnMotions={[portal.animationPlacementId]:{position:99,active:true}};
  const travel=new m.SceneTravel(w,resources);for(let i=0;i<40;i++)travel.tick(1/60);assert.equal(travel.current.scene?.id,'bunker');const reopened=new m.SceneTravel(make(),resources);await reopened.restore(m.decodeRun(m.encodeRun(travel)));assert.deepEqual(reopened.returnToCamp().progression.restoredBuildings,w.progression.restoredBuildings);
  checks.push('Repair progress survives interior travel, saving below ground and returning to camp');
  for(const level of [1,2]){w=make();w.progression.version=1;delete w.progression.restoredBuildings;w.progression.campLevel=level;w.progression.furnaceRestored=level===2;w=load(w);assert.equal(m.campAccessLevel(w),4);for(const id of m.CAMP_BUILDING_IDS.filter(id=>id!=='furnace'))assert(m.buildingRestored(w,id));}
- for(const ids of [null,'headquarters',['unknown'],['headquarters','headquarters'],['workshop']]){w=make();const data=JSON.parse(save(w));data.worlds[0][1].progression.restoredBuildings=ids;assert.throws(()=>m.decodeRun(JSON.stringify(data)),/building repairs/);}
+ for(const ids of [null,'headquarters',['unknown'],['headquarters','headquarters'],['headquarters'],['furnace']]){w=make();const data=JSON.parse(save(w));data.worlds[0][1].progression.restoredBuildings=ids;assert.throws(()=>m.decodeRun(JSON.stringify(data)),/building repairs/);}
+ // Creative repairs can precede headquarters, but cannot bypass the normal level gate.
+ const creative=JSON.parse(save(make()));
+ creative.worlds[0][1].progression.restoredBuildings=['workshop'];
+ const early=m.decodeRun(JSON.stringify(creative)).worlds[0][1];
+ assert(m.buildingEstablished(early,'workshop'));
+ assert(!m.buildingRestored(early,'workshop'));
  const sandbox=m.createCampPlaySession(layout);assert.equal(m.campAccessLevel(sandbox),4);for(const id of m.CAMP_BUILDING_IDS)assert(m.buildingRestored(sandbox,id));
  checks.push('Existing saves and sandbox keep their facilities; malformed repair saves are rejected');
  w=make();const paths=m.requiredImages(w.layout.items.map(p=>p.assetId)),imgs=Object.fromEntries(Object.entries(paths).map(([key,src])=>[key,{src}]));
