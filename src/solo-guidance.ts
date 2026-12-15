@@ -1,3 +1,4 @@
+import {isAxe} from './player-gear';
 import {relayLead} from './east-relay';
 import {campAccessLevel,buildingRestored,CAMP_REPAIRS} from './camp-restoration';
 import {materialTotal} from './camp-materials';
@@ -18,6 +19,8 @@ function nextCampStep(w:World){
   if(!lootChestOpened(w))return findTools;
   if(lootChestRemaining(w))return 'Take all three tools from the camp chest.';
   const cost=CAMP_REPAIRS.headquarters.cost.pallets!;
+  if(materialTotal(w,'pallets')<cost&&isAxe(w.player.equipped))
+   return `Face a tree and hold Cut. Collect ${cost} logs for headquarters.`;
   return materialTotal(w,'pallets')<cost?
    `Select the wood axe below. Cut a tree and collect ${cost} logs.`:
    'Head north from the chest. Repair headquarters at the table.';

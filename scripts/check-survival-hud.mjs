@@ -1,3 +1,4 @@
+import {collectStarterTools} from './fixtures/camp-progression.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -6,7 +7,7 @@ import {createRequire} from 'node:module';
 import {build} from 'esbuild';
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'survival-hud-'));
 try{
- const modules=['solo-guidance','camp-hud','field-kit','field-kit-target','studio-play','authored-world','imported-art','camp-repair-site','camp-restoration','camp-materials','expedition-inventory','building-damage','survival-engine','building-repair','camp-siege','building-condition-renderer','world-layout'];
+ const modules=['loot-chest','quick-items','solo-guidance','camp-hud','field-kit','field-kit-target','studio-play','authored-world','imported-art','camp-repair-site','camp-restoration','camp-materials','expedition-inventory','building-damage','survival-engine','building-repair','camp-siege','building-condition-renderer','world-layout'];
  await build({stdin:{contents:modules.map(m=>`export * from './src/${m}';`).join('\n'),resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(dir,'model.cjs'),logLevel:'error'});
  const m=createRequire(import.meta.url)(path.join(dir,'model.cjs')),snapshot=JSON.parse(fs.readFileSync('native/assets/world-snapshot.json'));
  m.installImportedArt(snapshot.records);const layout=m.prepareAuthoredWorld(snapshot.layout);
@@ -18,6 +19,13 @@ try{
  assert.equal(m.guidanceForInput(prompt,false),prompt);
  start.tick=600;assert.equal(guide.sample(start).guidance,'','First hint clears without moving');
  assert(!start.waypoint,'Do not take control of navigation');
+ collectStarterTools(m,start);
+ const tools=new m.SoloGuidance();
+ assert.match(tools.sample(start,undefined,false),/Select the wood axe/);
+ assert(m.selectQuickItem(start,'woodenAxe'));
+ assert.match(tools.sample(start,undefined,false),/Face a tree and hold Cut/);
+ assert(m.selectQuickItem(start,'woodenPickaxe'));
+ assert.doesNotMatch(tools.sample(start,undefined,false),/hold Cut/);
  const repairs=make(),step=new m.FieldKitController();
  repairs.progression.restoredBuildings.push('warehouse','garden');
  repairs.phase='night';repairs.phaseLeft=50;
