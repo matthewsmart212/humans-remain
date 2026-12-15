@@ -9,7 +9,7 @@ export function provisionWouldHelp(w:World,id:ProvisionId){
  const f=PROVISIONS[id],pending=w.survival?.mealRecovery?.remaining??0;
  return (f.food>0&&w.hunger<=99)||(f.water>0&&w.thirst<=99)||(f.stamina>0&&w.player.stamina<=99)||(f.healOverTime>0&&w.player.hp+pending<=99);
 }
-function canHandleFood(w:World){
+export function canHandleFood(w:World){
  const t=timeOf(w);
  return w.phase!=='over'&&w.player.hp>0&&!w.player.downedUntil&&!w.axeSwing&&!w.spearThrust&&!w.swordThrust&&!w.bowShot&&!w.dodge&&w.attackUntil<=t&&w.player.hurtUntil<=t;
 }

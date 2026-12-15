@@ -79,11 +79,18 @@ function exercise(role,id){
   grant(w,'repairHammer');
   assert(!game.selectQuickItem(w,'repairHammer'));
   assert(!game.useBackpackItem(w,'repairHammer'));
+  for(const food of ['apple',...Object.keys(cooked)]){
+   grant(w,food);
+   assert(!game.useBackpackItem(w,food),food+' waits until hands are free');
+   assert.equal(game.itemCount(w,cooked[food]??food),1);
+  }
   const interrupted=reload(w);
   assert(!interrupted.axeSwing&&!interrupted.swordThrust&&!interrupted.spearThrust&&!interrupted.bowShot);
   assert.equal(interrupted.attackReady,w.attackReady,'Reload preserves recovery');
   step(w,65);
   if(id==='bow')assert.equal(w.gear.bag.arrows,1,'A tap fires once');
+  assert(game.useBackpackItem(w,'meal'),'Eating resumes after the action ends');
+  assert.equal(w.cooked,0);
  }else if(id==='torch')assert(!w.torchOn);
  else if(id==='scanner')assert(!w.patchQuest.scannerOn);
  else if(!blocked){

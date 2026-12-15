@@ -16,7 +16,7 @@ import {cycleStatus} from './survival-cycle';
 import {packLoad,expeditionKit,itemCount} from './expedition-inventory';
 import {FOOD_RECIPES} from './food-items';
 import {BAG_IMAGES} from './backpack';
-import {PROVISION_IDS,PROVISIONS,provisionCounts,heldProvision,provisionWouldHelp,canConsumeProvision,consumeProvision,type ProvisionId} from './food-provisions';
+import {PROVISION_IDS,PROVISIONS,provisionCounts,heldProvision,provisionWouldHelp,canConsumeProvision,canHandleFood,consumeProvision,type ProvisionId} from './food-provisions';
 import {atStation} from './station-access';
 import {COMBAT_DODGE} from './combat-model';
 import {nearbyCombatThreat} from './combat-model';
@@ -105,7 +105,7 @@ export class FieldKitController{
    const f=PROVISIONS[provision],benefits=[f.food?`+${f.food} food`:null,f.water?`+${f.water} water`:null,f.stamina?`+${f.stamina} stamina`:null,f.healOverTime?`+${f.healOverTime} health over ${f.duration}s`:null].filter(Boolean).join(' · ');
    action={owner:w,key:`eat:${provision}:${provisionCounts(w,'bag')[provision]}`,label:'EAT',description:mealCooldown?`Eat again in ${mealCooldown}s`:!provisionWouldHelp(w,provision)?'These food benefits are already full':`Eat ${f.name.toLowerCase()} · ${benefits}`,icon:'food',image:f.image,disabled:!canConsumeProvision(w,provision),attack:false,perform:()=>heldProvision(w)===provision&&consumeProvision(w,provision)};
   }
-  else if(meal)action={owner:w,key:`eat:${meal}:${cookedCount(w,meal)}`,label:'EAT',description:mealCooldown?`Eat again in ${mealCooldown}s`:!mealWouldHelp(w)?'Health and food are full':`Eat cooked ${meal==='venison'?'wild meat':meal} · +${FOOD_RECIPES[meal].food} food, +${FOOD_RECIPES[meal].health} health`,icon:'food',image:meal==='carp'?FISHING_ART.cookedCarp:meal==='pike'?FISHING_ART.cookedPike:meal==='fish'?FISHING_ART.cookedFish:meal==='venison'?BAG_IMAGES.venisonMeal:meal==='rabbit'?BAG_IMAGES.rabbitMeal:BAG_IMAGES.meal,disabled:downed||!!mealCooldown||!!w.axeSwing||!!w.dodge||p.hurtUntil>t||!mealWouldHelp(w),attack:false,perform:()=>heldMeal(w)===meal&&doAction(w,'eat',meal)};
+  else if(meal)action={owner:w,key:`eat:${meal}:${cookedCount(w,meal)}`,label:'EAT',description:mealCooldown?`Eat again in ${mealCooldown}s`:!mealWouldHelp(w)?'Health and food are full':`Eat cooked ${meal==='venison'?'wild meat':meal} · +${FOOD_RECIPES[meal].food} food, +${FOOD_RECIPES[meal].health} health`,icon:'food',image:meal==='carp'?FISHING_ART.cookedCarp:meal==='pike'?FISHING_ART.cookedPike:meal==='fish'?FISHING_ART.cookedFish:meal==='venison'?BAG_IMAGES.venisonMeal:meal==='rabbit'?BAG_IMAGES.rabbitMeal:BAG_IMAGES.meal,disabled:!!mealCooldown||!canHandleFood(w)||!mealWouldHelp(w),attack:false,perform:()=>heldMeal(w)===meal&&doAction(w,'eat',meal)};
   else if(selected==='repairHammer')action={owner:w,key:'repair-hammer-idle',label:'REPAIR',description:'Approach a broken or damaged camp building to repair it',image:GEAR.repairHammer.image,icon:'chest',disabled:true,attack:false};
   else if(selected==='scanner')action={owner:w,key:`scanner-power:${isPatchScannerOn(w)?'on':'off'}`,label:isPatchScannerOn(w)?'TURN OFF':'TURN ON',description:isPatchScannerOn(w)?'Turn scanner off':'Turn scanner on to reveal blue tracks',icon:'torch',disabled:!isPatchScannerEquipped(w),attack:false,perform:()=>togglePatchScanner(w)};
   else if(selected==='torch')action={owner:w,key:`torch:${w.torchOn}`,label:w.torchOn?'OFF':'LIGHT',description:w.torchOn?'Switch torch off':'Switch torch on',icon:'torch',disabled:downed,attack:false,perform:()=>doAction(w,'torch')};

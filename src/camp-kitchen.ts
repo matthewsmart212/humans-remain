@@ -1,3 +1,4 @@
+import {canHandleFood} from './food-provisions';
 import {dropCookedFood} from './cooked-food-drop';
 import {buildingRestored} from './camp-restoration';
 import {FOOD_RECIPES,type FoodSpecies} from './food-items';
@@ -51,6 +52,6 @@ export function stepKitchen(w:World){
 }
 export function eatMeal(w:World,species:FoodSpecies){
  const t=timeOf(w),kit=expeditionKit(w),recipe=FOOD_RECIPES[species];
- if(t<kit.mealReadyAt||w.axeSwing||w.dodge||w.player.hurtUntil>t||w.hunger>99&&w.player.hp>99||!takeInventory(w,recipe.cooked,1))return false;
+ if(t<kit.mealReadyAt||!canHandleFood(w)||w.hunger>99&&w.player.hp>99||!takeInventory(w,recipe.cooked,1))return false;
  w.hunger=Math.min(100,w.hunger+recipe.food);w.player.hp=Math.min(100,w.player.hp+recipe.health);kit.mealReadyAt=t+8;return true;
 }
