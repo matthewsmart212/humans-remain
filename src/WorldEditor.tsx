@@ -98,14 +98,16 @@ import {FieldKitController} from './field-kit';
 import {fishingHud,setFishingAssist} from './fishing';
 import './game-play.css';
 import {readTimeOfDay,rememberTimeOfDay,setWorldTimeOfDay,stepCampLighting,type TimeOfDay} from './camp-lighting';
-import {SceneTravel} from './scene-travel';
+import {SceneTravel,type TravelSnapshot} from './scene-travel';
+import {decodeRun,encodeRun} from './run-save';
+import {BrowserRunSlot,type SoloStart} from './solo-run';
 import {SceneResourceCache} from './scene-resources';
-import {SCENES,sceneId,sceneName,sceneSize,invalidateScenePortals} from './world-scenes';
+import {CAMP_SCENE_ID,SCENES,sceneId,sceneName,sceneSize,invalidateScenePortals} from './world-scenes';
 
 function ArtThumb({asset}:{asset:WorldAsset}){const clip=useId();const [x,y,width,height]=asset.crop;return <svg viewBox={asset.crop.join(' ')} aria-hidden="true" preserveAspectRatio="xMidYMid meet"><defs><clipPath id={clip}><rect x={x} y={y} width={width} height={height}/></clipPath></defs><image clipPath={`url(#${clip})`} href={asset.image} width={imageDimensions[asset.image]?.[0]} height={imageDimensions[asset.image]?.[1]}/></svg>}
 const clone=(l:WorldLayout):WorldLayout=>JSON.parse(JSON.stringify(l));
-export type ExternalStartState={visible:boolean;busy:boolean;progress?:number;notice:string;disabled:boolean};
-export type ExternalStartActions={play:()=>void;back:()=>void;complete:()=>void};
+export type ExternalStartState={preview:boolean;visible:boolean;busy:boolean;progress?:number;notice:string;disabled:boolean};
+export type ExternalStartActions={play:(choice:SoloStart)=>void;back:()=>void;complete:()=>void};
 type WorldEditorProps={externalStart?:boolean;onExternalStartState?:(state:ExternalStartState)=>void;onExternalStartActions?:(actions:ExternalStartActions)=>void};
 export default function WorldEditor({externalStart=false,onExternalStartState,onExternalStartActions}:WorldEditorProps={}){
  const access=useEditorAccess('/#editor');
@@ -141,7 +143,10 @@ export default function WorldEditor({externalStart=false,onExternalStartState,on
  const patchAudio=useRef<PatchAudio|null>(null);
  const combatAudio=useRef<CombatAudio|null>(null);
  const [axeEquipped,setAxeEquipped]=useState(true);
- const [initialDraft]=useState(()=>readEditorDraft());
+ const [initialDraft]=useState(()=>{
+  try{return readEditorDraft(localStorage)}
+  catch{return{layout:null,raw:null,unconfirmedEmpty:false}}
+ });
  const [layout,setLayout]=useState<WorldLayout>(()=>initialDraft.layout||emptyLayout()),layoutRef=useRef(layout),draftHydrated=useRef(false);
  const world=useRef<World>({...createWorld(layout),editorPreview:true}),canvas=useRef<HTMLCanvasElement>(null),keys=useRef(new Set<string>()),renderer=useRef<Awaited<ReturnType<typeof import('./skia-web')['createWebWorld']>>|undefined>(undefined);
  const [ready,setReady]=useState(false),[error,setError]=useState(''),[status,setStatus]=useState('Opening local draft…'),[cloudLoaded,setCloudLoaded]=useState(false),[busy,setBusy]=useState(false),revision=useRef(0),savingRef=useRef(false);
@@ -150,7 +155,11 @@ export default function WorldEditor({externalStart=false,onExternalStartState,on
  const [startScreen,setStartScreen]=useState(true),[enteringGame,setEnteringGame]=useState(false),startingGame=useRef(false),[startNotice,setStartNotice]=useState(''),[startProgress,setStartProgress]=useState<number>();
  const externalStartActions=useRef<ExternalStartActions>({play:()=>{},back:()=>{},complete:()=>{}});
  const startingWorld=useRef({ready:false,error:'',loaded:0,total:0});
- const enterPreparedWorld=useRef<()=>Promise<boolean|undefined>>(async()=>false);
+ const enterPreparedWorld=useRef<(choice:SoloStart)=>Promise<boolean|undefined>>(async()=>false);
+ const [preview,setPreview]=useState(!externalStart);
+ const soloSlot=useRef<BrowserRunSlot|null>(null),pendingSlot=useRef<BrowserRunSlot|null>(null);
+ const sandboxOrigin=useRef<TravelSnapshot|null>(null),[returning,setReturning]=useState(false);
+ const primaryKey=useRef<string|null>(null);
  const [loadAttempt,setLoadAttempt]=useState(0),[loadProgress,setLoadProgress]=useState<ArtworkProgress&{stage:string}>({loaded:0,total:0,stage:'Opening your saved draft…'}),[terrainDetail,setTerrainDetail]=useState<'loading'|'ready'|'error'>('loading'),[detailProgress,setDetailProgress]=useState<ArtworkProgress>({loaded:0,total:4});
  startingWorld.current={ready,error,loaded:loadProgress.loaded,total:loadProgress.total};
  const canEdit=access.state==='owner'&&cloudLoaded;
@@ -184,7 +193,7 @@ export default function WorldEditor({externalStart=false,onExternalStartState,on
  const cancelPlace=()=>{placementEpoch.current++;placingRef.current=null;setPlacing(null);updateView({ghost:null,placingSpawn:false})};
  const cancelGesture=()=>{const g=gesture.current;if(g?.kind==='move'&&g.moved)setCurrent(g.before,false);gesture.current=null;pinch.current=null;pointers.current.clear();playZoomInput.current?.cancel()};
  const equipAxe=()=>{if(toggleAxe(world.current))setAxeEquipped(world.current.player.equipped==='axe')};
- const clearInput=(preserveZoom=false)=>{closePatchChat(world.current);keys.current.clear();touchInput.current={x:0,y:0};sprint.reset();attackHeld.current=false;fieldKit.cancel();clearAttackQueue(world.current);if(!preserveZoom)playZoomInput.current?.cancel()};
+ const clearInput=(preserveZoom=false)=>{primaryKey.current=null;closePatchChat(world.current);keys.current.clear();touchInput.current={x:0,y:0};sprint.reset();attackHeld.current=false;fieldKit.cancel();clearAttackQueue(world.current);if(!preserveZoom)playZoomInput.current?.cancel()};
  const changeBag=(open:boolean)=>{clearInput();gamePerformance.setActivity(open?'bag':'playing',performance.now());setBagOpen(open);if(!open)canvas.current?.focus({preventScroll:true})};
  const continuousZoom=useRef(1),mapVisible=useRef(false),[atlasAmount,setAtlasAmount]=useState(1),zoomAnimation=useRef(0),mapRequested=useRef(false);
  const mapCamera=()=>continuousMapCamera(world.current,viewRef.current,canvas.current?.clientWidth||1,canvas.current?.clientHeight||1,continuousZoom.current);
@@ -243,14 +252,29 @@ export default function WorldEditor({externalStart=false,onExternalStartState,on
  const prepareMode=async(next:'walk'|'play',fromStart=false)=>{
   const r=renderer.current;if(!ready||!r||tierBusyRef.current||terrainBusy)return false;
   const request=++modeRequest.current;setPreparingMode(next);clearInput();
-  try{const role=readStartProfile(localStorage.getItem(START_PROFILE_KEY)).role;await prepareEditorMovement(r,layoutRef.current,'foreground',world.current.player,role);return request===modeRequest.current&&renderer.current===r&&(!blockedInput.current||fromStart&&startScreen)&&!tierBusyRef.current}
+  try{const role=selectedSurvivor();await prepareEditorMovement(r,layoutRef.current,'foreground',world.current.player,role);return request===modeRequest.current&&renderer.current===r&&(!blockedInput.current||fromStart&&startScreen)&&!tierBusyRef.current}
   catch{if(request===modeRequest.current&&renderer.current===r)show('Movement artwork could not load. Your editor is ready; press Walk or Play to retry.');return false}
   finally{if(request===modeRequest.current&&renderer.current===r)setPreparingMode(null)}
  };
- const saveRun=()=>{}; // Survival runs are session-only; the authored world is saved separately.
+ const saveRun=()=>{
+  const slot=soloSlot.current,trip=travel.current;
+  if(!slot||!trip||sandboxOrigin.current||!trip.current.progression||trip.current!==world.current)return true;
+  try{
+   const text=encodeRun(trip);
+   if(!text)return false;
+   slot.write(text);
+   setSaveNotice('');
+   return true;
+  }catch(e){
+   setSaveNotice(e instanceof Error&&e.message.startsWith('Another tab')?e.message:'Progress could not be saved in this browser. Free some space and pause to retry.');
+   return false;
+  }
+ };
  saveRunRef.current=saveRun;
- const stopPlay=()=>{
+ const stopPlay=(toEditor=true)=>{
   saveRun();
+  soloSlot.current=null;pendingSlot.current=null;sandboxOrigin.current=null;
+  if(toEditor)setPreview(true);
   gamePerformance.stop(performance.now(),'Left Play mode');
   cancelModePreparation();
   const saved=editSession.current;if(!saved)return;
@@ -275,27 +299,47 @@ export default function WorldEditor({externalStart=false,onExternalStartState,on
    window.dispatchEvent(new Event('humans-remain-profile-updated'));
   }catch{show('Character changed for this run; browser settings could not be saved.')}
  };
- const restoreSurvival=async()=>{
-  setCreativeMode(false);
-  setPaused(true);clearInput();saveBlocked.current=false;setSaveNotice('');
-  // Each Play snapshots the permanent authored layout into a fresh run.
-  const session=createCampPlaySession(layoutRef.current,undefined,'survival');
+ const restoreSurvival=async(snapshot?:TravelSnapshot)=>{
+  setPaused(true);clearInput();setSaveNotice('');
+  const camp=snapshot?.worlds.find(([id])=>id===CAMP_SCENE_ID)?.[1]??createCampPlaySession(layoutRef.current,undefined,'survival');
+  camp.survivorRole??=selectedSurvivor();
+  world.current=camp;bindTravel(camp);
+  if(snapshot){
+   if(!travel.current)throw Error('The saved scene could not be prepared.');
+   await travel.current.restore(snapshot);
+  }
+  const session=world.current;
   session.playTestTools={...playTestToolsRef.current};applyPlayTestVitals(session);
-  session.creativeMode=false;session.survivorRole=selectedSurvivor();setCharacterRole(session.survivorRole);
-  world.current=session;bindTravel(session);
-  if(session.survivorRole==='hunter')await renderer.current?.warmImages(HUNTER_IMAGE_SOURCES);
+  session.survivorRole??=selectedSurvivor();setCharacterRole(session.survivorRole);
+  setCreativeMode(!!session.creativeMode);
+  if(snapshot&&camp.layout&&renderer.current)await prepareEditorMovement(renderer.current,camp.layout,'foreground',camp.player,session.survivorRole);
+  else if(session.survivorRole==='hunter')await renderer.current?.warmImages(HUNTER_IMAGE_SOURCES);
   await renderer.current?.prepareGameplay(session);
-  setPaused(document.hidden);setAxeEquipped(true);
+  setPaused(document.hidden||session.phase==='over');setAxeEquipped(session.player.equipped==='axe');
   updateView({playing:true,follow:true,zoom:1,x:session.player.x,y:session.player.y});
  };
- const enterPlay=async()=>{
+ const enterPlay=async(choice:SoloStart)=>{
   if(!ready||tierBusyRef.current||terrainBusy||modeRef.current==='play')return;
   if(!await prepareMode('play',true))return false;
   setStartProgress(.25);
   cancelGesture();cancelPlace();backToCamp();
   try{
    editSession.current={world:world.current,view:{...viewRef.current},libraryOpen,inspectorOpen};
-   modeRef.current='play';setMode('play');setStartProgress(.35);await restoreSurvival();
+   modeRef.current='play';setMode('play');setStartProgress(.35);
+   let snapshot:TravelSnapshot|undefined,storageUnavailable=false;
+   if(!preview){
+    try{pendingSlot.current=new BrowserRunSlot(localStorage,choice)}
+    catch(e){
+     if(choice!=='fresh'||!(e instanceof DOMException))throw e;
+     storageUnavailable=true;
+    }
+    if(choice==='continue'){
+     try{snapshot=decodeRun(pendingSlot.current!.text!)}
+     catch{throw Error('Your save could not be opened. It has been kept. Choose Play to retry or start a new run.')}
+    }
+   }
+   await restoreSurvival(snapshot);
+   if(storageUnavailable)setSaveNotice('Browser storage unavailable. This run won’t save.');
    setStartProgress(.85);
    const el=canvas.current!,r=renderer.current!,w=world.current,c=editorCamera(el.width||el.clientWidth,el.height||el.clientHeight,w,viewRef.current);
    const outdoor=outdoorTerrain.current;
@@ -304,38 +348,56 @@ export default function WorldEditor({externalStart=false,onExternalStartState,on
    await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
    setLibraryOpen(false);setInspectorOpen(false);setAskClear(false);setToolsOpen(false);setMonitorOpen(false);setPanTool(false);setAssetBrowser(false);setHelpOpen(false);setCollisionEdit(null);setMessage('');
    setRoute('#game');setStartProgress(1);return true;
-  }catch(e){stopPlay();setRoute('#start');throw e}
+  }catch(e){stopPlay(false);setRoute('#start');throw e}
  };
  enterPreparedWorld.current=enterPlay;
  const startPlay=()=>{if(modeRef.current==='play')return;cancelGesture();cancelPlace();clearInput();setToolsOpen(false);setAssetBrowser(false);setHelpOpen(false);setStartNotice('');setStartScreen(true);setRoute('#start')};
- const enterFromStart=async()=>{
+ const enterFromStart=async(choice:SoloStart)=>{
   if(startingGame.current)return;
   startingGame.current=true;setEnteringGame(true);setStartNotice('');setStartProgress(.04);
   // Paint the panel transition before preparation can occupy the JS thread.
   await new Promise<void>(resolve=>setTimeout(resolve,440));
   let entered=false;
-  try{await waitForStartingWorld(()=>startingWorld.current,setStartProgress);entered=!!await enterPreparedWorld.current();if(!entered)setStartNotice('Your world could not prepare yet. Press Play to try again.')}
+  try{await waitForStartingWorld(()=>startingWorld.current,setStartProgress);entered=!!await enterPreparedWorld.current(choice);if(!entered)setStartNotice('Your world could not prepare yet. Press Play to try again.')}
   catch(e){setStartNotice(e instanceof Error?e.message:String(e))}
   finally{if(!entered){startingGame.current=false;setEnteringGame(false);setStartProgress(undefined)}}
  };
- const finishStart=()=>{if(startProgress!==1)return;setStartScreen(false);setStartProgress(undefined);setEnteringGame(false);startingGame.current=false;canvas.current?.focus({preventScroll:true})};
- const closeStart=()=>{if(startingGame.current)return;setStartScreen(false);setRoute('#editor')};
+ const finishStart=()=>{
+  if(startProgress!==1)return;
+  // Only a successfully drawn, playable session can own the save slot.
+  soloSlot.current=pendingSlot.current;pendingSlot.current=null;saveRun();
+  setStartScreen(false);setStartProgress(undefined);setEnteringGame(false);startingGame.current=false;canvas.current?.focus({preventScroll:true})};
+ const closeStart=()=>{if(startingGame.current)return;setPreview(true);setStartScreen(false);setRoute('#editor')};
  // Keep the parent's startup overlay and video mounted while the artwork
  // registry hydrates and the renderer prepares behind it.
  externalStartActions.current={play:enterFromStart,back:closeStart,complete:finishStart};
  useEffect(()=>{
   onExternalStartActions?.({
-   play:()=>externalStartActions.current.play(),
+   play:choice=>externalStartActions.current.play(choice),
    back:()=>externalStartActions.current.back(),
    complete:()=>externalStartActions.current.complete(),
   });
  },[onExternalStartActions]);
  useEffect(()=>{
-  onExternalStartState?.({visible:startScreen,busy:enteringGame,progress:startProgress,notice:startNotice||error,disabled:!!error});
- },[onExternalStartState,startScreen,enteringGame,startProgress,startNotice,error]);
+  onExternalStartState?.({preview,visible:startScreen,busy:enteringGame,progress:startProgress,notice:startNotice||error,disabled:!!error});
+ },[onExternalStartState,preview,startScreen,enteringGame,startProgress,startNotice,error]);
 
  const restartPlay=()=>{gamePerformance.stop(performance.now(),'New Survival run');try{clearInput();world.current=createCampPlaySession(layoutRef.current,undefined,'survival');world.current.playTestTools={...playTestToolsRef.current};applyPlayTestVitals(world.current);world.current.creativeMode=creativeMode;world.current.survivorRole=selectedSurvivor();setCharacterRole(world.current.survivorRole);bindTravel(world.current);saveBlocked.current=false;setSaveNotice('');setPaused(false);setAxeEquipped(true);updateView({playing:true,follow:true,zoom:1,x:world.current.player.x,y:world.current.player.y});saveRun();canvas.current?.focus({preventScroll:true})}catch(e){show((e as Error).message)}};
- const openSandbox=()=>{saveRun();clearInput();world.current=createCampPlaySession(layoutRef.current);world.current.playTestTools={...playTestToolsRef.current};applyPlayTestVitals(world.current);bindTravel(world.current);setSaveNotice('Sandbox changes do not replace your Survival save. Spawn tools are in this menu.');setPaused(true);updateView({playing:true,follow:true,zoom:1,x:world.current.player.x,y:world.current.player.y})};
+ const openSandbox=()=>{
+  if(!travel.current||travel.current.busy){setSaveNotice('Finish travelling before opening the sandbox.');return}
+  if(!saveRun())return;
+  clearInput();sandboxOrigin.current=travel.current.capture();
+  world.current=createCampPlaySession(layoutRef.current);world.current.playTestTools={...playTestToolsRef.current};applyPlayTestVitals(world.current);bindTravel(world.current);setSaveNotice('Sandbox changes stay here. Return to your Survival run from this menu.');setPaused(true);updateView({playing:true,follow:true,zoom:1,x:world.current.player.x,y:world.current.player.y})};
+ const leaveSandbox=async()=>{
+  if(returning||!sandboxOrigin.current)return;
+  setReturning(true);
+  const sandbox=world.current;
+  try{await restoreSurvival(sandboxOrigin.current);sandboxOrigin.current=null}
+  catch{
+   world.current=sandbox;bindTravel(sandbox);setPaused(true);
+   setSaveNotice('Could not load the Survival scene. Check your connection and retry.');
+  }finally{setReturning(false)}
+ };
  const togglePlayTestTool=(key:PlayTestTool)=>{const w=world.current;if(modeRef.current!=='play'||!paused||w.phase==='over')return;setPlayTestTool(w,key,!readPlayTestTools(w)[key]);const next=readPlayTestTools(w);playTestToolsRef.current=next;setPlayTestToolsState(next);fieldKit.cancel()};
  const toggleCreative=()=>{const w=world.current;if(modeRef.current!=='play'||!w.progression||w.phase==='over')return;const next=!w.creativeMode;w.creativeMode=next;setCreativeMode(next);fieldKit.cancel();w.notice=next?'Creative Mode on · Unlimited building supplies':'Creative Mode off · Normal supplies restored';w.noticeUntil=w.tick/60+3};
   const pauseGame=()=>{clearInput();gamePerformance.setActivity('paused',performance.now());setPaused(true);saveRun()};
@@ -465,7 +527,7 @@ export default function WorldEditor({externalStart=false,onExternalStartState,on
     // The fade can finish without another React render. Restore touch controls
     // as soon as travel unlocks, even when the player has no further input.
     const busy=travel.current?.busy??false;
-    if(busy!==lastTravelBusy){lastTravelBusy=busy;setTravelling(busy)}
+    if(busy!==lastTravelBusy){if(lastTravelBusy&&!busy)saveRunRef.current();lastTravelBusy=busy;setTravelling(busy)}
     patchAudio.current?.update(world.current,modeRef.current==='play'&&!blocked&&!busy&&!mapVisible.current);
     combatAudio.current?.update(world.current,modeRef.current==='play'&&!blocked&&!travel.current?.busy);
     const drawStarted=performance.now();
@@ -497,11 +559,10 @@ export default function WorldEditor({externalStart=false,onExternalStartState,on
  },[ready,externalStart,startScreen,layout.terrainImage?.url]);
  useEffect(()=>{
   const editing=(e:KeyboardEvent)=>['INPUT','SELECT','TEXTAREA'].includes((e.target as HTMLElement)?.tagName)||(e.target as HTMLElement)?.isContentEditable;
-  let primaryKey:string|null=null;
   const down=(e:KeyboardEvent)=>{
-   if(startScreen||editing(e)||collisionEdit||assetBrowser)return;
+   if(startScreen||returning||editing(e)||collisionEdit||assetBrowser)return;
    const k=e.key.toLowerCase();
-   if(k==='escape'){e.preventDefault();if(e.repeat)return;if(mapOpen){changeMap(false);return}if(closePatchChat(world.current))return;if(world.current.stationPanel){world.current.stationPanel=undefined;clearInput();return}if(bagOpen){changeBag(false);return}if(helpOpen){setHelpOpen(false);return}if(askClear){setAskClear(false);return}if(mobile&&toolsOpen){closeTools();return}if(mobile&&modeRef.current==='play'&&monitorOpen){setMonitorOpen(false);return}if(mobile&&(libraryOpen||inspectorOpen)){setLibraryOpen(false);setInspectorOpen(false);return}if(modeRef.current==='play'){if(fishingHud(world.current)?.active&&!world.current.fishing?.pendingCatch){clearInput();return}clearInput();setPaused(v=>world.current.phase==='over'||!v);return}cancelPlace();select(null);if(mobile)setLibraryOpen(false);return}
+   if(k==='escape'){e.preventDefault();if(e.repeat)return;if(mapOpen){changeMap(false);return}if(closePatchChat(world.current))return;if(world.current.stationPanel){world.current.stationPanel=undefined;clearInput();return}if(bagOpen){changeBag(false);return}if(helpOpen){setHelpOpen(false);return}if(askClear){setAskClear(false);return}if(mobile&&toolsOpen){closeTools();return}if(mobile&&modeRef.current==='play'&&monitorOpen){setMonitorOpen(false);return}if(mobile&&(libraryOpen||inspectorOpen)){setLibraryOpen(false);setInspectorOpen(false);return}if(modeRef.current==='play'){if(fishingHud(world.current)?.active&&!world.current.fishing?.pendingCatch){clearInput();return}if(paused)void resumeGame();else pauseGame();return}cancelPlace();select(null);if(mobile)setLibraryOpen(false);return}
    if(k==='m'&&modeRef.current==='play'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();if(!e.repeat)changeMap(!mapOpen);return}
    if(blockedInput.current||mapVisible.current)return;
    if(k==='f5'){e.preventDefault();if(!e.repeat){if(modeRef.current==='play')stopPlay();else startPlay()}return}
@@ -509,7 +570,7 @@ export default function WorldEditor({externalStart=false,onExternalStartState,on
    if(modeRef.current!=='edit'){
     if(patchChat(world.current)&&[' ','e','r','q','1','2','3','4','5','6'].includes(k)){e.preventDefault();return}
     if(modeRef.current==='play'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&['1','2','3','4','5','6'].includes(k)){e.preventDefault();if(!e.repeat&&!travel.current?.busy){attackHeld.current=false;fieldKit.cancel();selectQuickItem(world.current,(['fists','woodenAxe','axe','meal','rabbitMeal','venisonMeal'] as QuickItem[])[Number(k)-1])}return}
-    if(modeRef.current==='play'&&(k===' '||k==='e')){e.preventDefault();if(e.repeat||primaryKey!==null||travel.current?.busy)return;const action=fieldKit.sample(world.current).action;if(fieldKit.press(world.current,action)){primaryKey=k;attackHeld.current=fieldKit.holdingAttack;if(action.key.startsWith('broken:'))saveRunRef.current()}if(primaryKey===k&&k==='e'&&!fieldKit.holdingRepair&&!fieldKit.holdingFishing){primaryKey=null;fieldKit.release('primary');attackHeld.current=fieldKit.holdingAttack}return}
+    if(modeRef.current==='play'&&(k===' '||k==='e')){e.preventDefault();if(e.repeat||primaryKey.current!==null||travel.current?.busy)return;const action=fieldKit.sample(world.current).action;if(fieldKit.press(world.current,action)){primaryKey.current=k;attackHeld.current=fieldKit.holdingAttack;if(action.key.startsWith('broken:'))saveRunRef.current()}if(primaryKey.current===k&&k==='e'&&!fieldKit.holdingRepair&&!fieldKit.holdingFishing){primaryKey.current=null;fieldKit.release('primary');attackHeld.current=fieldKit.holdingAttack}return}
     if(modeRef.current==='play'&&k==='r'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();if(e.repeat||travel.current?.busy)return;const repair=fieldKit.sample(world.current).repairAction;if(repair&&fieldKit.pressRepair(world.current,repair)){attackHeld.current=fieldKit.holdingAttack;if(repair.target?.buildingId==='headquarters')saveRunRef.current()}return}
     if(k==='b'&&modeRef.current==='play'){e.preventDefault();if(!e.repeat)changeBag(true);return}
     if(k==='q'&&modeRef.current==='play'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
@@ -528,10 +589,10 @@ if(k==='e'){e.preventDefault();if(!e.repeat){const gate=nearbyGate(world.current
    if(k==='f'&&selectedItem){e.preventDefault();focusObject(selectedItem);return}
    if(k===' '){e.preventDefault();keys.current.add(k)}
   };
-  const up=(e:KeyboardEvent)=>{keys.current.delete(e.key.toLowerCase());if((e.key===' '||e.key.toLowerCase()==='e')&&primaryKey===e.key.toLowerCase()){primaryKey=null;fieldKit.release('primary');attackHeld.current=fieldKit.holdingAttack}if(e.key.toLowerCase()==='r'){fieldKit.release('repair');attackHeld.current=fieldKit.holdingAttack}if(e.key==='Shift')sprint.setShift(false)},blur=()=>{primaryKey=null;clearInput();cancelGesture()};
-  window.addEventListener('keydown',down);window.addEventListener('keyup',up);window.addEventListener('blur',blur);
-  return()=>{window.removeEventListener('keydown',down);window.removeEventListener('keyup',up);window.removeEventListener('blur',blur)};
- },[startScreen,selected,canEdit,collisionEdit,ready,assetBrowser,helpOpen,askClear,mobile,mode,libraryOpen,inspectorOpen,terrainBusy,toolsOpen,monitorOpen,bagOpen,mapOpen,paused,travelStatus]);
+  const up=(e:KeyboardEvent)=>{keys.current.delete(e.key.toLowerCase());if((e.key===' '||e.key.toLowerCase()==='e')&&primaryKey.current===e.key.toLowerCase()){primaryKey.current=null;fieldKit.release('primary');attackHeld.current=fieldKit.holdingAttack}if(e.key.toLowerCase()==='r'){fieldKit.release('repair');attackHeld.current=fieldKit.holdingAttack}if(e.key==='Shift')sprint.setShift(false)},blur=()=>{primaryKey.current=null;clearInput();cancelGesture()};
+  window.addEventListener('keydown',down);window.addEventListener('keyup',up,true);window.addEventListener('blur',blur);
+  return()=>{window.removeEventListener('keydown',down);window.removeEventListener('keyup',up,true);window.removeEventListener('blur',blur)};
+ },[startScreen,returning,selected,canEdit,collisionEdit,ready,assetBrowser,helpOpen,askClear,mobile,mode,libraryOpen,inspectorOpen,terrainBusy,toolsOpen,monitorOpen,bagOpen,mapOpen,paused,travelStatus]);
 
  const point=(clientX:number,clientY:number)=>{const el=canvas.current!,r=el.getBoundingClientRect(),c=editorCamera(el.width||r.width,el.height||r.height,world.current,viewRef.current);return{x:c.x+(clientX-r.left)*(el.width/r.width)/c.scale,y:c.y+(clientY-r.top)*(el.height/r.height)/c.scale}};
  const bounded=(p:{x:number;y:number},assetId?:string)=>boundPlacementPoint({x:viewRef.current.grid?Math.round(p.x/20)*20:p.x,y:viewRef.current.grid?Math.round(p.y/20)*20:p.y},assetId,layoutRef.current);
@@ -668,7 +729,7 @@ if(k==='e'){e.preventDefault();if(!e.repeat){const gate=nearbyGate(world.current
    <button className="studio-world-plan" title="Open the world plan in a new tab" onClick={()=>{clearInput();window.open('/world-plan.html','_blank','noopener,noreferrer')}}><MapPin size={17}/><span>World plan</span></button>
    <button className="studio-help-button" aria-label="Controls and shortcuts" onClick={()=>{clearInput();setHelpOpen(true)}}><HelpCircle size={18}/>{mobile&&<span>Controls & help</span>}</button></>;
  return <main className="world-editor camp-studio" style={mobile?{height:display.height,'--studio-viewport-height':`${display.height}px`} as React.CSSProperties:undefined} data-map-open={mapOpen} data-mobile={mobile} data-tools-open={toolsOpen} data-mobile-dock={toolsOpen||(mode==='play'?monitorOpen:libraryOpen||(mode==='edit'&&inspectorOpen))} data-library-open={libraryOpen} data-monitor-open={monitorOpen} data-inspector-open={inspectorOpen} data-mode={mode} data-objects={layout.items.length}>
-  {startScreen&&!externalStart&&<GameStart onPlay={()=>void enterFromStart()} onBack={closeStart} busy={enteringGame} loadingProgress={startProgress} onLoadingComplete={finishStart} playDisabled={!!error} notice={startNotice||error}/> }
+  {startScreen&&!externalStart&&<GameStart preview={preview} onPlay={enterFromStart} onBack={closeStart} busy={enteringGame} loadingProgress={startProgress} onLoadingComplete={finishStart} playDisabled={!!error} notice={startNotice||error}/> }
   <EditorOnly playing={mode==='play'}>
   <header className="we-top studio-top">
    <button className="studio-brand" aria-label="Humans Remain — world settings" title="World settings" onClick={()=>openPanel('world')}><Box size={23}/><span>HUMANS<span>REMAIN</span></span></button>
@@ -688,9 +749,13 @@ if(k==='e'){e.preventDefault();if(!e.repeat){const gate=nearbyGate(world.current
   </aside>}
   <section className="we-world" aria-label={mode==='play'?'Playable world':'World viewport'}>
    <canvas ref={canvas} tabIndex={0} aria-label={mode==='edit'?'World canvas. Select an object to edit. Drag ground to pan, pinch or scroll to zoom.':'Play your camp. WASD or arrows to move, Shift to sprint, Space to act, Q to dodge or toggle bow lock, E to interact, hold R to repair with your hammer.'} onPointerDown={down} onPointerMove={move} onPointerUp={e=>up(e)} onPointerCancel={e=>up(e,true)} onLostPointerCapture={e=>up(e,true)} onContextMenu={e=>e.preventDefault()} onDragOver={e=>{e.preventDefault();e.dataTransfer.dropEffect=mode==='edit'?'copy':'none'}} onDrop={e=>{e.preventDefault();if(mode==='edit'&&ready&&!blockedInput.current){const id=e.dataTransfer.getData('application/safety-last-asset');if(ASSET_BY_ID.has(id))void place(id,point(e.clientX,e.clientY))}}} onWheel={e=>{if(modeRef.current!=='play'&&!blockedInput.current)updateView({zoom:Math.max(.06,Math.min(2,viewRef.current.zoom*(e.deltaY>0?.91:1.1)))})}}/>
-   {mode==='play'&&!startScreen&&<GamePlayMenu hideButton paused={paused} playTestTools={playTestTools} onPlayTestTool={togglePlayTestTool} creativeMode={creativeMode} onToggleCreative={toggleCreative} fullZoom={fullZoom} onToggleFullZoom={toggleFullZoom} fishingAssists={world.current.fishing?.claimed?world.current.fishing:undefined} onFishingAssist={assist=>{if(!paused||world.current.phase==='over')return;setFishingAssist(world.current,assist);saveRunRef.current()}} characterRole={characterRole} onChangeCharacter={changeCharacter} defeated={world.current.phase==='over'} cause={world.current.cause} survival={!!world.current.progression} saveNotice={saveNotice} saveBlocked={saveBlocked.current&&!!world.current.progression} onSandbox={openSandbox} onContinue={()=>void restoreSurvival()} spawns={{robotsOnly:!!world.current.progression,activeEnemies:()=>world.current.enemies.filter(e=>e.hp>0).length,onSpawn:async(kind,count)=>{const w=world.current,before=w.animals.length+w.enemies.length,message=await spawnEnemies(kind,count);if(world.current===w&&w.animals.length+w.enemies.length>before)resumeGame();return message},onClear:()=>clearPlaySpawns(world.current),onHeal:()=>restoreCombatHealth(world.current)}} diagnostics={{recorder:gamePerformance,onStart:startPerformanceRecording}} fullscreen={display.fullscreen} onPause={pauseGame} onResume={resumeGame} onRestart={restartPlay} onExit={()=>{stopPlay();startPlay()}} onExpand={()=>void display.expand()}/>}
+   {mode==='play'&&!startScreen&&!returning&&<GamePlayMenu hideButton paused={paused} playTestTools={playTestTools} onPlayTestTool={togglePlayTestTool} creativeMode={creativeMode} onToggleCreative={toggleCreative} fullZoom={fullZoom} onToggleFullZoom={toggleFullZoom} fishingAssists={world.current.fishing?.claimed?world.current.fishing:undefined} onFishingAssist={assist=>{if(!paused||world.current.phase==='over')return;setFishingAssist(world.current,assist);saveRunRef.current()}} characterRole={characterRole} onChangeCharacter={changeCharacter} defeated={world.current.phase==='over'} cause={world.current.cause} survival={!!world.current.progression} saveNotice={saveNotice} saveBlocked={saveBlocked.current&&!!world.current.progression} onSandbox={openSandbox} onContinue={()=>void leaveSandbox()} spawns={{robotsOnly:!!world.current.progression,activeEnemies:()=>world.current.enemies.filter(e=>e.hp>0).length,onSpawn:async(kind,count)=>{const w=world.current,before=w.animals.length+w.enemies.length,message=await spawnEnemies(kind,count);if(world.current===w&&w.animals.length+w.enemies.length>before)resumeGame();return message},onClear:()=>clearPlaySpawns(world.current),onHeal:()=>restoreCombatHealth(world.current)}} diagnostics={{recorder:gamePerformance,onStart:startPerformanceRecording}} fullscreen={display.fullscreen} onPause={pauseGame} onResume={resumeGame} onRestart={restartPlay} onExit={()=>{
+    if(!saveRun()&&!window.confirm('Latest progress could not be saved. Leave this run anyway?'))return;
+    stopPlay(preview);if(!preview)startPlay();
+   }} preview={preview} onExpand={()=>void display.expand()}/>}
    {mode==='play'&&!paused&&!bagOpen&&!mapOpen&&<GamePerformanceOverlay recorder={gamePerformance}/>}
    {mode==='play'&&<div className="game-play-feedback" aria-live="polite">
+    {returning&&<div role="status">Returning to Survival…</div>}
     {(outdoorStatus||travelStatus)&&!preparingMode&&<div role="status"><span>{travelStatus||outdoorStatus}</span>{(travel.current?.error||outdoorTerrain.current?.error)&&<button onClick={()=>{if(travel.current?.error)travel.current.retry();else outdoorTerrain.current?.retry()}}>Retry</button>}</div>}
     {saveNotice&&world.current.progression&&!paused&&<div role="status"><span>{saveNotice}</span></div>}
     {message&&<div role="status"><span>{message}</span><button aria-label="Dismiss message" onClick={()=>setMessage('')}><X size={17}/></button></div>}

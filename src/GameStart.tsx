@@ -3,6 +3,7 @@ import {createPortal} from 'react-dom';
 import {stationCSSColors} from './station-css-colors';
 import StartingScreen from './StartingScreen';
 import {WEB_START_SCREEN_ART} from './start-screen-art';
+import {browserHasRun,type SoloStart} from './solo-run';
 import {START_PROFILE_KEY,readStartProfile,type StartProfile} from './start-profile';
 import './game-start.css';
 import {createOpeningMusic} from './opening-music';
@@ -30,8 +31,8 @@ function StartPanelDialog({title,onClose,children}:{title:string;onClose:()=>voi
   onCancel={e=>{e.preventDefault();onClose()}}>{children}</dialog>;
 }
 
-export default function GameStart({onPlay,onBack,busy,notice,playDisabled,loadingProgress,onLoadingComplete,gameMounted=false}:{
- onPlay:()=>void;onBack:()=>void;busy:boolean;notice?:string;playDisabled?:boolean;loadingProgress?:number;
+export default function GameStart({onPlay,onBack,busy,notice,playDisabled,loadingProgress,onLoadingComplete,gameMounted=false,preview=false}:{
+ onPlay:(choice:SoloStart)=>void;preview?:boolean;onBack:()=>void;busy:boolean;notice?:string;playDisabled?:boolean;loadingProgress?:number;
  onLoadingComplete:()=>void;gameMounted?:boolean;
 }){
  const [size,setSize]=useState(()=>({width:innerWidth,height:innerHeight}));
@@ -287,10 +288,10 @@ export default function GameStart({onPlay,onBack,busy,notice,playDisabled,loadin
   <div className="game-start-menu-ui" inert={phase!=='menu'||busy||loadingProgress!==undefined}
    style={{pointerEvents:phase==='menu'?'auto':'none'}}>
    <StartingScreen {...size} renderPanel={(title,close,children)=><StartPanelDialog title={title} onClose={close}>{children}</StartPanelDialog>}
-    profile={profile} onProfile={save} onPlay={onPlay} onBack={onBack}
+    profile={profile} onProfile={save} hasSavedRun={preview?undefined:browserHasRun} onPlay={onPlay} onBack={onBack}
     busy={busy} loadingProgress={loadingProgress}
     reducedMotion={reduced||!profile.motion} onLoadingComplete={onLoadingComplete}
-    playDisabled={playDisabled} notice={notice||saveNotice}
+    playDisabled={playDisabled} notice={notice||saveNotice||(preview?'Editor preview · Your solo save stays unchanged.':'')}
     artwork={WEB_START_SCREEN_ART} portrait={portrait}
     introUiPhase={introUiPhase} transparentBackground
     background={null} shade={<div className="game-start-shade"/>}/>

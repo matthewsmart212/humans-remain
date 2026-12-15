@@ -1,5 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {View,Text,Pressable,TextInput,Image,ScrollView,StyleSheet,Platform,Animated,Easing,type ImageSourcePropType} from 'react-native';
+import type {SoloStart} from './solo-run';
 import type {StartProfile} from './start-profile';
 import {START_SCREEN_MENU_FONT,type StartScreenArtwork} from './start-screen-art';
 import type {StartScreenIconName} from './start-screen-icons';
@@ -10,11 +11,11 @@ import SurvivorSelector from './SurvivorSelector';
 import {survivorRole,type SurvivorRoleId} from './survivor-roles';
 
 
-type Props={renderPanel?:(title:string,close:()=>void,children:React.ReactNode)=>React.ReactNode;width:number;height:number;safe?:{top:number;bottom:number;left:number;right:number};background:React.ReactNode;shade:React.ReactNode;portrait:ImageSourcePropType;artwork:StartScreenArtwork;fontFamily?:string;profile:StartProfile;onProfile:(p:StartProfile)=>void;onPlay:()=>void;onFriends?:()=>void;onBack?:()=>void;busy?:boolean;notice?:string;playDisabled?:boolean;loadingProgress?:number;reducedMotion?:boolean;onLoadingComplete?:()=>void;introUiPhase?:'hidden'|'revealing'|'shown';transparentBackground?:boolean};
-type Panel='customise'|'upgrades'|'settings'|null;
+type Props={renderPanel?:(title:string,close:()=>void,children:React.ReactNode)=>React.ReactNode;width:number;height:number;safe?:{top:number;bottom:number;left:number;right:number};background:React.ReactNode;shade:React.ReactNode;portrait:ImageSourcePropType;artwork:StartScreenArtwork;fontFamily?:string;profile:StartProfile;onProfile:(p:StartProfile)=>void;onPlay:(choice:SoloStart)=>void;hasSavedRun?:()=>boolean;onFriends?:()=>void;onBack?:()=>void;busy?:boolean;notice?:string;playDisabled?:boolean;loadingProgress?:number;reducedMotion?:boolean;onLoadingComplete?:()=>void;introUiPhase?:'hidden'|'revealing'|'shown';transparentBackground?:boolean};
+type Panel='saved'|'replace'|'customise'|'upgrades'|'settings'|null;
 const serif=Platform.OS==='ios'?'Georgia':Platform.OS==='web'?'Georgia, serif':'serif';
 const AnimatedPressable=Animated.createAnimatedComponent(Pressable);
-export default function StartingScreen({renderPanel,width,height,safe={top:0,bottom:0,left:0,right:0},background,shade,portrait,artwork,fontFamily=START_SCREEN_MENU_FONT,profile,onProfile,onPlay,onFriends,onBack,busy=false,notice='',playDisabled=false,loadingProgress,reducedMotion=false,onLoadingComplete,introUiPhase='shown',transparentBackground=false}:Props){
+export default function StartingScreen({renderPanel,width,height,safe={top:0,bottom:0,left:0,right:0},background,shade,portrait,artwork,fontFamily=START_SCREEN_MENU_FONT,profile,onProfile,onPlay,hasSavedRun,onFriends,onBack,busy=false,notice='',playDisabled=false,loadingProgress,reducedMotion=false,onLoadingComplete,introUiPhase='shown',transparentBackground=false}:Props){
  const [panel,setPanel]=useState<Panel>(null),[name,setName]=useState(profile.name),[role,setRole]=useState<SurvivorRoleId>(profile.role);
  const loading=loadingProgress!==undefined;
  const transition=useRef(new Animated.Value(loading?1:0)).current,sceneOpacity=useRef(new Animated.Value(1)).current;
@@ -46,7 +47,12 @@ export default function StartingScreen({renderPanel,width,height,safe={top:0,bot
   const animation=Animated.sequence([Animated.delay(550),Animated.timing(sceneOpacity,{toValue:0,duration:reducedMotion?0:360,easing:Easing.inOut(Easing.cubic),useNativeDriver:Platform.OS!=='web'})]);
   animation.start(({finished})=>{if(finished)complete.current?.()});return()=>animation.stop();
  },[loadingProgress===1,reducedMotion,sceneOpacity]);
- const play=()=>{if(!busy&&!loading&&!playDisabled){setPanel(null);onPlay()}};
+ const begin=(choice:SoloStart)=>{setPanel(null);onPlay(choice)};
+ const play=()=>{
+  if(busy||loading||playDisabled)return;
+  if(hasSavedRun?.())setPanel('saved');
+  else begin('fresh');
+ };
  const portraitMode=height>width;
  const availableWidth=Math.max(1,width-safe.left-safe.right),availableHeight=Math.max(1,height-safe.top-safe.bottom);
  // The approved 1536px composition is the common artboard for web and iOS.
@@ -67,12 +73,22 @@ export default function StartingScreen({renderPanel,width,height,safe={top:0,bot
    <Text style={s.actionText}>{label}</Text>
   </Pressable>
  );
- const panelTitle=panel==='customise'?'Choose your survivor':panel==='upgrades'?'Camp upgrades':'Settings';
+ const panelTitle=panel==='saved'?'Saved Survival run':panel==='replace'?'Replace saved run?':panel==='customise'?'Choose your survivor':panel==='upgrades'?'Camp upgrades':'Settings';
  const panelContent=panel&&<ScrollView nativeID="start-panel-content" style={s.dialog} contentContainerStyle={s.dialogContent} keyboardShouldPersistTaps="handled">
   <View nativeID="start-panel-header" style={s.panelHeader}>
    <Text accessibilityRole="header" style={s.panelTitle}>{panelTitle}</Text>
    <Pressable accessibilityRole="button" accessibilityLabel="Close panel" onPress={()=>setPanel(null)} style={s.close}><Text style={s.closeText}>×</Text></Pressable>
   </View>
+  {panel==='saved'&&<>
+   <Text style={s.body}>Continue where you left off on this device.</Text>
+   {action('Continue Survival',()=>begin('continue'),true)}
+   {action('New Survival run',()=>setPanel('replace'))}
+  </>}
+  {panel==='replace'&&<>
+   <Text style={s.body}>Starting over will replace your saved gear, camp repairs and expedition progress on this device.</Text>
+   {action('Keep saved run',()=>setPanel('saved'),true)}
+   {action('Replace and start new run',()=>begin('replace'))}
+  </>}
   {panel==='customise'&&<>
    <SurvivorSelector selected={role} onSelect={setRole} portrait={portrait}/>
    <Text style={s.label}>SURVIVOR NAME</Text>
@@ -94,7 +110,7 @@ export default function StartingScreen({renderPanel,width,height,safe={top:0,bot
    <Text style={s.body}>Camp animation</Text>
    <Text style={s.muted}>Wind, fire and survivor idle on the starting screen. Your device’s reduced motion setting also applies.</Text>
    {action(profile.motion?'Animation: On':'Animation: Off',()=>onProfile({...profile,motion:!profile.motion}))}
-   <Text style={s.muted}>Survivor name and preferences are saved on this device. Each time you press Play, a fresh Survival run begins.</Text>
+   <Text style={s.muted}>Solo progress, survivor name and preferences save on this device. Choose Play to continue a saved run or start over.</Text>
    {onBack&&action('World editor',()=>{setPanel(null);onBack()})}
   </>}
  </ScrollView>;

@@ -1,12 +1,13 @@
 import React,{lazy,Suspense,useCallback,useEffect,useRef,useState} from 'react';
 import GameStart from './GameStart';
+import type {SoloStart} from './solo-run';
 import type {ExternalStartActions,ExternalStartState} from './WorldEditor';
 
 // Do not evaluate the Skia world/editor bundle while displaying the intro.
 // iPhone Safari otherwise had to prepare the terrain renderer and world textures
 // while keeping both cinematic video decoders and the soundtrack in memory.
 const WorldEditor=lazy(()=>import('./WorldEditor'));
-type RequestedMode='play'|'editor'|null;
+type RequestedMode=SoloStart|'editor'|null;
 
 export default function AssetWorldGate(){
  const [ready,setReady]=useState(false),[error,setError]=useState(''),[retry,setRetry]=useState(0);
@@ -16,11 +17,11 @@ export default function AssetWorldGate(){
  const controls=useRef<ExternalStartActions>({play:()=>{},back:()=>{},complete:()=>{}});
  const syncActions=useCallback((actions:ExternalStartActions)=>{controls.current=actions},[]);
  const syncStart=useCallback((next:ExternalStartState)=>{
-  setStart(previous=>previous?.visible===next.visible&&previous.busy===next.busy&&previous.progress===next.progress&&previous.notice===next.notice&&previous.disabled===next.disabled?previous:next);
+  setStart(previous=>previous?.visible===next.visible&&previous.preview===next.preview&&previous.busy===next.busy&&previous.progress===next.progress&&previous.notice===next.notice&&previous.disabled===next.disabled?previous:next);
  },[]);
  const open=(mode:Exclude<RequestedMode,null>)=>{
   setError('');
-  if(mode==='play')setPlayRequested(true);
+  if(mode!=='editor')setPlayRequested(true);
   setRequest(mode);
  };
 
@@ -45,7 +46,7 @@ export default function AssetWorldGate(){
   if(!ready||!start||!request)return;
   const action=request;
   setRequest(null);
-  if(action==='play')controls.current.play();
+  if(action!=='editor')controls.current.play(action);
   else controls.current.back();
  },[ready,start,request]);
 
@@ -63,7 +64,8 @@ export default function AssetWorldGate(){
   {(!ready||start?.visible!==false)&&
    <GameStart
     gameMounted={ready}
-    onPlay={()=>open('play')}
+    preview={start?.preview}
+    onPlay={open}
     onBack={()=>open('editor')}
     onLoadingComplete={()=>controls.current.complete()}
     busy={loading||!!start?.busy}

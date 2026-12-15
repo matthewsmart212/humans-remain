@@ -8,11 +8,11 @@ import {ArrowLeft,Maximize2,Minimize2,Pause,Play,RotateCcw,Users,Plus} from 'luc
 import {SURVIVOR_ROLES,type SurvivorRoleId} from './survivor-roles';
 import {GamePerformancePanel,PerformanceMenuOptions,type GameDiagnostics} from './GamePerformance';
 
-type Props={playTestTools?:PlayTestTools;onPlayTestTool?:(key:PlayTestTool)=>void;paused:boolean;fullscreen:boolean;hideButton?:boolean;defeated?:boolean;cause?:string;survival?:boolean;saveNotice?:string;saveBlocked?:boolean;onSandbox?:()=>void;onContinue?:()=>void;diagnostics?:GameDiagnostics;spawns?:PlaySpawnControls;onPause:()=>void;onResume:()=>void;onRestart:()=>void;onExit:()=>void;onExpand:()=>void;characterRole?:SurvivorRoleId;onChangeCharacter?:(role:SurvivorRoleId)=>Promise<void>;creativeMode?:boolean;onToggleCreative?:()=>void;fullZoom?:boolean;onToggleFullZoom?:()=>void;fishingAssists?:{autoHook:boolean;toggleReel:boolean};onFishingAssist?:(values:{autoHook?:boolean;toggleReel?:boolean})=>void};
+type Props={preview?:boolean;playTestTools?:PlayTestTools;onPlayTestTool?:(key:PlayTestTool)=>void;paused:boolean;fullscreen:boolean;hideButton?:boolean;defeated?:boolean;cause?:string;survival?:boolean;saveNotice?:string;saveBlocked?:boolean;onSandbox?:()=>void;onContinue?:()=>void;diagnostics?:GameDiagnostics;spawns?:PlaySpawnControls;onPause:()=>void;onResume:()=>void;onRestart:()=>void;onExit:()=>void;onExpand:()=>void;characterRole?:SurvivorRoleId;onChangeCharacter?:(role:SurvivorRoleId)=>Promise<void>;creativeMode?:boolean;onToggleCreative?:()=>void;fullZoom?:boolean;onToggleFullZoom?:()=>void;fishingAssists?:{autoHook:boolean;toggleReel:boolean};onFishingAssist?:(values:{autoHook?:boolean;toggleReel?:boolean})=>void};
 export function EditorOnly({playing,children}:{playing:boolean;children:React.ReactNode}){return playing?null:<>{children}</>}
 
 /** The play surface exposes game actions only; editor tools stay unmounted. */
-export default function GamePlayMenu({playTestTools,onPlayTestTool,paused,fullscreen,hideButton=false,defeated=false,cause,survival=false,saveNotice,saveBlocked=false,onSandbox,onContinue,diagnostics,spawns,onPause,onResume,onRestart,onExit,onExpand,characterRole='survivor',onChangeCharacter,creativeMode=false,onToggleCreative,fullZoom=false,onToggleFullZoom,fishingAssists,onFishingAssist}:Props){
+export default function GamePlayMenu({preview=false,playTestTools,onPlayTestTool,paused,fullscreen,hideButton=false,defeated=false,cause,survival=false,saveNotice,saveBlocked=false,onSandbox,onContinue,diagnostics,spawns,onPause,onResume,onRestart,onExit,onExpand,characterRole='survivor',onChangeCharacter,creativeMode=false,onToggleCreative,fullZoom=false,onToggleFullZoom,fishingAssists,onFishingAssist}:Props){
  const dialog=useRef<HTMLDialogElement>(null),title=useId();
  const [page,setPage]=useState<'pause'|'character'|'performance'|'spawn'|'restart'>('pause');
  const [changingCharacter,setChangingCharacter]=useState(false),[characterError,setCharacterError]=useState('');
@@ -58,7 +58,7 @@ export default function GamePlayMenu({playTestTools,onPlayTestTool,paused,fullsc
     {defeated&&<p>{cause||'Your health reached zero.'}</p>}
     {saveNotice&&<p role="status">{saveNotice}</p>}
     {!defeated&&!saveBlocked&&<button type="button" className="game-resume" autoFocus onClick={onResume}><Play size={19}/>Resume game</button>}
-    {!survival&&onContinue&&<button type="button" onClick={onContinue}><Play size={18}/>Start fresh Survival run</button>}
+    {!survival&&onContinue&&<button type="button" onClick={onContinue}><Play size={18}/>Return to Survival</button>}
     <details className="pause-disclosure"><summary>Game settings</summary><div>
      {onChangeCharacter&&!defeated&&<button type="button" onClick={e=>{setCharacterError('');openPage('character',e.currentTarget)}}><Users size={18}/>Change character <b className="pause-value">{SURVIVOR_ROLES.find(r=>r.id===characterRole)?.label}</b></button>}
      {onToggleFullZoom&&!defeated&&<><button type="button" aria-pressed={fullZoom} onClick={onToggleFullZoom}><Maximize2 size={18}/>Full zoom <b className="pause-value">{fullZoom?'On':'Off'}</b></button>{fullZoom&&<p>Pinch out further in the world view. Use the map button to open the map.</p>}</>}
@@ -73,8 +73,8 @@ export default function GamePlayMenu({playTestTools,onPlayTestTool,paused,fullsc
      {diagnostics&&<PerformanceMenuOptions recorder={diagnostics.recorder} onOpen={trigger=>openPage('performance',trigger)}/>}
      {survival&&onSandbox&&<button type="button" onClick={onSandbox}>Open testing sandbox</button>}
     </div></details>}
-    <button type="button" className={defeated?'game-resume':undefined} autoFocus={defeated} onClick={e=>openPage('restart',e.currentTarget)}><RotateCcw size={18}/>{defeated?'Restart game':'New Survival run'}</button>
-    <button type="button" className="game-return" onClick={onExit}><ArrowLeft size={18}/>Starting screen</button>
+    {(survival||!onContinue)&&<button type="button" className={defeated?'game-resume':undefined} autoFocus={defeated} onClick={e=>openPage('restart',e.currentTarget)}><RotateCcw size={18}/>{defeated?'Restart game':'New Survival run'}</button>}
+    <button type="button" className="game-return" onClick={onExit}><ArrowLeft size={18}/>{preview?'Return to editor':'Starting screen'}</button>
    </section>}
    {paused&&page==='spawn'&&spawns&&<SpawnMenu controls={spawns} onBack={back}/>}
    {paused&&page==='performance'&&diagnostics&&<GamePerformancePanel {...diagnostics} defeated={defeated} onBack={back}/>}
@@ -93,7 +93,7 @@ export default function GamePlayMenu({playTestTools,onPlayTestTool,paused,fullsc
    </section>}
    {paused&&page==='restart'&&<section>
     <header><small>Survival</small><h1 data-page-heading tabIndex={-1}>Start a new run?</h1></header>
-    <p>This replaces your current run. Your placed world assets carry over.</p>
+    <p>{preview?"This resets the editor preview. Your solo save stays unchanged.":"This replaces your saved gear, camp repairs and expedition progress in this browser."}</p>
     <button type="button" className="game-resume" onClick={back}><ArrowLeft size={18}/>Keep current run</button>
     <button type="button" onClick={()=>{back();onRestart()}}><RotateCcw size={18}/>Start new Survival run</button>
    </section>}
