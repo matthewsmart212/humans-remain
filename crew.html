@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101c1a">
+<link rel="icon" href="/survival/field-motion/hunter-badge.webp">
+<title>Humans Remain · Field crew</title>
+<link rel="stylesheet" href="/scripts/crew-proof/stage.css">
+</head>
+<body>
+<main>
+<header>
+ <a id="brand" href="/" aria-label="Humans Remain title screen"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path fill="currentColor" d="M14 0 24 14h-5l8 10H15v4h-2v-4H1l8-10H4z"/><path d="M14 9v11m-5-5 5 4 5-4" stroke="#132822" stroke-width="2"/></svg>Humans Remain</a>
+ <nav aria-label="Preview"><a href="#films">Field clips</a><a href="/engineer.html">Engineer</a></nav>
+</header>
+<div class="heading">
+ <div><div class="tag">Survival &nbsp; / &nbsp; Private playtest</div><h1>Field crew</h1></div>
+ <button class="primary" id="play"><span>Play Hunter</span><svg width="19" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M1 10h16M10 3l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4"/></svg></button>
+</div>
+<section aria-label="Character preview" class="stage">
+ <canvas id="actors" width="1344" height="354" aria-label="Hunter, Survivor, Engineer and Medic in formation"></canvas>
+ <div id="crew" role="group" aria-label="Choose your character"></div>
+ <div id="loading" role="status">Gathering the crew…</div>
+</section>
+<div class="controls">
+ <div id="compass" role="group" aria-label="Facing">
+  <button id="left" aria-label="Turn left"><svg viewBox="0 0 16 20" width="14" height="18"><path d="m12 2-8 8 8 8"/></svg></button>
+  <output id="direction" aria-live="polite">S</output>
+  <button id="right" aria-label="Turn right"><svg viewBox="0 0 16 20" width="14" height="18"><path d="m4 2 8 8-8 8"/></svg></button>
+ </div>
+ <div id="pace" role="group" aria-label="Movement">
+  <button aria-pressed="true">Idle</button>
+  <button aria-pressed="false">Walk</button>
+  <button aria-pressed="false">Sprint</button>
+ </div>
+ <div class="gear"><select id="gear" aria-label="Held item"></select></div>
+ <button id="use">Swing</button>
+ <button id="dodge">Dodge</button>
+</div>
+<div class="legend"><span id="note" role="status">Choose a character above. Play opens the title screen. Existing saves keep their character.</span>
+<button id="routine"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M2 0v16L15 8Z"/></svg> <span>Show moves</span></button></div>
+<section id="films" aria-label="Field clips">
+ <div class="heading"><h2>Field clips</h2>
+ <div id="reels" role="group" aria-label="Choose a clip">
+  <button data-film="crew-at-the-oak" aria-pressed="true">First run</button>
+  <button data-film="fieldwork" aria-pressed="false">Camp</button>
+  <button data-film="stillwater" aria-pressed="false">Lake</button>
+  <button data-film="kit" aria-pressed="false">Gear</button>
+ </div></div>
+ <video controls playsinline muted preload="none" aria-label="Field comparison" poster="/docs/qa/character-motion/media/crew/crew-at-the-oak.jpg" src="/docs/qa/character-motion/media/crew/crew-at-the-oak.mp4"></video>
+ <p id="caption">Four fresh Survival runs at walking zoom. Watch the turns, sprint, stop and first four logs.</p>
+<div class="sheets"><span>Still frames for all 29 items</span>
+ <a href="/docs/qa/character-motion/media/crew/tools.png">Tools ↗</a>
+ <a href="/docs/qa/character-motion/media/crew/field-gear.png">Field gear ↗</a>
+ <a href="/docs/qa/character-motion/media/crew/food.png">Food ↗</a>
+ </div>
+</section>
+<footer><span>Practice gear stays in the clearing.</span><a href="#brand">Back to crew ↑</a></footer>
+</main>
+<script type="module" src="/scripts/crew-proof/stage.js"></script>
+</body>
+</html>

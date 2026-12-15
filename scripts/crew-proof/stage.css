@@ -1,0 +1,97 @@
+@font-face{font-family:Barlow;src:url('/fonts/barlow-medium.ttf')}
+@font-face{font-family:Display;src:url('/fonts/barlow-condensed-black.ttf')}
+*{box-sizing:border-box}
+:root{color-scheme:dark;--paper:#fff1d2;--gold:#f9c375;--dim:#aec2b4;--line:#41584f;--base:#101c1a;--raised:#1c302c}
+body{margin:0;background:radial-gradient(ellipse at 50% 14%,#223a31,transparent 60%),var(--base);color:var(--paper);font:16px/1.4 Barlow,sans-serif}
+main{max-width:1210px;margin:auto;padding:20px max(22px,env(safe-area-inset-left)) 32px max(22px,env(safe-area-inset-right))}
+header,.heading,footer,.legend,nav,#brand,button,.controls>div,#reels,.controls{display:flex;align-items:center}
+header,footer,.heading,.legend{justify-content:space-between;gap:14px}
+header{padding-bottom:16px;border-bottom:1px solid var(--line)}
+nav{gap:24px}
+a{color:var(--gold);text-decoration:none}
+a:hover{text-decoration:underline}
+h1,h2,button,#brand,select,output{font:normal 21px/1 Display,Impact,sans-serif;text-transform:uppercase;letter-spacing:.02em}
+#brand{gap:10px;font-size:26px;color:var(--gold)}
+h1,h2,p{margin:0}
+h1{font-size:clamp(44px,6vw,70px);letter-spacing:-.01em}
+h2{font-size:36px}
+.heading{margin:26px 0 20px}
+.tag{color:var(--dim);font-size:12px;text-transform:uppercase;letter-spacing:.23em}
+button,select{appearance:none;cursor:pointer;justify-content:center;gap:10px;background:var(--raised);border:1px solid var(--line);color:var(--paper);min-height:48px;padding:9px 15px;border-radius:5px;touch-action:manipulation}
+button:hover,select:hover{filter:brightness(1.18);border-color:var(--dim)}
+button:active{filter:brightness(.9)}
+button[aria-pressed=true]{border-color:var(--gold);background:#413b2d;color:var(--gold)}
+button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid #fffbe4;outline-offset:3px;z-index:3}
+.primary{background:linear-gradient(#ffd895,var(--gold));border-color:#ffe0aa;color:#272118;font-size:25px;min-height:56px;min-width:205px;box-shadow:0 3px 0 #9d7033}
+.stage{position:relative;isolation:isolate;overflow:hidden;border:1px solid #87724c;border-radius:9px;background:#263b2b url('/survival/camp-ground-v3/bonfire-clearing.webp') center/cover}
+canvas{display:block;width:100%;height:auto}
+#crew,#loading{position:absolute;inset:0}
+#loading{display:grid;place-items:center;background:#11221dcc;font-size:22px}
+#loading[hidden]{display:none}
+#crew{display:grid;grid-template-columns:repeat(4,1fr)}
+#crew button{background:linear-gradient(0deg,#051913d6,transparent 25%,transparent 85%,#05191344);border-radius:0;border:0;min-width:0;align-items:end;padding:0 0 4%;position:relative;font-size:clamp(18px,2.15vw,26px);letter-spacing:.04em;text-shadow:0 2px 3px #020f0c;color:#fff5db}
+#crew button:focus-visible{outline-offset:-5px}
+#crew button~button{border-left:1px solid #372e1f45}
+#crew button:hover{background-color:#fff2b20b}
+#crew button[aria-pressed=true]{box-shadow:inset 0 -4px var(--gold);color:#ffd587;background-image:linear-gradient(0deg,#161908ed,transparent 28%,transparent 78%,#ffd45c25)}
+#crew button[aria-pressed=true]::before{content:'';position:absolute;top:7%;width:17px;height:13px;background:var(--gold);clip-path:polygon(0 0,50% 25%,100% 0,50% 100%)}
+.controls{gap:10px;margin-top:16px}
+.controls>div,#reels{gap:4px}
+#compass{background:#0c1716;border-radius:5px}
+#compass svg{fill:none;stroke:currentColor;stroke-width:2.6}
+output{width:44px;text-align:center;color:var(--gold)}
+.gear{flex:1;position:relative}
+.gear:after{content:'';position:absolute;right:16px;top:18px;width:8px;height:8px;border:solid var(--gold);border-width:0 2px 2px 0;transform:rotate(45deg);pointer-events:none}
+select{width:100%;min-width:0;flex:1;padding-right:36px}
+#use,#dodge{min-width:104px}
+#use{color:#11221d;background:#a4d1ae;border-color:#cae4c9}
+.legend,footer,p{color:var(--dim);font-size:15px}
+.legend{padding:8px 0 20px;border-bottom:1px solid var(--line)}
+#routine{background:none;border-color:transparent;color:var(--gold);white-space:nowrap;padding:6px;min-height:44px;font-size:18px}
+#reels button{font-size:18px;min-height:42px}
+video{display:block;background:#091412;width:100%;max-height:72vh;margin:0 auto 12px;border-radius:6px}
+footer{border-top:1px solid var(--line);margin-top:32px;padding-top:18px}
+@media(max-width:920px){
+ .controls{display:grid;grid-template-columns:auto 1fr 1fr 1fr;gap:7px}
+ #compass{grid-column:1}
+ #pace{grid-column:2/5}
+ #pace button{flex:1}
+ .gear{grid-column:1/3}
+ .controls button{min-height:44px;padding:7px 12px}
+ .controls select{min-height:44px}
+ #use,#dodge{min-width:0}
+}
+@media(max-width:610px){
+ main{padding:12px 12px 20px}
+ header{padding-bottom:11px}
+ #brand{font-size:21px;gap:5px}
+ #brand svg{width:20px}
+ nav{font-size:14px;gap:14px}
+ .heading{margin:18px 0 13px}
+ .tag{font-size:10px;letter-spacing:.14em}
+ h1{font-size:38px}
+ .primary{min-width:0;min-height:47px;font-size:19px;padding:8px 10px;gap:8px}
+ #crew{grid-template-columns:repeat(2,1fr)}
+ .controls{grid-template-columns:1.4fr 1fr 1fr 1fr;margin-top:10px}
+ .controls button{padding:5px 8px;font-size:17px}
+ #compass button{width:38px}
+ .controls select{font-size:18px}
+ .legend{font-size:13px;gap:8px;align-items:start;padding:12px 0}
+ #routine{min-height:34px;font-size:16px}
+ #films .heading{flex-wrap:wrap}
+ #reels{width:100%}
+ #reels button{flex:1;white-space:nowrap;padding:6px 8px;font-size:16px}
+ h2{font-size:28px}
+}
+@media(orientation:landscape) and (max-height:500px){
+ main{padding-top:6px}
+ header,.tag{display:none}
+ .heading{margin:4px 0 12px}
+ .primary{min-height:42px;min-width:168px;font-size:21px}
+ h1{font-size:36px}
+ #crew{grid-template-columns:repeat(4,1fr)}
+ .controls{margin-top:10px}
+ #crew button{font-size:17px}
+}
+.sheets{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:18px;font-size:16px}
+@media(max-width:610px){.sheets span{width:100%}}

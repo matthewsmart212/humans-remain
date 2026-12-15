@@ -11,7 +11,7 @@ const {values:{out,role,world,proof}}=parseArgs({options:{
  proof:{type:'string'},out:{type:'string'},role:{type:'string',default:'hunter'},world:{type:'string'}
 }});
 assert(['survivor','hunter','medic','engineer'].includes(role));
-if(proof)assert(['base','alternate'].includes(proof)&&['hunter','engineer'].includes(role));
+if(proof&&proof!=='crew')assert(['base','alternate'].includes(proof)&&['hunter','engineer'].includes(role));
 const variant=proof==='alternate'&&role==='engineer'?role+'-alt-rust':role;
 if(out)mkdirSync(out);
 if(world)process.env.HR_WORLD=world;
@@ -46,8 +46,17 @@ try{
  };
  const primary=page.locator('.kit-primary');
  const url='http://127.0.0.1:'+server.httpServer.address().port+'/';
- await page.goto(url+(proof?'engineer.html':''),{waitUntil:'domcontentloaded'});
- if(proof){
+ await page.goto(url+(proof==='crew'?'crew.html':proof?'engineer.html':''),{waitUntil:'domcontentloaded'});
+ if(proof==='crew'){
+  const name=role[0].toUpperCase()+role.slice(1);
+  await page.locator('#loading').waitFor({state:'hidden'});
+  await page.locator('#crew button[value="'+role+'"]').tap();
+  await shot('00-crew');
+  assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),null);
+  await tap('Play '+name);
+  await page.waitForURL(url+'?**');
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('humans-remain-survivor-profile-v1')).role),role);
+ }else if(proof){
   if(variant!==role){
    await page.getByText('High bun',{exact:true}).tap();
    await page.getByText('Rust',{exact:true}).tap();
