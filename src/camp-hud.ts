@@ -14,7 +14,11 @@ export function campRaidNotice(world:World){
  const w=campSources.get(world)??world;
  if(!w.progression||w.phase==='over'||w.round<FIRST_CAMP_RAID_NIGHT||w.playTestTools?.freezeDayNight)return;
  if(w.phase==='day'){
-  if(w.phaseLeft<=60)return `Raid at dusk · ${Math.max(1,Math.ceil(w.phaseLeft-1e-7))}s`;
+  // A clear walk back from East Relay takes about 70 s. Warn travellers
+  // early on expedition days without extending the alert around camp.
+  const at=w.progression.camp;
+  const away=w.cycle?.longDay&&Math.hypot(w.player.x-at.x,w.player.y-at.y)>3200;
+  if(w.phaseLeft<=(away?120:60))return `Raid at dusk · ${Math.max(1,Math.ceil(w.phaseLeft-1e-7))}s`;
   return;
  }
  const siege=w.progression.siege;

@@ -19,9 +19,12 @@ function nextCampStep(w:World){
  }
  if(level===1){
   if(!buildingRestored(w,'fire')||!buildingRestored(w,'well'))return 'Mine stone with the wood pick. Repair the well and campfire.';
-  return 'Return to headquarters to expand to Camp 2.';
+  return w.phase==='night'?'Expand to Camp 2 at headquarters at dawn.':'Return to headquarters to expand to Camp 2.';
  }
- if(level===2)return 'Repair the warehouse and garden. Stored supplies count toward upgrades.';
+ if(level===2){
+  if(!buildingRestored(w,'warehouse')||!buildingRestored(w,'garden'))return 'Repair the warehouse and garden. Stored supplies count toward upgrades.';
+  return w.phase==='night'?'Expand to Camp 3 at dawn to unlock workshop repairs.':'Expand to Camp 3 at headquarters to unlock workshop repairs.';
+ }
  if(level===3&&!buildingRestored(w,'workshop'))return 'Repair the workshop to craft equipment.';
 }
 
@@ -38,10 +41,11 @@ export class SoloGuidance {
   if(w.round===FIRST_CAMP_RAID_NIGHT-1&&w.phase==='night'&&w.phaseLeft<RUN_NIGHT_SECONDS-2&&w.phaseLeft>RUN_NIGHT_SECONDS-17)
    next='No raid tonight. Prepare for the second night.';
   else if(w.round===FIRST_CAMP_RAID_NIGHT&&w.phase==='day'&&w.phaseLeft>RUN_DAY_SECONDS-20)
-   next='Raid tonight. Craft at the workshop and return before dark.';
+   next=buildingRestored(w,'workshop')?'Raid tonight. Craft at the workshop and return before dark.':
+    'Raid tonight. Finish camp repairs and return before dark.';
   else if(w.cycle?.longDay&&w.phase==='day'&&w.phaseLeft>EXPEDITION_DAY_SECONDS-20)
    next='Long day · Drink at the well and pack food for the road.';
-  else if(q?.discovered&&!q.suppliesDelivered||relayLead(w))next=tracker;
+  else if((q?.discovered&&!q.suppliesDelivered)||relayLead(w))next=tracker;
   else next=nextCampStep(w);
   if(next&&!this.seen.has(next)){
    this.seen.add(next);this.current=next;this.until=t+8;
