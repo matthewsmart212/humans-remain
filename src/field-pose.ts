@@ -1,0 +1,194 @@
+import {fishingSettle,fishingWindup} from './fishing-renderer';
+import {axeProfile,AXE_CHAIN,AXE_SWING} from './axe-combat';
+import {BOW_SHOT} from './bow-combat';
+import {secondsSinceEquip} from './equipment-change';
+import {fieldStride} from './field-stride';
+import {FISHING_CAST_SECONDS} from './fishing';
+import {isPickaxe} from './pickaxes';
+import {isAxe,isKnife,isSpear,isSword,KNIFE_COOLDOWN} from './player-gear';
+import {runnerFacing} from './runner-cycles';
+import {SPEAR_THRUST} from './spear-combat';
+import {DIRECTION_ANGLES,timeOf,type World} from './survival-engine';
+import {SWORD_THRUST} from './sword-combat';
+import type {WeaponPoint as Point,WeaponView} from './weapon-grip';
+import {workerAnimation,MELEE_ANIMATION_SECONDS} from './worker-animation';
+
+export const fieldAnimationAvailable=(_w:World,images?:Readonly<Record<string,unknown>>)=>
+ !images||!!(images.fieldStride&&images.fieldUpper);
+
+const pi=Math.PI;
+const smooth=(n:number)=>{const t=Math.max(0,Math.min(1,n));return t*t*(3-2*t)};
+const mix=(a:number,b:number,t:number)=>a+(b-a)*t;
+const between=(a:Point,b:Point,t:number):Point=>[mix(a[0],b[0],t),mix(a[1],b[1],t)];
+const add=([x,y]:Point,dx:number,dy:number):Point=>[x+dx,y+dy];
+const arc=(angle:number,other:number,t:number)=>angle+Math.atan2(Math.sin(other-angle),Math.cos(other-angle))*t;
+
+// Painted shoulder sockets, then palm and shaft pitch at carry, wind-up and impact.
+// Poses are in world units relative to planted boots. Mirror the whole rig once.
+type Key=readonly [number,number,number];
+type Sockets={near:Point;far:Point;rest:Point;loose:Point;carry:Key;wind:Key;hit:Key;reach:Point;cast:Point};
+const poses:Record<WeaponView,Sockets>={
+ down:{near:[-17,-48],far:[17,-48],rest:[-23,-31],loose:[23,-31],
+  carry:[-27,-34,-1.28],wind:[-34,-52,-.56],hit:[-13,-22,-3.14],reach:[-10,-20],cast:[-7,-40]},
+ 'down-right':{near:[-11,-48],far:[14,-48],rest:[-17,-31],loose:[21,-32],
+  carry:[-17,-34,-1.42],wind:[-26,-50,-.76],hit:[10,-29,-3.98],reach:[13,-31],cast:[11,-42]},
+ right:{near:[0,-48],far:[3,-49],rest:[2,-31],loose:[5,-32],
+  carry:[17,-37,1.21],wind:[23,-56,.42],hit:[29,-46,1.59],reach:[30,-48],cast:[20,-47]},
+ 'up-right':{near:[14,-48],far:[-10,-49],rest:[20,-31],loose:[-12,-33],
+  carry:[29,-38,.92],wind:[29,-61,.28],hit:[35,-59,.86],reach:[35,-58],cast:[33,-55]},
+ up:{near:[17,-49],far:[-17,-49],rest:[23,-32],loose:[-23,-32],
+  carry:[30,-38,.56],wind:[36,-43,1.63],hit:[35,-64,.08],reach:[28,-67],cast:[32,-56]}
+};
+const returnStroke:Record<WeaponView,Key>={
+ down:[-4,-28,-4.18],'down-right':[10,-39,-5.12],right:[14,-28,2.66],
+ 'up-right':[30,-33,2.02],up:[37,-47,1.21]
+};
+const drawBow:Record<WeaponView,Point>={
+ down:[-5,-21],'down-right':[17,-28],right:[34,-46],'up-right':[37,-60],up:[23,-68]
+};
+const bowPitch:Record<WeaponView,number>={down:1.52,'down-right':1.43,right:.84,'up-right':-.28,up:-1.16};
+
+/** The light, scanner aperture, tackle and visible hand all sample this same pose.
+ * Tick and distance are the only clocks. No render-time state or frame counters. */
+export function fieldPose(w:World,carried=false){
+ const p=w.player,t=timeOf(w),reduced=!!w.weather?.reducedMotion;
+ const active=!carried&&!p.downedUntil&&p.hp>0&&w.phase!=='over';
+ const item=active?p.equipped:null;
+ const session=item==='fishingRod'?w.fishingSession:undefined;
+ // A blade stowed during cooldown cannot turn the next item into a jab.
+ const changed=secondsSinceEquip(w),knife=isKnife(item);
+ const jabAge=t-(w.attackReady-(knife?KNIFE_COOLDOWN:.52));
+ const jab=active&&(!item||knife)&&w.attackUntil>0&&jabAge>=0&&jabAge<=changed&&jabAge<(knife?.25:MELEE_ANIMATION_SECONDS);
+ const direction=active&&(jab||item&&!knife)?session?.direction??workerAnimation(w).direction:p.direction;
+ const facing=runnerFacing(direction),view=facing.view as WeaponView,mirror=facing.mirror;
+ const k=poses[view],theta=DIRECTION_ANGLES[view],dx=Math.cos(theta),dy=Math.sin(theta);
+ const moving=active&&p.moving,run=active?Math.max(0,Math.min(1,p.runBlend??(p.sprinting?1:0))):0;
+ const stride=fieldStride(direction,p.walkDistance,moving?(run>.45?'run':'walk'):'idle');
+ // Keep the arm's last phase during the short stop blend. Feet are planted
+ // immediately, so pushing into a wall cannot advance a single footstep.
+ const phase=(moving?stride.phase:p.walkDistance/112)*2*pi;
+ const walk=active?(moving?(p.walkBlend??1):Math.sqrt(p.walkBlend??0)):0;
+ const breath=active&&!moving&&!reduced?Math.sin(t*2.7):0;
+ const swing=-Math.cos(phase)*walk;
+ const bounce=stride.lift-.65*breath;
+ const carry=!!item,hammer=item==='repairHammer',pole=isSpear(item),blade=isSword(item);
+ const tool=isAxe(item)||isPickaxe(item)||hammer;
+ const shooting=item==='bow'?w.bowShot:undefined;
+ const light=item==='torch'||item==='scanner';
+ const provision=carry&&!tool&&!knife&&!pole&&!blade&&!light&&item!=='bow'&&item!=='fishingRod';
+ const equip=reduced||!active?1:smooth(changed/.18);
+ const idleArm=(base:Point,sign:number):Point=>add(base,sign*swing*dx*(12+run*5)+run*4*dx,
+  sign*swing*dy*(6+run*3)-run*6-Math.abs(swing)*(2+run*3));
+ const drift=walk*(reduced?0:1);
+ let hand:Point=carry?[k.carry[0],k.carry[1]]:idleArm(k.rest,1);
+ let fishingBlend=0;
+ let off=idleArm(k.loose,-1),pitch=k.carry[2],load=0,drive=0,follow=0,bowDraw=0,aim=0;
+ const flip=view==='down'||view==='down-right'?-1:1;
+ const behind=view==='up'||view==='up-right';
+ if(light||provision){
+  hand=between(hand,k.reach,provision?.24:.42);
+  hand=add(hand,0,provision?-6:-2);
+  if(view==='up')hand=[32,-47];
+  if(view==='up-right')hand=[32,-43];
+  if(view==='down'&&light)hand=[-23,-31];
+ }else if(item==='bow'){
+  pitch=bowPitch[view];
+  hand=add(hand,view==='right'?7:0,view==='right'?-2:1);
+ }else if(item==='fishingRod'){
+  hand=add(hand,view==='right'?3:0,0);
+ }else if(blade||pole||knife){
+  pitch=view==='down'?-1.93:view==='down-right'?1.83:view==='right'?1.22:view==='up-right'?.87:.52;
+  if(view==='down-right')hand=[-6,-32];
+  if(view==='up'||view==='up-right'){
+   hand=view==='up'?[32,-44]:[31,-43];
+   if(pole)pitch=view==='up'?.79:.92;
+  }
+ }
+ if(carry){
+  hand=add(hand,swing*dx*2,-run*3-Math.abs(swing)*1.7);
+  pitch+=Math.sin(phase)*drift*.075;
+ }
+ // Lift from the belt and settle. Performing an action takes priority immediately.
+ if(equip<1){
+  hand=between([k.near[0]*.85,-28],hand,equip);
+  pitch-=(1-equip)*.48*flip;
+ }
+ const attack=tool?w.axeSwing:undefined;
+ const repair=hammer&&(w.buildingRepair?.held||t<(w.repairHammerUntil??0));
+ const thrust=pole?w.spearThrust:blade?w.swordThrust:undefined;
+ if(attack||repair){
+  const spec=attack?axeProfile(attack):{duration:.65,contact:.315};
+  const age=attack?t-attack.started:w.buildingRepair?(t-w.buildingRepair.started)%.65:.55-((w.repairHammerUntil??t)-t);
+  const release=spec.contact-.118;
+  const wind=smooth(age/release),sweep=smooth((age-release)/.118);
+  const settle=1-smooth((age-spec.contact-.06)/Math.max(.08,spec.duration-spec.contact-.06));
+  drive=sweep*settle;
+  load=wind*(1-sweep);
+  follow=smooth((age-spec.contact)/.077)*settle;
+  const returning=attack?.cut===2;
+  const back=returning?returnStroke[view]:k.wind;
+  const reach=between([back[0],back[1]],[k.hit[0],k.hit[1]],sweep);
+  const turn=view==='up'?-1:flip;
+  // Cut two starts in cut one's follow-through. At a late buffer the gap
+  // is already closing naturally as the first swing settles.
+  if(returning&&age<release){
+   const {contact,duration}=AXE_SWING;
+   const join=1-smooth((AXE_CHAIN.start-contact-.06)/(duration-contact-.06));
+   hand=between(hand,[k.hit[0]-dy*2,k.hit[1]+dx*4],join);
+   pitch=mix(pitch,k.hit[2]+turn*.39,join);
+   drive=join*(1-wind);follow=0;
+  }
+  hand=between(hand,reach,wind*settle);
+  const direction=returning?-1:1;
+  hand=add(hand,-dy*follow*2*direction,dx*follow*4*direction);
+  pitch=mix(pitch,mix(back[2],k.hit[2],sweep),wind*settle)+turn*follow*.39*direction;
+  if(hammer&&!attack&&!w.buildingRepair){
+   // The short completion beat ends at rest, including on the last visible frame.
+   const end=smooth((age-.395)/.155);
+   hand=between(hand,[k.carry[0],k.carry[1]],end);pitch=mix(pitch,k.carry[2],end);
+  }
+ }else if(thrust||jab){
+  const spec=thrust?(pole?SPEAR_THRUST:SWORD_THRUST):{extend:.056,retract:knife?.107:.135,duration:knife?.25:MELEE_ANIMATION_SECONDS};
+  const age=thrust?t-thrust.started:jabAge;
+  drive=smooth(age/spec.extend)*(1-smooth((age-spec.retract)/(spec.duration-spec.retract)));
+  const reach:Point=view==='up'&&item?[36,-63]:k.reach;
+  hand=between(hand,reach,drive);pitch=arc(pitch,theta+pi/2,drive);
+ }else if(shooting){
+  const age=t-shooting.started;
+  aim=smooth(age/.22)*(1-smooth((age-BOW_SHOT.release-.13)/(BOW_SHOT.duration-BOW_SHOT.release-.13)));
+  bowDraw=smooth((age-.08)/.285)*(1-smooth((age-BOW_SHOT.release)/.062));
+  const angle=Math.atan2(Math.sin(shooting.angle),Math.cos(shooting.angle)*(mirror?-1:1));
+  pitch=arc(pitch,angle,aim);
+  hand=between(hand,drawBow[view],aim);
+  drive=aim*.6;
+ }else if(session){
+  const progress=Math.min(1,(t-session.started)/FISHING_CAST_SECONDS);
+  load=fishingWindup(session.phase,session.charge,progress);
+  drive=session.phase==='casting'?Math.sin(progress*pi):0;
+  fishingBlend=fishingSettle(session.phase,session.charge,t-session.started);
+  hand=between(hand,add(k.cast,drive*3,-load*9-(session.phase==='landing'?5:0)),fishingBlend);
+ }
+ const effort=drive-load*.5;
+ if(!shooting&&!session)off=between(off,add(k.loose,-dx*8,-8-dy*6),Math.max(drive,load));
+ // Rotate the upper half around the belt. Boots retain their painted contact.
+ const lean=dx*(run*.13+effort*.145+follow*.045);
+ const x=stride.sway+Math.sin(lean)*23;
+ const y=bounce+run*1.9+Math.abs(dy)*drive*dy*3+follow*1.3;
+ hand=add(hand,x,y);off=add(off,x,y);
+ if(shooting){
+  const distance=9+bowDraw*23;
+  off=between(off,add(hand,-Math.cos(pitch)*distance,-Math.sin(pitch)*distance),aim);
+ }
+ // Brace the shaft as the front hand extends. Keep the support hand
+ // behind the handle on the return, clear of the cutting edge.
+ const brace=!behind&&(pole||attack&&!hammer)?smooth(drive):0;
+ if(brace){
+  const gap=pole?17:12;
+  off=between(off,add(hand,-Math.sin(pitch)*gap,Math.cos(pitch)*gap),brace);
+ }
+ const shoulder=(s:Point):Point=>add(s,x,y+lean*s[0]);
+ return {direction,view,mirror,behind,item,hand,off,pitch,flip,near:shoulder(k.near),far:shoulder(k.far),
+  stride,x,y,lean,run,drive,load,follow,breath,swing,bowDraw,aim,shooting,jab,fishingBlend,brace,
+  blink:!reduced&&active&&!drive&&!load&&t%3.77>3.628};
+}
+export type FieldPose=ReturnType<typeof fieldPose>;
