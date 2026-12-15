@@ -4,6 +4,7 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {Canvas,Rect,LinearGradient,vec} from '@shopify/react-native-skia';
 import {useFonts} from 'expo-font';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import {RUN_SAVE_KEY,runSummary,type RunSummary} from '../src/solo-run';
 import StartingScreen from '../src/StartingScreen';
 import {START_SCREEN_MENU_FONT,type StartScreenArtwork} from '../src/start-screen-art';
 import {START_PROFILE_KEY,DEFAULT_START_PROFILE,readStartProfile,type StartProfile} from '../src/start-profile';
@@ -36,6 +37,12 @@ export default function NativeStartingScreen({onPlay,onFriends,loadingProgress,o
  const [fontsLoaded,fontError]=useFonts(menuFonts);
  const [profile,setProfile]=useState(DEFAULT_START_PROFILE),[loaded,setLoaded]=useState(false),[reduced,setReduced]=useState(true),[notice,setNotice]=useState('');
  const writes=useRef(Promise.resolve());
+ const [summary,setSummary]=useState<RunSummary>();
+ useEffect(()=>{
+  let live=true;
+  void AsyncStorage.getItem(RUN_SAVE_KEY).then(text=>{if(live)setSummary(runSummary(text))}).catch(()=>{});
+  return()=>{live=false};
+ },[]);
  // The music now belongs to NativeEntryFlow and persists when the intro
  // transitions into this menu. This screen must not create a second player.
  useEffect(()=>{let live=true;void AsyncStorage.getItem(START_PROFILE_KEY).then(text=>{if(live)setProfile(readStartProfile(text))}).catch(()=>{if(live)setNotice('Your survivor preferences could not be read.')}).finally(()=>{if(live)setLoaded(true)});return()=>{live=false}},[]);
@@ -44,7 +51,7 @@ export default function NativeStartingScreen({onPlay,onFriends,loadingProgress,o
  // Keep the approved poster visible until the bundled face is ready, avoiding a
  // one-frame system-font menu. A font error still opens the usable fallback UI.
  if(!fontsLoaded&&!fontError)return <View pointerEvents="none" style={{flex:1}}/>;
- return <View style={{flex:1}}><StatusBar hidden/><StartingScreen width={width} height={height} safe={safe} profile={profile} onProfile={save} onPlay={()=>onPlay(profile.role)} onFriends={()=>onFriends(profile.role,profile.name)} busy={!loaded||loadingProgress!==undefined} loadingProgress={loadingProgress} reducedMotion={reduced||!profile.motion} introUiPhase={introUiPhase} transparentBackground onLoadingComplete={onLoadingComplete} notice={loadError||notice} artwork={menuArtwork} fontFamily={fontsLoaded?START_SCREEN_MENU_FONT:Platform.OS==='ios'?'Georgia':'serif'} portrait={profile.role==='hunter'?require('../public/survival/hunter-v1/portrait.png'):profile.role==='engineer'?require('../public/survival/engineer-v2/portrait.webp'):require('../public/survival/starting-screen-ui-v2/survivor-profile.png')}
+ return <View style={{flex:1}}><StatusBar hidden/><StartingScreen summary={summary} width={width} height={height} safe={safe} profile={profile} onProfile={save} onPlay={()=>onPlay(profile.role)} onFriends={()=>onFriends(profile.role,profile.name)} busy={!loaded||loadingProgress!==undefined} loadingProgress={loadingProgress} reducedMotion={reduced||!profile.motion} introUiPhase={introUiPhase} transparentBackground onLoadingComplete={onLoadingComplete} notice={loadError||notice} artwork={menuArtwork} fontFamily={fontsLoaded?START_SCREEN_MENU_FONT:Platform.OS==='ios'?'Georgia':'serif'} portrait={profile.role==='hunter'?require('../public/survival/hunter-v1/portrait.png'):profile.role==='engineer'?require('../public/survival/engineer-v2/portrait.webp'):require('../public/survival/starting-screen-ui-v2/survivor-profile.png')}
   background={null}
   shade={<Canvas pointerEvents="none" style={StyleSheet.absoluteFill}><Rect x={0} y={0} width={width} height={height}><LinearGradient start={vec(0,0)} end={vec(width,0)} colors={['#05191b00','#05191b00','#05191b38','#05191bc4']} positions={[0,.58,.71,1]}/></Rect><Rect x={0} y={0} width={width} height={height}><LinearGradient start={vec(0,height)} end={vec(0,height*.74)} colors={['#06191be0','#06191b00']}/></Rect></Canvas>}/></View>;
 }

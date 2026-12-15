@@ -24,6 +24,15 @@ try{
  const one=open('fresh'),stale=open('fresh'),travel=trip();
  travel.current.bag.pallets=4;
  one.write(m.encodeRun(travel));
+ const first={camp:0,round:1,phase:'day'};
+ assert.deepEqual(m.runSummary(one.text),first);
+ assert.deepEqual(m.runSummary(JSON.stringify({version:2,nativeStorage:'compact',run:JSON.parse(one.text)})),first);
+ assert.equal(m.runSummary('not json'),undefined);
+ const inside=JSON.parse(one.text);
+ inside.currentId='bunker';inside.worlds.push(['bunker',{round:3,phase:'night',progression:{campLevel:2}}]);
+ assert.deepEqual(m.runSummary(JSON.stringify(inside)),{camp:2,round:3,phase:'night'});
+ inside.worlds[1][1].progression.campLevel=91;
+ assert.equal(m.runSummary(JSON.stringify(inside)),undefined);
  assert.throws(()=>open('fresh'));
  assert.throws(()=>stale.write('late start'),/Another tab/);
 

@@ -1,6 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {View,Text,Pressable,TextInput,Image,ScrollView,StyleSheet,Platform,Animated,Easing,type ImageSourcePropType} from 'react-native';
-import type {SoloStart} from './solo-run';
+import {browserRunSummary,type RunSummary,type SoloStart} from './solo-run';
 import type {StartProfile} from './start-profile';
 import {START_SCREEN_MENU_FONT,type StartScreenArtwork} from './start-screen-art';
 import type {StartScreenIconName} from './start-screen-icons';
@@ -11,13 +11,24 @@ import SurvivorSelector from './SurvivorSelector';
 import {survivorRole,type SurvivorRoleId} from './survivor-roles';
 
 
-type Props={renderPanel?:(title:string,close:()=>void,children:React.ReactNode)=>React.ReactNode;width:number;height:number;safe?:{top:number;bottom:number;left:number;right:number};background:React.ReactNode;shade:React.ReactNode;portrait:ImageSourcePropType;artwork:StartScreenArtwork;fontFamily?:string;profile:StartProfile;onProfile:(p:StartProfile)=>void;onPlay:(choice:SoloStart)=>void;hasSavedRun?:()=>boolean;onFriends?:()=>void;onBack?:()=>void;busy?:boolean;notice?:string;playDisabled?:boolean;loadingProgress?:number;reducedMotion?:boolean;onLoadingComplete?:()=>void;introUiPhase?:'hidden'|'revealing'|'shown';transparentBackground?:boolean};
+type Props={summary?:RunSummary;renderPanel?:(title:string,close:()=>void,children:React.ReactNode)=>React.ReactNode;width:number;height:number;safe?:{top:number;bottom:number;left:number;right:number};background:React.ReactNode;shade:React.ReactNode;portrait:ImageSourcePropType;artwork:StartScreenArtwork;fontFamily?:string;profile:StartProfile;onProfile:(p:StartProfile)=>void;onPlay:(choice:SoloStart)=>void;hasSavedRun?:()=>boolean;onFriends?:()=>void;onBack?:()=>void;busy?:boolean;notice?:string;playDisabled?:boolean;loadingProgress?:number;reducedMotion?:boolean;onLoadingComplete?:()=>void;introUiPhase?:'hidden'|'revealing'|'shown';transparentBackground?:boolean};
 type Panel='saved'|'replace'|'customise'|'upgrades'|'settings'|null;
 const serif=Platform.OS==='ios'?'Georgia':Platform.OS==='web'?'Georgia, serif':'serif';
 const AnimatedPressable=Animated.createAnimatedComponent(Pressable);
-export default function StartingScreen({renderPanel,width,height,safe={top:0,bottom:0,left:0,right:0},background,shade,portrait,artwork,fontFamily=START_SCREEN_MENU_FONT,profile,onProfile,onPlay,hasSavedRun,onFriends,onBack,busy=false,notice='',playDisabled=false,loadingProgress,reducedMotion=false,onLoadingComplete,introUiPhase='shown',transparentBackground=false}:Props){
+export default function StartingScreen({summary,renderPanel,width,height,safe={top:0,bottom:0,left:0,right:0},background,shade,portrait,artwork,fontFamily=START_SCREEN_MENU_FONT,profile,onProfile,onPlay,hasSavedRun,onFriends,onBack,busy=false,notice='',playDisabled=false,loadingProgress,reducedMotion=false,onLoadingComplete,introUiPhase='shown',transparentBackground=false}:Props){
  const [panel,setPanel]=useState<Panel>(null),[name,setName]=useState(profile.name),[role,setRole]=useState<SurvivorRoleId>(profile.role);
  const loading=loadingProgress!==undefined;
+ const [browserSave,setBrowserSave]=useState<RunSummary>();
+ useEffect(()=>{
+  if(Platform.OS!=='web'||!hasSavedRun||loading)return;
+  const refresh=()=>setBrowserSave(browserRunSummary());
+  refresh();
+  window.addEventListener('storage',refresh);
+  return()=>window.removeEventListener('storage',refresh);
+ },[hasSavedRun,loading]);
+ const saved=Platform.OS==='web'?(hasSavedRun?browserSave:undefined):summary;
+ const roleLabel=survivorRole(profile.role).label.toUpperCase();
+ const caption=saved?(saved.phase==='over'?'Ended on round':saved.phase==='day'?'Day':'Night')+' '+saved.round+' · Camp '+saved.camp+' / 4':undefined;
  const transition=useRef(new Animated.Value(loading?1:0)).current,sceneOpacity=useRef(new Animated.Value(1)).current;
  const complete=useRef(onLoadingComplete);complete.current=onLoadingComplete;
  // The exact same menu UI stays mounted across the intro's final frame.
@@ -80,7 +91,7 @@ export default function StartingScreen({renderPanel,width,height,safe={top:0,bot
    <Pressable accessibilityRole="button" accessibilityLabel="Close panel" onPress={()=>setPanel(null)} style={s.close}><Text style={s.closeText}>×</Text></Pressable>
   </View>
   {panel==='saved'&&<>
-   <Text style={s.body}>Continue where you left off on this device.</Text>
+   <Text style={s.body}>{saved?caption+' · '+CAMP_LEVEL_NAMES[saved.camp]:'Continue where you left off on this device.'}</Text>
    {action('Continue Survival',()=>begin('continue'),true)}
    {action('New Survival run',()=>setPanel('replace'))}
   </>}
@@ -139,8 +150,15 @@ export default function StartingScreen({renderPanel,width,height,safe={top:0,bot
   <Animated.View pointerEvents="none" style={[s.stats,{left:safe.left+gutter,right:safe.right+gutter,bottom:bottomBaseline,paddingBottom:unit(6),gap:unit(12)},statsEntrance]}>
    <Image source={portrait} resizeMode="contain" style={{width:unit(90),height:unit(82),transform:[{translateY:unit(3)}]}}/>
    <View style={[s.identity,{gap:unit(6),transform:[{translateY:unit(8)}]}]}>
-    <View style={[s.nameRow,{gap:unit(16)}]}><Text numberOfLines={1} style={[s.name,{fontFamily,fontSize:Math.max(12,unit(23)),lineHeight:Math.max(17,unit(31)),letterSpacing:unit(1.5),textShadowColor:'#031719',textShadowRadius:unit(3),textShadowOffset:{width:0,height:unit(2)},maxWidth:unit(portraitMode?200:230)}]}>{profile.name.toUpperCase()}</Text><Text style={[s.level,{fontFamily,fontSize:Math.max(10,unit(17)),lineHeight:Math.max(14,unit(25)),letterSpacing:unit(1.1),textShadowColor:'#031719',textShadowRadius:unit(2)}]}>LEVEL 1 · {survivorRole(profile.role).label.toUpperCase()}</Text></View>
-    <View style={[s.xpRow,{gap:unit(18)}]}><View accessibilityRole="progressbar" accessibilityLabel="Survivor experience" accessibilityValue={{min:0,max:1000,now:0,text:'0 out of 1,000 XP'}} style={[s.xp,{width:unit(portraitMode?230:276),height:Math.max(7,unit(13)),borderRadius:unit(8)}]}><View style={s.xpFill}/></View><Text style={[s.xpText,{fontFamily,fontSize:Math.max(10,unit(16)),lineHeight:Math.max(14,unit(21)),letterSpacing:unit(.6)}]}>0 / 1,000 XP</Text></View>
+    <View style={[s.nameRow,{gap:unit(16)}]}><Text numberOfLines={1} style={[s.name,{fontFamily,fontSize:Math.max(12,unit(23)),lineHeight:Math.max(17,unit(31)),letterSpacing:unit(1.5),textShadowColor:'#031719',textShadowRadius:unit(3),textShadowOffset:{width:0,height:unit(2)},maxWidth:unit(portraitMode?200:230)}]}>{profile.name.toUpperCase()}</Text>{roleLabel!==profile.name.toUpperCase()&&<Text style={[s.level,{fontFamily,fontSize:Math.max(10,unit(17)),lineHeight:Math.max(14,unit(25)),letterSpacing:unit(1.1),textShadowColor:'#031719',textShadowRadius:unit(2)}]}>{roleLabel}</Text>}</View>
+    <View style={[s.progressRow,{gap:unit(14)}]}>
+     {saved&&<View accessible accessibilityRole="progressbar" accessibilityLabel="Camp level" accessibilityValue={{min:0,max:4,now:saved.camp}} style={[s.progressRow,{gap:unit(3)}]}>
+      {[1,2,3,4].map(n=><View key={n} style={[s.campStep,{width:unit(25),height:Math.max(6,unit(10)),backgroundColor:n<=saved.camp?'#eeb459':'#081d1fc9'}]}/>)}
+     </View>}
+     <Text numberOfLines={1} style={[s.progressText,{fontFamily,fontSize:Math.max(10,unit(16)),lineHeight:Math.max(14,unit(21)),letterSpacing:unit(.8)}]}>
+      {caption?.toUpperCase()??(Platform.OS==='web'&&!hasSavedRun?'EDITOR PREVIEW':'SOLO SURVIVAL')}
+     </Text>
+    </View>
    </View>
 
   </Animated.View>
@@ -159,6 +177,6 @@ const s=StyleSheet.create({
  soundToggle:{position:'absolute',alignItems:'center',justifyContent:'center',backgroundColor:'transparent',borderWidth:0,padding:0},
  menu:{position:'absolute'},
  pressed:{backgroundColor:'#d995261c'},detail:{color:'#d5bea0',fontSize:12,letterSpacing:3},noticeBanner:{position:'absolute',paddingHorizontal:12,paddingVertical:8,gap:5,backgroundColor:'#061c1ee8',borderRadius:5},notice:{color:'#ffe2b8',fontSize:13,lineHeight:18},
- stats:{position:'absolute',flexDirection:'row',alignItems:'center',borderBottomWidth:1,borderBottomColor:'#ad8e5770'},identity:{},nameRow:{flexDirection:'row',alignItems:'center'},name:{color:'#f2dfb0',flexShrink:1},level:{color:'#e1b66e',flexShrink:1},xpRow:{flexDirection:'row',alignItems:'center'},xp:{borderWidth:1,borderColor:'#cfaa5c',backgroundColor:'#081d1fc9',overflow:'hidden'},xpFill:{height:'100%',width:0,backgroundColor:'#ffa312',borderRadius:8},xpText:{color:'#f1dfad'},
+ stats:{position:'absolute',flexDirection:'row',alignItems:'center',borderBottomWidth:1,borderBottomColor:'#ad8e5770'},identity:{},nameRow:{flexDirection:'row',alignItems:'center'},name:{color:'#f2dfb0',flexShrink:1},level:{color:'#e1b66e',flexShrink:1},progressRow:{flexDirection:'row',alignItems:'center'},campStep:{borderWidth:1,borderColor:'#cfaa5c',borderRadius:2},progressText:{color:'#f1dfad'},
  modal:{position:'absolute',top:0,bottom:0,left:0,right:0,backgroundColor:'#031315c9',alignItems:'center',justifyContent:'center'},dialog:{width:'100%',maxWidth:510,maxHeight:'100%',flexGrow:0,backgroundColor:'#102e2ff5',borderColor:'#a38a60',borderWidth:1,borderRadius:14},dialogContent:{padding:22,gap:16},panelHeader:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:12},panelTitle:{fontFamily:serif,color:'#f2dbb1',fontSize:25,fontWeight:'700'},close:{backgroundColor:'transparent',borderWidth:0,padding:0,width:44,height:44,alignItems:'center',justifyContent:'center'},closeText:{color:'#f2dbb1',fontSize:30},preview:{flexDirection:'row',gap:20,alignItems:'center'},previewPortrait:{width:80,height:80},body:{color:'#f2dfbb',fontSize:17,lineHeight:24},muted:{color:'#bdc4ae',fontSize:14,lineHeight:22},label:{color:'#e6c997',fontSize:11,letterSpacing:2},input:{borderWidth:1,borderColor:'#8c805c',borderRadius:7,padding:12,color:'#f2dfbb',fontSize:18,backgroundColor:'#061d1e'},action:{minHeight:46,padding:12,borderWidth:1,borderColor:'#c99b54',borderRadius:8,backgroundColor:'#8b542b44',alignItems:'center',justifyContent:'center'},actionText:{color:'#ffe4b2',fontSize:16,fontWeight:'700'},upgrade:{gap:5,paddingVertical:12,borderTopWidth:1,borderTopColor:'#8c805c55'},upgradeTitle:{fontFamily:serif,color:'#e7c68a',fontSize:17}
 });
