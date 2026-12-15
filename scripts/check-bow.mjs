@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import {createRequire} from 'node:module';import {build} from 'esbuild';
 const require=createRequire(import.meta.url),temp=fs.mkdtempSync(path.join(os.tmpdir(),'bow-check-'));
 try{
- await build({stdin:{contents:`export * from './src/survival-engine';export * from './src/studio-play';export * from './src/world-layout';export * from './src/quick-items';export * from './src/player-gear';export * from './src/backpack';export * from './src/chest-inventory';export * from './src/field-kit';export * from './src/bow-combat';`,resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'test.cjs')});
+ await build({stdin:{contents:`export * from './src/survival-engine';export {chestDock} from './src/station-access';export * from './src/studio-play';export * from './src/world-layout';export * from './src/quick-items';export * from './src/player-gear';export * from './src/backpack';export * from './src/chest-inventory';export * from './src/field-kit';export * from './src/bow-combat';`,resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'test.cjs')});
  const m=require(path.join(temp,'test.cjs'));
  const make=()=>{const w=m.createWorld(m.emptyLayout());Object.assign(w.player,{x:1600,y:1600,direction:'right'});w.animals=[];w.breakables=[];w.enemies=[];return w};
  const enemy=(id,x,y=1600)=>({id,x,y,hp:100,maxHp:100,attackAt:999,path:[],repathAt:999,flashUntil:0});
@@ -30,7 +30,7 @@ try{
  const hunting=make();m.selectQuickItem(hunting,'bow');hunting.animals=[{id:22,x:1850,y:1600,hp:34,home:0,moving:false,right:true,flashUntil:0}];m.attack(hunting);tick(hunting,80);assert.equal(hunting.loot.filter(l=>l.kind==='rawMeat').length,1);tick(hunting,80);assert.equal(hunting.loot.filter(l=>l.kind==='rawMeat').length,1);
  const miss=make();m.selectQuickItem(miss,'bow');m.attack(miss);tick(miss,110);assert.equal(miss.bowArrows.length,0,'miss expires at range');assert.equal(miss.gear.bag.arrows,39);
  const chest={...m.newPlacement('art_hq_storage_chest',1600,1600),id:'chest'};
- const storage=m.createWorld({...m.emptyLayout(),spawn:{x:1600,y:1690},items:[chest]});storage.animals=[];
+ const storage=m.createWorld({...m.emptyLayout(),spawn:m.chestDock(chest),items:[chest]});storage.animals=[];
  assert.equal(m.moveChestItem(storage,'arrows','pack','all'),40);assert.equal(storage.gear.bag.arrows,0);assert.equal(m.moveChestItem(storage,'arrows','chest',25),25);assert.equal(storage.gear.bag.arrows,25);assert(!m.equipGear(storage,'arrows'));
  for(const step of [a=>m.stepWorld(a,{x:0,y:0}),a=>m.stepCampPlaySession(a,{x:0,y:0},false,false)]){
   const a=make();m.selectQuickItem(a,'bow');a.enemies=[enemy(1,1850)];m.attack(a);for(let i=0;i<55;i++)step(a);assert.equal(a.enemies[0].hp,66,'shared simulation loop fires delayed projectile');

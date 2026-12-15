@@ -2,13 +2,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import {createRequire} from 'node:module';import {build} from 'esbuild';
 const require=createRequire(import.meta.url),temp=fs.mkdtempSync(path.join(os.tmpdir(),'sword-equipment-'));
 try{
- await build({stdin:{contents:`export * from './src/survival-engine';export * from './src/studio-play';export * from './src/world-layout';export * from './src/quick-items';export * from './src/player-gear';export * from './src/backpack';export * from './src/chest-inventory';export * from './src/field-kit';export * from './src/worker-animation';export * from './src/sword-combat';`,resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'test.cjs')});
+ await build({stdin:{contents:`export * from './src/survival-engine';export {chestDock} from './src/station-access';export * from './src/studio-play';export * from './src/world-layout';export * from './src/quick-items';export * from './src/player-gear';export * from './src/backpack';export * from './src/chest-inventory';export * from './src/field-kit';export * from './src/worker-animation';export * from './src/sword-combat';`,resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'test.cjs')});
  const m=require(path.join(temp,'test.cjs'));
  const make=()=>{const w=m.createWorld(m.emptyLayout());Object.assign(w.player,{x:1600,y:1600,direction:'right'});w.animals=[];w.breakables=[];w.enemies=[];return w};
  const enemy=(id,x,y=1600)=>({id,x,y,hp:100,maxHp:100,attackAt:999,path:[],repathAt:999,flashUntil:0});
  const at=(w,t)=>{w.tick=t*60;m.stepSword(w)};
  const chest={...m.newPlacement('art_hq_storage_chest',1600,1600),id:'chest'};
- const storage=m.createWorld({...m.emptyLayout(),spawn:{x:1600,y:1690},items:[chest]});storage.animals=[];storage.enemies=[];storage.loot=[];
+ const storage=m.createWorld({...m.emptyLayout(),spawn:m.chestDock(chest),items:[chest]});storage.animals=[];storage.enemies=[];storage.loot=[];
  for(const id of ['woodenSword','metalSword']){
   const w=make(),spec=m.SWORD_THRUST,snapshot=new m.FieldKitController().sample(w),damage=m.SWORD_GEAR[id].damage;
   assert(m.availableQuickItems(snapshot).some(i=>i.id===id));assert(m.backpackItems(snapshot).some(i=>i.id===id));assert(m.selectQuickItem(w,id));
