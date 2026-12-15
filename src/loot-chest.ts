@@ -146,7 +146,9 @@ function accessibleLootChest(w:World,id?:string):ChestLatch|null{
   const [x,y]=p.assetId===EVACUATION_VAN_ID?EVACUATION_VAN_LATCH:p.assetId===EVACUATION_BACKPACK_ID?EVACUATION_BACKPACK_LATCH:p.assetId===ABANDONED_CAMP_ID?ABANDONED_CAMP_LATCH:WOODEN_LOOT_LATCH;
   return {id:placedLootContainerId(p),...placementArtPoint(p,x,y)};
  });
- if(camp)latches.push({...camp,y:camp.y+28});
+ // Spawn faces the back of the case. Keep both use points outside its solid
+ // footprint so either approach still needs a clear line and ordinary reach.
+ if(camp)latches.push({...camp,y:camp.y+28},{...camp,y:camp.y+caseFoot.y-caseFoot.hh-4});
  let nearest:ChestLatch|null=null,bestDistance=Infinity;
  for(const latch of latches){
   if(id!==undefined&&id!==latch.id)continue;

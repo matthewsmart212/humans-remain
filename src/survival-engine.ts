@@ -295,7 +295,8 @@ export function attack(w:World,held=false){
  if(isKnife(w.player.equipped)&&!hasGear(w,w.player.equipped))return false;
  if(isPickaxe(w.player.equipped))return swingPickaxe(w);
  if(isAxe(w.player.equipped)&&hasAxe(w,w.player.equipped))return swingAxe(w,held);
- const t=timeOf(w);if(w.phase==='over'||!w.tools.bat||w.player.downedUntil||t<w.attackReady)return false;
+ // Survival starts empty-handed. Only the legacy mode gates melee on owning a bat.
+ const t=timeOf(w);if(w.phase==='over'||(!w.progression&&!w.tools.bat)||w.player.hp<=0||w.player.downedUntil||t<w.attackReady)return false;
  const knife=isKnife(w.player.equipped)&&hasGear(w,w.player.equipped)?KNIFE_GEAR[w.player.equipped]:undefined;
  const reach=knife?110:148;
  w.attackReady=t+(knife?KNIFE_COOLDOWN:.52);w.attackUntil=t+(knife ? .14 : .22);

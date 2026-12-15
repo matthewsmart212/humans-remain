@@ -5,7 +5,7 @@ import {visiblePlacements} from './layout-views';
 import {placementBounds,placementPoint} from './world-layout';
 import {ASSET_BY_ID} from './world-assets';
 import type {Placement} from './world-layout';
-import type {World,Vec} from './survival-engine';
+import {ACTION_REACH,withinActionReach,worldBlocked,type World,type Vec} from './survival-engine';
 import {drawTreeContact} from './tree-contact';
 import {getFieldKitTarget} from './field-kit-target';
 
@@ -85,10 +85,11 @@ export function chopTree(w:World,angle:number,reach:number,halfArc:number,damage
   const leaves=candidates.filter(q=>ASSET_BY_ID.get(q.assetId)?.foliage).map(q=>placementBounds(q));
   // Prefer visible ground beside the player's feet over dropping beneath a
   // thick shrub or the player's body. Search is bounded and happens only on felling.
+  const dropRadius=ACTION_REACH-8;
   let point={x:player.x,y:player.y},best=Infinity;
   for(let i=0;i<12;i++){
-   const a=away+i*Math.PI/6,q={x:player.x+Math.cos(a)*66,y:player.y+Math.sin(a)*66};
-   if(Math.hypot(q.x-root.x,q.y-root.y)<65*p.scale||!clear(player,q))continue;
+   const a=away+i*Math.PI/6,q={x:player.x+Math.cos(a)*dropRadius,y:player.y+Math.sin(a)*dropRadius};
+   if(Math.hypot(q.x-root.x,q.y-root.y)<65*p.scale||worldBlocked(w,q.x,q.y,12)||!withinActionReach(w,q))continue;
    const cover=leaves.filter(b=>q.x>b.x-20&&q.x<b.x+b.width+20&&q.y>b.y&&q.y<b.y+b.height+25).length;
    const score=cover*10+i*.01;if(score<best){best=score;point=q;}
   }
