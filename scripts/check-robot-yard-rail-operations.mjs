@@ -9,17 +9,47 @@ const temporary=fs.mkdtempSync(path.join(os.tmpdir(),'yard-rail-'));
 try{
  const outfile=path.join(temporary,'yard.cjs');
  await build({stdin:{contents:`export * from './src/robot-yard-rail-operations';
- export {yardRailSurvey,yardRailNormal,yardRailGauge} from './src/robot-yard-track';
- export {yardRailTurnoutFrog} from './src/robot-yard-ground';
- export {referenceServiceShuntAt} from './src/robot-yard-service-shunt';
+ export {yardRailSurvey,legacyRailSurvey,yardRailNormal,yardRailGauge,yardRailPerspective} from './src/robot-yard-track';
+ export {terraceCycleAt,terracePeriod} from './src/terrace-cycle';
  export {yardPoint,yardUnit} from './src/depot-space';`,resolveDir:process.cwd()},bundle:true,outfile,platform:'node',format:'cjs',logLevel:'error'});
  const {yardRailOperationAt:at,visibleYardRailOperationSources:sources,yardRailOperationDrawables:draws,yardRailMarkersAt:markers,
-  yardRailSurvey:survey,yardRailNormal:normalAt,yardRailGauge:gauge,yardRailTurnoutFrog:frog,referenceServiceShuntAt:shunter,yardPoint,yardUnit,yardRailCycleSeconds:cycle}=createRequire(import.meta.url)(outfile);
+  yardRailSurvey:[track],legacyRailSurvey:survey,yardRailNormal:normalAt,yardRailGauge:gauge,yardRailPerspective:perspective,
+  terraceCycleAt,terracePeriod,yardPoint,yardUnit,yardRailCycleSeconds:cycle}=createRequire(import.meta.url)(outfile);
  const near=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y);
  const approx=(a,b,tolerance)=>assert(Math.abs(a-b)<tolerance,`${a} vs ${b}`);
  const inView=(u,v,w=120,h=120)=>{
   const p=yardPoint(u-w/2,v-h/2);return {...p,width:w*yardUnit,height:h*yardUnit};
  };
+ // Check both axle positions against the active single siding. Walk the survey
+ // independently in ground-plane distance from the straight loading approach.
+ assert.equal(terracePeriod,48);
+ assert.deepEqual(track[0],[974,815]);
+ const axleAt=distance=>{
+  for(let i=1;i<track.length;i++){
+   const [x,y]=track[i-1],dx=track[i][0]-x,dy=track[i][1]-y;
+   const length=Math.hypot(dx,dy/perspective);
+   if(distance<=length)return {x:x+dx*distance/length,y:y+dy*distance/length};
+   distance-=length;
+  }
+  assert.fail('Axle leaves the surveyed siding');
+ };
+ approx(terraceCycleAt(0).wagon.x,1106,1e-6);
+ approx(terraceCycleAt(33).wagon.x,1664,.01); // Rear axle is still on the curve.
+ for(let i=0;i<terracePeriod*30;i++){
+  const frame=terraceCycleAt(i/30);
+  for(const [car,coupling,half] of [[frame.wagon,0,44],[frame.engine,136,29]]){
+   const station=1106-track[0][0]+frame.distance+coupling;
+   const front=axleAt(station+half),rear=axleAt(station-half);
+   assert(front.x>rear.x&&front.y>=rear.y-1e-8,'Axles run forward along the siding');
+   assert(near(car,front)<=half+1e-8&&near(car,rear)<=half+1e-8,'Vehicle stays between axle contacts');
+   approx(car.x,(front.x+rear.x)/2,1e-7);
+   approx(car.y,(front.y+rear.y)/2,1e-7);
+   approx(Math.hypot(car.tx,car.ty),1,1e-7);
+   assert(car.tx>0);
+   approx(car.tx*(front.y-rear.y)/perspective,car.ty*(front.x-rear.x),1e-7);
+  }
+ }
+ // The earlier 58-second coupled carts still use the two-branch legacy survey.
  const polygons=survey.map(line=>line.slice(1).map(([x,y],i)=>({x,y,a:line[i][0],b:line[i][1]}))).flat();
  const railDistance=({x,y})=>Math.min(...polygons.map(s=>{
   const dx=s.x-s.a,dy=s.y-s.b,t=Math.min(1,Math.max(0,((x-s.a)*dx+(y-s.b)*dy)/(dx*dx+dy*dy||1)));
@@ -27,7 +57,7 @@ try{
  }));
  // Both measured red-stop railhead ends and the old shed threshold are
  // checked independently from the path's nominal centreline.
- for(const [index,expected] of [[0,[[360.1,679.15],[389.7,678.85]]],[1,[[709.3,594.9],[719.3,589.7]]]]){
+ for(const [index,expected] of [[0,[[246,769],[269,765]]],[1,[[709.3,594.9],[719.3,589.7]]]]){
   const [a,b]=survey[index],n=normalAt(b[0]-a[0],b[1]-a[1],0,index);
   for(const [i,[x,y]] of expected.entries()){
    const sign=i?1:-1;
@@ -36,14 +66,26 @@ try{
  }
  const last=survey[0].at(-1),previous=survey[0].at(-2);
  assert(last[0]>=1535&&last[1]===previous[1],'East approach reaches its surveyed map seam with a level tangent');
- assert(frog&&frog.x>990&&frog.x<1120&&frog.y>760&&frog.y<798,'The frog is at the crossing of the real main and siding heads');
- assert(Math.sign(frog.main.y)!==Math.sign(frog.side.y),'Distinct crossing steel directions');
- for(let i=0;i<51;i+=.125){
-  const frame=shunter(i);
-  assert(frame.frontAxle.u>frame.rearAxle.u&&frame.frontAxle.v>frame.rearAxle.v,'Near axle contacts run forward along the head');
-  assert(near({x:frame.u,y:frame.v},{x:frame.frontAxle.u,y:frame.frontAxle.v})<23&&
-   near({x:frame.u,y:frame.v},{x:frame.rearAxle.u,y:frame.rearAxle.v})<23,'Engine remains astride both measured near wheels');
+ // The active siding has no turnout. Locate the old crossing by measuring
+ // where the inner heads swap sides on the retained two-branch survey.
+ const innerHeight=(branch,x)=>{
+  const line=survey[branch],i=line.findIndex(p=>p[0]>=x);
+  const [u,v]=line[i-1],du=line[i][0]-u,dv=line[i][1]-v;
+  const n=normalAt(du,dv,Math.abs(u-line[0][0]),branch),offset=branch?-gauge/2:gauge/2;
+  return v+offset*n.ny+(x-u-offset*n.nx)*dv/du;
+ };
+ const gap=x=>innerHeight(0,x)-innerHeight(1,x);
+ let left=990,right=1120;
+ assert(gap(left)>0&&gap(right)<0,'Inner railheads cross inside the surveyed turnout');
+ for(let i=0;i<20;i++){
+  const mid=(left+right)/2;
+  if(gap(mid)>0)left=mid;else right=mid;
  }
+ const y=innerHeight(0,left);
+ assert(y>760&&y<798);
+ approx(y,innerHeight(1,left),.01);
+ assert(innerHeight(0,left-1)>innerHeight(0,left+1)&&innerHeight(1,left-1)<innerHeight(1,left+1),
+  'Distinct crossing steel directions');
  assert.equal(cycle,58);
  for(const [time,phase] of [[0,'load'],[12.99,'load'],[13,'depart'],[29,'outside'],[40,'return'],[58,'load']]){
   assert.equal(at(time).phase,phase);
@@ -100,5 +142,5 @@ try{
  }
  const outside=draws(ctx,{[imageKey]:{}},inView(1500,1150,220,240),30);
  assert.equal(outside.length,2,'Track outside the shell still shows both vehicles');
- console.log('yard rail: surveyed turnout/east gate, steady coupled travel, reversible markers, stationary transfer, wrap and rendering passed');
+ console.log('yard rail: terrace axle registration, legacy turnout/east gate, steady coupled travel, reversible markers, stationary transfer, wrap and rendering passed');
 }finally{fs.rmSync(temporary,{recursive:true,force:true})}
