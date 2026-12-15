@@ -44,7 +44,15 @@ try{
   if(platform==='web')toggle(tree).props.ref.current={focus(){focusReturns++}};
   assert.equal(slots(tree).length,1);assert.equal(text(slots(tree)[0]),'Axe');assert.equal(m.QUICK_BAR_LAYOUT.height,72*1.2,'Quick selector matches the 20% larger main control');assert.equal(m.QUICK_BAR_LAYOUT.closedIconSize,34*1.2);assert.equal(m.quickBarWidth(1),120);assert.deepEqual(expandedEvents,[false],'HUD starts with captions available');
   press(toggle(tree));tree=draw();assert.deepEqual(slots(tree).map(n=>text(n)),['Fists','Axe','Chicken3','Rabbit2']);assert.deepEqual(expandedEvents,[false,true],'Opening informs the HUD once');draw();assert.deepEqual(expandedEvents,[false,true],'A fresh callback identity cannot cause repeated expansion notifications');
+  const axe=slots(tree)[1].props,meal=slots(tree)[2].props;
+  if(platform==='native'){
+   assert.equal(axe.accessibilityState.selected,true);
+   assert.equal(meal.accessibilityState.selected,false);
+   assert.equal(meal.accessibilityLabel,'Chicken, 3 portions');
+  }
   if(platform==='web'){
+   assert.equal(axe['aria-pressed'],true);
+   assert.equal(meal['aria-pressed'],false);
    const food=slots(tree)[2],e={button:0,pointerId:8,clientX:10,clientY:10,currentTarget:{setPointerCapture(){}},stopPropagation(){},preventDefault(){}};
    food.props.onPointerDown(e);food.props.onPointerMove({...e,clientX:40});food.props.onPointerUp({...e,clientX:40});assert.equal(selections,0,'Swiping cannot equip food');
   }
