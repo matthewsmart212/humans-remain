@@ -2,7 +2,7 @@
  * A short two-cut survival-tool combo, with a committed facing for each cut. */
 import {PICKAXE_STRIKE,WOODEN_PICKAXE_STRIKE} from './pickaxes';
 export type AxeCut=1|2;
-export type AxeSwingState={started:number;angle:number;resolved:boolean;cut?:AxeCut;queued?:boolean;tool?:'axe'|'woodenAxe'|'woodenPickaxe'|'metalPickaxe'};
+export type AxeSwingState={started:number;angle:number;resolved:boolean;cut?:AxeCut;linkedAt?:number;queued?:boolean;tool?:'axe'|'woodenAxe'|'woodenPickaxe'|'metalPickaxe'};
 export const AXE_SWING={duration:.58,contact:.265,cooldown:.66,cost:0,damage:40,reach:136,halfArc:Math.PI*.34,push:22} as const;
 export const AXE_RETURN={duration:.64,contact:.29,cooldown:.80,cost:0,damage:48,reach:144,halfArc:Math.PI*.40,push:34} as const;
 export const AXE_CHAIN={open:.10,heldOpen:.24,close:.53,start:.43} as const;

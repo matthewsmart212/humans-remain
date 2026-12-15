@@ -458,7 +458,7 @@ export function swingPickaxe(w:World){if(w.bruteGrab)return false;
  if(target)angle=Math.atan2(target.point.y-p.y,target.point.x-p.x);
  const spec=axeProfile({tool});w.axeSwing={tool,cut:1,started:t,angle,resolved:false};w.attackAngle=angle;w.attackReady=t+spec.cooldown;w.attackUntil=t+spec.duration;p.sprinting=false;return true;
 }
-function startAxeCut(w:World,cut:AxeCut){
+function startAxeCut(w:World,cut:AxeCut,linkedAt?:number){
  const t=timeOf(w),p=w.player;
  const tool=p.equipped==='woodenAxe'?'woodenAxe':'axe',spec=axeProfile({cut,tool});
  // Axe cuts are free, including at zero stamina. Do not call spendStamina(0):
@@ -467,7 +467,7 @@ function startAxeCut(w:World,cut:AxeCut){
  // Modest frontal assistance helps a thumb-stick without snapping to enemies
  // behind you. Once the wind-up starts, its facing is committed.
  if(w.combatTest){const target=w.enemies.filter(e=>e.hp>0&&distance(e,p)<spec.reach&&Math.abs(angleDelta(Math.atan2(e.y-p.y,e.x-p.x),angle))<Math.PI/5&&lineClear(p,e,w)).sort((a,b)=>distance(a,p)-distance(b,p))[0];if(target)angle+=Math.max(-.22,Math.min(.22,angleDelta(Math.atan2(target.y-p.y,target.x-p.x),angle)))}
- w.axeSwing={started:t,angle,resolved:false,cut,tool};
+ w.axeSwing={started:t,angle,resolved:false,cut,tool,linkedAt};
  w.attackAngle=angle;w.attackReady=t+spec.cooldown;w.attackUntil=t+spec.duration;
  p.sprinting=false;return true;
 }
@@ -516,7 +516,7 @@ export function stepAxe(w:World){
  }
  if(!isPickaxe(swing.tool)&&swing.cut!==2&&swing.queued&&swing.resolved&&elapsed>=AXE_CHAIN.start){
   swing.queued=false;
-  if(startAxeCut(w,2)){w.attackQueuedUntil=undefined;return}
+  if(startAxeCut(w,2,elapsed)){w.attackQueuedUntil=undefined;return}
  }
  if(elapsed>=spec.duration)w.axeSwing=undefined;
 }

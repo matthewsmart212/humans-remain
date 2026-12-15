@@ -58,7 +58,7 @@ export function fieldPose(w:World,carried=false){
  // A blade stowed during cooldown cannot turn the next item into a jab.
  const changed=secondsSinceEquip(w),knife=isKnife(item);
  const jabAge=t-(w.attackReady-(knife?KNIFE_COOLDOWN:.52));
- const jab=active&&(!item||knife)&&w.attackUntil>0&&jabAge>=0&&jabAge<=changed&&jabAge<(knife?.25:MELEE_ANIMATION_SECONDS);
+ const jab=active&&(!item||knife)&&w.attackUntil>0&&jabAge>=-1e-8&&jabAge<=changed+1e-8&&jabAge<(knife?.25:MELEE_ANIMATION_SECONDS);
  const direction=active&&(jab||item&&!knife)?session?.direction??workerAnimation(w).direction:p.direction;
  const facing=runnerFacing(direction),view=facing.view as WeaponView,mirror=facing.mirror;
  const k=poses[view],theta=DIRECTION_ANGLES[view],dx=Math.cos(theta),dy=Math.sin(theta);
@@ -133,7 +133,7 @@ export function fieldPose(w:World,carried=false){
   // is already closing naturally as the first swing settles.
   if(returning&&age<release){
    const {contact,duration}=AXE_SWING;
-   const join=1-smooth((AXE_CHAIN.start-contact-.06)/(duration-contact-.06));
+   const join=1-smooth(((attack.linkedAt??AXE_CHAIN.start)-contact-.06)/(duration-contact-.06));
    hand=between(hand,[k.hit[0]-dy*2,k.hit[1]+dx*4],join);
    pitch=mix(pitch,k.hit[2]+turn*.39,join);
    drive=join*(1-wind);follow=0;
