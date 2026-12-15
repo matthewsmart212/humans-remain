@@ -1,3 +1,4 @@
+import {fieldBite} from './field-meal';
 import {fishingSettle,fishingWindup} from './fishing-renderer';
 import {axeProfile,AXE_CHAIN,AXE_SWING} from './axe-combat';
 import {BOW_SHOT} from './bow-combat';
@@ -45,6 +46,11 @@ const returnStroke:Record<WeaponView,Key>={
 };
 const provisions:Record<WeaponView,Point>={
  down:[-30,-37],'down-right':[-28,-36],right:[24,-37],'up-right':[34,-38],up:[33,-39]
+};
+// Keep the serving below the eyes. At the back the food passes behind
+// the cheek, and the raised elbow still reads against the silhouette.
+const chin:Record<WeaponView,Point>={
+ down:[-5,-53],'down-right':[8,-53],right:[26,-54],'up-right':[24,-53],up:[12,-52]
 };
 const downswing=.118;
 
@@ -130,6 +136,9 @@ export function fieldPose(w:World,carried=false){
  if(carry)pitch+=Math.sin(phase)*drift*.075;
  // Start at the last visible grip, including during a sprint or rapid swap.
  // The new selection is live immediately and any action can take over below.
+ const bite=active&&!jab?fieldBite(w):undefined;
+ if(bite&&!item)hand=between(add(provisions[view],swing*dx*2,-run*3-Math.abs(swing)*1.7),
+  hand,smooth((bite.age-.28)/.34));
  const lift=active&&equipmentLift(w,changed);
  if(lift){
   let x=0,y=0;
@@ -142,6 +151,7 @@ export function fieldPose(w:World,carried=false){
   const start=item==='bow'?(behind?-1.42:1.33):pole?(view==='down'?-1.42:1.45):pitch-.42*flip;
   pitch=mix(start,pitch,lift.progress);
  }
+ if(bite)hand=between(hand,chin[view],bite.lift);
  const attack=tool?w.axeSwing:undefined;
  const repair=hammer&&(w.buildingRepair?.held||t<(w.repairHammerUntil??0));
  const thrust=pole?w.spearThrust:blade?w.swordThrust:undefined;
@@ -217,12 +227,12 @@ export function fieldPose(w:World,carried=false){
  }
  // Sample the original 56-frame upward glance on relaxed beats.
  const lookTime=t%7.54;
- const glance=!reduced&&active&&!moving&&!carry&&!jab&&view==="down"
+ const glance=!reduced&&active&&!moving&&!carry&&!jab&&!bite&&view==="down"
   ?smooth(Math.min(lookTime-1.2,3.54-lookTime))*smooth(1-walk)*smooth(changed/.3):0;
  const shoulder=(s:Point):Point=>add(s,x,y+lean*s[0]);
  return {direction,view,mirror,behind,item,hand,off,pitch,flip,near:shoulder(k.near),far:shoulder(k.far),
-  stride,x,y,lean,run,drive,load,follow,breath,swing,bowDraw,aim,shooting,jab,fishingBlend,brace,
-  glance,blink:!reduced&&active&&!drive&&!load&&!aim&&t%3.77>3.638};
+  stride,x,y,lean,run,drive,load,follow,breath,swing,bowDraw,aim,shooting,jab,fishingBlend,brace,bite,
+  glance,blink:!reduced&&active&&!drive&&!load&&!aim&&(bite?bite.nod>.84:t%3.77>3.638)};
 }
 export type FieldPose=ReturnType<typeof fieldPose>;
 

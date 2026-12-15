@@ -6,8 +6,8 @@ import parts from './field-upper.json';
 import {fishingRenderState} from './fishing';
 import {drawFishingAimMarker,drawFishingAimPath,drawFishingAftermathAir,drawFishingAirborneTackle,drawFishingLine,drawFishingRod,fishingReelHand,fishingRodRig} from './fishing-renderer';
 import {foodImageKey,heldMeal} from './food-items';
-import {heldProvision} from './food-provisions';
-import {provisionImageKey} from './food-provisions-art';
+import {isProvision,heldProvision} from './food-provisions';
+import {drawRootVegetable,provisionImageKey} from './food-provisions-art';
 import {drawKnife} from './knives';
 import {drawPickaxe} from './mining-renderer';
 import {drawFieldScanner} from './patch-scanner-renderer';
@@ -101,8 +101,8 @@ function paintTrail(ctx:Context,w:World,pose:FieldPose){
 
 function drawHeld(ctx:Context,imgs:Images,w:World,pose:FieldPose){
  const {item,hand,pitch:angle,flip,behind,view}=pose;
- if(!item)return;
- const image=imgs[item==='axe'?'campAxe':item];
+ if(!item&&!pose.bite)return;
+ const image=item&&imgs[item==='axe'?'campAxe':item];
  if(item==='bow'){if(imgs.bowCarry)bow(ctx,imgs,pose);return}
  if(item==='scanner'){if(imgs.patchScenery)drawFieldScanner(ctx,imgs.patchScenery,w,pose);return}
  if(item==='torch'){
@@ -124,17 +124,31 @@ function drawHeld(ctx:Context,imgs:Images,w:World,pose:FieldPose){
   return;
  }
  if(isSword(item)){if(image)drawSword(ctx,image,{hand,angle,item});return}
- const provision=heldProvision(w),meal=heldMeal(w);
- const food=provision?imgs[provisionImageKey(provision)]:meal?imgs[foodImageKey(meal,true)]:undefined;
- if(food){
-  // Two crop icons have transparent margins several times the size of
-  // the drawing. Register their painted base directly above the fingers.
-  const cx=hand[0]+(hand[0]<0?-4:4),cy=hand[1]-12;
-  if(provision==='potato')ctx.drawImage(food,69,119,100,85,cx-10,cy-7,20,17);
-  else if(provision==='carrot')ctx.drawImage(food,75,80,119,137,cx-10,cy-12,20,23);
-  else if(meal==='fish'||meal==='carp'||meal==='pike')ctx.drawImage(food,cx-16,cy-14,32,32);
-  else ctx.drawImage(food,cx-12,cy-10,24,22);
+ const {bite}=pose,portion=bite?.food??heldProvision(w)??heldMeal(w);
+ if(!portion)return;
+ const food=imgs[isProvision(portion)?provisionImageKey(portion):foodImageKey(portion,true)];
+ if(!food)return;
+ // Register the painted base against the fingers, including the final
+ // portion after the corresponding slot has cleared in the simulation.
+ ctx.save();ctx.translate(...hand);
+ const size=bite?.scale??1;
+ if(size>0){
+  ctx.save();ctx.scale(size,size);
+  ctx.translate(flip*4*(1-(bite?.lift??0)),-12);
+  if(portion==='potato'||portion==='carrot')drawRootVegetable(ctx,food,portion,0,0);
+  else if(portion==='fish'||portion==='carp'||portion==='pike')ctx.drawImage(food,-16,-14,32,32);
+  else ctx.drawImage(food,-12,-10,24,22);
+  ctx.restore();
  }
+ if(bite&&bite.age>.23&&bite.age<.46){
+  const q=(bite.age-.23)/.23;
+  ctx.globalAlpha*=Math.sin(q*Math.PI);
+  ctx.fillStyle='#ffe59b';
+  for(const side of [-1,1]){
+   ctx.beginPath();ctx.ellipse(side*(6+q*7),-11+q*q*10+side*2,1.35,.95,side*q*3,0,Math.PI*2);ctx.fill();
+  }
+ }
+ ctx.restore();
 }
 
 export function drawFieldActor(ctx:Context,imgs:Images,w:World & {engineerStyle?:EngineerStyle},held?:{x:number;y:number;tilt?:number}){
@@ -197,7 +211,7 @@ export function drawFieldActor(ctx:Context,imgs:Images,w:World & {engineerStyle?
  }
  drawCharacterSprite(ctx,imgs.fieldStride,stride.sprite);
  if(behind&&view==='up'){
-  sleeve(ctx,art,coat,near,hand);palm(ctx,art,prefix,near,hand,!!item||pose.jab);
+  sleeve(ctx,art,coat,near,hand);palm(ctx,art,prefix,near,hand,!!item||pose.jab||!!pose.bite&&pose.bite.age<.42);
  }
  piece('body');
  if(overCoat)cape();
@@ -207,10 +221,11 @@ export function drawFieldActor(ctx:Context,imgs:Images,w:World & {engineerStyle?
  if(forward&&item==='bow'&&view==='right')prop();
  const look=Math.round(pose.glance*5);
  const expression=pose.blink&&cuts[face+'blink']?'blink':look&&cuts[face+'look'+look]?'look'+look:undefined;
- piece('head',lean*-.45+pose.swing*.016+pose.breath*.01-pose.glance*.017,pose.drive*1.5-pose.load-.5*pose.breath-pose.glance*.9,expression);
+ const nod=pose.bite?.nod??0;
+ piece('head',nod*.045+lean*-.45+pose.swing*.016+pose.breath*.01-pose.glance*.017,nod*2.2+pose.drive*1.5-pose.load-.5*pose.breath-pose.glance*.9,expression);
  if(forward&&(item!=='bow'||view!=='right'))prop();
  if((twoHands&&!behind)||view==='down')palm(ctx,art,prefix,far,off,twoHands);
- if(view!=='up')palm(ctx,art,prefix,near,hand,!!item||pose.jab,1+pose.drive*(pose.jab?.21:.05));
+ if(view!=='up')palm(ctx,art,prefix,near,hand,!!item||pose.jab||!!pose.bite&&pose.bite.age<.42,1+pose.drive*(pose.jab?.21:.05));
  if(fishing&&rig)drawFishingAimMarker(ctx,w,fishing,mirror);
  ctx.restore();
 }
