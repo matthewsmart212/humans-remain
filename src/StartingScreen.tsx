@@ -11,11 +11,11 @@ import SurvivorSelector from './SurvivorSelector';
 import {survivorRole,type SurvivorRoleId} from './survivor-roles';
 
 
-type Props={summary?:RunSummary;renderPanel?:(title:string,close:()=>void,children:React.ReactNode)=>React.ReactNode;width:number;height:number;safe?:{top:number;bottom:number;left:number;right:number};background:React.ReactNode;shade:React.ReactNode;portrait:ImageSourcePropType;artwork:StartScreenArtwork;fontFamily?:string;profile:StartProfile;onProfile:(p:StartProfile)=>void;onPlay:(choice:SoloStart)=>void;hasSavedRun?:()=>boolean;onFriends?:()=>void;onBack?:()=>void;busy?:boolean;notice?:string;playDisabled?:boolean;loadingProgress?:number;reducedMotion?:boolean;onLoadingComplete?:()=>void;introUiPhase?:'hidden'|'revealing'|'shown';transparentBackground?:boolean};
+type Props={summary?:RunSummary;renderPanel?:(title:string,close:()=>void,children:React.ReactNode)=>React.ReactNode;width:number;height:number;safe?:{top:number;bottom:number;left:number;right:number};background:React.ReactNode;shade:React.ReactNode;portraitFor:(role:SurvivorRoleId)=>ImageSourcePropType;artwork:StartScreenArtwork;fontFamily?:string;profile:StartProfile;onProfile:(p:StartProfile)=>void;onPlay:(choice:SoloStart)=>void;hasSavedRun?:()=>boolean;onFriends?:()=>void;onBack?:()=>void;busy?:boolean;notice?:string;playDisabled?:boolean;loadingProgress?:number;reducedMotion?:boolean;onLoadingComplete?:()=>void;introUiPhase?:'hidden'|'revealing'|'shown';transparentBackground?:boolean};
 type Panel='saved'|'replace'|'customise'|'upgrades'|'settings'|null;
 const serif=Platform.OS==='ios'?'Georgia':Platform.OS==='web'?'Georgia, serif':'serif';
 const AnimatedPressable=Animated.createAnimatedComponent(Pressable);
-export default function StartingScreen({summary,renderPanel,width,height,safe={top:0,bottom:0,left:0,right:0},background,shade,portrait,artwork,fontFamily=START_SCREEN_MENU_FONT,profile,onProfile,onPlay,hasSavedRun,onFriends,onBack,busy=false,notice='',playDisabled=false,loadingProgress,reducedMotion=false,onLoadingComplete,introUiPhase='shown',transparentBackground=false}:Props){
+export default function StartingScreen({summary,renderPanel,width,height,safe={top:0,bottom:0,left:0,right:0},background,shade,portraitFor,artwork,fontFamily=START_SCREEN_MENU_FONT,profile,onProfile,onPlay,hasSavedRun,onFriends,onBack,busy=false,notice='',playDisabled=false,loadingProgress,reducedMotion=false,onLoadingComplete,introUiPhase='shown',transparentBackground=false}:Props){
  const [panel,setPanel]=useState<Panel>(null),[name,setName]=useState(profile.name),[role,setRole]=useState<SurvivorRoleId>(profile.role);
  const loading=loadingProgress!==undefined;
  const [browserSave,setBrowserSave]=useState<RunSummary>();
@@ -101,7 +101,7 @@ export default function StartingScreen({summary,renderPanel,width,height,safe={t
    {action('Replace and start new run',()=>begin('replace'))}
   </>}
   {panel==='customise'&&<>
-   <SurvivorSelector selected={role} onSelect={setRole} portrait={portrait}/>
+   <SurvivorSelector selected={role} onSelect={setRole} portraitFor={portraitFor}/>
    <Text style={s.label}>SURVIVOR NAME</Text>
    <TextInput accessibilityLabel="Survivor name" value={name} maxLength={20} onChangeText={setName} autoCapitalize="words" autoCorrect={false} returnKeyType="done" style={s.input}/>
    {action('Save survivor',()=>{onProfile({...profile,name:name.trim()||'Survivor',role});setPanel(null)},true)}
@@ -148,7 +148,7 @@ export default function StartingScreen({summary,renderPanel,width,height,safe={t
    </View>
   </Animated.View>
   <Animated.View pointerEvents="none" style={[s.stats,{left:safe.left+gutter,right:safe.right+gutter,bottom:bottomBaseline,paddingBottom:unit(6),gap:unit(12)},statsEntrance]}>
-   <Image source={portrait} resizeMode="contain" style={{width:unit(90),height:unit(82),transform:[{translateY:unit(3)}]}}/>
+   <Image source={portraitFor(profile.role)} resizeMode="contain" style={{width:unit(90),height:unit(82),transform:[{translateY:unit(3)}]}}/>
    <View style={[s.identity,{gap:unit(6),transform:[{translateY:unit(8)}]}]}>
     <View style={[s.nameRow,{gap:unit(16)}]}><Text numberOfLines={1} style={[s.name,{fontFamily,fontSize:Math.max(12,unit(23)),lineHeight:Math.max(17,unit(31)),letterSpacing:unit(1.5),textShadowColor:'#031719',textShadowRadius:unit(3),textShadowOffset:{width:0,height:unit(2)},maxWidth:unit(portraitMode?200:230)}]}>{profile.name.toUpperCase()}</Text>{roleLabel!==profile.name.toUpperCase()&&<Text style={[s.level,{fontFamily,fontSize:Math.max(10,unit(17)),lineHeight:Math.max(14,unit(25)),letterSpacing:unit(1.1),textShadowColor:'#031719',textShadowRadius:unit(2)}]}>{roleLabel}</Text>}</View>
     <View style={[s.progressRow,{gap:unit(14)}]}>

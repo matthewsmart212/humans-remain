@@ -1,3 +1,4 @@
+import {NATIVE_PORTRAITS} from './field-portraits';
 import {closePatchChat} from '../src/patch-chat';
 import {NativePatchAudio} from './patch-audio';
 import {PATCH_SOUND_KEY} from '../src/patch-audio-cues';
@@ -10,7 +11,6 @@ import {SURVIVOR_ROLES,type SurvivorRoleId} from '../src/survivor-roles';
 import {START_PROFILE_KEY,readStartProfile} from '../src/start-profile';
 import {playerMovementImagesForRole} from '../src/gameplay-artwork';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import {HUNTER_IMAGE_SOURCES} from '../src/hunter-sprites';
 import {NativeFrameWorkScheduler} from './frame-work-scheduler';
 import {stationMenuAnimating,stationMenuRevision} from '../src/station-menu-layout';
 import {normalizeAtlasZoom,settleAtlasZoom} from '../src/continuous-zoom-state';
@@ -18,7 +18,7 @@ import {FULL_PLAY_ZOOM,MIN_PLAY_ZOOM,FULL_ZOOM_SETTING_KEY} from '../src/play-zo
 import {PLAY_TEST_OPTIONS,readPlayTestTools,setPlayTestTool,applyPlayTestVitals,type PlayTestTools,type PlayTestTool} from '../src/play-test-tools';
 import {continuousMapCamera,continuousMapMinimum} from '../src/continuous-zoom';
 import React,{Profiler,useCallback,useEffect,useMemo,useRef,useState} from 'react';
-import {View,Text,Pressable,ScrollView,StyleSheet,AppState,StatusBar,Alert,useWindowDimensions,AccessibilityInfo,Platform,PixelRatio,type StyleProp,type ViewStyle} from 'react-native';
+import {View,Text,Image,Pressable,ScrollView,StyleSheet,AppState,StatusBar,Alert,useWindowDimensions,AccessibilityInfo,Platform,PixelRatio,type StyleProp,type ViewStyle} from 'react-native';
 import {SafeAreaProvider,useSafeAreaInsets} from 'react-native-safe-area-context';
 import {Canvas,Group,Picture,Skia,type SkPicture} from '@shopify/react-native-skia';
 import {useSharedValue} from 'react-native-reanimated';
@@ -113,8 +113,10 @@ function Game({choice,role,onHome,entryVisible,onBootProgress,onBootError,coop}:
  const entryVisibleRef=useRef(entryVisible);entryVisibleRef.current=entryVisible;
  const [activeRole,setActiveRole]=useState<SurvivorRoleId>(role);
  const [coopInfo,setCoopInfo]=useState('');
- const warmedPeerRoles=useRef(new Set<SurvivorRoleId>());
- useEffect(()=>{if(!coop)return;return coop.subscribe(event=>{if(event!=='update')return;setCoopInfo(coop.status+' · '+coop.players.length+'/4 survivors');const renderer=runtime.current?.renderer;if(!renderer)return;for(const peer of coop.players){if(peer.id===coop.id||warmedPeerRoles.current.has(peer.role))continue;warmedPeerRoles.current.add(peer.role);void renderer.warmImages(playerMovementImagesForRole(peer.role),'foreground').catch(()=>warmedPeerRoles.current.delete(peer.role))}})},[coop]);
+ // Every peer uses the same sheets warmed for the local character.
+ useEffect(()=>{if(!coop)return;return coop.subscribe(event=>{
+  if(event==='update')setCoopInfo(coop.status+' · '+coop.players.length+'/4 survivors');
+ })},[coop]);
  const [creativeMode,setCreativeMode]=useState(false);
  const playTestTools=useRef<PlayTestTools>({invincible:false,unlimitedHealth:false,unlimitedStamina:false,freezeDayNight:false});
  const patchAudio=useMemo(()=>new NativePatchAudio(),[]),[patchSound,setPatchSound]=useState(true);
@@ -343,7 +345,7 @@ function Game({choice,role,onHome,entryVisible,onBootProgress,onBootError,coop}:
      renderer=await stage('Open renderer',()=>createNativeRenderer(playView.current,gamePerformance,preparation));if(!live){renderer.dispose();return}
      // Complete placed animations, chopping, stumps and movement before Play.
      // Detailed terrain uses bounded native lookahead and a startup buffer.
-     const warmWorldArtwork=()=>renderer!.warmImages({...EDITOR_IMAGE_SOURCES,...playerMovementImagesForRole(role),...Object.assign({},...(coop?.players||[]).filter(peer=>peer.id!==coop?.id).map(peer=>playerMovementImagesForRole(peer.role))),...editorTerrainDetail(saved.layout.terrainImage),...requiredImages(saved.layout.items.map(p=>p.assetId),saved.layout.terrainImage)});
+     const warmWorldArtwork=()=>renderer!.warmImages({...EDITOR_IMAGE_SOURCES,...playerMovementImagesForRole(role),...editorTerrainDetail(saved.layout.terrainImage),...requiredImages(saved.layout.items.map(p=>p.assetId),saved.layout.terrainImage)});
      try{await stage('Warm artwork',warmWorldArtwork)}
      catch(error){
       if(saved.source==='Game world')throw error;
@@ -421,11 +423,10 @@ function Game({choice,role,onHome,entryVisible,onBootProgress,onBootError,coop}:
     {mode==='paused'&&!characterOpen&&!!saveNotice&&<Text style={s.description}>{saveNotice}</Text>}
     {mode==='paused'&&characterOpen?<View style={s.menu}>
      <View style={s.characterGrid}>{SURVIVOR_ROLES.map(choice=><Pressable accessibilityRole="button" accessibilityState={{selected:activeRole===choice.id,disabled:characterLoading}} key={choice.id} disabled={characterLoading} onPress={()=>void changeCharacter(choice.id)} style={[s.characterChoice,activeRole===choice.id&&s.characterSelected]}>
-      <Text style={s.characterGlyph}>{choice.glyph}</Text><View style={{flex:1}}><Text style={s.buttonText}>{choice.label}{activeRole===choice.id?'  ✓':''}</Text><Text style={s.small}>{choice.subtitle}</Text></View>
+      <Image accessible={false} style={s.characterPortrait} resizeMode="contain" source={NATIVE_PORTRAITS[choice.id]}/><View style={{flex:1}}><Text style={s.buttonText}>{choice.label}{activeRole===choice.id?'  ✓':''}</Text><Text style={s.small}>{choice.subtitle}</Text></View>
      </Pressable>)}</View>
      {characterLoading&&<Text style={s.description}>Loading character artwork…</Text>}
      {!!characterError&&<Text accessibilityRole="alert" style={s.description}>{characterError}</Text>}
-     <Text style={s.description}>Medic uses Survivor artwork.</Text>
      {button('Back to settings',()=>setCharacterOpen(false),characterLoading)}
     </View>:mode==='paused'&&<View style={[s.menu,wide&&s.menuWide]}>
      {w?.phase!=='over'&&!saveBlocked.current&&button('Resume',()=>{clear();change('playing');saveRun()},false,s.sectionWidth,true)}
@@ -463,4 +464,4 @@ const s=StyleSheet.create({
  pauseDisclosure:{width:'100%',minHeight:46,flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:14,backgroundColor:stationPalette.surface,borderWidth:1,borderColor:stationPalette.line,borderRadius:7},
  disclosureMark:{color:stationPalette.brass,fontSize:20},sectionWidth:{width:'100%'},
  primaryButton:{backgroundColor:stationPalette.brass,borderColor:stationPalette.brass},primaryText:{color:stationPalette.ink},
- root:{flex:1,backgroundColor:'#100e0c'},hud:{position:'absolute',flexDirection:'row',alignItems:'center',gap:8},stats:{flex:1,backgroundColor:'#102d30e8',borderRadius:10,padding:9},text:{color:'#ffe9c1',fontSize:15,fontWeight:'800'},small:{color:'#e8d9b8',fontSize:12,lineHeight:17},controls:{position:'absolute',flexDirection:'row',alignItems:'flex-end',justifyContent:'space-between'},leftControls:{gap:8,alignItems:'center'},joystick:{width:108,height:108,borderRadius:60,borderWidth:2,borderColor:'#d8c69988',backgroundColor:'#102d3066',alignItems:'center',justifyContent:'center'},thumb:{width:46,height:46,borderRadius:24,backgroundColor:'#e7d6a9aa',borderWidth:2,borderColor:'#f5e3bd'},actions:{alignItems:'flex-end',gap:8,maxWidth:240},row:{flexDirection:'row',gap:8},button:{minHeight:44,paddingHorizontal:13,paddingVertical:10,borderRadius:10,borderWidth:1,borderColor:stationPalette.line,backgroundColor:stationPalette.surface,justifyContent:'center',alignItems:'center'},buttonText:{fontSize:14,fontWeight:'800',color:stationPalette.text},disabled:{opacity:.4},attack:{width:104,height:76,borderRadius:30,borderWidth:2,borderColor:'#e9bc77',backgroundColor:'#9c5428e8',alignItems:'center',justifyContent:'center'},notice:{position:'absolute',alignSelf:'center',top:'28%',maxWidth:'86%',backgroundColor:'#102d30ed',borderRadius:9,padding:10},overlay:{position:'absolute',top:0,bottom:0,left:0,right:0,justifyContent:'center',alignItems:'center',padding:24,backgroundColor:'#100e0cbb'},dialog:{width:'100%',maxWidth:420,maxHeight:'100%',flexGrow:0,borderRadius:16,borderWidth:1,borderColor:stationPalette.line,borderTopColor:stationPalette.brass,backgroundColor:stationPalette.panel},dialogWide:{maxWidth:720},dialogContent:{padding:24,gap:12},menu:{gap:12},menuWide:{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',rowGap:12},menuItem:{width:'48.5%'},characterGrid:{flexDirection:'row',flexWrap:'wrap',gap:10,justifyContent:'space-between'},characterChoice:{width:'48%',minHeight:70,flexDirection:'row',alignItems:'center',gap:8,padding:10,borderRadius:10,borderWidth:1,borderColor:stationPalette.line,backgroundColor:stationPalette.surface},characterSelected:{borderColor:stationPalette.brass,backgroundColor:stationPalette.surface},characterGlyph:{fontSize:24,color:'#f5c77e'},section:{width:'100%',fontSize:11,letterSpacing:2,color:'#b5bd9f',textAlign:'center',marginTop:4},title:{fontSize:30,fontWeight:'900',color:stationPalette.text},description:{fontSize:15,lineHeight:22,color:stationPalette.muted}});
+ root:{flex:1,backgroundColor:'#100e0c'},hud:{position:'absolute',flexDirection:'row',alignItems:'center',gap:8},stats:{flex:1,backgroundColor:'#102d30e8',borderRadius:10,padding:9},text:{color:'#ffe9c1',fontSize:15,fontWeight:'800'},small:{color:'#e8d9b8',fontSize:12,lineHeight:17},controls:{position:'absolute',flexDirection:'row',alignItems:'flex-end',justifyContent:'space-between'},leftControls:{gap:8,alignItems:'center'},joystick:{width:108,height:108,borderRadius:60,borderWidth:2,borderColor:'#d8c69988',backgroundColor:'#102d3066',alignItems:'center',justifyContent:'center'},thumb:{width:46,height:46,borderRadius:24,backgroundColor:'#e7d6a9aa',borderWidth:2,borderColor:'#f5e3bd'},actions:{alignItems:'flex-end',gap:8,maxWidth:240},row:{flexDirection:'row',gap:8},button:{minHeight:44,paddingHorizontal:13,paddingVertical:10,borderRadius:10,borderWidth:1,borderColor:stationPalette.line,backgroundColor:stationPalette.surface,justifyContent:'center',alignItems:'center'},buttonText:{fontSize:14,fontWeight:'800',color:stationPalette.text},disabled:{opacity:.4},attack:{width:104,height:76,borderRadius:30,borderWidth:2,borderColor:'#e9bc77',backgroundColor:'#9c5428e8',alignItems:'center',justifyContent:'center'},notice:{position:'absolute',alignSelf:'center',top:'28%',maxWidth:'86%',backgroundColor:'#102d30ed',borderRadius:9,padding:10},overlay:{position:'absolute',top:0,bottom:0,left:0,right:0,justifyContent:'center',alignItems:'center',padding:24,backgroundColor:'#100e0cbb'},dialog:{width:'100%',maxWidth:420,maxHeight:'100%',flexGrow:0,borderRadius:16,borderWidth:1,borderColor:stationPalette.line,borderTopColor:stationPalette.brass,backgroundColor:stationPalette.panel},dialogWide:{maxWidth:720},dialogContent:{padding:24,gap:12},menu:{gap:12},menuWide:{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',rowGap:12},menuItem:{width:'48.5%'},characterGrid:{flexDirection:'row',flexWrap:'wrap',gap:10,justifyContent:'space-between'},characterChoice:{flexBasis:'47%',flexGrow:1,minWidth:180,minHeight:70,flexDirection:'row',alignItems:'center',gap:8,padding:10,borderRadius:10,borderWidth:1,borderColor:stationPalette.line,backgroundColor:stationPalette.surface},characterSelected:{borderColor:stationPalette.brass,backgroundColor:stationPalette.surface},characterPortrait:{width:38,height:38},section:{width:'100%',fontSize:11,letterSpacing:2,color:'#b5bd9f',textAlign:'center',marginTop:4},title:{fontSize:30,fontWeight:'900',color:stationPalette.text},description:{fontSize:15,lineHeight:22,color:stationPalette.muted}});

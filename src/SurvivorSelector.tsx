@@ -1,17 +1,17 @@
 import React from 'react';
 import {Image,Pressable,StyleSheet,Text,View,type ImageSourcePropType} from 'react-native';
 import {SURVIVOR_ROLES,survivorRole,type SurvivorRoleId} from './survivor-roles';
-type Props={selected:SurvivorRoleId;onSelect:(id:SurvivorRoleId)=>void;portrait:ImageSourcePropType};
-export default function SurvivorSelector({selected,onSelect,portrait}:Props){
+type Props={selected:SurvivorRoleId;onSelect:(id:SurvivorRoleId)=>void;portraitFor:(role:SurvivorRoleId)=>ImageSourcePropType};
+export default function SurvivorSelector({selected,onSelect,portraitFor}:Props){
  const current=survivorRole(selected);
  return <View style={s.root}>
   <Text style={s.heading}>SELECT CHARACTER</Text>
   <View accessibilityRole="radiogroup" style={s.grid}>
    {SURVIVOR_ROLES.map(role=>{
     const active=selected===role.id;
-    return <Pressable key={role.id} accessibilityRole="radio" accessibilityLabel={role.label+', '+role.subtitle} accessibilityState={{selected:active}} onPress={()=>onSelect(role.id)} style={({pressed})=>[s.card,active&&s.active,pressed&&s.pressed]}>
+    return <Pressable key={role.id} accessibilityRole="radio" accessibilityLabel={role.label+', '+role.subtitle} aria-checked={active} onPress={()=>onSelect(role.id)} style={({pressed})=>[s.card,active&&s.active,pressed&&s.pressed]}>
      <View style={s.cardTop}>
-      {role.id==='survivor'?<Image accessible={false} source={portrait} resizeMode="contain" style={s.portrait}/>:<View style={s.glyphBox}><Text style={s.glyph}>{role.glyph}</Text></View>}
+      <Image accessible={false} source={portraitFor(role.id)} resizeMode="contain" style={s.portrait}/>
       <View style={s.cardIdentity}><Text style={s.roleTitle}>{role.label.toUpperCase()}</Text><Text style={s.roleSubtitle}>{role.subtitle}</Text></View>
       {active&&<Text style={s.check}>✓</Text>}
      </View>
@@ -29,17 +29,16 @@ export default function SurvivorSelector({selected,onSelect,portrait}:Props){
     <Text style={s.statLine}>Support  {current.support}/5</Text>
    </View>
   </View>
-  <Text style={s.footnote}>All characters share the same survival stats in this alpha. The Medic currently wears the Survivor outfit.</Text>
+  <Text style={s.footnote}>All characters share the same survival stats in this alpha.</Text>
  </View>;
 }
 const s=StyleSheet.create({
  root:{gap:12},heading:{color:'#e6c997',fontSize:11,letterSpacing:2,fontWeight:'700'},
- grid:{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',rowGap:10},
- card:{width:'48.5%',minHeight:105,borderWidth:1,borderColor:'#6c6b58',borderRadius:9,backgroundColor:'#092426',padding:10,justifyContent:'space-between',gap:8},
+ grid:{flexDirection:'row',flexWrap:'wrap',gap:8},
+ card:{flexBasis:'47%',flexGrow:1,minWidth:180,minHeight:78,borderWidth:1,borderColor:'#6c6b58',borderRadius:9,backgroundColor:'#092426',padding:7,justifyContent:'space-between',gap:4},
  active:{borderColor:'#f1b65f',borderWidth:2,backgroundColor:'#23403a'},pressed:{opacity:.8},
  cardTop:{flexDirection:'row',alignItems:'center',gap:8},
- portrait:{width:42,height:53},glyphBox:{width:42,height:53,borderWidth:1,borderColor:'#bc945e',borderRadius:8,backgroundColor:'#1b3c3d',alignItems:'center',justifyContent:'center'},
- glyph:{color:'#f7cd8e',fontSize:28,fontWeight:'700'},cardIdentity:{flex:1,flexShrink:1,gap:3},
+ portrait:{width:42,height:42},cardIdentity:{flex:1,flexShrink:1,gap:3},
  roleTitle:{color:'#f4e1bf',fontSize:14,fontWeight:'900'},roleSubtitle:{color:'#b8c4b7',fontSize:11},
  check:{color:'#f9c377',fontWeight:'900',fontSize:17,alignSelf:'flex-start'},
  statPreview:{color:'#eacb95',fontSize:11,fontWeight:'700'},

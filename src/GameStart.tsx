@@ -1,3 +1,4 @@
+import {portraitUrl,webPortrait} from './field-portraits';
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {stationCSSColors} from './station-css-colors';
@@ -71,7 +72,7 @@ export default function GameStart({onPlay,onBack,busy,notice,playDisabled,loadin
  useEffect(()=>{
   let active=true;
   const sources=[MENU_POSTER_URL,LOGO_URL,'/survival/expedition-menu-v2/approved-cards.webp',
-   '/survival/starting-screen-ui-v2/survivor-profile.png','/survival/starting-screen-ui-v2/settings.png',
+   portraitUrl(profile.role),'/survival/starting-screen-ui-v2/settings.png',
    '/survival/expedition-menu-v2/panels/play.png',
    '/survival/expedition-menu-v2/panels/customise.png',
    '/survival/expedition-menu-v2/panels/upgrades.png',
@@ -291,7 +292,6 @@ export default function GameStart({onPlay,onBack,busy,notice,playDisabled,loadin
  },[gameMounted]);
 
  const canSkip=!introHasFrame||skipVisible;
- const portrait={uri:profile.role==='hunter'?'/survival/hunter-v1/portrait.png':profile.role==='engineer'?'/survival/engineer-v2/portrait.webp':'/survival/starting-screen-ui-v2/survivor-profile.png'};
  return createPortal(<div className="game-start" onKeyDown={e=>e.stopPropagation()}
   style={{opacity:phase==='landing'||phase==='transition'||visualsReady?1:0,transition:'opacity 180ms ease-out',...(loadingProgress===1?{backgroundColor:'transparent',backgroundImage:'none'}:{})}}>
   <div className="game-start-media" aria-hidden="true">
@@ -316,7 +316,7 @@ export default function GameStart({onPlay,onBack,busy,notice,playDisabled,loadin
     busy={busy} loadingProgress={loadingProgress}
     reducedMotion={reduced||!profile.motion} onLoadingComplete={onLoadingComplete}
     playDisabled={playDisabled} notice={notice||saveNotice||(preview?'Editor preview · Your solo save stays unchanged.':'')}
-    artwork={WEB_START_SCREEN_ART} portrait={portrait}
+    artwork={WEB_START_SCREEN_ART} portraitFor={webPortrait}
     introUiPhase={introUiPhase} transparentBackground
     background={null} shade={<div className="game-start-shade"/>}/>
   </div>

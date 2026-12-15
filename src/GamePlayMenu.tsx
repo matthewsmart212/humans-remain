@@ -1,3 +1,4 @@
+import {portraitUrl} from './field-portraits';
 import {PLAY_TEST_OPTIONS,type PlayTestTools,type PlayTestTool} from './play-test-tools';
 import {patchSoundEnabled,setPatchSoundEnabled} from './patch-audio';
 import {fishingSoundEnabled,setFishingSoundEnabled} from './fishing-audio';
@@ -83,12 +84,11 @@ export default function GamePlayMenu({preview=false,playTestTools,onPlayTestTool
     <p>Your equipment, camp and progress carry over.</p>
     <div className="game-character-grid" role="group" aria-label="Available characters">
      {SURVIVOR_ROLES.map(role=><button type="button" key={role.id} disabled={changingCharacter} aria-pressed={characterRole===role.id} onClick={()=>void changeCharacter(role.id)}>
-      <span className="game-character-symbol" aria-hidden="true">{role.glyph}</span><span><strong>{role.label}</strong><small>{role.subtitle}</small></span><span aria-hidden="true">{characterRole===role.id?'✓':''}</span>
+      <img className="game-character-portrait" alt="" src={portraitUrl(role.id)}/><span><strong>{role.label}</strong><small>{role.subtitle}</small></span><span aria-hidden="true">{characterRole===role.id?'✓':''}</span>
      </button>)}
     </div>
     {characterError&&<p role="alert">{characterError}</p>}
     {changingCharacter&&<p role="status">Loading character artwork…</p>}
-    <p className="game-character-note">Medic temporarily uses Survivor artwork.</p>
     <button type="button" className="game-return" disabled={changingCharacter} onClick={back}><ArrowLeft size={18}/>Back to game settings</button>
    </section>}
    {paused&&page==='restart'&&<section>

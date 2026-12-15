@@ -63,8 +63,7 @@
 .game-character-grid button>span:nth-child(2){display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0;flex:1}
 .game-character-grid strong{font-size:15px}
 .game-character-grid small{font-size:11px;letter-spacing:0;text-align:left}
-.game-character-symbol{font-size:24px;color:#edbf73}
-.game-character-panel .game-character-note{font-size:13px;color:var(--station-muted)}
+.game-character-portrait{width:38px;height:38px;object-fit:contain;flex-shrink:0}
 @media(max-width:440px){.game-character-panel{padding:15px}.camp-studio .game-pause-menu .game-character-grid button{min-height:64px;padding:8px}.game-character-grid strong{font-size:13px}}
 
 .game-pause-menu { overscroll-behavior: contain; }

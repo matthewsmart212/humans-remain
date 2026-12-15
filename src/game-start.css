@@ -281,7 +281,7 @@
   background-color: var(--station-surface);
 }
 .start-panel-dialog [aria-label="Close panel"] { border: 1px solid var(--station-line); }
-.start-panel-dialog [aria-selected=true] { border-color: var(--station-brass); }
+.start-panel-dialog [aria-selected=true], .start-panel-dialog [role=radio][aria-checked=true] { border-color: var(--station-brass); }
 .start-panel-dialog [role=button]:focus-visible,
 .start-panel-dialog [role=radio]:focus-visible,
 .start-panel-dialog input:focus-visible { outline: 3px solid var(--station-brass); outline-offset: 2px; }

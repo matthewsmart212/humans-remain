@@ -1,3 +1,4 @@
+import {NATIVE_PORTRAITS} from './field-portraits';
 import React,{useEffect,useRef,useState} from 'react';
 import {View,Image,StyleSheet,AccessibilityInfo,StatusBar,useWindowDimensions,Platform} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
@@ -51,7 +52,7 @@ export default function NativeStartingScreen({onPlay,onFriends,loadingProgress,o
  // Keep the approved poster visible until the bundled face is ready, avoiding a
  // one-frame system-font menu. A font error still opens the usable fallback UI.
  if(!fontsLoaded&&!fontError)return <View pointerEvents="none" style={{flex:1}}/>;
- return <View style={{flex:1}}><StatusBar hidden/><StartingScreen summary={summary} width={width} height={height} safe={safe} profile={profile} onProfile={save} onPlay={()=>onPlay(profile.role)} onFriends={()=>onFriends(profile.role,profile.name)} busy={!loaded||loadingProgress!==undefined} loadingProgress={loadingProgress} reducedMotion={reduced||!profile.motion} introUiPhase={introUiPhase} transparentBackground onLoadingComplete={onLoadingComplete} notice={loadError||notice} artwork={menuArtwork} fontFamily={fontsLoaded?START_SCREEN_MENU_FONT:Platform.OS==='ios'?'Georgia':'serif'} portrait={profile.role==='hunter'?require('../public/survival/hunter-v1/portrait.png'):profile.role==='engineer'?require('../public/survival/engineer-v2/portrait.webp'):require('../public/survival/starting-screen-ui-v2/survivor-profile.png')}
+ return <View style={{flex:1}}><StatusBar hidden/><StartingScreen summary={summary} width={width} height={height} safe={safe} profile={profile} onProfile={save} onPlay={()=>onPlay(profile.role)} onFriends={()=>onFriends(profile.role,profile.name)} busy={!loaded||loadingProgress!==undefined} loadingProgress={loadingProgress} reducedMotion={reduced||!profile.motion} introUiPhase={introUiPhase} transparentBackground onLoadingComplete={onLoadingComplete} notice={loadError||notice} artwork={menuArtwork} fontFamily={fontsLoaded?START_SCREEN_MENU_FONT:Platform.OS==='ios'?'Georgia':'serif'} portraitFor={role=>NATIVE_PORTRAITS[role]}
   background={null}
   shade={<Canvas pointerEvents="none" style={StyleSheet.absoluteFill}><Rect x={0} y={0} width={width} height={height}><LinearGradient start={vec(0,0)} end={vec(width,0)} colors={['#05191b00','#05191b00','#05191b38','#05191bc4']} positions={[0,.58,.71,1]}/></Rect><Rect x={0} y={0} width={width} height={height}><LinearGradient start={vec(0,height)} end={vec(0,height*.74)} colors={['#06191be0','#06191b00']}/></Rect></Canvas>}/></View>;
 }
