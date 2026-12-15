@@ -112,6 +112,12 @@ try{
  assert.deepEqual(depot,{id:'reclamation-depot',kind:'depot',label:'Reclamation Yard',...m.yardPoint(768,620)});
  assert.equal(features.landmarks.filter(p=>p.kind==='depot').length,1,'One destination pin marks the yard');
  assert(features.paths.find(p=>p.id==='depot-buildings').parts.length>=7,'Major yard buildings appear on the atlas');
+ const east=features.landmarks.find(p=>p.id==='east-line-relay');
+ const house=layout.items.find(p=>p.id==='east-line-relay');
+ assert(east&&house&&east.label==='East Relay'&&east.x===house.x&&east.y<house.y,'The relay caption follows the house');
+ const removed=m.playerMapFeatures({...layout,items:layout.items.filter(p=>p!==house)});
+ assert(!removed.landmarks.some(p=>p.id===house.id));
+ assert.equal(removed.paths.find(p=>p.id==='depot-buildings').parts.length+1,features.paths.find(p=>p.id==='depot-buildings').parts.length);
  const trail=features.paths.find(p=>p.id==='depot-trail');
  assert(trail.path.endsWith('L'+Number(gate.x.toFixed(2))+' '+Number(gate.y.toFixed(2))),'Approach meets the entrance');
  const railPath=features.paths.find(p=>p.id==='depot-rail');

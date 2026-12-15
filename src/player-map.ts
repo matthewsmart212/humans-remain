@@ -1,3 +1,4 @@
+import {EAST_RELAY_ID} from './east-relay';
 import {depotEnabled} from './depot-layout';
 import {depotLength,depotPoint,yardPoint} from './depot-space';
 import {ORIGINAL_GROUND_BOUNDS,YARD_GROUND_BOUNDS} from './world-ground';
@@ -233,6 +234,15 @@ export function playerMapFeatures(layout?:WorldLayout,scene?:World['scene']):Pla
   }
   addShape(paving,YARD_SHELL_OUTLINE);
   for(const line of robotYardRails)addShape(rails,line,false);
+  // Register the signal house on the same engraved layer as the yard.
+  // Its discovery and wayfinding still come from the survivor's journal.
+  const house=layout.items.find(p=>p.id===EAST_RELAY_ID&&p.assetId==='railworks-signal-house');
+  if(house){
+   const b=placementBounds(house);
+   addShape(yardsideBuildings,transformed(house,rectangle(b.x+b.width*.05,b.y+b.height*.63,b.width*.9,b.height*.33)));
+   const [x,y]=placementPoint(house,b.x+b.width*.5,b.y+b.height*.67);
+   landmarks.push({id:house.id,kind:'building',label:'East Relay',x,y});
+  }
   const buildingsOnMap=new Set(['restoration-hall','dispatch-office','mechanical-bay','ore-foundry','calibration-annex','loading-jib','flywheel-press']);
   for(const fixture of robotYardFixtures){
    if(!buildingsOnMap.has(fixture.id))continue;
