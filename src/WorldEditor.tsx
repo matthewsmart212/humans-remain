@@ -6,7 +6,6 @@ import {closePatchChat,patchChat} from './patch-chat';
 import {waitForStartingWorld} from './start-world-ready';
 import {isModuleImportError,recoverFailedModuleLoad} from './module-load-recovery';
 import GameStart from './GameStart';
-import {HUNTER_IMAGE_SOURCES} from './hunter-sprites';
 import {START_PROFILE_KEY,readStartProfile} from './start-profile';
 import {playerMovementImagesForRole} from './gameplay-artwork';
 import type {SurvivorRoleId} from './survivor-roles';
@@ -312,7 +311,6 @@ export default function WorldEditor({externalStart=false,onExternalStartState,on
   session.survivorRole??=selectedSurvivor();setCharacterRole(session.survivorRole);
   setCreativeMode(!!session.creativeMode);
   if(snapshot&&camp.layout&&renderer.current)await prepareEditorMovement(renderer.current,camp.layout,'foreground',camp.player,session.survivorRole);
-  else if(session.survivorRole==='hunter')await renderer.current?.warmImages(HUNTER_IMAGE_SOURCES);
   await renderer.current?.prepareGameplay(session);
   setPaused(document.hidden||session.phase==='over');setAxeEquipped(session.player.equipped==='axe');
   updateView({playing:true,follow:true,zoom:1,x:session.player.x,y:session.player.y});

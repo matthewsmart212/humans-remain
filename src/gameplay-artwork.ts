@@ -6,10 +6,8 @@ import {visiblePlacements} from './layout-views';
 import type {TerrainView} from './outdoor-terrain';
 import {wavePlan} from './camp-siege';
 import {spawnImages,type SpawnKind} from './play-spawns';
-import {RUNNER_AXE_IMAGE_SOURCES} from './runner-axe-art';
-import {RUNNER_CYCLE_SOURCES} from './runner-cycles';
-import {ENGINEER_IMAGE_SOURCES} from './engineer-sprites';
-import {HUNTER_IMAGE_SOURCES} from './hunter-sprites';
+import {AXE_IMAGE_SOURCES} from './axe-renderer';
+import {FIELD_MOTION_IMAGES} from './field-art';
 import {BOW_IMAGES} from './bow-art';
 import {SWORD_IMAGES} from './swords';
 import {SPEAR_IMAGES} from './spears';
@@ -18,7 +16,8 @@ import {MINING_IMAGES} from './pickaxes';
 import {REPAIR_HAMMER_IMAGES} from './repair-hammer';
 import {FURNACE_FIRE_IMAGES} from './ironworks-data';
 import {furnaceWorking} from './camp-furnace';
-import {PROVISION_IMAGES} from './food-provisions-art';
+import {PROVISION_IMAGES,provisionImageKey} from './food-provisions-art';
+import {isProvision,PROVISION_IDS} from './food-provisions-data';
 import {BONFIRE_FOOD_IMAGES} from './bonfire-food-art';
 import {RABBIT_FOOD_IMAGES,VENISON_FOOD_IMAGES,FISH_FOOD_IMAGES} from './food-items';
 import {FISHING_ART} from './fishing-art';
@@ -28,18 +27,19 @@ import {RESTORATION_HALL_ID} from './robot-yard-rooms';
 
 // The pinned food sprites serve the spit, thrown food and ground pickups in every role.
 const campfireFoodImages={...BONFIRE_FOOD_IMAGES,...RABBIT_FOOD_IMAGES,...VENISON_FOOD_IMAGES,...FISH_FOOD_IMAGES};
-/** Small, shared player/food set. Other animation families have a live owner. */
-export const PLAYER_MOVEMENT_IMAGES:Record<string,string>={...RUNNER_CYCLE_SOURCES,...ENGINEER_IMAGE_SOURCES,...REPAIR_HAMMER_IMAGES,...PROVISION_IMAGES,...campfireFoodImages,...LOOT_CHEST_IMAGES,stone:MINING_IMAGES.stone,torch:'/survival/equipment/torch-v1.png',bagScrap:'/survival/ui-backpack-v1/scrap.png',bagFuel:'/survival/ui-backpack-v1/fuel.png'};
-/** Do not download all the other characters' atlases to start a Hunter run. */
-export function playerMovementImagesForRole(role:SurvivorRoleId):Record<string,string>{
- return {
-  ...(role==='hunter'?HUNTER_IMAGE_SOURCES:role==='engineer'?ENGINEER_IMAGE_SOURCES:RUNNER_CYCLE_SOURCES),
-  ...REPAIR_HAMMER_IMAGES,
-  ...LOOT_CHEST_IMAGES,
-  ...campfireFoodImages,
-  stone:MINING_IMAGES.stone,
-  torch:'/survival/equipment/torch-v1.png'
- };
+/** Gear layers are independent of the character. Old full-body weapon
+ * animations belong to the reference renderer, outside the warm set. */
+export const CARRIED_BOW_IMAGES={bowCarry:BOW_IMAGES.bowCarry,bowArrow:BOW_IMAGES.bowArrow};
+export const PLAYER_MOVEMENT_IMAGES:Record<string,string>={
+ ...FIELD_MOTION_IMAGES,...REPAIR_HAMMER_IMAGES,...LOOT_CHEST_IMAGES,...campfireFoodImages,
+ stone:MINING_IMAGES.stone,torch:'/survival/equipment/torch-v1.png',
+ // First-frame fruit and scrap drops are pinned, so streaming skips them.
+ provision_apple:PROVISION_IMAGES.provision_apple,provision_berries:PROVISION_IMAGES.provision_berries,
+ bagScrap:'/survival/ui-backpack-v1/scrap.png',bagFuel:'/survival/ui-backpack-v1/fuel.png'
+};
+/** One pair of sheets covers local play, saved roles and every visual peer. */
+export function playerMovementImagesForRole(_role:SurvivorRoleId):Record<string,string>{
+ return {...PLAYER_MOVEMENT_IMAGES};
 }
 /** One local prop atlas serves the landmarks and the borrowed scanner on both platforms. */
 export function patchGameplayImages(w:World):Record<string,string>{
@@ -75,15 +75,19 @@ export function gameplayImageSources(w:World):Record<string,string>{
  const out:Record<string,string>=w.layout&&!w.scene?{...LOOT_CHEST_IMAGES}:{},gear=new Set(Object.entries(w.gear?.bag??{}).filter(([,count])=>!!count).map(([id])=>id));
  if(w.fishing?.claimed)out.fishingScoutDrone=FISHING_ART.scoutDrone;
  Object.assign(out,patchGameplayImages(w));
- if(w.survivorRole==='hunter')Object.assign(out,HUNTER_IMAGE_SOURCES);
  if(w.player.equipped)gear.add(w.player.equipped);
  for(const drop of w.loot)gear.add(drop.kind);
+ // Only the two fruit layers are pinned at entry. Other provisions can be
+ // equipped or dropped, including directly after resuming a saved game.
+ for(const id of PROVISION_IDS)if(w.kit?.provisions?.bag?.[id])gear.add(id);
  for(const id of gear){
   if(equipment[id])out[id]=equipment[id];
-  if(id==='bow')Object.assign(out,BOW_IMAGES);
-  if(id==='woodenAxe'||id==='axe')Object.assign(out,Object.fromEntries(Object.entries(RUNNER_AXE_IMAGE_SOURCES).filter(([key])=>key.startsWith(id==='axe'?'runnerAxe-':'runnerWoodenAxe-'))));
+  if(isProvision(id)){const key=provisionImageKey(id);out[key]=PROVISION_IMAGES[key]}
+  if(id==='bow')Object.assign(out,CARRIED_BOW_IMAGES);
+  if(id==='woodenAxe')out.woodenAxe=AXE_IMAGE_SOURCES.woodenAxe;
+  if(id==='axe')out.campAxe=AXE_IMAGE_SOURCES.campAxe;
  }
- if(w.bowArrows?.length)Object.assign(out,BOW_IMAGES);
+ if(w.bowArrows?.length)Object.assign(out,CARRIED_BOW_IMAGES);
  const kinds=new Set<SpawnKind>();
  // Load the approaching wave before it spawns, never every future night.
  if(w.progression&&!w.scene&&w.phase!=='over')for(const kind of wavePlan(w.round))kinds.add(kind as SpawnKind);

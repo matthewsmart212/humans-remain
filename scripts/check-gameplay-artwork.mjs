@@ -3,11 +3,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {createRequire} from 'node:module';
+import sharp from 'sharp';
 import {build} from 'esbuild';
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'gameplay-art-'));
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 try{
- await build({stdin:{contents:`export * from './src/gameplay-artwork';export * from './src/depot-art-stream';export * from './src/robot-yard-rooms';export * from './src/depot-space';export * from './src/depot-shaft';export * from './src/world-scenes';export * from './src/yard-shell-art';export * from './src/robot-yard-ground';export * from './src/robot-yard-fixtures';export * from './src/editor-image-sources';export * from './src/play-spawns';export * from './src/studio-play';export * from './src/imported-art';export * from './src/authored-world';export * from './src/ironworks-data';export * from './src/world-assets';`,resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'model.cjs'),logLevel:'error'});
+ await build({stdin:{contents:`export * from './src/gameplay-artwork';export * from './src/field-art';export {SURVIVOR_ROLES} from './src/survivor-roles';export * from './src/depot-art-stream';export * from './src/robot-yard-rooms';export * from './src/depot-space';export * from './src/depot-shaft';export * from './src/world-scenes';export * from './src/yard-shell-art';export * from './src/robot-yard-ground';export * from './src/robot-yard-fixtures';export * from './src/editor-image-sources';export * from './src/play-spawns';export * from './src/studio-play';export * from './src/imported-art';export * from './src/authored-world';export * from './src/ironworks-data';export * from './src/world-assets';`,resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'model.cjs'),logLevel:'error'});
  const m=createRequire(import.meta.url)(path.join(temp,'model.cjs'));
  const snapshot=JSON.parse(fs.readFileSync('native/assets/world-snapshot.json'));m.installImportedArt(snapshot.records);
  const w=m.createCampPlaySession(m.prepareAuthoredWorld(snapshot.layout),undefined,'survival');w.animals=[];
@@ -31,15 +32,47 @@ try{
  assert.equal(JSON.stringify(w),initial,'Reading artwork needs must not mutate a run');
  for(const key of Object.keys(m.spawnImages('scrap-walker')))assert(!(key in first),'The quiet first day does not preload a camp raid');
  for(const kind of ['scrap-hound','scrap-bomber','skitter','iron-brute'])for(const key of Object.keys(m.spawnImages(kind)))assert(!(key in first),'Absent enemy family must not preload');
- assert(first.woodenPickaxe);assert(Object.keys(first).some(k=>k.startsWith('runnerWoodenAxe-')));assert(!first.metalSword);assert(!first['runnerBow-up']);assert(!first.furnaceFire0);
+ assert(first.woodenPickaxe);assert(first.woodenAxe);assert(!Object.keys(first).some(k=>k.startsWith('runnerWoodenAxe-')));assert(!first.metalSword);assert(!first['runnerBow-up']);assert(!first.furnaceFire0);
  w.round=2;const second=m.gameplayImageSources(w);assert(second['hound-down']);assert(!second['bomber-down']);
  for(const key of Object.keys(m.spawnImages('scrap-walker')))assert(key in second,'The first raid is prepared before spawning on day two');
  w.round=3;assert(m.gameplayImageSources(w)['bomber-down']);
  w.scene={id:'test'};w.gear.bag.bow=1;w.animals=[{x:w.player.x,y:w.player.y,chicken:{}},{x:w.player.x+4000,y:w.player.y,predator:{kind:'wolf'}}];
- const interior=m.gameplayImageSources(w);assert(interior['runnerBow-up']);assert(interior.chickenUp);assert(!interior.wolfUp);assert(!interior['walker3-down']);
+ const interior=m.gameplayImageSources(w);assert(interior.bowCarry&&interior.bowArrow);assert(!interior['runnerBow-up']);assert(interior.chickenUp);assert(!interior.wolfUp);assert(!interior['walker3-down']);
  w.ironworks={stations:{test:{level:1,fuel:30,queue:[{}],ready:0}}};assert(m.gameplayImageSources(w).furnaceFire0);
  const loaded={},prepared=m.prepareEditorMovement({loadImages:async()=>{},warmImages:async s=>Object.assign(loaded,s)},{items:[]});await prepared;
- assert(loaded.runnerCycleDown);assert(!loaded['hound-down']);assert(!loaded['runnerBow-up']);assert(!loaded.furnaceFire0,'Movement preparation must not warm unrelated animation families');
+ assert(loaded.fieldUpper&&loaded.fieldStride);assert(!loaded.runnerCycleDown);assert(!loaded['hound-down']);assert(!loaded['runnerBow-up']);assert(!loaded.furnaceFire0,'Movement preparation must not warm unrelated animation families');
+ // Every editor mode and every role, including a late co-op peer, uses the
+ // same two pages. The legacy pose and full-body tool sheets stay archived.
+ const sheets=m.FIELD_MOTION_IMAGES;
+ assert.deepEqual(Object.keys(sheets).sort(),['fieldStride','fieldUpper']);
+ for(const url of Object.values(sheets)){
+  const {width,height,hasAlpha}=await sharp('public'+url).metadata();
+  assert(hasAlpha&&width<=2048&&height<=2048,url+' fits the mobile sheet size');
+ }
+ assert.deepEqual(loaded,m.PLAYER_MOVEMENT_IMAGES,'The web warm set includes every pinned item');
+ for(const key of ['provision_berries','provision_apple','bagScrap','bagFuel'])assert.equal(loaded[key],m.EDITOR_IMAGE_SOURCES[key]);
+ const preparedSets=[m.EDITOR_ENTRY_IMAGES,m.EDITOR_IMAGE_SOURCES,m.PLAYER_MOVEMENT_IMAGES,loaded];
+ for(const {id} of m.SURVIVOR_ROLES){
+  const movement=m.playerMovementImagesForRole(id);
+  preparedSets.push(movement);
+  assert.deepEqual(movement,m.playerMovementImagesForRole('survivor'));
+  const gear=m.gameplayImageSources({...w,survivorRole:id,player:{...w.player,equipped:'scanner'}});
+  assert(gear.patchScenery&&gear.bowCarry&&gear.bowArrow&&gear.woodenAxe&&gear.woodenPickaxe);
+  assert(!Object.keys(gear).some(key=>/^(runner|hunter|engineer)/.test(key)));
+ }
+ for(const set of preparedSets){
+  for(const [key,url] of Object.entries(sheets))assert.equal(set[key],url);
+  assert(!Object.keys(set).some(key=>/^(runner|hunter|engineer|survivorBase|survivorRear)/.test(key)));
+ }
+ const food=m.gameplayImageSources({...w,kit:{provisions:{bag:{huntersMeal:1}}},player:{...w.player,equipped:'beans'},loot:[{kind:'carrot'}]});
+ for(const key of ['provision_beans','provision_carrot','provision_huntersMeal']){
+  assert(!(key in m.PLAYER_MOVEMENT_IMAGES),'Unloaded food cannot be marked as already pinned');
+  assert.equal(food[key],m.EDITOR_IMAGE_SOURCES[key],'Bag, held and dropped foods stay drawable');
+ }
+ const airborne=m.gameplayImageSources({...w,gear:{bag:{}},player:{...w.player,equipped:null},bowArrows:[{}]});
+ assert.equal(airborne.bowArrow,interior.bowArrow,'An arrow in flight survives a change of gear');
+ assert.equal(m.EDITOR_IMAGE_SOURCES.bowCarry,interior.bowCarry);
+ assert.equal(m.EDITOR_IMAGE_SOURCES.bowArrow,interior.bowArrow);
  const depotLoads=new Map(),depotStream=m.createDepotArtStream((sources,priority)=>{
   const [key]=Object.keys(sources);return new Promise(resolve=>depotLoads.set(key,{priority,resolve}));
  },()=>{});

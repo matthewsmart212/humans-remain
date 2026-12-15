@@ -10,7 +10,7 @@ async function loadSource(path){
  return import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].text).toString('base64'));
 }
 
-const [hunter,{axeAttachment,drawAxeGrip},{drawWorker},{createWorld,movePlayer,STEP},{emptyLayout},{playerMovementImagesForRole},{torchPose},{worldBounds},{drawWeaponGrip},skia]=await Promise.all([
+const [hunter,{axeAttachment,drawAxeGrip},{drawWorker},{createWorld,movePlayer,STEP},{emptyLayout},{playerMovementImagesForRole},{torchPose},{fieldPose},{worldBounds},{drawWeaponGrip},skia]=await Promise.all([
  loadSource('src/hunter-sprites.ts'),
  loadSource('src/axe-renderer.ts'),
  loadSource('src/worker-renderer.ts'),
@@ -18,6 +18,7 @@ const [hunter,{axeAttachment,drawAxeGrip},{drawWorker},{createWorld,movePlayer,S
  loadSource('src/world-layout.ts'),
  loadSource('src/gameplay-artwork.ts'),
  loadSource('src/torch.ts'),
+ loadSource('src/field-pose.ts'),
  loadSource('src/world-bounds.ts'),
  loadSource('src/weapon-grip.ts'),
  CanvasKitInit()
@@ -41,6 +42,8 @@ const pngSignature=Buffer.from([137,80,78,71,13,10,26,10]);
 let checked=0;
 const hunterPreload=playerMovementImagesForRole('hunter');
 const survivorPreload=playerMovementImagesForRole('survivor');
+assert.deepEqual(hunterPreload,survivorPreload,'All roles share the new movement pages');
+assert(hunterPreload.fieldUpper&&hunterPreload.fieldStride);
 
 function openGround(role='hunter'){
  const w=createWorld(emptyLayout());
@@ -162,8 +165,8 @@ for(const [direction,view] of Object.entries(views)){
     assert.deepEqual(cycle.sprite.hand,HUNTER_ART[authored].run[index].hand,direction+' mirrors the body and palm together');
    }else assert.equal(cycle.sprite.scale,112/410,'Walking artwork keeps its established size');
    assert.equal(HUNTER_IMAGE_SOURCES[cycle.sprite.sheet],url,direction+' image URL');
-   assert.equal(hunterPreload[cycle.sprite.sheet],url,direction+' movement preload');
-   assert.equal(survivorPreload[cycle.sprite.sheet],undefined,direction+' Hunter art is role specific');
+   assert.equal(hunterPreload[cycle.sprite.sheet],undefined,direction+' reference sheets stay out of gameplay');
+   assert.equal(survivorPreload[cycle.sprite.sheet],undefined,direction+' no duplicate role sheets');
    const attachment=axeAttachment({tick:80,player:{runBlend:running?1:0},axeSwing:undefined},direction,'walk',cycle);
    assert.ok(attachment.hand.every(Number.isFinite),'valid held-tool attachment');
    checked++;
@@ -348,6 +351,10 @@ for(const [direction,{runCount}] of Object.entries(views)){
   const mirror=views[direction].mirror?-1:1;
   assert.equal(pose.beam.x,world.player.x+hand[0]*mirror+pose.beam.dx*25);
   assert.equal(pose.beam.y,world.player.y+hand[1]+pose.beam.dy*25);
+  const field=torchPose(world,hunterPreload),active=fieldPose(world);
+  assert.deepEqual(field.hand,active.hand,direction+' active torch follows the field rig');
+  assert.equal(field.beam.x,world.player.x+active.hand[0]*mirror+field.beam.dx*25);
+  assert.equal(field.beam.y,world.player.y+active.hand[1]+field.beam.dy*25);
  }
 }
 for(const frame of [-2,4,5,11,NaN,Infinity]){

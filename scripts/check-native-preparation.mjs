@@ -72,7 +72,7 @@ try{
   Image:{MakeImageFromEncoded:data=>{const image={uri:data.uri,width:()=>512,height:()=>512};imagesByUri.set(data.uri,image);return image}},
   Surface:{Make:()=>({getCanvas:()=>({drawImageRect:image=>decoded.push(image.uri)}),dispose(){}})},
  };
- await build({stdin:{contents:"export * from './native/game-renderer';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'renderer.cjs'),logLevel:'error',plugins:[{name:'native-platform-fixture',setup(b){
+ await build({stdin:{contents:"export * from './native/game-renderer';export {FIELD_MOTION_IMAGES} from './src/field-art';export {CARRIED_BOW_IMAGES} from './src/gameplay-artwork';export {PATCH_SCENERY_IMAGE} from './src/patch-art';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'renderer.cjs'),logLevel:'error',plugins:[{name:'native-platform-fixture',setup(b){
   const modules={
    '@shopify/react-native-skia':'export const Skia=globalThis.__preparationSkia;',
    'react-native':'export const PixelRatio={get:()=>2};',
@@ -84,7 +84,7 @@ try{
   b.onLoad({filter:/[\/]skia-adapter\.ts$/},()=>({contents:'export const createDialogueFont=()=>undefined;export const createSkiaAdapter=()=>({releaseImage(){},disposeLighting(){},shaderFieldBytes:()=>0});',loader:'js'}));
   b.onLoad({filter:/[\/]terrain-art-streams\.ts$/},()=>({contents:'const stream=()=>({update(){},stats:()=>({})});export const createTerrainArtStreams=(_load,_release,_promote,_diagnostics,profile)=>{globalThis.__terrainProfile=profile;return {camp:stream(),rivers:stream(),settled:()=>globalThis.__terrainGate,dispose(){}}};',loader:'js'}));
  }}]});
- const {createNativeRenderer}=require(path.join(temp,'renderer.cjs'));
+ const {createNativeRenderer,FIELD_MOTION_IMAGES,CARRIED_BOW_IMAGES,PATCH_SCENERY_IMAGE}=require(path.join(temp,'renderer.cjs'));
  const shared=new NativeFrameWorkScheduler(),renderer=await createNativeRenderer(undefined,undefined,shared);
  const flush=async()=>{for(let i=0;i<12;i++)await new Promise(resolve=>setImmediate(resolve))};
  const boot=renderer.warmImages({boot:'fixture://boot'});await flush();
@@ -106,8 +106,21 @@ try{
  const promoted=renderer.warmImages({near:'fixture://near'},'foreground');await flush();
  shared.drain(performance.now());await promoted;assert.equal(decoded.at(-1),'fixture://near','A visible request promotes an already queued background decode');
  shared.drain(performance.now());await Promise.all([far,near]);assert.equal(decoded.at(-1),'fixture://far');
+ // Exercise Expo's actual static module lookup. An accidental WORLD_URL
+ // fallback would still decode in this test but would fail the path check.
+ renderer.setFrameManaged(false);
+ const field={...FIELD_MOTION_IMAGES,...CARRIED_BOW_IMAGES,patchScenery:PATCH_SCENERY_IMAGE};
+ const ready=renderer.warmImages(field);await flush();
+ for(const _ of Object.keys(field)){assert.equal(raf.length,1);raf.shift()(performance.now());await flush()}
+ await ready;
+ const localPaths=Object.values(field).map(url=>fs.realpathSync('public'+url)).sort();
+ assert.deepEqual(decoded.slice(4).sort(),localPaths,'Character pages, bow layers and scanner available offline');
+ const count=decoded.length;
+ await renderer.warmImages(field);
+ assert.equal(decoded.length,count,'Changing role reuses already prepared artwork');
+ renderer.setFrameManaged(true);
  const pending=renderer.warmImages({abandoned:'fixture://abandoned'}).catch(e=>e.message);await flush();renderer.dispose();
- assert.equal(await pending,'Renderer closed');shared.drain(performance.now());assert.equal(decoded.length,4,'Disposed queues cannot decode or publish stale images');
+ assert.equal(await pending,'Renderer closed');shared.drain(performance.now());assert.equal(decoded.length,count,'Disposed queues cannot decode or publish stale images');
  shared.dispose();scheduler.dispose();costly.dispose();fairness.dispose();
- console.log(JSON.stringify({passed:true,checks:['late-frame skip','shared map/decode allowance','observed cost admission','one image per frame','foreground and aged-prefetch fairness','full-frame borrowing and rate-limited indivisible jobs','refresh-aware budget','unregister/dispose','startup without game loop','no independent gameplay warm pump','queued decode promotion','pending warm rejection'],physicalIPhoneTested:false}));
+ console.log(JSON.stringify({passed:true,checks:['late-frame skip','shared map/decode allowance','observed cost admission','one image per frame','foreground and aged-prefetch fairness','full-frame borrowing and rate-limited indivisible jobs','refresh-aware budget','unregister/dispose','startup without game loop','no independent gameplay warm pump','queued decode promotion','offline field character and gear modules','pending warm rejection'],physicalIPhoneTested:false}));
 }finally{fs.rmSync(temp,{recursive:true,force:true})}
