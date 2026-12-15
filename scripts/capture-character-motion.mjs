@@ -15,13 +15,14 @@ import {build} from 'esbuild';
 const {values:options,positionals,tokens}=parseArgs({tokens:true,allowPositionals:true,options:{
  roles:{type:'string',default:'hunter'},items:{type:'string',default:'none,woodenAxe,woodenSpear,woodenSword,scrapKnife,bow'},
  directions:{type:'string',default:'all'},scales:{type:'string'},fps:{type:'string'},compare:{type:'string'},
- 'boards-only':{type:'boolean'},'clips-only':{type:'boolean'},lineup:{type:'boolean'},help:{type:'boolean'},
+ 'boards-only':{type:'boolean'},'clips-only':{type:'boolean'},lineup:{type:'boolean'},kit:{type:'boolean'},help:{type:'boolean'},
 }});
 if(options.help){
  console.log(`Usage: node scripts/capture-character-motion.mjs [empty-output-directory]
   --roles=hunter --items=none,woodenAxe --directions=right,up-left --scales=play,close
   --boards-only | --clips-only       Default is both. MP4 export requires ffmpeg.
   --compare=../before                Split before/after clips from a second checkout.
+  --kit                             Record the interactive crew practice routine.
   --lineup                          Four roles on one continuous movement and gear timeline.
   --fps=20                           10, 12, 15, 20, 30 or 60. Comparison defaults to 60.
 Lists accept all. Items use quickbar ids, including fists (or none), scanner and meals.`);
@@ -31,6 +32,7 @@ const output=resolve(positionals[0]??'.qa/character-motion');
 const fps=Number(options.fps??(options.compare?60:20));
 assert(!(options['boards-only']&&options['clips-only']),'Choose boards or clips, or omit both switches.');
 assert(!options.compare||(!options.scales&&!options['boards-only']),'Comparison clips always include both scales.');
+assert(!options.kit||tokens.every(t=>t.type!=='option'||['kit','fps'].includes(t.name)),'Use --kit with an optional --fps.');
 assert(!options.lineup||tokens.every(t=>t.type!=='option'||['lineup','fps'].includes(t.name)),'Use --lineup with an optional --fps.');
 assert(positionals.length<=1&&[10,12,15,20,30,60].includes(fps),'Expected one output directory and a supported fps.');
 if(!options['boards-only'])assert.equal(spawnSync('ffmpeg',['-version']).status,0,'Install ffmpeg or use --boards-only.');
@@ -52,7 +54,7 @@ async function load(root,label){
   'worker-renderer','placed-world-renderer','patch-scanner-renderer','patch-quest','patch-scanner','skia-adapter'];
  if(existsSync(join(root,'src/field-pose.ts')))modules.push('field-pose');
  if(existsSync(join(root,'src/bow-art.ts')))modules.push('bow-art');
- await build({stdin:{contents:modules.map(id=>"export * from './src/"+id+"';").join('\n')+
+ await build({stdin:{contents:(options.kit?"export * as drill from './scripts/crew-proof/drill.js';\n":"")+modules.map(id=>"export * from './src/"+id+"';").join('\n')+
   "\nexport {JsiSkApi} from '@shopify/react-native-skia/lib/module/skia/web/JsiSkia';",resolveDir:root},
   bundle:true,outfile,platform:'node',format:'cjs',logLevel:'error'});
  const g=require(outfile);
@@ -66,12 +68,12 @@ async function load(root,label){
 
 // Use the actual per-role and equipped art registries. The second checkout may have
 // different files at exactly the same URLs, so cache by absolute filename.
-function imagesFor({g,root,redirects,info},w){
+function imagesFor({g,root,redirects,info},w,extra={}){
  const movement=g.playerMovementImagesForRole(w.survivorRole);
  // Before the shared sheets, Play pinned these separately. Never supplement
  // the current preload list with test art, even if a held item goes missing.
  const legacy=movement.fieldUpper?{}:{...g.SURVIVOR_IMAGE_SOURCES,...g.AXE_IMAGE_SOURCES,...g.PROVISION_IMAGES};
- const sources={...legacy,...movement,...g.gameplayImageSources(w)};
+ const sources={...legacy,...movement,...g.gameplayImageSources(w),...extra};
  return new Proxy(Object.create(null), {get(cache,key){
   if(cache[key])return cache[key];
   const url=sources[key];if(!url)return;
@@ -255,8 +257,93 @@ async function movie(take,actors,seq,{scale,width,height}){
  });
 }
 
-// One continuous take. Change direction and equipment through Play's own
-// inputs so the turns, follow-through and stow blend are visible together.
+// One pose per item, measured at Play scale. The four columns each
+// advance a separate practice inventory and action clock.
+function kitSheets(game,images){
+ const {g}=game,{roles,practice,actorWorld,bearings}=g.drill;
+ const groups=[
+  ['Tools',[
+   ['fists',3,6],['woodenAxe',2,13],['axe',1,18],['woodenPickaxe',7,12],
+   ['metalPickaxe',2,20],['repairHammer',3,13],['torch',5,2],['scanner',4,6],['fishingRod',3,32]
+  ]],
+  ['Field gear',[
+   ['bow',2,23],['woodenKnife',5,6],['scrapKnife',3,6],['woodenSpear',7,7],
+   ['metalSpear',2,8],['woodenSword',6,7],['metalSword',3,7]
+  ]],
+  ['Food',g.QUICK_ITEMS.filter(({id})=>g.isProvision(id)||id==='meal'||id.endsWith('Meal'))
+   .map(({id},i)=>[id,[3,5,2,6,4][i%5],0])]
+ ];
+ const all=groups.flatMap(([,items])=>items.map(([id])=>id));
+ assert.deepEqual(all.slice().sort(),g.QUICK_ITEMS.map(({id})=>id).sort());
+ return groups.map(([name,items])=>{
+  const row=182,cell=254,margin=194,width=4*cell+margin,header=65;
+  const sheet=surface(width,header+items.length*row),c=sheet.ctx;
+  const file=name.toLowerCase().replace(' ','-')+'.png';
+  try{
+   fill(c,0,0,width,sheet.height,'#12221f');
+   label(c,20,42,name.toUpperCase(),20,'#ffcf83');
+   const center=i=>margin+cell*(i+.5);
+   c.font='21px sans-serif';c.textAlign='center';c.fillStyle='#fff1ce';
+   for(const [i,role] of roles.entries())c.fillText(role.toUpperCase(),center(i),42);
+   for(const [j,[id,facing,age]] of items.entries()){
+    const y=header+j*row;
+    fill(c,0,y,width,row-1,j%2?'#213632':'#273d37');
+    const title=g.QUICK_ITEMS.find(item=>item.id===id).label;
+    label(c,20,y+85,title,21,'#ffeac5');
+    label(c,20,y+111,bearings[facing],16,'#a1bcae');
+    let reference;
+    for(const [i,role] of roles.entries()){
+     const a=practice(role);a.item=id;a.facing=facing;
+     for(let n=0;n<17;n++)a.step();
+     assert.equal(g.selectedQuickItem(a.w),id);
+     if(age&&id!=='torch'&&id!=='scanner')assert(a.act(),id);
+     for(let n=0;n<age;n++)a.step();
+     const w=actorWorld(a),pose=g.fieldPose(w);
+     if(reference)assert.deepEqual(pose,reference);else reference=pose;
+     const feet=y+153;
+     fill(c,margin+i*cell,y,cell-1,row-1,j%2?'#354c44':'#3d544c');
+     c.save();c.translate(center(i),feet);c.translate(-w.player.x,-w.player.y);
+     g.drawActorGroundShadow(c,w.player.x,w.player.y+2,26,7.5);
+     g.drawWorker(c,images,w);c.restore();
+    }
+   }
+   writeFileSync(join(output,file),sheet.bytes());
+  }finally{sheet.dispose()}
+  return {file,items};
+ });
+}
+
+async function fieldKit(game){
+ const {g}=game,{roles,duration,practice,perform,drawFormation,sources,routine}=g.drill;
+ const team=roles.map(practice),images=imagesFor(game,team[0].w,sources);
+ const sheets=kitSheets(game,images);
+ let next=0;
+ const clip=await video('kit',1344,394,Math.ceil(duration*fps/60),(ctx,index)=>{
+  const tick=Math.min(duration-1,(index+1)*60/fps-1);
+  while(next<=tick){
+   for(const actor of team)perform(actor,next);
+   const [hunter,...others]=team.map(actor=>g.fieldPose(g.drill.actorWorld(actor)));
+   for(const pose of others)assert.deepEqual(pose,hunter,'Desynchronised at tick '+next);
+   next++;
+  }
+  const first=team[0],item=g.QUICK_ITEMS.find(entry=>entry.id===first.item);
+  assert.equal(g.selectedQuickItem(first.w),item.id,'Missing '+item.id+' at '+tick);
+  fill(ctx,0,0,1344,40,'#16221e');
+  label(ctx,22,28,'HUMANS REMAIN    /    FIELD CREW',21,'#ffda98');
+  ctx.textAlign='right';ctx.fillStyle='#d1e5d6';
+  ctx.fillText(item.label.toUpperCase()+'    /    '+g.drill.bearings[first.facing],1320,28);
+  ctx.save();ctx.translate(0,40);
+  drawFormation(ctx,images,team);
+  for(const [i,role] of roles.entries()){
+   if(i)fill(ctx,336*i,0,1,354,'#08170b60');
+   fill(ctx,336*i,310,336,44,'#0c1a17ca');
+   ctx.textAlign='center';ctx.fillStyle='#ffebca';ctx.fillText(role.toUpperCase(),336*i+168,339);
+  }
+  ctx.restore();
+ });
+ return {id:'kit',roles,routine,clip,sheets};
+}
+
 async function lineup(game){
  const {g}=game,roles=['hunter','survivor','engineer','medic'];
  const columns=roles.map(role=>{
@@ -339,8 +426,8 @@ try{
  try{typeface=skia.Typeface.MakeFreeTypeFaceFromData(data);assert(typeface)}finally{data.dispose()}
  font=skia.Font(typeface,15);
  const report={builds:builds.map(b=>b.info),simulationHz:1/g.STEP,directions,renderer:'drawWorker via Skia / CanvasKit',takes:[]};
- if(options.lineup){
-  report.takes.push(await lineup(game));
+ if(options.lineup||options.kit){
+  report.takes.push(options.kit?await fieldKit(game):await lineup(game));
   writeFileSync(join(output,'report.json'),JSON.stringify(report,null,2)+'\n');
  }else for(const role of roles)for(const item of items){
   const seq=sequence(g,item);
