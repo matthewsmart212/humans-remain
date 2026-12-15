@@ -1,0 +1,785 @@
+{
+  "shots": [
+    {
+      "id": "oak",
+      "role": "hunter",
+      "capture": {
+        "width": 1600,
+        "height": 900,
+        "zoom": 1,
+        "crop": [
+          561,
+          295,
+          478,
+          256
+        ],
+        "first": 1314,
+        "ticks": 360,
+        "frames": 180,
+        "site": "oak",
+        "role": "hunter"
+      },
+      "events": [
+        {
+          "name": "Fresh Survival",
+          "tick": 0,
+          "seconds": 0,
+          "x": 1693.637771688008,
+          "y": 1138.9987863709987,
+          "direction": "up",
+          "detail": [
+            "c1027a0887af73cb4af9f7c0a80e4dc9f7e5f157a63c80bd0f2a557b163c3c96"
+          ]
+        },
+        {
+          "name": "Claimed starter tools and read P-04 note",
+          "tick": 141,
+          "seconds": 2.35,
+          "x": 1730.6778065316764,
+          "y": 1351.3844936837684,
+          "direction": "left",
+          "detail": [
+            {
+              "fishingRod": 0,
+              "repairHammer": 1,
+              "woodenPickaxe": 1,
+              "metalPickaxe": 0,
+              "woodenAxe": 1,
+              "axe": 0,
+              "woodenKnife": 0,
+              "scrapKnife": 0,
+              "woodenSpear": 0,
+              "metalSpear": 0,
+              "woodenSword": 0,
+              "metalSword": 0,
+              "bow": 0,
+              "arrows": 0
+            }
+          ]
+        },
+        {
+          "name": "Target oak",
+          "tick": 141,
+          "seconds": 2.35,
+          "x": 1730.6778065316764,
+          "y": 1351.3844936837684,
+          "direction": "left",
+          "detail": [
+            "camp-outskirts-v1-west-near-tree-1",
+            {
+              "x": -679.5729625655075,
+              "y": 1311.1355288364666,
+              "width": 320.84999999999997,
+              "height": 480.1836734693877
+            },
+            {
+              "x": -535.7466870553035,
+              "y": 1750.6760900609563
+            },
+            {
+              "x": -589.7466870553035,
+              "y": 1756.6760900609563
+            }
+          ]
+        },
+        {
+          "name": "Begin",
+          "tick": 814,
+          "seconds": 13.566666666666666,
+          "x": -1245.836373981004,
+          "y": 2145.774488873721,
+          "direction": "down",
+          "detail": []
+        },
+        {
+          "name": "Turn",
+          "tick": 843,
+          "seconds": 14.049999999999999,
+          "x": -1245.836373981004,
+          "y": 2145.774488873721,
+          "direction": "down",
+          "detail": [
+            "down-right"
+          ]
+        },
+        {
+          "name": "Turn",
+          "tick": 857,
+          "seconds": 14.283333333333333,
+          "x": -1245.1310349667704,
+          "y": 2146.479827887955,
+          "direction": "down-right",
+          "detail": [
+            "right"
+          ]
+        },
+        {
+          "name": "Walk",
+          "tick": 871,
+          "seconds": 14.516666666666666,
+          "x": -1244.1335349667704,
+          "y": 2146.479827887955,
+          "direction": "right",
+          "detail": [
+            "right",
+            42
+          ]
+        },
+        {
+          "name": "Walk",
+          "tick": 913,
+          "seconds": 15.216666666666667,
+          "x": -1083.5360349667696,
+          "y": 2146.479827887955,
+          "direction": "right",
+          "detail": [
+            "up-right",
+            42
+          ]
+        },
+        {
+          "name": "Walk",
+          "tick": 955,
+          "seconds": 15.916666666666666,
+          "x": -969.9764536751652,
+          "y": 2032.9202465963504,
+          "direction": "up-right",
+          "detail": [
+            "up",
+            30
+          ]
+        },
+        {
+          "name": "Walk",
+          "tick": 985,
+          "seconds": 16.416666666666668,
+          "x": -969.9764536751652,
+          "y": 1918.2077465963498,
+          "direction": "up",
+          "detail": [
+            "up-left",
+            30
+          ]
+        },
+        {
+          "name": "Walk",
+          "tick": 1015,
+          "seconds": 16.916666666666668,
+          "x": -1051.0904403120255,
+          "y": 1837.0937599594895,
+          "direction": "up-left",
+          "detail": [
+            "left",
+            42
+          ]
+        },
+        {
+          "name": "Walk",
+          "tick": 1057,
+          "seconds": 17.616666666666667,
+          "x": -1211.6879403120263,
+          "y": 1837.0937599594895,
+          "direction": "left",
+          "detail": [
+            "down-left",
+            42
+          ]
+        },
+        {
+          "name": "Walk",
+          "tick": 1099,
+          "seconds": 18.316666666666666,
+          "x": -1325.2475216036307,
+          "y": 1950.653341251094,
+          "direction": "down-left",
+          "detail": [
+            "down",
+            30
+          ]
+        },
+        {
+          "name": "Walk",
+          "tick": 1129,
+          "seconds": 18.816666666666666,
+          "x": -1325.2475216036307,
+          "y": 2065.3658412510945,
+          "direction": "down",
+          "detail": [
+            "down-right",
+            30
+          ]
+        },
+        {
+          "name": "Sprint",
+          "tick": 1159,
+          "seconds": 19.316666666666666,
+          "x": -1244.1335349667704,
+          "y": 2146.479827887955,
+          "direction": "down-right",
+          "detail": [
+            "right"
+          ]
+        },
+        {
+          "name": "Sprint",
+          "tick": 1193,
+          "seconds": 19.883333333333333,
+          "x": -1003.7380188664768,
+          "y": 2146.479827887955,
+          "direction": "right",
+          "detail": [
+            "up-right"
+          ]
+        },
+        {
+          "name": "Finish",
+          "tick": 1268,
+          "seconds": 21.133333333333333,
+          "x": -613.2824931300289,
+          "y": 1756.0243021515114,
+          "direction": "up-right",
+          "detail": [
+            "right"
+          ]
+        },
+        {
+          "name": "Stop",
+          "tick": 1297,
+          "seconds": 21.616666666666667,
+          "x": -588.2603341681963,
+          "y": 1756.717252315519,
+          "direction": "right",
+          "detail": [
+            "punch"
+          ]
+        },
+        {
+          "name": "Quick slot axe",
+          "tick": 1297,
+          "seconds": 21.616666666666667,
+          "x": -588.2603341681963,
+          "y": 1756.717252315519,
+          "direction": "right",
+          "detail": []
+        },
+        {
+          "name": "Strike oak",
+          "tick": 1324,
+          "seconds": 22.066666666666666,
+          "x": -588.2603341681963,
+          "y": 1756.717252315519,
+          "direction": "right",
+          "detail": []
+        },
+        {
+          "name": "Contact",
+          "tick": 1340,
+          "seconds": 22.333333333333332,
+          "x": -588.2603341681963,
+          "y": 1756.717252315519,
+          "direction": "right",
+          "detail": [
+            140,
+            1
+          ]
+        },
+        {
+          "name": "Contact",
+          "tick": 1368,
+          "seconds": 22.8,
+          "x": -588.2603341681963,
+          "y": 1756.717252315519,
+          "direction": "right",
+          "detail": [
+            116,
+            2
+          ]
+        },
+        {
+          "name": "Contact",
+          "tick": 1414,
+          "seconds": 23.566666666666666,
+          "x": -588.2603341681963,
+          "y": 1756.717252315519,
+          "direction": "right",
+          "detail": [
+            96,
+            1
+          ]
+        },
+        {
+          "name": "Contact",
+          "tick": 1442,
+          "seconds": 24.03333333333333,
+          "x": -588.2603341681963,
+          "y": 1756.717252315519,
+          "direction": "right",
+          "detail": [
+            72,
+            2
+          ]
+        },
+        {
+          "name": "Contact",
+          "tick": 1489,
+          "seconds": 24.816666666666666,
+          "x": -588.2603341681963,
+          "y": 1756.717252315519,
+          "direction": "right",
+          "detail": [
+            52,
+            1
+          ]
+        },
+        {
+          "name": "Contact",
+          "tick": 1517,
+          "seconds": 25.28333333333333,
+          "x": -588.2603341681963,
+          "y": 1756.717252315519,
+          "direction": "right",
+          "detail": [
+            28,
+            2
+          ]
+        },
+        {
+          "name": "Contact",
+          "tick": 1564,
+          "seconds": 26.066666666666666,
+          "x": -588.2603341681963,
+          "y": 1756.717252315519,
+          "direction": "right",
+          "detail": [
+            8,
+            1
+          ]
+        },
+        {
+          "name": "Contact",
+          "tick": 1592,
+          "seconds": 26.53333333333333,
+          "x": -588.2603341681963,
+          "y": 1756.717252315519,
+          "direction": "right",
+          "detail": [
+            0,
+            2
+          ]
+        },
+        {
+          "name": "Drop",
+          "tick": 1592,
+          "seconds": 26.53333333333333,
+          "x": -588.2603341681963,
+          "y": 1756.717252315519,
+          "direction": "right",
+          "detail": [
+            "-637,1729",
+            4
+          ]
+        },
+        {
+          "name": "End",
+          "tick": 1647,
+          "seconds": 27.45,
+          "x": -588.2603341681963,
+          "y": 1756.717252315519,
+          "direction": "right",
+          "detail": [
+            833
+          ]
+        },
+        {
+          "name": "Collected",
+          "tick": 1648,
+          "seconds": 27.466666666666665,
+          "x": -588.2603341681963,
+          "y": 1756.717252315519,
+          "direction": "right",
+          "detail": [
+            4
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mine",
+      "role": "survivor",
+      "capture": {
+        "width": 1600,
+        "height": 900,
+        "zoom": 1,
+        "crop": [
+          561,
+          295,
+          478,
+          256
+        ],
+        "first": 142,
+        "ticks": 360,
+        "frames": 180,
+        "site": "mine",
+        "role": "survivor"
+      },
+      "events": [
+        {
+          "name": "Fresh Survival",
+          "tick": 0,
+          "seconds": 0,
+          "x": 1693.637771688008,
+          "y": 1138.9987863709987,
+          "direction": "up",
+          "detail": [
+            "c1027a0887af73cb4af9f7c0a80e4dc9f7e5f157a63c80bd0f2a557b163c3c96"
+          ]
+        },
+        {
+          "name": "Claimed starter tools and read P-04 note",
+          "tick": 141,
+          "seconds": 2.35,
+          "x": 1730.6778065316764,
+          "y": 1351.3844936837684,
+          "direction": "left",
+          "detail": [
+            {
+              "fishingRod": 0,
+              "repairHammer": 1,
+              "woodenPickaxe": 1,
+              "metalPickaxe": 0,
+              "woodenAxe": 1,
+              "axe": 0,
+              "woodenKnife": 0,
+              "scrapKnife": 0,
+              "woodenSpear": 0,
+              "metalSpear": 0,
+              "woodenSword": 0,
+              "metalSword": 0,
+              "bow": 0,
+              "arrows": 0
+            }
+          ]
+        },
+        {
+          "name": "Staged",
+          "tick": 141,
+          "seconds": 2.35,
+          "x": 160.276,
+          "y": -68.36254861111111,
+          "direction": "left",
+          "detail": [
+            "mine"
+          ]
+        },
+        {
+          "name": "Strike rock",
+          "tick": 191,
+          "seconds": 3.183333333333333,
+          "x": 269.526,
+          "y": -68.36254861111111,
+          "direction": "right",
+          "detail": [
+            "camp-outskirts-v1-northwest-grove-rock-3"
+          ]
+        },
+        {
+          "name": "Contact",
+          "tick": 213,
+          "seconds": 3.55,
+          "x": 269.526,
+          "y": -68.36254861111111,
+          "direction": "right",
+          "detail": [
+            80
+          ]
+        },
+        {
+          "name": "Contact",
+          "tick": 265,
+          "seconds": 4.416666666666667,
+          "x": 269.526,
+          "y": -68.36254861111111,
+          "direction": "right",
+          "detail": [
+            60
+          ]
+        },
+        {
+          "name": "Contact",
+          "tick": 317,
+          "seconds": 5.283333333333333,
+          "x": 269.526,
+          "y": -68.36254861111111,
+          "direction": "right",
+          "detail": [
+            40
+          ]
+        },
+        {
+          "name": "Contact",
+          "tick": 369,
+          "seconds": 6.15,
+          "x": 269.526,
+          "y": -68.36254861111111,
+          "direction": "right",
+          "detail": [
+            20
+          ]
+        },
+        {
+          "name": "Contact",
+          "tick": 421,
+          "seconds": 7.016666666666667,
+          "x": 269.526,
+          "y": -68.36254861111111,
+          "direction": "right",
+          "detail": [
+            0
+          ]
+        },
+        {
+          "name": "Collected",
+          "tick": 462,
+          "seconds": 7.7,
+          "x": 269.526,
+          "y": -68.36254861111111,
+          "direction": "right",
+          "detail": [
+            4
+          ]
+        }
+      ]
+    },
+    {
+      "id": "farm",
+      "role": "medic",
+      "capture": {
+        "width": 1600,
+        "height": 900,
+        "zoom": 1,
+        "crop": [
+          561,
+          295,
+          478,
+          256
+        ],
+        "first": 142,
+        "ticks": 360,
+        "frames": 180,
+        "site": "farm",
+        "role": "medic"
+      },
+      "events": [
+        {
+          "name": "Fresh Survival",
+          "tick": 0,
+          "seconds": 0,
+          "x": 1693.637771688008,
+          "y": 1138.9987863709987,
+          "direction": "up",
+          "detail": [
+            "c1027a0887af73cb4af9f7c0a80e4dc9f7e5f157a63c80bd0f2a557b163c3c96"
+          ]
+        },
+        {
+          "name": "Claimed starter tools and read P-04 note",
+          "tick": 141,
+          "seconds": 2.35,
+          "x": 1730.6778065316764,
+          "y": 1351.3844936837684,
+          "direction": "left",
+          "detail": [
+            {
+              "fishingRod": 0,
+              "repairHammer": 1,
+              "woodenPickaxe": 1,
+              "metalPickaxe": 0,
+              "woodenAxe": 1,
+              "axe": 0,
+              "woodenKnife": 0,
+              "scrapKnife": 0,
+              "woodenSpear": 0,
+              "metalSpear": 0,
+              "woodenSword": 0,
+              "metalSword": 0,
+              "bow": 0,
+              "arrows": 0
+            }
+          ]
+        },
+        {
+          "name": "Staged",
+          "tick": 141,
+          "seconds": 2.35,
+          "x": 6459.6,
+          "y": 7688.6,
+          "direction": "left",
+          "detail": [
+            "farm"
+          ]
+        },
+        {
+          "name": "Gather",
+          "tick": 184,
+          "seconds": 3.0666666666666664,
+          "x": 6583.1,
+          "y": 7688.6,
+          "direction": "right",
+          "detail": [
+            "smallholding-potato-3"
+          ]
+        },
+        {
+          "name": "Gather",
+          "tick": 243,
+          "seconds": 4.05,
+          "x": 6616.437082094536,
+          "y": 7723.7044140432035,
+          "direction": "right",
+          "detail": [
+            "smallholding-potato-4"
+          ]
+        },
+        {
+          "name": "Gather",
+          "tick": 357,
+          "seconds": 5.95,
+          "x": 6929.693813430623,
+          "y": 7778.308050082167,
+          "direction": "right",
+          "detail": [
+            "smallholding-carrot-4"
+          ]
+        },
+        {
+          "name": "Gather",
+          "tick": 433,
+          "seconds": 7.216666666666667,
+          "x": 6949.196997016996,
+          "y": 7896.622918997608,
+          "direction": "right",
+          "detail": [
+            "smallholding-carrot-9"
+          ]
+        },
+        {
+          "name": "Harvested",
+          "tick": 463,
+          "seconds": 7.716666666666667,
+          "x": 6949.196997016996,
+          "y": 7896.622918997608,
+          "direction": "right",
+          "detail": [
+            2,
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "id": "workshop",
+      "role": "engineer",
+      "capture": {
+        "width": 1600,
+        "height": 900,
+        "zoom": 1,
+        "crop": [
+          561,
+          295,
+          478,
+          256
+        ],
+        "first": 210,
+        "ticks": 360,
+        "frames": 180,
+        "site": "workshop",
+        "role": "engineer"
+      },
+      "events": [
+        {
+          "name": "Fresh Survival",
+          "tick": 0,
+          "seconds": 0,
+          "x": 1693.637771688008,
+          "y": 1138.9987863709987,
+          "direction": "up",
+          "detail": [
+            "c1027a0887af73cb4af9f7c0a80e4dc9f7e5f157a63c80bd0f2a557b163c3c96"
+          ]
+        },
+        {
+          "name": "Claimed starter tools and read P-04 note",
+          "tick": 141,
+          "seconds": 2.35,
+          "x": 1730.6778065316764,
+          "y": 1351.3844936837684,
+          "direction": "left",
+          "detail": [
+            {
+              "fishingRod": 0,
+              "repairHammer": 1,
+              "woodenPickaxe": 1,
+              "metalPickaxe": 0,
+              "woodenAxe": 1,
+              "axe": 0,
+              "woodenKnife": 0,
+              "scrapKnife": 0,
+              "woodenSpear": 0,
+              "metalSpear": 0,
+              "woodenSword": 0,
+              "metalSword": 0,
+              "bow": 0,
+              "arrows": 0
+            }
+          ]
+        },
+        {
+          "name": "Staged",
+          "tick": 141,
+          "seconds": 2.35,
+          "x": 745.6105457251255,
+          "y": 1250.3541504553507,
+          "direction": "down-left",
+          "detail": [
+            "workshop"
+          ]
+        },
+        {
+          "name": "Begin repair",
+          "tick": 161,
+          "seconds": 2.683333333333333,
+          "x": 745.6105457251255,
+          "y": 1250.3541504553507,
+          "direction": "down-left",
+          "detail": [
+            "workshop"
+          ]
+        },
+        {
+          "name": "Restored",
+          "tick": 521,
+          "seconds": 8.683333333333334,
+          "x": 745.6105457251255,
+          "y": 1250.3541504553507,
+          "direction": "left",
+          "detail": [
+            "workshop"
+          ]
+        }
+      ]
+    }
+  ],
+  "stream": {
+    "width": 960,
+    "height": 600,
+    "r_frame_rate": "30/1",
+    "duration": "6.000000",
+    "nb_frames": "180"
+  },
+  "sha256": {
+    "world": "c1027a0887af73cb4af9f7c0a80e4dc9f7e5f157a63c80bd0f2a557b163c3c96",
+    "upper": "16a3a0b63dd5805b10969f54fc1947646bdfa0a7a8bf051011da197c53aaa005",
+    "renderer": "3f058bd767011e57e543e9f894178778506e362d0e83d713cca1fc6f406cafb3",
+    "video": "cf652641a83415cd60fdf039468b7922c16d452ee3b8905e2a1ec37ca84b8be6"
+  }
+}
