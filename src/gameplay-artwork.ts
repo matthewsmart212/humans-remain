@@ -1,3 +1,4 @@
+import {fieldBite} from './field-meal';
 import type {World} from './survival-engine';
 import {LOOT_CHEST_IMAGES} from './loot-chest';
 import type {SurvivorRoleId} from './survivor-roles';
@@ -72,6 +73,8 @@ export function gameplayImageSources(w:World):Record<string,string>{
  if(w.fishing?.claimed)out.fishingScoutDrone=FISHING_ART.scoutDrone;
  Object.assign(out,patchGameplayImages(w));
  if(w.player.equipped)gear.add(w.player.equipped);
+ const bite=fieldBite(w);
+ if(bite&&isProvision(bite.food))gear.add(bite.food);
  for(const drop of w.loot)gear.add(drop.kind);
  // Only the two fruit layers are pinned at entry. Other provisions can be
  // equipped or dropped, including directly after resuming a saved game.

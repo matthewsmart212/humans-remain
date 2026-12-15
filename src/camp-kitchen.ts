@@ -1,7 +1,8 @@
+import {startBite} from './field-meal';
 import {canHandleFood} from './food-provisions';
 import {dropCookedFood} from './cooked-food-drop';
 import {buildingRestored} from './camp-restoration';
-import {FOOD_RECIPES,type FoodSpecies} from './food-items';
+import {FOOD_RECIPES,heldMeal,type FoodSpecies} from './food-items';
 import {addInventory,takeInventory,itemCount,expeditionKit} from './expedition-inventory';
 import {campAction,timeOf,type World,type Vec} from './survival-engine';
 export const FIRE_CAPACITY=480,LOG_BURN_SECONDS=90,KITCHEN_QUEUE=4,KITCHEN_RACK=6;
@@ -52,6 +53,8 @@ export function stepKitchen(w:World){
 }
 export function eatMeal(w:World,species:FoodSpecies){
  const t=timeOf(w),kit=expeditionKit(w),recipe=FOOD_RECIPES[species];
+ const inHand=heldMeal(w)===species;
  if(t<kit.mealReadyAt||!canHandleFood(w)||w.hunger>99&&w.player.hp>99||!takeInventory(w,recipe.cooked,1))return false;
+ if(inHand)startBite(w,species);
  w.hunger=Math.min(100,w.hunger+recipe.food);w.player.hp=Math.min(100,w.player.hp+recipe.health);kit.mealReadyAt=t+8;return true;
 }

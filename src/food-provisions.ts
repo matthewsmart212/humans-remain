@@ -1,3 +1,4 @@
+import {startBite} from './field-meal';
 import {PROVISIONS,isProvision,type ProvisionId} from './food-provisions-data';
 import {expeditionKit,itemCount,takeInventory,setItemCount,packWeight,PACK_CAPACITY,ITEM_RULES} from './expedition-inventory';
 import {SURVIVAL_BALANCE,startHealthRecovery} from './survival-needs';
@@ -17,7 +18,9 @@ export function canConsumeProvision(w:World,id:ProvisionId){
  return canHandleFood(w)&&timeOf(w)>=expeditionKit(w).mealReadyAt&&itemCount(w,id)>0&&provisionWouldHelp(w,id);
 }
 export function consumeProvision(w:World,id:ProvisionId){
+ const inHand=w.player.equipped===id;
  if(!canConsumeProvision(w,id)||!takeInventory(w,id,1))return false;
+ if(inHand)startBite(w,id);
  const food=PROVISIONS[id],t=timeOf(w),p=w.player;
  w.hunger=Math.min(100,w.hunger+food.food);w.thirst=Math.min(100,w.thirst+food.water);p.stamina=Math.min(100,p.stamina+food.stamina);
  if(p.stamina>=SURVIVAL_BALANCE.exhaustionRelease&&w.survival)w.survival.exhausted=false;
