@@ -33,6 +33,7 @@ export const LOOT_CHEST_REWARDS=[
 ] as const;
 /** These rows stay empty until P-04 brings his parcel home. */
 const CAMP_CHEST_REWARDS=[...LOOT_CHEST_REWARDS,
+ {kind:'torch',name:'Railway torch',amount:0,description:'Unlocked with code 946. Equip from quick items to light your way.'},
  {kind:'pallets',name:'Logs',amount:0,description:'Supplies brought home by P-04.'},
  {kind:'scrap',name:'Metal scrap',amount:0,description:'Salvaged pieces saved for the camp.'},
 ] as const;
@@ -161,6 +162,10 @@ export const lootChestInMenuRange=(w:World,id=w.lootChestId??LOOT_CHEST_ID)=>!!a
 export const nearbyLootChest=(w:World)=>w.rareCacheMenuAt===undefined?accessibleLootChest(w):null;
 const revealTicks=(id:string)=>staticSupplies(id)?0:id===LOOT_CHEST_ID?LOOT_CHEST_OPEN_TICKS+LOOT_CHEST_REVEAL_HOLD_TICKS:WOODEN_LOOT_OPEN_TICKS+12;
 function showChestContents(w:World,id:string){
+ // Reading the field log only reveals the combination. Unlock the case
+ // on returning to this chest. It cannot be farmed by reopening the menu.
+ if(id===LOOT_CHEST_ID&&w.patchQuest?.relayLogRead&&!w.patchQuest.relayRewardClaimed)
+  lootChestContents(w,id).torch=1;
  w.lootChests![id].menuShown=true;
  w.lootChestId=id;
  w.rareCacheMenuAt=undefined;
@@ -200,6 +205,8 @@ export function canCarryLootChestReward(w:World,kind:LootChestRewardKind,request
  const remaining=lootChestContents(w,w.lootChestId)[kind]??0;
  if(!Number.isFinite(requested)||requested<=0||remaining<=0)return 0;
  const count=Math.min(remaining,Math.floor(requested));
+ if(kind==='torch')return count>=1&&(w.lootChestId??LOOT_CHEST_ID)===LOOT_CHEST_ID&&
+  w.patchQuest?.relayLogRead&&!w.patchQuest.relayRewardClaimed?1:0;
  if(!isGear(kind))return canCarryCount(w,kind,count);
  return Math.max(0,w.creativeMode?count:Math.min(count,Math.floor((PACK_CAPACITY-packWeight(w)+1e-7)/GEAR[kind].weight)));
 }
@@ -208,7 +215,11 @@ export function takeLootChestReward(w:World,kind:LootChestRewardKind,requested=N
  if(!state||w.stationPanel!=='rare-cache'||w.phase==='over'||w.player.hp<=0||w.player.downedUntil||!lootChestInMenuRange(w))return 0;
  const count=canCarryLootChestReward(w,kind,requested);
  if(!count)return 0;
- if(!isGear(kind))addInventory(w,kind,count);
+ if(kind==='torch'){
+  w.tools.torch=true;w.patchQuest!.relayRewardClaimed=true;
+  w.notice='Railway torch · Equip it from quick items.';w.noticeUntil=w.tick/60+6;
+  w.repairCheckpoint=true;
+ }else if(!isGear(kind))addInventory(w,kind,count);
  else{
   const bag=gear(w).bag;bag[kind]=(bag[kind]??0)+count;
  }

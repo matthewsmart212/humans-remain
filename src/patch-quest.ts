@@ -1,3 +1,4 @@
+import {eastRelaySite,relayLead} from './east-relay';
 import {facing,moveBody,pathTo,timeOf,withinActionReach,worldBlocked,STEP,type Direction,type Vec,type World} from './survival-engine';
 import {campLootChest,lootChestContents,lootChestInMenuRange,LOOT_CHEST_ID,LOOT_CHEST_REWARDS} from './loot-chest';
 import {PATCH_ROBOT_FRAMES,PATCH_WALK_CYCLE_DISTANCE} from './patch-art';
@@ -40,6 +41,7 @@ export type PatchQuestState={
  /** Absent in older saves; a borrowed scanner defaults to powered on. */
  scannerOn?:boolean;
  recruited:boolean;returnedToCamp:boolean;suppliesDelivered:boolean;nameIntroduced?:boolean;
+ relayLogRead?:boolean;relayRewardClaimed?:boolean;
  position:Vec;direction:Direction;command:PatchCommand;moving:boolean;walkDistance:number;
  /** Stride-adjusted clock. Earlier saves used the ground odometer as their gait. */
  gaitDistance?:number;running?:boolean;
@@ -47,7 +49,7 @@ export type PatchQuestState={
  followTrail:Vec[];homeTrail:Vec[];
 };
 export type PatchRepair={worked:number;duration:number;held:boolean;updatedAt:number;origin:Vec;hp:number;hurtUntil:number};
-type PatchTarget='robot'|'cot'|'drive';
+type PatchTarget='relay'|'robot'|'cot'|'drive';
 export type PatchInteraction={key:`patch:${PatchTarget}`;action:'patch';target:PatchTarget;label:string;shortLabel:'INSPECT'|'TALK'|'TAKE'|'SCAN';canRepair?:boolean;disabled:boolean;x:number;y:number};
 export type PatchStatus={title:string;line:string;objective:string;canRepair:boolean;canRecruit:boolean;canCommand:boolean;servo:boolean};
 
@@ -155,6 +157,14 @@ export function claimPatchServo(w:World){
 }
 export function examinePatchSite(w:World,target:Exclude<PatchTarget,'robot'>){
  if(!available(w)||w.stationPanel||patchChat(w))return false;
+ if(target==='relay'){
+  const q=w.patchQuest,site=eastRelaySite(w.layout);
+  if(!q||relayLead(w)!=='inspect'||!site||!withinActionReach(w,site,INTERACT_REACH))return false;
+  q.relayLogRead=true;
+  w.stationPanel='patch-evidence';
+  w.repairCheckpoint=true;
+  return true;
+ }
  if(target==='cot'){
   const cot=patchCotPosition(w.layout);
   if(!cot||w.patchQuest?.recruited||!withinActionReach(w,cot,48)||!inspectPatch(w))return false;
@@ -169,6 +179,13 @@ export function patchSpeakerName(state:PatchQuestState|undefined){
 export function patchInteraction(w:World):PatchInteraction|null{
  const state=w.scene?.id===RESTORATION_HALL_ID?w.patchQuest:ensurePatchQuest(w);
  if(!state||!active(w)||w.stationPanel||patchChat(w))return null;
+ if(relayLead(w)==='inspect'){
+  const site=eastRelaySite(w.layout);
+  if(site&&withinActionReach(w,site,INTERACT_REACH))return {
+   key:'patch:relay',action:'patch',target:'relay',...site,
+   label:'Read the relay log',shortLabel:'INSPECT',disabled:!available(w),
+  };
+ }
  const choices:PatchInteraction[]=[];
  if(nearRobot(w,state)){
   const repair=state.discovered&&state.servoClaimed&&!state.servoInstalled;
@@ -436,6 +453,10 @@ export function validPatchQuest(value:unknown):value is PatchQuestState|undefine
  if(value===undefined)return true;
  if(!record(value)||value.version!==1)return false;
  if(!['noteRead','discovered','servoClaimed','servoInstalled','recruited','returnedToCamp','suppliesDelivered','moving'].every(key=>typeof value[key]==='boolean'))return false;
+ if(value.relayLogRead!==undefined&&typeof value.relayLogRead!=='boolean'||
+    value.relayRewardClaimed!==undefined&&typeof value.relayRewardClaimed!=='boolean')return false;
+ if(value.relayLogRead&&(!value.suppliesDelivered||value.nameIntroduced===false)||
+    value.relayRewardClaimed&&!value.relayLogRead)return false;
  if(value.running!==undefined&&typeof value.running!=='boolean')return false;
  if(value.gaitDistance!==undefined&&!finite(value.gaitDistance,0,PATCH_WALK_CYCLE_DISTANCE))return false;
  if(value.nameIntroduced!==undefined&&(typeof value.nameIntroduced!=='boolean'||!value.suppliesDelivered))return false;

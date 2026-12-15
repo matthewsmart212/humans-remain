@@ -1,8 +1,13 @@
+import {relayLead,RELAY_CLUE} from './east-relay';
 import type {World} from './survival-engine';
 import {patchSpeakerName} from './patch-quest';
 import {patchRescueSite,PATCH_SURVEYED_SITES} from './patch-placement';
 
 export const PATCH_LETTER_POSTSCRIPT = 'I wondered who would light the fire. Now I know your footsteps. — Patch';
+
+export function patchLetterPostscript(w:World){
+ return relayLead(w)||w.patchQuest?.relayLogRead?RELAY_CLUE+' — Patch':PATCH_LETTER_POSTSCRIPT;
+}
 
 /** Pencil notes on the reverse describe the shed the player will recognize. */
 export function patchLetterDirections(world:World){

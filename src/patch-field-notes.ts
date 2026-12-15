@@ -1,3 +1,4 @@
+import {relayLead,EAST_RELAY_ART} from './east-relay';
 import {yardkeeperDefeated} from './depot-raid-state';
 import {patchDriveLead,patchReturnLead} from './patch-drive-site';
 import {PATCH_PORTRAIT} from './patch-art';
@@ -14,6 +15,7 @@ export const FIELD_NOTE_ART={
 } as const;
 export function fieldNoteArt(id:string){
  switch(id){
+  case 'relay':case 'log':case 'torch':return EAST_RELAY_ART;
   case 'note':return FIELD_NOTE_ART.note;
   case 'dispatch':return FIELD_NOTE_ART.dispatch;
   case 'drive':return FIELD_NOTE_ART.drive;
@@ -36,6 +38,9 @@ const trackerCopy={
 
 export function fieldNoteTrackerCopy(w:World){
  const stage=patchJournalStage(w);
+ const relay=relayLead(w);
+ if(relay==='inspect')return {action:'Read the relay log',location:'Outside the east rail gate'};
+ if(relay==='claim')return {action:'Collect the torch',location:'Camp chest'};
  if(stage==='home'&&w.patchQuest?.nameIntroduced===false)return {action:'Speak with P-04',location:'Camp chest'};
  if(stage==='home')return {action:'Quest complete',location:'Camp'};
  if(!stage)return;

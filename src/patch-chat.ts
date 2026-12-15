@@ -1,3 +1,4 @@
+import {relayLead} from './east-relay';
 import {facing,lineClear,worldBlocked,type Vec,type World} from './survival-engine';
 import {acceptPatchRepair,canTalkToPatch,commandPatch,diagnosePatch,patchSpeakerName,recruitPatch,type PatchQuestState} from './patch-quest';
 import {patchArrivalReply,patchDialogueFollowup,patchDialogueReply,patchDialogueTopics,patchOpeningLine,type PatchTopicId} from './patch-dialogue';
@@ -75,7 +76,8 @@ function exchangeDialogue(w:World,exchange:Exchange):Dialogue{
   case 'arrival':return {line:patchArrivalReply(w).line,choices:[scanner,{id:'arrival-followup',label:'Why leave supplies for strangers?'},ask]};
   case 'wire':return {line:'I cut it myself. The lamp runs on a separate circuit.',choices:[wire,leaveWire]};
   case 'homecoming':return {line:'I signed that letter P-04. Now that I’m staying… call me Patch.',choices:[{id:'welcome',label:'There’s room for you here, too.'},ask]};
-  case 'welcome':return {line:'Thanks. I’ve made beds for half the valley. About time I claimed one.',choices:[ask]};
+  case 'welcome':return {line:'Thanks. I’ve made beds for half the valley. About time I claimed one.'+
+   (relayLead(w)==='inspect'?' I added a note about East Relay to that letter. Have a look.':''),choices:[ask]};
  }
 }
 function dialogue(w:World,turn:Turn):Dialogue|undefined{

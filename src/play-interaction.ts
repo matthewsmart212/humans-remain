@@ -1,3 +1,4 @@
+import {EAST_RELAY_ART} from './east-relay';
 import {depotHatchInteractions} from './depot-hatch-interaction';
 import {PATCH_PORTRAIT} from './patch-art';
 import {IRON_MINE_DOOR_ID} from './iron-mine-door';
@@ -48,6 +49,7 @@ const stationArt={
  garden:headquartersMenuImage(potatoStageUrl(1,0)),
 };
 const patchTargets={
+ relay:{label:'East rail relay',image:EAST_RELAY_ART,detail:'Read the log by the door'},
  robot:{label:'P-04',image:PATCH_PORTRAIT,detail:undefined},
  cot:{label:'Dry bedroll',image:undefined,detail:'Someone kept the blanket dry'},
  drive:{label:'W-6 drive',image:'/survival/patch-v5/drive-rubbing.webp',detail:'Three-pin rescue servo'},

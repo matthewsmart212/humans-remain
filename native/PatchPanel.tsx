@@ -1,4 +1,4 @@
-import {PATCH_LETTER_POSTSCRIPT,patchLetterDirections} from '../src/patch-letter';
+import {patchLetterPostscript,patchLetterDirections} from '../src/patch-letter';
 import React,{useCallback,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {BackHandler,Image,ImageBackground,Platform,Pressable,ScrollView,StyleSheet,Text,View} from 'react-native';
 import type {World} from '../src/survival-engine';
@@ -60,7 +60,7 @@ export function PatchNotePanel({world,onClose,onChange,...frame}:Props){
      </View>:<>
       {noteParagraphs.slice(0,-1).map((paragraph,index)=><Text selectable key={index} style={[s.paragraph,tightNote&&s.paragraphTight,index===0&&s.salutation,index===1&&s.promise]}>{paragraph}</Text>)}
       <View style={s.signature}><View accessible={false} style={s.signatureMark}><View style={s.signatureBar}/><View style={s.signatureBar}/><View style={s.signatureBar}/></View><Text selectable style={s.signatureText}>{noteParagraphs.at(-1)}</Text></View>
-      {patchSpeakerName(world.patchQuest)==='Patch'&&<Text selectable style={[s.paragraph,s.postscript]}>{PATCH_LETTER_POSTSCRIPT}</Text>}
+      {patchSpeakerName(world.patchQuest)==='Patch'&&<Text selectable style={[s.paragraph,s.postscript]}>{patchLetterPostscript(world)}</Text>}
      </>}
     </View>
    </ImageBackground>

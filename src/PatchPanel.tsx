@@ -1,4 +1,4 @@
-import {PATCH_LETTER_POSTSCRIPT,patchLetterDirections} from './patch-letter';
+import {patchLetterPostscript,patchLetterDirections} from './patch-letter';
 import React,{useCallback,useLayoutEffect,useRef,useState,useSyncExternalStore} from 'react';
 import type {World} from './survival-engine';
 import StationMenu from './StationMenu';
@@ -60,7 +60,7 @@ function LetterReader({world,onClose}:Pick<Props,'world'|'onClose'>){
     </div>:<>
      {noteParagraphs.slice(0,-1).map((paragraph,index)=><p className={index===0?'patch-note-salutation':index===1?'patch-note-promise':undefined} key={index}>{paragraph}</p>)}
      <div className="patch-note-signature"><span className="patch-note-signature-mark" aria-hidden="true"><i/><i/><i/></span><span>{noteParagraphs.at(-1)}</span></div>
-     {patchSpeakerName(world.patchQuest)==='Patch'&&<p className="patch-note-postscript">{PATCH_LETTER_POSTSCRIPT}</p>}
+     {patchSpeakerName(world.patchQuest)==='Patch'&&<p className="patch-note-postscript">{patchLetterPostscript(world)}</p>}
     </>}
    </div>
   </article>

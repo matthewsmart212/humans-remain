@@ -25,8 +25,7 @@ import {playerMapLabels} from '../src/player-map-labels';
 import {PLAYER_MAP_NIGHT,playerMapNightAmount,playerMapInk} from '../src/player-map-lighting';
 import {patchMapLead,samePatchMapLead} from '../src/patch-map';
 import {PatchFieldJournal} from './PatchFieldJournal';
-import {patchJournalStage} from '../src/patch-journal';
-import {PATCH_QUEST_TITLE} from '../src/patch-quest';
+import {patchJournalStage,patchLeadTitle} from '../src/patch-journal';
 import {clearWaypoint,currentWaypoint,placeWaypoint,WaypointTap,WAYPOINT_PIN} from '../src/waypoint';
 
 const headingNames:Record<Direction,string>={up:'north','up-right':'north-east',right:'east','down-right':'south-east',down:'south','down-left':'south-west',left:'west','up-left':'north-west'};
@@ -305,7 +304,7 @@ function NativePlayerMap({world,width,height,safe,onClose,active=true,fullZoom=f
    </View>
    <Pressable accessibilityRole="button" accessibilityLabel="Exit map" onPress={requestClose} style={({pressed})=>[s.close,{position:'absolute',top:Math.max(12,safe.top),right:Math.max(12,safe.right)},pressed&&{opacity:.8}]}><Canvas pointerEvents="none" style={{width:44,height:44}}><Path path="M14 14L30 30M30 14L14 30" color={stationPalette.text} style="stroke" strokeWidth={2} strokeCap="round"/></Canvas></Pressable>
    {lead&&<Pressable accessibilityRole="button" accessibilityLabel={`Show ${lead.label} on the map`} onPress={showLead} style={({pressed})=>[s.lead,{left:Math.max(12,safe.left),bottom:Math.max(12,safe.bottom)},pressed&&s.pressed]}>
-    <ControlSymbol kind="location"/><View><Text style={s.leadTitle}>{PATCH_QUEST_TITLE}</Text><Text style={s.leadLabel}>Locate {lead.label}</Text></View>
+    <ControlSymbol kind="location"/><View><Text style={s.leadTitle}>{patchLeadTitle(sample.world)}</Text><Text style={s.leadLabel}>Locate {lead.label}</Text></View>
    </Pressable>}
    {active&&patchJournalStage(sample.world)&&<PatchFieldJournal world={sample.world} width={size.width} height={size.height} safe={safe}/>}
    {active&&sample.raid&&<View pointerEvents="none" style={[s.raid,{top:Math.max(12,safe.top)}]}><Text style={s.raidLabel}>{sample.raid}</Text></View>}

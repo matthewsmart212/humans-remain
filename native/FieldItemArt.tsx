@@ -37,7 +37,7 @@ const itemImages:Record<BagItemId|QuickItem,number>={
  axe:art.axe,logs:art.logs,fists:art.punch,torch:art.torch,
 };
 
-export function ItemArt({id,size=56}:{id:BagItemId;size?:number}){
+export function ItemArt({id,size=56}:{id:BagItemId|'torch';size?:number}){
  return <Image source={itemImages[id]} resizeMode="contain" style={{width:size,height:size}}/>;
 }
 

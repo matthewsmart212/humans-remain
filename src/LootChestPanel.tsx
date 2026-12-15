@@ -43,7 +43,7 @@ export default function LootChestPanel({world,onClose,onChange}:Props){
     <button type="button" aria-label="Read the folded note" onClick={readNote}>Read</button>
    </div>}
    {rewards.map(({kind,name,description,count,capacity})=><div className="rare-cache-reward" key={kind}>
-    <img src={BAG_IMAGES[kind==='pallets'?'logs':kind]} alt="" draggable={false}/>
+    <img src={kind==='torch'?'/survival/ui-field-kit-v1/torch.png':BAG_IMAGES[kind==='pallets'?'logs':kind]} alt="" draggable={false}/>
     <div><strong>{name}</strong><small>{description}</small></div>
     {count>1&&<span className="rare-cache-quantity">×{count}</span>}
     <button type="button" disabled={!capacity} aria-label={`Take ${name}`} onClick={()=>take(kind)}>

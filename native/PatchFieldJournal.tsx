@@ -60,7 +60,7 @@ export function PatchFieldJournal({world,width,height,safe,tracker,concealTab,to
  const {entry,index,older,newer}=fieldNotePage(journal,selected);
  if(!entry)return null;
  const art=fieldNoteArt(entry.id);
- const lead=!journal.complete&&fieldNoteDestination(world),waypoint=currentWaypoint(world);
+ const lead=(!journal.complete||journal.relay)&&fieldNoteDestination(world),waypoint=currentWaypoint(world);
  const marked=!!lead&&waypoint?.x===lead.x&&waypoint.y===lead.y;
  return <View style={[s.book,{left,top:upper,width:Math.min(480,width-left-right),maxHeight:height-upper-lower}]}>
   <CoverCloth/>

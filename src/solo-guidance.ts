@@ -1,3 +1,4 @@
+import {relayLead} from './east-relay';
 import {campAccessLevel,buildingRestored,CAMP_REPAIRS} from './camp-restoration';
 import {materialTotal} from './camp-materials';
 import {campLootChest,lootChestOpened,lootChestRemaining} from './loot-chest';
@@ -40,7 +41,7 @@ export class SoloGuidance {
    next='Raid tonight. Craft at the workshop and return before dark.';
   else if(w.cycle?.longDay&&w.phase==='day'&&w.phaseLeft>EXPEDITION_DAY_SECONDS-20)
    next='Long day · Drink at the well and pack food for the road.';
-  else if(q?.discovered&&!q.suppliesDelivered)next=tracker;
+  else if(q?.discovered&&!q.suppliesDelivered||relayLead(w))next=tracker;
   else next=nextCampStep(w);
   if(next&&!this.seen.has(next)){
    this.seen.add(next);this.current=next;this.until=t+8;

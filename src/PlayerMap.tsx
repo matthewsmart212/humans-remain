@@ -10,8 +10,7 @@ import {PLAYER_MAP_NIGHT,playerMapNightAmount,playerMapInk} from './player-map-l
 import {clearWaypoint,currentWaypoint,placeWaypoint,WaypointTap,WAYPOINT_PIN} from './waypoint';
 import {patchMapLead,samePatchMapLead,type PatchMapLead} from './patch-map';
 import {PatchFieldJournal} from './PatchFieldJournal';
-import {patchJournalStage} from './patch-journal';
-import {PATCH_QUEST_TITLE} from './patch-quest';
+import {patchJournalStage,patchLeadTitle} from './patch-journal';
 import './player-map.css';
 import {stationCSSColors} from './station-css-colors';
 
@@ -158,7 +157,7 @@ function PlayerMapContent({world,onClose,continuous}:Props&{titleId:string}){
   {position.raid&&<div className="player-map-raid" role="status">{position.raid}</div>}
   {patchJournalStage(position.world)&&<PatchFieldJournal world={position.world}/>}
   {lead&&<button type="button" className="player-map-lead" onClick={showLead} aria-label={`Show ${lead.label} on the map`}>
-   <Crosshair size={20} aria-hidden="true"/><span><small>{PATCH_QUEST_TITLE}</small><strong>Locate {lead.label}</strong></span>
+   <Crosshair size={20} aria-hidden="true"/><span><small>{patchLeadTitle(position.world)}</small><strong>Locate {lead.label}</strong></span>
   </button>}
   {placingWaypoint&&<div className="player-map-placement-hint" role="status">Select a spot, or focus the map and press Enter.</div>}
   <div ref={viewport} className={`player-map-viewport${placingWaypoint?' is-placing-waypoint':''}`} aria-label={`Map of ${model.name}. You are facing ${currentHeading}. Drag to explore; pinch or scroll to zoom.`} tabIndex={0}

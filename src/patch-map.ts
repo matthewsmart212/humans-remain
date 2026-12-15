@@ -1,3 +1,4 @@
+import {eastRelaySite,relayLead} from './east-relay';
 import {patchDriveLead,patchReturnLead} from './patch-drive-site';
 import {patchSpeakerName} from './patch-quest';
 import {campLootChest} from './loot-chest';
@@ -14,6 +15,12 @@ export function patchMapLead(world:World):PatchMapLead|undefined{
  const exit=patchReturnLead(world);
  if(exit)return exit.point;
  if(world.scene)return state.scannerLoaned&&!state.servoClaimed?patchDriveLead(world):undefined;
+ const relay=relayLead(world);
+ if(relay==='inspect')return {...eastRelaySite(world.layout)!,label:'East rail relay'};
+ if(relay==='claim'){
+  const chest=campLootChest(world);
+  if(chest)return {x:chest.x,y:chest.y+78,label:'Camp chest'};
+ }
  if(state.suppliesDelivered){
   const separated=Math.hypot(state.position.x-world.player.x,state.position.y-world.player.y)>450;
   if(state.command==='stay'||separated)return {...state.position,label:patchSpeakerName(state)};

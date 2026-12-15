@@ -61,3 +61,19 @@ export function relayLights(layout:WorldLayout,view:LightViewport):CampLight[]{
  return [[.28,.56,.34,.87],[.55,.56,.32,.86],[.43,.82,.41,.84],[.86,.55,.25,.72]]
   .map(([u,v,r,strength])=>({...placementArtPoint(p,u,v),radius:r*width,strength}));
 }
+
+export const RELAY_CLUE='The torch case in our camp chest has a railway lock. The code is in the log at East Relay. Follow the tracks outside the Yard’s east gate to the lit house on the north side.';
+export const RELAY_LOG={
+ title:'The empty wagon',provenance:'East Relay · Final entry',art:EAST_RELAY_ART,
+ text:'I put the school train’s call sign on an empty wagon. The Yard counted it back in. By then the children were across the lake. I left the relay on repeat.',
+ annotationLabel:'Inside the cover',annotation:'Torch case 946. Left it in the chest at camp.',
+} as const;
+
+/** The clue and reward both use the existing companion journal. The log
+ * remains redeemable if a future world no longer contains the signal house. */
+export function relayLead(w:import('./survival-engine').World){
+ const q=w.patchQuest;
+ if(!w.progression||w.scene||!q?.suppliesDelivered||q.nameIntroduced===false||q.relayRewardClaimed)return;
+ if(q.relayLogRead)return 'claim';
+ if(eastRelaySite(w.layout))return 'inspect';
+}

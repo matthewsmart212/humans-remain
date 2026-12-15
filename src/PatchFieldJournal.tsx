@@ -20,7 +20,7 @@ export function PatchFieldJournal({world,tracker,concealTab=false}:{world:World;
  const atlas=tracker===undefined;
  const journal=open?patchJournal(world):undefined;
  const page=journal&&fieldNotePage(journal,selected);
- const lead=journal&&!journal.complete?fieldNoteDestination(world):undefined;
+ const lead=journal&&(!journal.complete||journal.relay)?fieldNoteDestination(world):undefined;
  const waypoint=currentWaypoint(world),marked=!!lead&&waypoint?.x===lead.x&&waypoint.y===lead.y;
  return <div className={'patch-field-notes'+(atlas?' in-atlas':'')} data-open={open} onPointerDown={e=>e.stopPropagation()} onClick={e=>e.stopPropagation()}>
   <button ref={trigger} type="button" className="field-notes-tab" aria-label="Open quest journal" title="Quest journal" aria-expanded={open} hidden={open||concealTab} onClick={()=>setOpen(true)}>

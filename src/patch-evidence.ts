@@ -1,3 +1,4 @@
+import {eastRelaySite,RELAY_LOG} from './east-relay';
 import {patchRouteSite} from './patch-placement';
 import {withinActionReach,type World} from './survival-engine';
 
@@ -17,11 +18,16 @@ const plate={
 } as const;
 
 export function patchEvidence(w:World){
+ if(w.patchQuest?.relayLogRead)return RELAY_LOG;
  return w.patchQuest?.haulerInspected?plate:dispatch;
 }
 
 export function atPatchEvidence(w:World){
  const q=w.patchQuest;
+ if(!w.scene&&q?.relayLogRead){
+  const site=eastRelaySite(w.layout);
+  return !!site&&withinActionReach(w,site,80);
+ }
  if(w.scene||!q?.dispatchRead||q.servoClaimed)return false;
  const site=patchRouteSite(w.layout,q.haulerInspected?'hauler':'dispatch');
  return !!site&&withinActionReach(w,site.approach,90);

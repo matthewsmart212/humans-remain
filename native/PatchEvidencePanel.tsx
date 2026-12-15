@@ -13,7 +13,7 @@ type Props={world:World;width:number;height:number;safe:MenuInsets;onClose:()=>v
 
 export function PatchEvidencePanel({world,onClose,...frame}:Props){
  const clue=patchEvidence(world),lead=fieldNoteDestination(world);
- const art=world.patchQuest?.haulerInspected?plate:dispatch;
+ const art=world.patchQuest?.relayLogRead?require('../public/survival/reclamation-depot-v5/signal-house.webp'):world.patchQuest?.haulerInspected?plate:dispatch;
  return <StationMenu {...frame} compact presentation="letter" world={world} title={clue.title} image={art} closeLabel="Close inspection" onClose={onClose}
   footerAction={<View style={s.actions}>
    {lead&&<Pressable accessibilityRole="button" style={s.button} onPress={()=>{markFieldNote(world);onClose()}}><Text style={s.ink}>Mark {lead.label.toLowerCase()}</Text></Pressable>}

@@ -1,11 +1,16 @@
+import {relayLead,RELAY_CLUE,RELAY_LOG} from './east-relay';
 import {yardkeeperDefeated} from './depot-raid-state';
 import {patchDriveLead,patchDriveSite,patchReturnLead,usesHallDrive} from './patch-drive-site';
 import type {World} from './survival-engine';
 
 export const PATCH_QUEST_TITLE='A Light Left On';
+export const RELAY_TITLE='The Last Carriage';
+export function patchLeadTitle(w:World){
+ return relayLead(w)?RELAY_TITLE:PATCH_QUEST_TITLE;
+}
 export type PatchStage='letter'|'diagnose'|'scanner'|'search'|'recover'|'repair'|'invite'|'escort'|'home';
 type Entry={id:string;title:string;text:string};
-export type PatchJournal={title:string;stage:PatchStage;objective:string;entries:readonly Entry[];complete:boolean};
+export type PatchJournal={title:string;stage:PatchStage;objective:string;entries:readonly Entry[];complete:boolean;relay?:'inspect'|'claim'};
 
 function patchStage(world:World):PatchStage{
  const q=world.patchQuest!;
@@ -26,6 +31,10 @@ export function patchJournalStage(world:World):PatchStage|undefined{
 
 export function patchObjective(world:World):string{
  const q=world.patchQuest!;
+ const relay=relayLead(world);
+ if(relay==='inspect')return 'Stay outside Reclamation Yard. Follow the eastbound track and inspect the log by the relay door.';
+ if(relay==='claim')return 'Open the chest by the campfire and take the railway torch. The code is 946.';
+ if(q.relayRewardClaimed)return 'Railway torch recovered. Equip it from quick items.';
  const exit=patchReturnLead(world);
  if(exit)return exit.objective;
  if(q.scannerLoaned&&!q.servoClaimed){
@@ -77,5 +86,9 @@ export function patchJournal(world:World):PatchJournal|undefined{
  if(q.servoInstalled)entries.push({id:'repair',title:'Back on his feet',text:'The replacement held. He tested the bad leg once, then stood up on his own.'});
  if(q.recruited)entries.push({id:'invitation',title:'The way home',text:'P-04 knows where the tools came from. This is his first walk back with someone beside him.'});
  if(q.suppliesDelivered)entries.push({id:'home',title:'Shelter occupied',text:`${q.nameIntroduced===false?'He':'Patch'} set his parcel inside the same chest. He listened to my footsteps for a moment before he put the lid down. This time, someone brought the rescuer home.`});
- return {title:PATCH_QUEST_TITLE,stage:patchStage(world),objective:patchObjective(world),entries,complete:q.suppliesDelivered&&q.nameIntroduced!==false};
+ const relay=relayLead(world);
+ if(relay||q.relayLogRead)entries.push({id:'relay',title:'A postscript from Patch',text:RELAY_CLUE});
+ if(q.relayLogRead)entries.push({id:'log',title:RELAY_LOG.title,text:RELAY_LOG.text+' '+RELAY_LOG.annotation});
+ if(q.relayRewardClaimed)entries.push({id:'torch',title:'The railway torch',text:'The combination worked. A brass tag on the handle reads “Stillwater School, last carriage.”'});
+ return {relay,title:relay||q.relayLogRead?RELAY_TITLE:PATCH_QUEST_TITLE,stage:patchStage(world),objective:patchObjective(world),entries,complete:q.suppliesDelivered&&q.nameIntroduced!==false};
 }
