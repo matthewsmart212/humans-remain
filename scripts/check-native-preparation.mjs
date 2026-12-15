@@ -94,7 +94,7 @@ try{
  const draw=renderer.draw;let releaseTerrain,previewDisposed=false,prepared=false;
  globalThis.__terrainGate=new Promise(resolve=>releaseTerrain=resolve);
  renderer.draw=()=>({dispose(){previewDisposed=true}});
- const terrain=renderer.prepareTerrain({enemies:[],effects:[]},844,390).then(()=>prepared=true);await flush();
+ const terrain=renderer.prepareTerrain({player:{x:0,y:0,equipped:'fists'},enemies:[],effects:[]},844,390).then(()=>prepared=true);await flush();
  assert(previewDisposed,'Temporary startup picture releases its references');assert(!prepared,'Renderer waits for admitted detail loads');
  releaseTerrain();await terrain;assert(prepared);renderer.draw=draw;
  renderer.setFrameManaged(true);
