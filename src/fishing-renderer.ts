@@ -120,16 +120,29 @@ export function fishingReelHand(w:World,s:FishingRenderState,rig:FishingRodRig):
  return hand;
 }
 
-/** Intent overlay is drawn in the actor pass, so an invalid aim onto a deck
- * or bank is still visible. It never changes the lake painting or collision. */
 export function drawFishingAim(ctx:CanvasRenderingContext2D,w:World,s:FishingRenderState,mirror=false){
+ drawFishingAimPath(ctx,w,s,mirror);
+ drawFishingAimMarker(ctx,w,s,mirror);
+}
+
+/** The trajectory follows rod depth so a northward cast passes behind the head. */
+export function drawFishingAimPath(ctx:CanvasRenderingContext2D,w:World,s:FishingRenderState,mirror=false){
  if(s.phase!=='aiming'||!(s.aimPreview??s.target))return;
- const end=s.aimPreview??s.target!,valid=s.aimValid!==false,sign=mirror?-1:1,points=fishingAimCurve(w,s),reduced=!!w.weather?.reducedMotion;
- const accent=valid?'#f1dfaa':'#e99573',x=(end.x-w.player.x)*sign,y=end.y-w.player.y;
+ const sign=mirror?-1:1,points=fishingAimCurve(w,s),accent=s.aimValid===false?'#e99573':'#f1dfaa';
  ctx.save();ctx.strokeStyle='#15362d';ctx.globalAlpha*=.68;ctx.lineWidth=3.4;
  ctx.beginPath();for(let i=0;i<points.length;i++){const p=points[i];i?ctx.lineTo((p.x-w.player.x)*sign,p.y-w.player.y):ctx.moveTo((p.x-w.player.x)*sign,p.y-w.player.y)}stroke(ctx);
  ctx.globalAlpha*=1.35;ctx.strokeStyle=accent;ctx.lineWidth=1.45;ctx.beginPath();
  for(let i=1;i<points.length;i++){if(i%3===0)continue;const a=points[i-1],b=points[i];ctx.moveTo((a.x-w.player.x)*sign,a.y-w.player.y);ctx.lineTo((b.x-w.player.x)*sign,b.y-w.player.y)}stroke(ctx);
+ ctx.restore();
+}
+
+/** A short cast can target water directly behind the head. Keep the reticle visible. */
+export function drawFishingAimMarker(ctx:CanvasRenderingContext2D,w:World,s:FishingRenderState,mirror=false){
+ const end=s.aimPreview??s.target;
+ if(s.phase!=='aiming'||!end)return;
+ const valid=s.aimValid!==false,reduced=!!w.weather?.reducedMotion;
+ const accent=valid?'#f1dfaa':'#e99573',x=(end.x-w.player.x)*(mirror?-1:1),y=end.y-w.player.y;
+ ctx.save();ctx.globalAlpha*=.918;
  const radius=22+(reduced?0:Math.sin(timeOf(w)*2.2)*1.4);
  ctx.fillStyle=valid?'#91bba0':'#a6624a';ctx.save();ctx.globalAlpha*=.11;ctx.beginPath();ctx.ellipse(x,y,radius, radius*.48,0,0,TAU);ctx.fill();ctx.restore();
  ctx.beginPath();for(let quarter=0;quarter<4;quarter++)for(let i=0;i<=8;i++){

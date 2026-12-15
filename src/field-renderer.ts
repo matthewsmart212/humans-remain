@@ -3,7 +3,7 @@ import {drawCharacterSprite} from './character-sprite';
 import {fieldPose,type FieldPose} from './field-pose';
 import parts from './field-upper.json';
 import {fishingRenderState} from './fishing';
-import {drawFishingAim,drawFishingAftermathAir,drawFishingAirborneTackle,drawFishingLine,drawFishingRod,fishingReelHand,fishingRodRig} from './fishing-renderer';
+import {drawFishingAimMarker,drawFishingAimPath,drawFishingAftermathAir,drawFishingAirborneTackle,drawFishingLine,drawFishingRod,fishingReelHand,fishingRodRig} from './fishing-renderer';
 import {foodImageKey,heldMeal} from './food-items';
 import {heldProvision} from './food-provisions';
 import {provisionImageKey} from './food-provisions-art';
@@ -130,7 +130,7 @@ export function drawFieldActor(ctx:Context,imgs:Images,w:World,held?:{x:number;y
  };
  const prop=()=>{
   if(fishing&&rig){
-   drawFishingAim(ctx,w,fishing,mirror);drawFishingLine(ctx,w,fishing,rig);
+   drawFishingAimPath(ctx,w,fishing,mirror);drawFishingLine(ctx,w,fishing,rig);
    drawFishingRod(ctx,w,fishing,rig);drawFishingAirborneTackle(ctx,w,fishing,mirror);
   }else drawHeld(ctx,imgs,w,pose);
  };
@@ -162,5 +162,6 @@ export function drawFieldActor(ctx:Context,imgs:Images,w:World,held?:{x:number;y
  if(forward&&(item!=='bow'||view!=='right'))prop();
  if((twoHands&&!behind)||view==='down')palm(ctx,art,prefix,far,off,twoHands);
  if(view!=='up')palm(ctx,art,prefix,near,hand,!!item||pose.jab,1+pose.drive*(pose.jab?.21:.05));
+ if(fishing&&rig)drawFishingAimMarker(ctx,w,fishing,mirror);
  ctx.restore();
 }
