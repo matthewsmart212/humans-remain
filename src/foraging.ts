@@ -1,3 +1,4 @@
+import {recordResourceImpact} from './resource-impacts';
 import {FORAGE_BY_ID} from './forage-art';
 import {visiblePlacements} from './layout-views';
 import {placementContact} from './placement-contact';
@@ -57,6 +58,8 @@ export function pickForage(w:World,id:string){
  const art=FORAGE_BY_ID.get(target.placement.assetId)!,count=addInventory(w,art.kind,1);if(!count)return false;
  const remaining=target.remaining-count,t=timeOf(w),days=regrowthDays(target.placement,art.regrowDays);
  (w.forage??={})[id]={remaining,...(!remaining&&days>0?{regrowRound:w.round+days}:{}),pickedAt:t,picked:count,to:{x:w.player.x,y:w.player.y-40}};
+ // Fruit already flies from its canopy sockets. Root crops lift out of the soil.
+ if(art.kind==='potato'||art.kind==='carrot')recordResourceImpact(w,art.kind,target.root);
  w.forageReadyAt=t+FORAGE_PICK_COOLDOWN;
  w.notice=`+${count} ${art.kind==='berries'?'berry portion':art.kind} · Added to backpack`;w.noticeUntil=t+2.5;
  return true;

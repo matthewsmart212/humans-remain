@@ -1,3 +1,4 @@
+import {recordResourceImpact} from './resource-impacts';
 import {SURVEY_FOLIAGE_IMAGE,surveyAtlasSize,surveyPlants} from './railworks-foliage';
 import {placementContact} from './placement-contact';
 import treeArt from './tree-art.json';
@@ -78,6 +79,11 @@ export function chopTree(w:World,angle:number,reach:number,halfArc:number,damage
  const p=nearest.p,art=TREE_ART.get(p.assetId)!,states=w.treeChops??={};
  const hp=Math.max(0,(activeTreeChop(w,p.id)?.hp??art.hp)-damage);
  states[p.id]={hp,hitAt:t,direction:Math.cos(angle)>=0?1:-1,...(hp===0?{felledAt:t}:{})};
+ // Place splinters on the player's side of the painted cut. Transform the
+ // contact once, so even a rotated placement sheds chips toward the ground.
+ const height=art.cutHeight*stumpHeightScale*placementBounds(p).width/art.frames[0].crop[2];
+ const [x,y]=placementPoint(p,p.x,p.y-height);
+ recordResourceImpact(w,'wood',{x:x+Math.max(-14,Math.min(14,(player.x-x)*.17)),y},hp===0);
  if(hp===0){
   // Drop once, on the player's reachable side. The existing wood supply slot
   // handles manual pickup, backpack capacity and deposits; no new inventory.

@@ -1,10 +1,11 @@
+import {recordResourceImpact} from './resource-impacts';
 import {placementContact as rockContact} from './placement-contact';
 export {rockContact};
 import {isPickaxe,PICKAXE_GEAR} from './pickaxes';
 import {hasGear} from './player-gear';
 import {ORE_BONUS_CHANCE} from './ironworks-data';
 import {visiblePlacements} from './layout-views';
-import {placementBodies,placementBounds,placementPoint,type Placement} from './world-layout';
+import {placementBodies,placementBounds,type Placement} from './world-layout';
 import {lineClear,worldBlocked,timeOf,type World,type Vec} from './survival-engine';
 import {chooseInteractionFocus} from './interaction-focus';
 
@@ -41,7 +42,11 @@ export function mineRock(w:World,angle:number){
  const {placement:p}=target,t=timeOf(w),hp=Math.max(0,target.hp-PICKAXE_GEAR[tool].damage);
  const ore=w.rockMining?.[p.id]?.ore??(target.ore||bonusIronOre(w,p.id));
  (w.rockMining??={})[p.id]={hp,hitAt:t,contact:target.point,ore,...(hp===0?{brokenAt:t}:{})};
- w.effects.push({...target.point,id:w.serial++,type:'hit',born:t,label:hp===0?(ore?'IRON ORE':'STONE'):String(PICKAXE_GEAR[tool].damage)});
+ // Ground contacts are at the boulder's feet. Bring fresh chips up onto
+ // the rock face, directly below the existing floating damage label.
+ const {x,y}=target.point;
+ recordResourceImpact(w,target.metalOnly?'iron':'stone',{x:x+Math.max(-10,Math.min(10,(p.x-x)*.15)),y:y-34},hp===0);
+ w.effects.push({...target.point,id:w.serial++,type:'hit',target:'rock',born:t,label:hp===0?(ore?'IRON ORE':'STONE'):String(PICKAXE_GEAR[tool].damage)});
  if(!w.weather?.reducedMotion)w.shakeUntil=Math.max(w.shakeUntil,t+.07);
  if(!hp){
   // Only this run's collision is opened. The authored placement and editor stay intact.
@@ -119,27 +124,6 @@ function drawRubble(ctx:CanvasRenderingContext2D, image:HTMLImageElement, crop:r
  }
 }
 
-const chipFaces:RockPoint[]=[[-1,-.25],[-.35,-.62],[1,-.10],[.32,.57],[-.61,.34]];
-const stoneChips=['#c2b99e','#827d6b','#a49d85'];
-const ironChips=['#c5b8a5','#986744','#7e817b'];
-
-function drawChips(ctx:CanvasRenderingContext2D, p:Placement, contact:Vec, age:number, iron:boolean) {
- const [cx,cy]=placementPoint(p,contact.x,contact.y,true);
- const colors=iron?ironChips:stoneChips;
- const opacity=ctx.globalAlpha;
- for(let i=0;i<7;i++){
-  const angle=i*2.399, speed=38+(i%4)*16, lift=64+(i%3)*20;
-  ctx.save();
-  ctx.globalAlpha=opacity*(1-Math.pow(age/.42,2));
-  ctx.translate(cx+Math.cos(angle)*speed*age*p.scale,cy+(Math.sin(angle)*speed*.42*age-lift*age+220*age*age)*p.scale);
-  ctx.rotate(angle+age*(i%2?5:-4));
-  const size=(2+(i%3))*p.scale;
-  ctx.scale(size,size);
-  fillFace(ctx,chipFaces,colors[i%3]);
-  ctx.restore();
- }
-}
-
 export function drawMineableRock(ctx:CanvasRenderingContext2D,image:HTMLImageElement,w:World,p:Placement,crop:readonly number[]){
  const spec=MINEABLE_ROCKS.get(p.assetId);
  if(!spec)return false;
@@ -155,6 +139,5 @@ export function drawMineableRock(ctx:CanvasRenderingContext2D,image:HTMLImageEle
   if(state)drawFracture(ctx,b,1-state.hp/spec.hp,iron);
   ctx.restore();
  }
- if(state&&motion&&age<.42)drawChips(ctx,p,state.contact,age,iron);
  return true;
 }

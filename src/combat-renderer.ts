@@ -170,14 +170,15 @@ export function drawCombatFeedback(ctx:CanvasRenderingContext2D,w:World,imgs:Rec
    if((e.amount??0)>0)drawWalkerImpact(ctx,e.x,e.y,age,e.angle??0,!!reduced,e.id);
    continue;
   }
-  if(['hit','kill','damage','enemy-strike'].includes(e.type)&&age<.38){
+  if(e.target!=='rock'&&['hit','kill','damage','enemy-strike'].includes(e.type)&&age<.38){
    const life=1-age/.38,isHit=e.type==='hit',isKill=e.type==='kill',floor=e.type==='enemy-strike'&&e.enemyKind!=='scrap-walker',count=reduced?3:isKill||e.heavy?12:8;
    ctx.globalAlpha=life;ctx.strokeStyle=e.type==='damage'?'#e68b7e':floor?'#e1b375':'#ffe2a3';ctx.lineWidth=isHit?2.6:1.7;ctx.beginPath();
    for(let i=0;i<count;i++){const angle=i*Math.PI*2/count+e.id*.71,travel=(reduced?8:12+age*(isKill?180:130)),x=e.x+Math.cos(angle)*travel,y=e.y-(floor?0:35)+Math.sin(angle)*travel*(floor?.4:.75)+age*age*80;ctx.moveTo(x,y);ctx.lineTo(x+Math.cos(angle)*(3+life*8),y+Math.sin(angle)*(3+life*6))}ctx.stroke();
    if(floor||e.heavy){ctx.globalAlpha=life*(floor?.32:.16);ctx.strokeStyle='#d0b488';ctx.beginPath();ctx.ellipse(e.x,e.y,12+age*80,5+age*30,0,0,Math.PI*2);ctx.stroke()}
   }
   if(e.label&&['hit','damage','evade'].includes(e.type)){
-   ctx.globalAlpha=1-clamp((age-.45)/.5);ctx.font="900 21px 'Barlow Condensed'";ctx.textAlign='center';ctx.lineWidth=4;ctx.strokeStyle='#10282dee';ctx.fillStyle=e.type==='damage'?'#ffa99a':e.type==='evade'?'#b9e7de':'#ffe4ad';
+   // Clear the previous number before even the quicker pick lands again.
+   ctx.globalAlpha=1-clamp((age-.45)/(e.target==='rock'?.27:.5));ctx.font="900 21px 'Barlow Condensed'";ctx.textAlign='center';ctx.lineWidth=4;ctx.strokeStyle='#10282dee';ctx.fillStyle=e.type==='damage'?'#ffa99a':e.type==='evade'?'#b9e7de':'#ffe4ad';
    const y=e.y-100-(reduced?0:Math.min(1,age/.55)*26);ctx.strokeText(e.label,e.x,y);ctx.fillText(e.label,e.x,y);
    if(e.interrupted){ctx.font="900 13px 'Barlow Condensed'";ctx.fillStyle='#c5e1d8';ctx.strokeText('INTERRUPT',e.x,y+17);ctx.fillText('INTERRUPT',e.x,y+17)}
   }

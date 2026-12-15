@@ -1,3 +1,4 @@
+import {drawFootfalls} from './footfall';
 import {fieldAnimationAvailable} from './field-pose';
 import {yardBounds,yardOverlaps} from './yard-shell-art';
 import {yardVergeGrade} from './yard-approach';
@@ -52,6 +53,7 @@ import {deerDrawables} from './deer-renderer';
 import {predatorDrawables} from './predator-renderer';
 import {rabbitDrawables} from './rabbit-renderer';
 import {visiblePickupCues,drawPickupGlints} from './pickup-visibility';
+import {drawResourceImpact} from './resource-impact-renderer';
 import {drawResourceOutlines} from './resource-outlines';
 import {treeLogDrawables} from './tree-log-renderer';
 import {clampPlayZoom,FULL_PLAY_ZOOM,MIN_PLAY_ZOOM} from './play-zoom';
@@ -381,6 +383,7 @@ export function editorCamera(width:number,height:number,w:World,view:EditorView,
  return {...shot,scale:shot.scale*pixelRatio};
 }
 function drawGroundedWorker(ctx:CanvasRenderingContext2D,imgs:Record<string,HTMLImageElement>,w:World,atlas:Atlas){
+ drawFootfalls(ctx,w);
  // Keep the footprint at the ground point, outside gait, held-sprite and outline transforms.
  const yard=!w.scene&&depotEnabled(w.layout)&&yardOverlaps({x:w.player.x,y:w.player.y,width:1,height:1},yardBounds,650);
  if(fieldAnimationAvailable(w,imgs)||w.survivorRole==='hunter'||yard)drawActorGroundShadow(ctx,w.player.x,w.player.y+2,26,7.5);
@@ -427,7 +430,7 @@ export function drawWorldEditor(ctx:CanvasRenderingContext2D,atlas:Atlas,imgs:Re
  // Co-op phase 1: visual peers only. No peer is inserted into the local simulation.
  for(const peer of peers){
   if(peer.sceneId!==(w.scene?.id||'camp'))continue;
-  const other:World={...w,survivorRole:peer.role,player:{...w.player,x:peer.x,y:peer.y,direction:peer.direction,moving:peer.moving,sprinting:peer.sprinting,walkDistance:peer.walkDistance,walkBlend:peer.moving?1:0,runBlend:peer.sprinting?1:0,equipped:null,downedUntil:0,hurtUntil:0},attackReady:0,axeSwing:undefined,spearThrust:undefined,swordThrust:undefined,bowShot:undefined,bruteGrab:undefined,buildingRepair:undefined,repairHammerUntil:undefined};
+  const other:World={...w,survivorRole:peer.role,puddleMotion:undefined,gear:undefined,kit:undefined,dodge:undefined,attackUntil:0,player:{...w.player,x:peer.x,y:peer.y,direction:peer.direction,moving:peer.moving,sprinting:peer.sprinting,walkDistance:peer.walkDistance,walkBlend:peer.moving?1:0,runBlend:peer.sprinting?1:0,equipped:null,downedUntil:0,hurtUntil:0},attackReady:0,axeSwing:undefined,spearThrust:undefined,swordThrust:undefined,bowShot:undefined,bruteGrab:undefined,buildingRepair:undefined,repairHammerUntil:undefined};
   draws.push({y:peer.y,draw:()=>drawGroundedWorker(ctx,imgs,other,atlas)});
  }
  if(w.scene){
@@ -474,6 +477,7 @@ export function drawWorldEditor(ctx:CanvasRenderingContext2D,atlas:Atlas,imgs:Re
  if(w.combatTest){drawCombatGround(ctx,w,imgs);drawBomberGround(ctx,w);drawWalkerEmissives(ctx,w);drawBomberEmissives(ctx,w)}
  if(view.playing)drawPatchFeedback(ctx,imgs,w,{...viewport,scale:pickupScale});
  if(view.playing)drawResourceOutlines(ctx,imgs,w,{x:c.x,y:c.y,width:ctx.canvas.width/c.scale,height:ctx.canvas.height/c.scale,scale:pickupScale},view.hideFoliage,pickupCues);
+ if(view.playing)drawResourceImpact(ctx,w,imgs);
  drawCombatFeedback(ctx,w,imgs);
  if(view.playing){drawAnimalHealth(ctx,w,{x:c.x,y:c.y,width:ctx.canvas.width/c.scale,height:ctx.canvas.height/c.scale,scale:pickupScale});drawAnimalHitFeedback(ctx,w,pickupScale)}
  if(view.playing)drawPickupGlints(ctx,pickupCues,pickupScale,timeOf(w),getFieldKitTarget(w),!!w.weather?.reducedMotion);

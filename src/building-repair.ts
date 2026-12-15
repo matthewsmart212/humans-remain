@@ -1,3 +1,4 @@
+import {recordResourceImpact} from './resource-impacts';
 import {setEquippedItem} from './equipment-change';
 import {timeOf,facing,STEP,type World,type Vec} from './survival-engine';
 import {CAMP_REPAIRS,buildingEstablished,type CampBuildingId} from './camp-restoration';
@@ -31,11 +32,19 @@ export function cancelBuildingRepair(w:World,notify=true){
 }
 /** Holding adds work; releasing drains it at the same rate. Only completion pays. */
 export function stepBuildingRepair(w:World,input:Vec){
- const job=w.buildingRepair;if(!job)return;
- const p=w.player;
+ const job=w.buildingRepair,p=w.player;
+ // Match the first simulation tick at or after the .315 s contact in
+ // fieldPose. The short final stroke is only present after a paid repair.
+ const contact=Math.ceil(.315/STEP);
+ if(!job){
+  if(w.repairHammerUntil&&p.equipped==='repairHammer'&&!p.downedUntil&&p.hp>0&&
+    w.tick-Math.round((w.repairHammerUntil-.55)/STEP)===contact)recordResourceImpact(w,'repair',p,true);
+  return;
+ }
  if(Math.hypot(input.x,input.y)>.05||Math.hypot(p.x-job.origin.x,p.y-job.origin.y)>3||p.hp<job.hp||p.hurtUntil>job.hurtUntil||p.equipped!=='repairHammer'||!hasGear(w,'repairHammer')||w.stationPanel||w.dodge||w.bruteGrab||w.axeSwing||w.spearThrust||w.swordThrust||w.bowShot||buildingRepairStatus(w,job.id)!=='Ready'){
   cancelBuildingRepair(w);return;
  }
+ if(job.held&&(w.tick-Math.round(job.started/STEP))%Math.round(.65/STEP)===contact)recordResourceImpact(w,'repair',p);
  const dt=Math.min(STEP,Math.max(0,timeOf(w)-job.updatedAt));job.updatedAt=timeOf(w);
  job.worked=Math.max(0,Math.min(job.duration,job.worked+(job.held?dt:-dt)));
  if(job.held&&job.worked>=job.duration-1e-8){

@@ -1,4 +1,4 @@
-import {timeOf,type World} from './survival-engine';
+import type {World} from './survival-engine';
 import {campBuildingPlacements} from './camp-restoration';
 import {campRepairSite} from './camp-repair-site';
 import {placementBounds,placementPoint,type Placement} from './world-layout';
@@ -20,7 +20,7 @@ export function buildingHudRect(placement:Placement,scale:number,wide:number,vie
 /** Compact screen-sized damage bars; repair progress is shown only by the action button. */
 export function drawBuildingCondition(ctx:CanvasRenderingContext2D,w:World,scale:number,viewport?:HudRect){
  if(!w.progression||w.scene)return;
- const t=timeOf(w),k=1/Math.max(.35,scale),reduced=!!w.weather?.reducedMotion;
+ const k=1/Math.max(.35,scale);
  const avoid:HudRect[]=[{x:w.player.x-46,y:w.player.y-125,width:92,height:135},...w.enemies.filter(e=>e.hp>0).map(e=>{const h=e.kind==='iron-brute'?260:155;return{x:e.x-60,y:e.y-h,width:120,height:h+10}})];
  ctx.save();
  for(const {id,placement} of campBuildingPlacements(w.layout)){
@@ -34,7 +34,5 @@ export function drawBuildingCondition(ctx:CanvasRenderingContext2D,w:World,scale
   ctx.fillStyle='#f9e6bb30';ctx.fillRect(x,y,width*state.fraction,k);
   ctx.restore();
  }
- const job=w.buildingRepair;
- if(job?.held&&!reduced){const beat=(t-job.started)%.65,life=Math.max(0,1-beat/.3);ctx.globalAlpha=life;ctx.strokeStyle='#ffe2a0';ctx.lineWidth=1.5*k;ctx.beginPath();for(let i=0;i<5;i++){const a=i*Math.PI*.4,d=(7+beat*45)*k;ctx.moveTo(w.player.x+Math.cos(a)*d,w.player.y-62*k+Math.sin(a)*d);ctx.lineTo(w.player.x+Math.cos(a)*(d+6*k),w.player.y-62*k+Math.sin(a)*(d+6*k))}ctx.stroke()}
  ctx.restore();
 }
