@@ -1,3 +1,4 @@
+import {fieldCondition} from './field-condition';
 import {fieldBite} from './field-meal';
 import {fishingSettle,fishingWindup} from './fishing-renderer';
 import {axeProfile,AXE_CHAIN,AXE_SWING} from './axe-combat';
@@ -107,6 +108,7 @@ export function fieldPose(w:World,carried=false){
  const direction=active&&(jab||item&&!knife)?session?.direction??workerAnimation(w).direction:p.direction;
  const facing=runnerFacing(direction),view=facing.view as WeaponView,mirror=facing.mirror;
  const k=poses[view],theta=DIRECTION_ANGLES[view],dx=Math.cos(theta),dy=Math.sin(theta);
+ const {slump,crawl,dash,escape,recoil}=fieldCondition(w,t,carried);
  const moving=active&&p.moving,run=active?Math.max(0,Math.min(1,p.runBlend??(p.sprinting?1:0))):0;
  const stride=fieldStride(direction,p.walkDistance,moving?(run>.45?'run':'walk'):'idle');
  // Keep the arm's last phase during the short stop blend. Feet are planted
@@ -211,10 +213,31 @@ export function fieldPose(w:World,carried=false){
  const effort=drive-load*.5;
  if(!shooting&&!session)off=between(off,add(k.loose,-dx*8,-8-dy*6),Math.max(drive,load));
  // Rotate the upper half around the belt. Boots retain their painted contact.
- const lean=dx*(run*.13+effort*.145+follow*.045);
+ const lean=dx*(run*.13+effort*.145+follow*.045+.135*dash+.29*slump-.17*recoil)-.08*escape;
  const x=stride.sway+Math.sin(lean)*23;
- const y=bounce+run*1.9+Math.abs(dy)*drive*dy*3+follow*1.3;
+ const y=bounce+run*1.9+Math.abs(dy)*drive*dy*3+follow*1.3+
+  slump*(21+Math.abs(crawl)*1.6)+dash*4.4+recoil*2.5-escape*2;
+ if(dash){
+  // Bring the free arm around the ribs. The prop stays in its registered grip.
+  off=between(off,add(k.loose,-dx*9,-7),dash);
+  if(!carry)hand=between(hand,add(k.rest,dx*7,-6),dash);
+ }
+ if(carried){
+  const wave=reduced?0:Math.sin(t*5);
+  hand=add(k.rest,flip*(7+escape*3),-6-wave*2-escape*12);
+  off=add(k.loose,-flip*(6+escape*5),-6+wave*2-escape*8);
+ }
  hand=add(hand,x,y);off=add(off,x,y);
+ if(slump){
+  // The leading palm reaches, plants and takes the load as the other lifts.
+  // Keep both hands within the same ground line as the painted soles.
+  const support=(rest:Point,sign:number):Point=>[
+   x+rest[0]+dx*(9+sign*crawl*10)+flip*sign*4,
+   -7.3-5*Math.max(0,-sign*crawl)-4*Math.max(0,-dy)
+  ];
+  hand=between(hand,support(k.rest,1),slump);
+  off=between(off,support(k.loose,-1),slump);
+ }
  if(shooting){
   const distance=9+bowDraw*23;
   off=between(off,add(hand,-Math.cos(pitch)*distance,-Math.sin(pitch)*distance),aim);
@@ -233,7 +256,7 @@ export function fieldPose(w:World,carried=false){
  const shoulder=(s:Point):Point=>add(s,x,y+lean*s[0]);
  return {direction,view,mirror,behind,item,hand,off,pitch,flip,near:shoulder(k.near),far:shoulder(k.far),
   stride,x,y,lean,run,drive,load,follow,breath,swing,bowDraw,aim,shooting,jab,fishingBlend,brace,bite,
-  glance,blink:!reduced&&active&&!drive&&!load&&!aim&&(bite?bite.nod>.84:t%3.77>3.638)};
+  slump,dash,escape,recoil,glance,blink:slump>.5||recoil>.65||escape>.7||!reduced&&active&&!drive&&!load&&!aim&&(bite?bite.nod>.84:t%3.77>3.638)};
 }
 export type FieldPose=ReturnType<typeof fieldPose>;
 

@@ -162,7 +162,7 @@ function drawHeld(ctx:Context,imgs:Images,w:World,pose:FieldPose){
 
 export function drawFieldActor(ctx:Context,imgs:Images,w:World & {engineerStyle?:EngineerStyle},held?:{x:number;y:number;tilt?:number}){
  const pose=fieldPose(w,!!held);
- const {hand,near,far,item,x,y,lean,behind,view,stride,mirror}=pose;
+ const {hand,near,far,item,x,y,lean,behind,view,stride,mirror,slump}=pose;
  const p=w.player,t=timeOf(w),art=imgs.fieldUpper,role=w.survivorRole??'survivor';
  const style=role==='engineer'?w.engineerStyle??engineerPreview:undefined;
  const prefix=role+'/',coat=style?.palette==='rust'?'engineer-rust/':prefix;
@@ -177,12 +177,15 @@ export function drawFieldActor(ctx:Context,imgs:Images,w:World & {engineerStyle?
  const twoHands=pose.fishingBlend>.02||pose.aim>.02||pose.brace>.02;
  ctx.save();ctx.translate(held?.x??p.x,held?.y??p.y-(w.bruteGrab?.lift??0));
  if(held?.tilt)ctx.rotate(held.tilt);
- if(!held&&p.hurtUntil>t&&!w.weather?.reducedMotion&&Math.floor(t*18)%2===0)ctx.globalAlpha*=.5;
- if(!held&&p.downedUntil)ctx.scale(1,87/142);
+ if(!held&&w.phase!=='over'&&p.hurtUntil>t&&!w.weather?.reducedMotion&&Math.floor(t*18)%2===0)ctx.globalAlpha*=.5;
  if(fishing?.aftermath)drawFishingAftermathAir(ctx,w,fishing);
  if(mirror)ctx.scale(-1,1);
  const piece=(part:string,tilt=0,offset=0,detail?:string)=>{
-  ctx.save();ctx.translate(x,y-48);ctx.rotate(lean+tilt);ctx.translate(0,48+offset);
+  ctx.save();ctx.translate(x,y-48);ctx.rotate(lean+tilt);
+  // Foreshorten folded cloth only. The painted face, wrists and boots
+  // keep their own proportions as the shoulders approach the knees.
+  if(slump&&(part==='body'||part==='cape'))ctx.scale(1,1-slump*(part==='cape'?.52:.34));
+  ctx.translate(0,48+offset);
   // Blinks are complete painted heads with the same outline and neck pivot.
   paint(ctx,art,part==='head'?face+(detail??'head'):key+part);
   ctx.restore();
@@ -235,7 +238,10 @@ export function drawFieldActor(ctx:Context,imgs:Images,w:World & {engineerStyle?
  const look=Math.round(pose.glance*5);
  const expression=pose.blink&&cuts[face+'blink']?'blink':look&&cuts[face+'look'+look]?'look'+look:undefined;
  const nod=pose.bite?.nod??0;
- piece('head',nod*.045+lean*-.45+pose.swing*.016+pose.breath*.01-pose.glance*.017,nod*2.2+pose.drive*1.5-pose.load-.5*pose.breath-pose.glance*.9,expression);
+ const tilt=nod*.045-lean*.45+pose.swing*.016+pose.breath*.01-pose.glance*.017+
+  slump*(view==='down'||view==='up'?-.13:.105)-.09*pose.recoil+.055*pose.escape;
+ const dip=nod*2.2+pose.drive*1.5-pose.load-.5*pose.breath-pose.glance*.9+3.2*slump+pose.dash;
+ piece('head',tilt,dip,expression);
  if(forward&&!underChin)prop();
  if((twoHands&&!behind)||view==='down')palm(ctx,art,prefix,far,off,twoHands);
  if(view!=='up')palm(ctx,art,prefix,near,hand,!!item||pose.jab||!!pose.bite&&pose.bite.age<.42,1+pose.drive*(pose.jab?.21:.05));
