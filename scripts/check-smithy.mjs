@@ -8,8 +8,16 @@ try{
  const opened=()=>{const state=make();assert(m.openSmithy(state.w,state.p.id));return state};
  const before=w=>JSON.stringify([w.bag,w.stock,m.gear(w)]);
  const target=make(),a=target.c.sample(target.w).action;assert.equal(a.key,'smithy:smithy');assert.equal(a.label,'CRAFT');assert.equal(a.target.label,'Workshop');assert(target.c.press(target.w,a));assert.equal(target.w.stationPanel,'smithy');target.c.release();assert.equal(target.c.sample(target.w).stationPanel,'smithy');assert.equal(m.getFieldKitTarget(target.w),undefined,'No target ring while the menu is open');
- const craftable=Object.keys(m.GEAR).filter(id=>id!=='repairHammer');
- assert.deepEqual(m.FORGE_RECIPES.map(recipe=>recipe.id).sort(),craftable.sort(),'The smithy crafts each equipment type except the supplied repair hammer');
+ const salvaged=['repairHammer','fishingRod']; // Camp chest and Stillwater pier.
+ const craftable=Object.keys(m.GEAR).filter(id=>!salvaged.includes(id));
+ assert.deepEqual(m.FORGE_RECIPES.map(recipe=>recipe.id).sort(),craftable.sort(),'The workshop covers all gear except the two salvage-only tools');
+ for(const id of salvaged){
+  const {w}=opened(),prior=before(w);
+  assert(m.GEAR[id],id+' remains available as equipment');
+  assert(!m.smithyView(w).recipes.some(r=>r.id===id));
+  assert(!m.craftSmithyGear(w,id));
+  assert.equal(before(w),prior,id+' cannot be made at the workshop');
+ }
  for(const r of m.FORGE_RECIPES){const{w}=opened();for(const[k,n]of Object.entries(r.cost))m.setStoredCount(w,k,n);assert.equal(m.smithyCraftStatus(w,r.id),'Ready to craft');const view=m.smithyView(w).recipes.find(v=>v.id===r.id);assert(view.canCraft);assert(fs.existsSync('public'+view.image),r.id+' art');assert(m.craftSmithyGear(w,r.id));assert.equal(m.gear(w).bag[r.id],r.count);for(const k of Object.keys(r.cost))assert.equal(m.materialTotal(w,k),0,'Exact recipe payment');const paid=before(w);assert(!m.craftSmithyGear(w,r.id));assert.equal(before(w),paid,'Repeated press cannot duplicate a craft');}
  const mixed=opened();m.setItemCount(mixed.w,'ironIngot',1);m.setItemCount(mixed.w,'pallets',1);m.setStoredCount(mixed.w,'ironIngot',3);m.setStoredCount(mixed.w,'pallets',4);assert(m.craftSmithyGear(mixed.w,'axe'));assert.equal(m.itemCount(mixed.w,'pallets'),0);assert.equal(m.itemCount(mixed.w,'ironIngot'),0);assert.equal(m.storedCount(mixed.w,'ironIngot'),2);assert.equal(m.storedCount(mixed.w,'pallets'),3);
  const missing=opened();m.setStoredCount(missing.w,'ironIngot',3);const missingBefore=before(missing.w);assert(!m.craftSmithyGear(missing.w,'metalSword'));assert.equal(before(missing.w),missingBefore,'Missing wood cannot consume iron');assert.equal(m.smithyView(missing.w).recipes.find(r=>r.id==='metalSword').status,'Need materials');assert(!m.craftSmithyGear(missing.w,'invalid'));

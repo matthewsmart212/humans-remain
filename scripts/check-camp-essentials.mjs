@@ -8,7 +8,7 @@ import {build} from 'esbuild';
 const require=createRequire(import.meta.url),sharp=require('sharp');
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'camp-essentials-check-'));
 try{
- await build({stdin:{contents:`export * from './src/world-assets';export * from './src/world-layout';export * from './src/catalogue-model';export * from './src/imported-art';export * from './src/asset-collision';export * from './src/artwork-reskins';`,resolveDir:process.cwd()},bundle:true,platform:'node',format:'esm',outfile:path.join(temp,'check.mjs')});
+ await build({stdin:{contents:`export * from './src/world-assets';export * from './src/world-layout';export * from './src/catalogue-model';export * from './src/imported-art';export * from './src/asset-collision';export * from './src/artwork-reskins';export * from './src/camp-repair-site';export * from './src/survival-engine';`,resolveDir:process.cwd()},bundle:true,platform:'node',format:'esm',outfile:path.join(temp,'check.mjs')});
  const m=await import(pathToFileURL(path.join(temp,'check.mjs')));
  for(const id of ['base_well_t1','base_medical_t2']){
   const a=m.ASSET_BY_ID.get(id),e=m.entries.find(e=>e.id===id);
@@ -19,12 +19,18 @@ try{
  }
  const p=m.newPlacement('base_medical_t2',2200,2200),a=m.ASSET_BY_ID.get(p.assetId),layout={...m.emptyLayout(),items:[p]},b=m.placementBounds(p);
  assert.equal(m.collisionError(a.collision),'');
- // Check a continuous character-width approach, including radius at the bed edges.
- const route=[[.47,.95],[.47,.88],[.47,.80],[.47,.75],[.49,.70],[.51,.66]];
+ // The updated cot fills the old central gap. Approach the actual treatment
+ // point from the south and continue to the open floor beside the left bed.
+ const w=m.createWorld(layout),dock=m.campRepairSite(w,'treatment');
+ assert.deepEqual([dock.x,dock.y],[b.x+.41*b.width,b.y+.86*b.height]);
+ const route=[[.47,1.04],[.45,.95],[.42,.89],[.41,.86],[.40,.80],[.38,.75],[.37,.74]];
  for(let i=1;i<route.length;i++)for(let n=0;n<=10;n++){
   const q=n/10,x=route[i-1][0]*(1-q)+route[i][0]*q,y=route[i-1][1]*(1-q)+route[i][1]*q;
-  assert(!m.layoutBlocked(layout,b.x+x*b.width,b.y+y*b.height,19),`Character can approach between beds at ${x},${y}`);
+  assert(!m.layoutBlocked(layout,b.x+x*b.width,b.y+y*b.height,19),`Character can approach the treatment point at ${x},${y}`);
  }
+ Object.assign(w.player,{x:dock.x,y:dock.y});
+ assert(m.atCampRepairSite(w,'treatment'),'The treatment point is usable from the approach');
+ assert(m.layoutBlocked(layout,b.x+.51*b.width,b.y+.66*b.height,19),'The cot prevents walking through the centre');
  assert(m.layoutBlocked(layout,b.x+.32*b.width,b.y+.68*b.height,19),'Bed footprint blocks movement');
  assert(m.layoutBlocked(layout,b.x+.79*b.width,b.y+.78*b.height,19),'Medical supplies block movement');
  const file={id:'0f5d7810-ce86-4fbc-837b-e5f2ad8aac9f',url:'/api/asset-files/0f5d7810-ce86-4fbc-837b-e5f2ad8aac9f',name:'camp-well-t1.png',mime:'image/png',width:1091,height:1012,bytes:1843358};

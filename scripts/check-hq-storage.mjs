@@ -12,9 +12,32 @@ try{
  // Exercise actual placed-object renderer, including normal frame fallback.
  const images=Object.fromEntries(Object.entries(urls).map(([key,url])=>[key,{url}]));const draws=[];const ctx=new Proxy({}, {get:(_,key)=>key==='drawImage'?(im,...args)=>draws.push({url:im.url,args}):()=>{}});
  m.toggleChest(w,first.id);w.tick+=24;for(const d of m.placedDrawables(ctx,images,w,true))d.draw();assert(draws.some(d=>d.url===a.openFrames[2]));assert(draws.some(d=>d.url===a.openFrames[0]));
- // PNG masters must share an identical fixed lower body and companion cubby.
- const raws=await Promise.all([0,1,2].map(i=>sharp(`artwork-archive/hq-furniture-v2/storage-station-${i}.png`).raw().toBuffer()));
- for(let y=740;y<860;y++)for(let x=50;x<700;x++){const k=(y*960+x)*4;for(const r of raws.slice(1))assert(raws[0].subarray(k,k+4).equals(r.subarray(k,k+4)),'lower base is fixed')}
- for(let y=210;y<390;y++)for(let x=750;x<930;x++){const k=(y*960+x)*4;for(const r of raws.slice(1))assert(raws[0].subarray(k,k+4).equals(r.subarray(k,k+4)),'companion props stay fixed')}
- console.log('PASS: 3 aligned transparent frames; non-looping open/close/reversal; independent chests; actual renderer selects states; locked transforms and collision unchanged; immutable lower base and props.');
+ // Check the WebPs the renderer uses. Alpha must match exactly in the fixed
+ // regions. Lossy RGB channels can vary slightly between encodes.
+ const raws=await Promise.all(a.openFrames.map(url=>sharp('public'+url).raw().toBuffer()));
+ function fixedRegion(label,left,top,right,bottom){
+  for(const frame of raws.slice(1)){
+   let sum=0,peak=0;
+   for(let y=top;y<bottom;y++)for(let x=left;x<right;x++){
+    const k=(y*960+x)*4;
+    assert.equal(frame[k+3],raws[0][k+3],label+' silhouette stays fixed');
+    for(let channel=0;channel<3;channel++){
+     const delta=Math.abs(frame[k+channel]-raws[0][k+channel]);
+     peak=Math.max(peak,delta);sum+=delta;
+    }
+   }
+   assert(peak<=12&&sum/(3*(right-left)*(bottom-top))<1,label+' stays aligned across all frames');
+  }
+ }
+ fixedRegion('Lower base',50,740,700,860);
+ fixedRegion('Companion props',750,210,930,390);
+ for(let i=1;i<raws.length;i++){
+  let changed=0;
+  for(let y=130;y<690;y++)for(let x=50;x<700;x++){
+   const alpha=(y*960+x)*4+3;
+   if(Math.abs(raws[i][alpha]-raws[i-1][alpha])>50)changed++;
+  }
+  assert(changed>10000,'The lid moves between successive frames');
+ }
+ console.log('PASS: 3 shipped WebP frames, opening lid, fixed base and prop silhouettes, non-looping open/close/reversal, independent chests, actual renderer states, unchanged transforms and collision.');
 }finally{fs.rmSync(temp,{recursive:true,force:true})}

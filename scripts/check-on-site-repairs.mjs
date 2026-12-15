@@ -87,7 +87,15 @@ try{
   const test=damagedStation('fire'),kit=new m.FieldKitController();assert(m.spawnCombatEnemyAt(test,'scrap-walker',{x:test.player.x+120,y:test.player.y}));
   const shown=kit.sample(test);assert(shown.combat);assert.equal(shown.action.label,'COOK');assert(shown.repairAction,'A nearby robot does not hide the repair companion');
   assert(kit.press(test,shown.action));kit.release('primary');assert.equal(kit.sample(test).stationPanel,'fire','A nearby robot alone does not immediately close the hammer user’s station');
-  if(interruption==='hit')m.damagePlayer(test,1);if(interruption==='downed')test.player.downedUntil=m.timeOf(test)+10;if(interruption==='range')test.player.y+=400;
+  if(interruption==='hit'){
+   const hp=test.player.hp;
+   assert(!m.damagePlayer(test,1),'The first second after loading blocks incoming hits');
+   assert.equal(kit.sample(test).stationPanel,'fire','A blocked hit cannot close the station');
+   advance(test,60);
+   assert(m.damagePlayer(test,1),'A hit lands once resume protection expires');
+   assert.equal(test.player.hp,hp-1);
+  }
+  if(interruption==='downed')test.player.downedUntil=m.timeOf(test)+10;if(interruption==='range')test.player.y+=400;
   assert.equal(kit.sample(test).stationPanel,undefined,interruption+' closes the station');
  }
  // Held work belongs to the secondary button; unrelated releases cannot stop it.

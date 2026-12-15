@@ -28,7 +28,20 @@ try{
  const blockedOre=rock('woodenPickaxe',1,m.IRON_BOULDER_ID);assert(!m.attack(blockedOre.w));assert.equal(blockedOre.w.rockMining,undefined);assert.equal(new m.FieldKitController().sample(blockedOre.w).action.disabled,true);const iron=rock('metalPickaxe',1,m.IRON_BOULDER_ID);for(let i=0;i<4;i++)assert(m.mineRock(iron.w,-Math.PI/2));assert.equal(iron.w.loot.find(l=>l.kind==='ironOre').amount,3);assert.equal(iron.w.loot.find(l=>l.kind==='stone').amount,2);
  const chest=make();chest.l.items.push({...m.newPlacement('art_hq_storage_chest',1950,1600),id:'chest'});chest.w.layout={...chest.l,items:[...chest.l.items]};Object.assign(chest.w.player,{x:1950,y:1680});chest.w.stationPanel='storage';m.setItemCount(chest.w,'ironOre',3);m.setItemCount(chest.w,'ironIngot',2);assert.equal(m.moveChestItem(chest.w,'ironOre','pack','all'),3);assert.equal(m.moveChestItem(chest.w,'ironIngot','pack','all'),2);assert.equal(m.moveChestItem(chest.w,'ironIngot','chest',1),1);assert(m.chestItems(chest.w,'pack').some(i=>i.id==='ironIngot'&&i.count===1));
  const snapshot=JSON.parse(fs.readFileSync('native/assets/world-snapshot.json','utf8'));m.installImportedArt(snapshot.records);const before=JSON.stringify(snapshot.layout),layout=m.prepareAuthoredWorld(snapshot.layout);assert.equal(JSON.stringify(snapshot.layout),before);assert.equal(m.prepareAuthoredWorld(layout),layout);assert.equal(m.validateLayout(layout).errors.length,0);assert.equal(m.validateLayout(layout).layout.ironworksVersion,2);
- const furnace=layout.items.find(p=>p.assetId===m.FURNACE_ID),nodes=layout.items.filter(p=>p.assetId===m.IRON_BOULDER_ID);assert(furnace);assert.equal(nodes.length,10);assert.deepEqual(layout.items.slice(0,snapshot.layout.items.length),snapshot.layout.items);const removed={...layout,items:layout.items.filter(p=>p.id!==furnace.id)};assert.equal(m.prepareAuthoredWorld(removed),removed,'Owner removals stay removed');
+ // The snapshot already includes the furnace and veins. Exercise the original
+ // add-only upgrade separately from later scenery corrections in the full map.
+ const legacy={...snapshot.layout,ironworksVersion:undefined,items:snapshot.layout.items.filter(p=>p.assetId!==m.FURNACE_ID&&p.assetId!==m.IRON_BOULDER_ID)};
+ const original=structuredClone(legacy.items),installed=m.addCampIronworks(legacy);
+ assert.equal(installed.ironworksVersion,1);
+ assert.deepEqual(legacy.items,original,'Installation leaves the input untouched');
+ assert.deepEqual(installed.items.slice(0,original.length),original,'Ironworks never moves existing placements');
+ assert.equal(installed.items.filter(p=>p.assetId===m.FURNACE_ID).length,1);
+ assert.equal(installed.items.filter(p=>p.assetId===m.IRON_BOULDER_ID).length,10);
+ assert.equal(m.addCampIronworks(installed),installed);
+ // The smallholding upgrade moves the untouched watering can off the painted bucket.
+ const expected=snapshot.layout.items.map(p=>p.id==='smallholding-watering-can'&&p.x===7142.5&&p.y===7615.8?{...p,x:7217.9,y:7669.1}:p);
+ assert.deepEqual(layout.items.slice(0,expected.length),expected,'The approved watering-can correction is the only edit to existing scenery');
+ const furnace=layout.items.find(p=>p.assetId===m.FURNACE_ID),nodes=layout.items.filter(p=>p.assetId===m.IRON_BOULDER_ID);assert(furnace);assert.equal(nodes.length,10);const removed={...layout,items:layout.items.filter(p=>p.id!==furnace.id)};assert.equal(m.prepareAuthoredWorld(removed),removed,'Owner removals stay removed');
  for(const p of [furnace,...nodes]){const w=m.createWorld(layout);let reachable=false;for(let i=0;i<32;i++){const a=i*Math.PI/16;Object.assign(w.player,{x:p.x+Math.cos(a)*98,y:p.y+Math.sin(a)*98});if(m.worldBlocked(w,w.player.x,w.player.y,19))continue;if(p.assetId===m.FURNACE_ID?m.nearbyFurnace(w)?.placement.id===p.id:m.nearbyMineableRock(w)?.placement.id===p.id){reachable=true;break}}assert(reachable,p.id)}
  const scrapWorld=m.createWorld(layout);scrapWorld.loot=[];const piles=m.seedScrapSalvage(scrapWorld,123);assert(piles>=50&&piles<=64);assert(scrapWorld.loot.every(l=>l.amount>=2&&l.amount<=4));
  for(const url of Object.values(m.IRONWORKS_IMAGES))assert(fs.existsSync('public'+url),url);
