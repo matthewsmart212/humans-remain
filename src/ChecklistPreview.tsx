@@ -2,10 +2,13 @@ import React,{useEffect,useRef,useState} from 'react';
 import {useStepOnPreview} from './use-step-on-preview';
 import {ImageOff} from 'lucide-react';
 import type {CatalogueEntry} from './catalogue-model';
-import {SURVIVOR_ART,SURVIVOR_IMAGE_SOURCES} from './survivor-art';
+import {FIELD_MOTION_IMAGES} from './field-art';
+import {drawFieldActor} from './field-renderer';
+import {createWorld} from './survival-engine';
+import type {SurvivorRoleId} from './survivor-roles';
 
 /** Preview uses the same source images, crop and worker scale as the game. */
-export function ChecklistPreview({entry}:{entry:CatalogueEntry}){
+export function ChecklistPreview({entry,survivorRole='survivor'}:{entry:CatalogueEntry;survivorRole?:SurvivorRoleId}){
  const canvas=useRef<HTMLCanvasElement>(null);
  const [failed,setFailed]=useState(false),[roof,setRoof]=useState(false),[lit,setLit]=useState(true),[running,setRunning]=useState(true),[selectedFrame,setSelectedFrame]=useState(0);
  const spec=entry.artPreview,stepOn=spec?.animationMode==='step-on';
@@ -14,23 +17,36 @@ export function ChecklistPreview({entry}:{entry:CatalogueEntry}){
   setFailed(false);
   if(!entry.image||(!spec&&!entry.crop))return;
   let live=true,timer:ReturnType<typeof setInterval>|undefined;
-  const urls=[entry.image,...(spec?.frames||[]),...(spec?.openFrames||[]),spec?.unlit,spec?.roof,spec?.worldWidth?SURVIVOR_IMAGE_SOURCES.survivorBase:undefined].filter((v):v is string=>!!v);
+  const urls=[entry.image,...(spec?.frames||[]),...(spec?.openFrames||[]),spec?.unlit,spec?.roof].filter((v):v is string=>!!v);
+  if(spec?.worldWidth)urls.push(...Object.values(FIELD_MOTION_IMAGES));
   const cache=new Map<string,HTMLImageElement>();
   Promise.all([...new Set(urls)].map(url=>new Promise<void>((resolve,reject)=>{const im=new Image();im.onload=()=>{cache.set(url,im);resolve()};im.onerror=reject;im.src=url}))).then(()=>{
    if(!live)return;
    let frame=selectedFrame;
+   const actor=spec?.worldWidth?createWorld():undefined;
+   if(actor){
+    actor.survivorRole=survivorRole;
+    Object.assign(actor.player,{x:0,y:0,direction:'down'});
+   }
+   const images=Object.fromEntries(Object.entries(FIELD_MOTION_IMAGES).map(([key,url])=>[key,cache.get(url)!]));
    const draw=()=>{
     const c=canvas.current,ctx=c?.getContext('2d');if(!ctx||!c)return;
     ctx.clearRect(0,0,c.width,c.height);
     const path=spec?.openFrames?.length?spec.openFrames[Math.min(selectedFrame,spec.openFrames.length-1)]:spec?.frames?.length?(lit?spec.frames[(stepOn?stepPreview.frame:frame)%spec.frames.length]:spec.unlit||entry.image!):entry.image!;
     const im=cache.get(path)!;
     const crop=entry.crop||[0,0,im.naturalWidth,im.naturalHeight];
-    const [sx,sy,sw,sh]=crop,k=Math.min((c.width-36)/sw,(c.height-24)/sh),x=(c.width-sw*k)/2,y=(c.height-sh*k)/2;
+    const [sx,sy,sw,sh]=crop;
+    // Keep the player inside buildings. Beside smaller props, fit both at
+    // one scale and align their feet without obscuring the selected asset.
+    const unit=spec?.worldWidth?sw/spec.worldWidth:0,side=!!unit&&!spec?.roof;
+    const width=sw+(side?96*unit:0),height=side?Math.max(sh,124*unit):sh;
+    const k=Math.min((c.width-36)/width,(c.height-24)/height);
+    const x=(c.width-width*k)/2,y=(c.height+height*k)/2-sh*k;
     ctx.drawImage(im,sx,sy,sw,sh,x,y,sw*k,sh*k);
-    if(spec?.worldWidth){
-     const worker=cache.get(SURVIVOR_IMAGE_SOURCES.survivorBase)!,f=SURVIVOR_ART.down.idle,[wx,wy,ww,wh]=f.crop;
-     const scale=k*sw/spec.worldWidth*f.scale,px=x+sw*k*.5,py=y+sh*k*.73;
-     ctx.drawImage(worker,wx,wy,ww,wh,px-f.anchor[0]*scale,py-f.anchor[1]*scale,ww*scale,wh*scale);
+    if(actor){
+     const px=x+(side?sw+unit*52:sw*.5)*k,py=y+sh*k*(side?1:.73);
+     ctx.save();ctx.translate(px,py);ctx.scale(k*unit,k*unit);
+     drawFieldActor(ctx,images,actor);ctx.restore();
     }
     if(roof&&spec?.roof){const r=spec.roofRect||[0,0,sw,sh];ctx.drawImage(cache.get(spec.roof)!,x+r[0]*k,y+r[1]*k,r[2]*k,r[3]*k)}
     frame++;
@@ -39,7 +55,7 @@ export function ChecklistPreview({entry}:{entry:CatalogueEntry}){
    if(spec?.frames?.length&&!stepOn&&lit&&running&&!matchMedia('(prefers-reduced-motion: reduce)').matches)timer=setInterval(draw,1000/(spec.fps||7.14));
   }).catch(()=>{if(live)setFailed(true)});
   return()=>{live=false;if(timer)clearInterval(timer)};
- },[entry.image,entry.crop,spec,roof,lit,running,selectedFrame,stepOn,stepPreview.frame]);
+ },[entry.image,entry.crop,spec,roof,lit,running,selectedFrame,stepOn,stepPreview.frame,survivorRole]);
  if(!entry.image||failed)return <div className="bc-no-art"><ImageOff size={26}/>{failed?'Image unavailable':entry.art===null?'No direct artwork':'Artwork not created'}</div>;
  return <div className="bc-preview-content">
   {entry.crop||spec?<canvas width={760} height={500} ref={canvas} role="img" aria-label={`${entry.name}${spec?.roof?roof?' with removable roof':' interior with player for scale':''}`}/>:<img src={entry.image} alt={entry.name} loading="lazy" onError={()=>setFailed(true)}/>}
