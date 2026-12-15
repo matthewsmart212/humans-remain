@@ -1,8 +1,12 @@
 // From the repository root with hydrated artwork and a read-only copy of the published world
-// node capture-pair.mjs record hunter .qa/pair published.json
-// node capture-pair.mjs record engineer .qa/pair published.json
+// node scripts/engineer-proof/capture-pair.mjs record hunter .qa/pair published.json
+// node scripts/engineer-proof/capture-pair.mjs record engineer .qa/pair published.json
 // Replace record with probe for a selection of 19 native-resolution stills.
 // The two raw streams start at tick 815, sample every other tick and end at 1645.
+// For one six-second site, pass a role and append site oak, mine, farm or workshop.
+// node scripts/engineer-proof/capture-pair.mjs probe medic .qa/farm published.json site farm
+// Site TICKS are relative to the clip. See ../crew-proof/sites.mjs for the four-panel version.
+import {sites,playSite,siteSamples,siteTicks} from '../crew-proof/site-routes.mjs';
 import {createRequire} from 'node:module';
 import {mkdirSync,readFileSync,writeFileSync,readdirSync,writeSync,openSync,closeSync} from 'node:fs';
 import {createHash} from 'node:crypto';
@@ -10,9 +14,11 @@ import {dirname,join,resolve} from 'node:path';
 import assert from 'node:assert/strict';
 const require=createRequire(process.cwd()+'/package.json');
 const {build}=require('esbuild');
-const [mode='probe',role='hunter',base='.qa/pair',world='published.json',variant]=process.argv.slice(2);
+const [mode='probe',role='hunter',base='.qa/pair',world='published.json',variant,siteId]=process.argv.slice(2);
 // The crew comparison keeps the camera at Play scale and includes the pickup.
-const crew=variant==='crew',ticks=crew?864:832;
+const site=variant==='site'?sites[siteId]:undefined;
+if(variant==='site')assert(site,'Expected site oak, mine, farm or workshop');
+const crew=variant==='crew',ticks=site?siteTicks:crew?864:832;
 assert(['hunter','engineer','survivor','medic'].includes(role));
 const output=resolve(base,role);
 mkdirSync(output,{recursive:true});
@@ -27,6 +33,7 @@ const modules=['studio-play','survival-engine','authored-world','imported-art','
  'player-gear','terrain-art-streams','world-master-plan','camp-lighting','world-assets',
  'world-ground','world-road-pilot','editor-image-sources','gameplay-artwork',
  'weather-model','placed-world-renderer','skia-adapter','worker-renderer','rock-mining'];
+if(site)modules.push('building-repair','camp-storage','camp-levels');
 const file=join(output,'renderer.cjs');
 const upperBytes=readFileSync('public/survival/field-motion/upper.webp');
 const cuts=readFileSync('src/field-upper.json');
@@ -60,6 +67,8 @@ function step(input={x:0,y:0},sprint=false){
  travel.tick(m.STEP);
  assert(!travel.busy&&travel.current===w&&w.phase!=='over'&&player.hp>0);
  if(w.tick>=first&&w.tick-first<ticks){
+  // FieldKitHUD refreshes the world target every 100 ms during play.
+  if(site&&(w.tick-first)%6===0)controller.sample(w);
   const pose=m.fieldPose(w);
   trace.push([w.tick,player.x,player.y,player.direction,player.moving,player.sprinting,
    player.walkDistance,pose.hand,pose.off,pose.pitch,pose.item,pose.stride.sprite.crop]);
@@ -108,6 +117,19 @@ function play(){
  for(const id of ['woodenAxe','woodenPickaxe','repairHammer'])assert.equal(w.gear.bag[id],1);
  close();
  mark('Claimed starter tools and read P-04 note',w.gear.bag);
+ if(site&&siteId!=='oak'){
+  const begin=offset=>{first=w.tick+offset};
+  playSite(siteId,{m,w,controller,begin,mark,steer,step,wait,action,press,tap,equip});
+ }else oakRoute();
+ if(site){
+  assert(w.tick<first+ticks,'Result fell outside the recorded interval');
+  wait(first+ticks-1-w.tick);
+ }
+ assert.equal(trace.length,ticks);
+ writeFileSync(join(output,'trace.json'),JSON.stringify(trace));
+ writeFileSync(join(output,'events.json'),JSON.stringify(events,null,2));
+}
+function oakRoute(){
  const oak=w.layout.items.find(p=>p.id==='camp-outskirts-v1-west-near-tree-1');
  assert(oak&&m.TREE_ART.has(oak.assetId),'oak');
  const contact=m.placementContact(oak,{x:oak.x-150,y:oak.y});
@@ -129,7 +151,8 @@ function play(){
  walk({x:-1243,y:2140},7);
  step(input('down',.25));wait(100);
  mark('Begin');
- first=w.tick+1;
+ const routeStart=w.tick+1;
+ if(!site)first=routeStart;
  wait(29);
  for(const d of ['down-right','right']){
   mark('Turn',d);step(input(d,.21));wait(13);
@@ -150,7 +173,9 @@ function play(){
  mark('Finish','right');
  while(distance(target)>4){assert(player.x<=target.x+4,xy(player));steer(target);}
  step();wait(24);mark('Stop',action().key);
- equip('woodenAxe');mark('Quick slot axe');wait(27);
+ equip('woodenAxe');mark('Quick slot axe');
+ if(site)first=w.tick+17; // Ten ticks before the held cut.
+ wait(27);
  const hit=action();
  assert.equal(hit.target?.treeId,oak.id,'No target at '+xy(player)+' action '+hit.key);
  mark('Strike oak');press('cut');
@@ -165,15 +190,12 @@ function play(){
  assert.equal(events.filter(s=>s.name==='Contact').length,8);
  const logs=drop();assert(logs,'No logs');
  mark('Drop',xy(logs),logs.amount);wait(55);
- mark('End',w.tick-first+1);
- assert.equal(w.tick-first+1,833);
+ mark('End',w.tick-routeStart+1);
+ assert.equal(w.tick-routeStart+1,833);
  assert.equal(m.withinActionReach(w,logs),true);tap('pickup:'+logs.id);
  assert.equal(m.itemCount(w,'pallets'),4);
  mark('Collected',m.itemCount(w,'pallets'));
  if(crew)wait(30);
- assert.equal(trace.length,ticks);
- writeFileSync(join(output,'trace.json'),JSON.stringify(trace));
- writeFileSync(join(output,'events.json'),JSON.stringify(events,null,2));
 }
 let first=Infinity;
 if(mode==='route'){play();process.exit(0)}
@@ -202,10 +224,11 @@ const images=new Proxy({}, {get(_,key){
  keys.set(image,key);return image;
 }});
 const fullWidth=1600,fullHeight=900;
-const [width,height,feet]=crew?[380,412,262]:[704,646,394];
+const [width,height,feet]=site?[478,256,182]:crew?[380,412,262]:[704,646,394];
 const left=(fullWidth-width)/2,top=fullHeight*.53-feet;
 const view={x:0,y:0,zoom:1,playing:true,fullZoom:false,follow:true,grid:false,collision:false,selected:null,ghost:null,placingSpawn:false};
-const bounds={x:-2200,y:1190,width:2490,height:1530,scale:1};
+const [cx,cy]=site?.center??[0,0];
+const bounds=site?{x:cx-1250,y:cy-760,width:2500,height:1520,scale:1}:{x:-2200,y:1190,width:2490,height:1530,scale:1};
 const streams=m.createTerrainArtStreams(async assets=>{Object.assign(sources,assets)},keys=>{for(const key of keys)delete sources[key]});
 streams.camp.update(bounds,1);streams.rivers.update(bounds,1);await streams.settled();
 const surface=skia.Surface.Make(width,height),canvas=surface.getCanvas();
@@ -228,11 +251,11 @@ function plate(key,bounds,render){
 }
 function replay(plate){canvas.drawImageRectOptions(plate.art,plate.src,plate.dst,1,0,paint)}
 if(mode!=='original'){
- const ground={x:-1736,y:1300,width:1580,height:1220,scale:1};
+ const ground=site?{x:cx-780,y:cy-540,width:1560,height:1080,scale:1}:{x:-1736,y:1300,width:1580,height:1220,scale:1};
  const terrain=plate('terrain',ground,painter=>m.drawHomeTerrain(painter,images,w.layout.terrainImage,w.layout.terrainBorder,ground));
  ctx.drawTerrainTile=()=>{};
  ctx.requestCampArtwork=()=>{
-  assert(player.x-352>ground.x&&player.x+352<ground.x+ground.width&&player.y-394>ground.y&&player.y+252<ground.y+ground.height);
+  assert(player.x-width/2>ground.x&&player.x+width/2<ground.x+ground.width&&player.y-feet>ground.y&&player.y+height-feet<ground.y+ground.height);
   replay(terrain);
  };
  const rock=ctx.drawRockSurface.bind(ctx);
@@ -247,17 +270,18 @@ if(mode!=='original'){
   }));
  };
 }
-const preview=process.env.TICKS?.split(',').map(Number)||[825,849,865,901,941,971,1001,1035,1075,1119,1145,1181,1237,1281,1321,1341,1431,1593,1641];
+const preview=process.env.TICKS?.split(',').map(Number)||(site?siteSamples:[825,849,865,901,941,971,1001,1035,1075,1119,1145,1181,1237,1281,1321,1341,1431,1593,1641]);
 const record=mode==='record';
 let count=0;
 const raw=record?openSync(join(output,'harvest.rgba'),'w'):null;
 capture=()=>{
+ const sample=site?w.tick-first:w.tick;
  if(record&&(w.tick<first||w.tick-first>=ticks||(w.tick-first)%2))return;
- if(!record&&!preview.includes(w.tick))return;
+ if(!record&&!preview.includes(sample))return;
  const t=performance.now();
  const camera=m.editorCamera(fullWidth,fullHeight,w,view,1);
  assert(Math.abs(camera.scale-1)<.0001);
- if(crew){
+ if(crew||site){
   assert(Math.abs(player.x-camera.x-left-width/2)<1&&Math.abs(player.y-camera.y-top-feet)<1,'Play camera left the actor at tick '+w.tick);
  }
  ctx.save();ctx.translate(-left,-top);ctx.riverTime=w.tick/60;
@@ -265,7 +289,7 @@ capture=()=>{
  ctx.restore();surface.flush();
  const shot=surface.makeImageSnapshot();
  const elapsed=performance.now()-t;
- if(preview.includes(w.tick))writeFileSync(join(output,'sample-'+w.tick+'.png'),shot.encodeToBytes());
+ if(preview.includes(sample))writeFileSync(join(output,'sample-'+sample+'.png'),shot.encodeToBytes());
  if(record){
   const pix=shot.readPixels();
   assert.equal(pix.byteLength,width*height*4);const buf=Buffer.from(pix.buffer,pix.byteOffset,pix.byteLength);
@@ -273,12 +297,12 @@ capture=()=>{
   if(count%30===0)log('recorded frames',count,'tick',w.tick,'frame ms',Math.round(elapsed));
  }
  shot.dispose();count++;
- if(preview.includes(w.tick)){
+ if(preview.includes(sample)){
   log('capture',w.tick,xy(player),'cache MB',Math.round(kit.getDecodeCacheUsedBytes()/1e6),'time ms',Math.round(elapsed),'visible',decoded.size,'images');
  }
 };
 play();
 if(record){closeSync(raw);assert.equal(count,ticks/2)}log('captured',count);
-if(crew)writeFileSync(join(output,'capture.json'),JSON.stringify({width:fullWidth,height:fullHeight,zoom:1,crop:[left,top,width,height],first,ticks,frames:count}));
+if(crew||site)writeFileSync(join(output,'capture.json'),JSON.stringify({width:fullWidth,height:fullHeight,zoom:1,crop:[left,top,width,height],first,ticks,frames:count,...(site?{site:siteId,role}:{})}));
 paint.dispose();for(const plate of tiles.values())plate.art.dispose();ctx.dispose();surface.dispose();font.dispose();typeface.dispose();streams.dispose();adapter.disposeLighting();
 for(const image of decoded.values())image.dispose();
