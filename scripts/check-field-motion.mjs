@@ -314,35 +314,78 @@ replay('repair',(role,_,sample)=>{
  settled(sample(w),rest);
 },[undefined]);
 
-// Every costume is cut from the same Hunter paintings. Check the actual
-// transparency and pivot of each packed piece, including the face insets.
+// Every original cut remains in the test. The Engineer has a short jacket,
+// two whole painted heads and a second cloth palette on the same joints.
 const cuts=JSON.parse(readFileSync('src/field-upper.json'));
 const upper=skia.MakeImageFromEncoded(readFileSync('public'+game.FIELD_MOTION_IMAGES.fieldUpper));
 assert(upper&&upper.width()<=2048&&upper.height()<=2048);
-const pieces=['sleeve','cuff','hand','grip','down/blink','down-right/blink','right/blink',
- ...[1,2,3,4,5].map(i=>'down/look'+i),
- ...Object.keys(views).flatMap(view=>['body','head','collar','cape'].map(part=>view+'/'+part))];
-assert.equal(Object.keys(cuts).length,roles.length*pieces.length);
-for(const piece of pieces){
- const reference=cuts['hunter/'+piece],painted=new Set(),silhouettes=new Set();
- for(const role of roles){
-  const key=role+'/'+piece,cut=cuts[key];
-  assert(cut,key);
-  assert.deepEqual(cut.slice(2),reference.slice(2),key+' dimensions and pivot');
-  const [x,y,width,height]=cut;
-  assert(x>=0&&y>=0&&x+width<=upper.width()&&y+height<=upper.height(),key+' crop bounds');
-  const pixels=upper.readPixels(x,y,{...upper.getImageInfo(),width,height,colorType:skia.ColorType.RGBA_8888,colorSpace:skia.ColorSpace.SRGB});
-  assert(pixels,key+' decodes');
-  const alpha=Buffer.alloc(width*height);
-  for(let i=0;i<alpha.length;i++)alpha[i]=pixels[4*i+3];
-  assert(alpha.includes(255),key+' painted');
-  silhouettes.add(createHash('sha256').update(alpha).digest('hex'));
-  painted.add(createHash('sha256').update(pixels).digest('hex'));
+const keys=new Set(),pieces=['sleeve','cuff','hand','grip'];
+const faces=['down/blink','down-right/blink','right/blink',...Object.keys(views).map(v=>v+'/head')];
+const clothes=['sleeve','cuff',...Object.keys(views).flatMap(view=>[view+'/body',view+'/collar'])];
+for(const role of roles){
+ for(const part of [...pieces,...faces,...clothes])keys.add(role+'/'+part);
+ if(role!=='engineer'){
+  for(const view of Object.keys(views))keys.add(role+'/'+view+'/cape');
+  for(let i=1;i<=5;i++)keys.add(role+'/down/look'+i);
  }
- assert.equal(silhouettes.size,1,piece+' follows the Hunter outline');
- if(/\/(head|collar|cape)$/.test(piece))assert.equal(painted.size,roles.length,piece+' distinct outfit colours');
+}
+for(const piece of faces)keys.add('engineer-alt/'+piece);
+for(const piece of clothes)keys.add('engineer-rust/'+piece);
+assert.deepEqual(new Set(Object.keys(cuts)),keys);
+const masks=new Map(),painted=new Map();
+for(const [key,cut] of Object.entries(cuts)){
+ const [x,y,width,height]=cut;
+ assert(x>=2&&y>=2&&x+width+2<=upper.width()&&y+height+2<=upper.height(),key+' crop bounds');
+ for(const [other,[u,v,w,h]] of Object.entries(cuts)){
+  if(other>=key)continue;
+  assert(x+width+4<=u||u+w+4<=x||y+height+4<=v||v+h+4<=y,key+' padding next to '+other);
+ }
+ const pixels=upper.readPixels(x,y,{...upper.getImageInfo(),width,height,colorType:skia.ColorType.RGBA_8888,colorSpace:skia.ColorSpace.SRGB});
+ assert(pixels,key+' decodes');
+ const alpha=Buffer.alloc(width*height);
+ for(let i=0;i<alpha.length;i++)alpha[i]=pixels[4*i+3];
+ assert(alpha.includes(255),key+' painted');
+ masks.set(key,alpha);
+ painted.set(key,createHash('sha256').update(pixels).digest('hex'));
 }
 upper.delete();
+const registered=(a,b)=>{
+ assert.deepEqual(cuts[a].slice(2),cuts[b].slice(2),a+' follows '+b+' pivot');
+ assert(masks.get(a).equals(masks.get(b)),a+' follows '+b+' outline');
+};
+for(const key of keys){
+ const [role,...rest]=key.split('/'),piece=rest.join('/');
+ if(role==='engineer-rust')registered(key,'engineer/'+piece);
+ if(role==='medic'||role==='survivor'){
+  const detail=/\/(blink|look\d)$/.test(piece);
+  registered(key,(detail?'survivor':'hunter')+'/'+piece);
+ }
+ if(role==='engineer'&&pieces.includes(piece)){
+  const ref='hunter/'+piece;
+  assert.deepEqual(cuts[key].slice(2),cuts[ref].slice(2),'Same '+piece+' joint');
+  if(piece==='hand'||piece==='grip')registered(key,ref);
+  else{
+   // Solid work sleeves fill the narrow holes inside Hunter's fur trim.
+   const fabric=masks.get(key),trim=masks.get(ref);
+   assert(trim.every((v,i)=>v<=fabric[i]),key+' all overlap pixels retained');
+   assert(trim.filter((v,i)=>(v>=128)!==(fabric[i]>=128)).length<=12,key+' small fur notches');
+  }
+ }
+ if(['hunter','engineer','engineer-alt'].includes(role)&&/\/(blink|look\d)$/.test(piece)){
+  const head=key.slice(0,key.lastIndexOf('/'))+'/head';
+  registered(key,head);
+  assert.notEqual(painted.get(key),painted.get(head),key+' changes the expression');
+ }
+}
+for(const view of Object.keys(views)){
+ const distinct=(part,ids)=>assert.equal(new Set(ids.map(id=>painted.get(id+'/'+view+'/'+part))).size,ids.length,view+' distinct '+part);
+ distinct('head',[...roles,'engineer-alt']);
+ distinct('cape',roles.filter(id=>id!=='engineer'));
+ distinct('collar',[...roles,'engineer-rust']);
+ for(const part of ['body','sleeve'])assert.notEqual(painted.get('engineer/'+(part==='body'?view+'/':'')+part),
+  painted.get('engineer-rust/'+(part==='body'?view+'/':'')+part));
+}
+
 
 // Check the worker path as well as the pose sampler. Compare the transforms
 // actually submitted to the canvas for every visible layer.
@@ -380,16 +423,24 @@ try{
    const feature=p.blink?'blink':look?'look'+look:undefined;
    if(!feature||seen.has(feature))continue;
    render(w);
-   const head=part(prefix+'head'),inset=part(prefix+feature);
-   assert(draws.indexOf(inset)>draws.indexOf(head),prefix+feature+' over resting face');
-   assert.deepEqual(inset.matrix,head.matrix,prefix+feature+' stays inside hood');
+   if(role==='hunter'||role==='engineer'){
+    const expected=role==='engineer'&&look&&!p.blink?'head':feature;
+    part(prefix+expected);
+    const faces=Object.entries(cuts).filter(([key])=>key.startsWith(prefix)&&/\/(head|blink|look\d)$/.test(key));
+    const frames=draws.filter(f=>f.sheet===images.fieldUpper&&faces.some(([,a])=>f.crop.every((v,i)=>v===a[i])));
+    assert.equal(frames.length,1,prefix+feature+' one complete head');
+   }else{
+    const head=part(prefix+'head'),inset=part(prefix+feature);
+    assert(draws.indexOf(inset)>draws.indexOf(head),prefix+feature+' over resting face');
+    assert.deepEqual(inset.matrix,head.matrix,prefix+feature+' stays inside hood');
+   }
    seen.add(feature);
   }
   assert.equal(seen.size,d==='down'?6:1,prefix+' idle expressions');
  }
  for(const d of directions)for(const gait of ['idle','walk','run']){
   const clothing=new Set();
-  let reference;
+  let reference,cape;
   for(const role of roles){
    const w=ground(role,d);
    for(let n=0;n<35;n++)step(w,gait==='idle'?zero:stick(d),gait==='run');
@@ -399,7 +450,12 @@ try{
    assert.deepEqual(feet.map(f=>f.crop),[p.stride.sprite.crop],prefix+gait+' shared boots');
    const body=part(prefix+'body'),head=part(prefix+'head');
    clothing.add(body.crop.join());
-   const transforms=[feet[0],body,part(prefix+'cape'),part(prefix+'collar'),head].map(draw=>draw.matrix);
+   if(role!=='engineer'){
+    const m=part(prefix+'cape').matrix;
+    if(cape)assert.deepEqual(m,cape,prefix+gait+' cape drift');
+    cape=m;
+   }
+   const transforms=[feet[0],body,part(prefix+'collar'),head].map(draw=>draw.matrix);
    for(const [a,b,,c,e] of transforms)assert.equal(a*e-b*c<0,p.mirror,'Mirror head, clothing and feet together');
    if(reference)assert.deepEqual(transforms,reference,prefix+gait+' registered to the same joints');
    else reference=transforms;
@@ -411,4 +467,4 @@ try{
  for(const image of Object.values(images))image.dispose();
 }
 
-console.log('PASS',checked,'field poses, 4 rendered outfits × 8 directions × 3 gaits, 128 matched cuts, blink and glance, 159 stride silhouettes, movement, attack cycles, swaps and hammer repair');
+console.log('PASS',checked,'field poses, 4 rendered outfits × 8 directions × 3 gaits, '+keys.size+' checked cuts, blink and glance, 159 stride silhouettes, movement, attack cycles, swaps and hammer repair');

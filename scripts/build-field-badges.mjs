@@ -16,7 +16,7 @@ const paper=await layer(grain,svg(200,210,`<defs><radialGradient id="shade">
  </radialGradient></defs><rect width="200" height="210" fill="url(#shade)"/>`));
 // Leave the corner fasteners, stitching and seam under the original frame.
 const border='M12 65 Q29 62 26 48 L42 41 L150 37 Q151 67 168 64 L168 173 L157 171 L150 179 L123 202 L109 201 L106 195 Q75 197 37 193 L34 181 L19 164 L14 166 Z';
-for(const role of ['survivor','engineer','hunter','medic']){
+for(const role of ['survivor','engineer','hunter','medic','engineer-alt','engineer-rust','engineer-alt-rust']){
  const face=output+'/'+role+'.webp';
  const head=await sharp(face).trim({threshold:3}).resize(152,164,{fit:'fill'}).png().toBuffer();
  const tile=await mask(await layer(paper,{input:head,left:14,top:39}),border);

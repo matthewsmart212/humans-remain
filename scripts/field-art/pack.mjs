@@ -33,15 +33,20 @@ export async function part(name,input,origin,scale){
 }
 export async function pack(){
  await mkdir(output,{recursive:true});
- let x=2,y=2,row=0;
+ // Fill unused shelf ends with shorter pieces. Leave two pixels of transparent
+ // padding on every side, including the outer edge of the atlas.
+ let totalHeight=0;
+ const shelves=[];
  const entries={},layers=[];
  for(const {name,input,width,height,dest} of parts.sort((a,b)=>b.height-a.height)){
-  if(x+width+2>2048){x=2;y+=row+4;row=0}
+  let row=shelves.find(r=>r.x+width+2<=2048);
+  if(!row){row={x:2,y:totalHeight+2};shelves.push(row);totalHeight+=height+4}
+  const {x,y}=row;
   entries[name]=[x,y,width,height,...dest];
   layers.push({input,left:x,top:y});
-  x+=width+4;row=Math.max(row,height);
+  row.x+=width+4;
  }
- const height=y+row+2;
+ const height=totalHeight;
  if(height>2048)throw new Error(`Upper atlas too large (${height})`);
  const file=output+'/upper.webp';
  await sharp({create:{width:2048,height,channels:4,background:'#0000'}}).composite(layers).webp({lossless:true}).toFile(file);

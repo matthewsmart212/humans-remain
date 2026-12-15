@@ -1,3 +1,4 @@
+import {engineerPreview,type EngineerStyle} from './engineer-style';
 import {drawAxe} from './axe-renderer';
 import {drawCharacterSprite} from './character-sprite';
 import {fieldPose,toolTrail,type FieldPose} from './field-pose';
@@ -136,11 +137,13 @@ function drawHeld(ctx:Context,imgs:Images,w:World,pose:FieldPose){
  }
 }
 
-export function drawFieldActor(ctx:Context,imgs:Images,w:World,held?:{x:number;y:number;tilt?:number}){
+export function drawFieldActor(ctx:Context,imgs:Images,w:World & {engineerStyle?:EngineerStyle},held?:{x:number;y:number;tilt?:number}){
  const pose=fieldPose(w,!!held);
  const {hand,near,far,item,x,y,lean,behind,view,stride,mirror}=pose;
  const p=w.player,t=timeOf(w),art=imgs.fieldUpper,role=w.survivorRole??'survivor';
- const prefix=role+'/',key=prefix+view+'/';
+ const style=role==='engineer'?w.engineerStyle??engineerPreview:undefined;
+ const prefix=role+'/',coat=style?.palette==='rust'?'engineer-rust/':prefix;
+ const key=coat+view+'/',face=(style?.head==='bun'?'engineer-alt/':prefix)+view+'/';
  const fishing=held?null:fishingRenderState(w);
  const rig=item==='fishingRod'&&fishing?fishingRodRig(w,fishing,hand,view,mirror):undefined;
  const reel=rig&&fishing&&w.fishingSession?fishingReelHand(w,fishing,rig):undefined;
@@ -157,8 +160,15 @@ export function drawFieldActor(ctx:Context,imgs:Images,w:World,held?:{x:number;y
  if(mirror)ctx.scale(-1,1);
  const piece=(part:string,tilt=0,offset=0,detail?:string)=>{
   ctx.save();ctx.translate(x,y-48);ctx.rotate(lean+tilt);ctx.translate(0,48+offset);
-  paint(ctx,art,key+part);
-  if(detail)paint(ctx,art,key+detail);
+  if(part==='head'){
+   // Both comparison characters use complete painted heads. Each gets
+   // exactly one sprite at the existing neck pivot, including on blinks.
+   if(role==='hunter'||role==='engineer')paint(ctx,art,face+(detail??'head'));
+   else{
+    paint(ctx,art,face+'head');
+    if(detail)paint(ctx,art,face+detail);
+   }
+  }else paint(ctx,art,key+part);
   ctx.restore();
  };
  const prop=()=>{
@@ -170,6 +180,7 @@ export function drawFieldActor(ctx:Context,imgs:Images,w:World,held?:{x:number;y
  // The upper edge remains tucked beneath the shoulder wrap. From the
  // front or rear the hem swings across the stride and clears the heels.
  const cape=()=>{
+  if(role==='engineer')return;
   const forward=Math.cos(DIRECTION_ANGLES[view]),across=Math.sin(DIRECTION_ANGLES[view]);
   const gust=w.weather?.reducedMotion?0:1;
   const drift=gust*(pose.swing*(.052+.03*pose.run)+pose.breath*.018);
@@ -183,23 +194,23 @@ export function drawFieldActor(ctx:Context,imgs:Images,w:World,held?:{x:number;y
  if(!forward)prop();
  if(!behind)cape();
  if(!twoHands&&view!=='down'){
-  sleeve(ctx,art,prefix,far,off);palm(ctx,art,prefix,far,off,false);
+  sleeve(ctx,art,coat,far,off);palm(ctx,art,prefix,far,off,false);
  }else if(twoHands&&behind){
   // A reach across the chest is foreshortened behind the back.
-  sleeve(ctx,art,prefix,[x,y-47],off);palm(ctx,art,prefix,far,off,true);
+  sleeve(ctx,art,coat,[x,y-47],off);palm(ctx,art,prefix,far,off,true);
  }
  drawCharacterSprite(ctx,imgs.fieldStride,stride.sprite);
  if(behind&&view==='up'){
-  sleeve(ctx,art,prefix,near,hand);palm(ctx,art,prefix,near,hand,!!item||pose.jab);
+  sleeve(ctx,art,coat,near,hand);palm(ctx,art,prefix,near,hand,!!item||pose.jab);
  }
  piece('body');
  if(behind)cape();
- if(view!=='up')sleeve(ctx,art,prefix,near,hand);
- if((twoHands&&!behind)||view==='down')sleeve(ctx,art,prefix,far,off);
+ if(view!=='up')sleeve(ctx,art,coat,near,hand);
+ if((twoHands&&!behind)||view==='down')sleeve(ctx,art,coat,far,off);
  piece('collar');
  if(forward&&item==='bow'&&view==='right')prop();
  const look=Math.round(pose.glance*5);
- const expression=pose.blink&&cuts[key+'blink']?'blink':look?'look'+look:undefined;
+ const expression=pose.blink&&cuts[face+'blink']?'blink':look&&cuts[face+'look'+look]?'look'+look:undefined;
  piece('head',lean*-.45+pose.swing*.016+pose.breath*.01-pose.glance*.017,pose.drive*1.5-pose.load-.5*pose.breath-pose.glance*.9,expression);
  if(forward&&(item!=='bow'||view!=='right'))prop();
  if((twoHands&&!behind)||view==='down')palm(ctx,art,prefix,far,off,twoHands);
