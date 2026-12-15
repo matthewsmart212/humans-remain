@@ -218,12 +218,13 @@ export function drawFieldActor(ctx:Context,imgs:Images,w:World & {engineerStyle?
  if(view!=='up')sleeve(ctx,art,coat,near,hand);
  if((twoHands&&!behind)||view==='down')sleeve(ctx,art,coat,far,off);
  piece('collar');
- if(forward&&item==='bow'&&view==='right')prop();
+ const underChin=item==='bow'&&view==='right'||item==='fishingRod'&&!w.fishingSession;
+ if(forward&&underChin)prop();
  const look=Math.round(pose.glance*5);
  const expression=pose.blink&&cuts[face+'blink']?'blink':look&&cuts[face+'look'+look]?'look'+look:undefined;
  const nod=pose.bite?.nod??0;
  piece('head',nod*.045+lean*-.45+pose.swing*.016+pose.breath*.01-pose.glance*.017,nod*2.2+pose.drive*1.5-pose.load-.5*pose.breath-pose.glance*.9,expression);
- if(forward&&(item!=='bow'||view!=='right'))prop();
+ if(forward&&!underChin)prop();
  if((twoHands&&!behind)||view==='down')palm(ctx,art,prefix,far,off,twoHands);
  if(view!=='up')palm(ctx,art,prefix,near,hand,!!item||pose.jab||!!pose.bite&&pose.bite.age<.42,1+pose.drive*(pose.jab?.21:.05));
  if(fishing&&rig)drawFishingAimMarker(ctx,w,fishing,mirror);

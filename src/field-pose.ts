@@ -137,18 +137,19 @@ export function fieldPose(w:World,carried=false){
  // Start at the last visible grip, including during a sprint or rapid swap.
  // The new selection is live immediately and any action can take over below.
  const bite=active&&!jab?fieldBite(w):undefined;
- if(bite&&!item)hand=between(add(provisions[view],swing*dx*2,-run*3-Math.abs(swing)*1.7),
-  hand,smooth((bite.age-.28)/.34));
+ const serving=()=>add(provisions[view],swing*dx*2,-run*3-Math.abs(swing)*1.7);
+ if(bite&&!item)hand=between(serving(),hand,bite.lower);
  const lift=active&&equipmentLift(w,changed);
  if(lift){
   let x=0,y=0;
   for(const [id,weight] of lift.from){
-   const start=grip(id);
+   const start=id==='chin'?chin[view]:id==='serving'?serving():grip(id);
    x+=start[0]*weight;y+=start[1]*weight;
   }
   hand=between([x,y],hand,lift.progress);
   // Long carried silhouettes turn out across the belt, clear of both feet.
-  const start=item==='bow'?(behind?-1.42:1.33):pole?(view==='down'?-1.42:1.45):pitch-.42*flip;
+  const start=item==='bow'?(behind?-1.42:1.33):tool&&view==='right'?1.58:
+   pole||blade?(view==='down'?-1.42:1.45):pitch-.42*flip;
   pitch=mix(start,pitch,lift.progress);
  }
  if(bite)hand=between(hand,chin[view],bite.lift);

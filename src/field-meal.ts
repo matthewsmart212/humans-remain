@@ -31,5 +31,5 @@ export function fieldBite(w:World){
  const nod=ease((age-.1)/.16)*(1-ease((age-.29)/.16));
  // A fresh portion comes back into view by the belt only if some remains.
  const scale=1-ease((age-.215)/.105)+(bite.slot?ease((age-.46)/.16):0);
- return {food:bite.food,age,lift,nod,scale};
+ return {food:bite.food,age,lift,nod,scale,lower:ease((age-.28)/.34)};
 }

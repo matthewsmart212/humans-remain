@@ -64,6 +64,24 @@ for(const {id} of g.SURVIVOR_ROLES){
  assert(g.selectQuickItem(w,'fists'));
  assert(!g.fieldBite(w),'Swapping again does not resurrect a consumed serving');
 }
+// Interrupt early, at the cheek and during the return. Check each tap
+// before advancing the clock, even when multiple selections share a tick.
+for(const direction of Object.keys(g.DIRECTION_ANGLES))for(const count of [1,2]){
+ const angle=g.DIRECTION_ANGLES[direction],stick={x:Math.cos(angle),y:Math.sin(angle)};
+ for(const age of [0,1,7,12,15,17,19,23,29,34,37,39]){
+  const w=game();
+  w.player.direction=direction;w.tools.torch=true;
+  snack(w,count);
+  step(w,age,stick,true);
+  const {hand}=g.fieldPose(w);
+  for(const selection of ['torch','fists','torch']){
+   assert(g.selectQuickItem(w,selection));
+   const next=g.fieldPose(w);
+   assert(!next.bite);
+   assert(Math.hypot(next.hand[0]-hand[0],next.hand[1]-hand[1])<.001,direction+' wrist at '+age);
+  }
+ }
+}
 for(const reason of ['reduced','damage','grab','down','over','attack','dodge','scene','role','rewind']){
  const w=game();
  snack(w);step(w,8);assert(g.fieldBite(w));
@@ -72,7 +90,10 @@ for(const reason of ['reduced','damage','grab','down','over','attack','dodge','s
  if(reason==='grab')w.bruteGrab={lift:12};
  if(reason==='down')w.player.downedUntil=6;
  if(reason==='over')w.phase='over';
- if(reason==='attack')assert(g.requestAttack(w));
+ if(reason==='attack'){
+  const {hand}=g.fieldPose(w);assert(g.requestAttack(w));
+  assert(g.fieldPose(w).hand.every((n,i)=>Math.abs(n-hand[i])<.001),'Immediate action takes the last bite’s wrist position');
+ }
  if(reason==='dodge')w.dodge={started:g.timeOf(w),angle:0};
  if(reason==='scene')w.scene={id:'interior'};
  if(reason==='role')w.survivorRole='medic';

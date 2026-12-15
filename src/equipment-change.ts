@@ -1,8 +1,9 @@
 import type {World} from './survival-engine';
-import {cancelBite} from './field-meal';
+import {cancelBite,fieldBite} from './field-meal';
 
 type Item = NonNullable<World['player']['equipped']> | null;
-type Change = {item:Item; tick:number; scene?:string; role?:World['survivorRole']; from:ReadonlyMap<Item,number>};
+type Grip=Item|'serving'|'chin';
+type Change = {item:Item; tick:number; scene?:string; role?:World['survivorRole']; from:ReadonlyMap<Grip,number>};
 // The interpolated player is a new object on each draw, but its inventory is
 // shared. A restored save has a fresh inventory, so it never replays a gesture.
 const changes = new WeakMap<NonNullable<World['gear']>, Change>();
@@ -11,17 +12,34 @@ const changes = new WeakMap<NonNullable<World['gear']>, Change>();
 export function setEquippedItem(w:World,item:Item){
  const previous=w.player.equipped??null;
  if(previous===item)return;
- cancelBite(w);
- if(w.gear){
-  // Keep the current mix of grips if another tap interrupts a lift. This
-  // stays bounded by the number of items, even on many taps in one tick.
-  const lift=equipmentLift(w),from=new Map<Item,number>();
-  const weight=lift?.progress??1;
-  if(lift)for(const [id,share] of lift.from)from.set(id,share*(1-weight));
-  if(weight)from.set(previous,(from.get(previous)??0)+weight);
-  changes.set(w.gear,{item,tick:w.tick,scene:w.scene?.id,role:w.survivorRole,from});
- }
+ captureGrip(w,item,fieldBite(w));
  w.player.equipped=item;
+}
+
+/** The last served item clears its slot immediately. An empty-hand action
+ * can interrupt the bite before the hand has come down again. */
+export function lowerServing(w:World){
+ const bite=fieldBite(w);
+ if(bite)captureGrip(w,w.player.equipped??null,bite);
+}
+
+function captureGrip(w:World,item:Item,bite:ReturnType<typeof fieldBite>){
+ cancelBite(w);
+ if(!w.gear)return;
+ // Store weights in grip space, never stale world coordinates. Repeated
+ // taps stay bounded by the number of poses, including during a bite.
+ const lift=equipmentLift(w),from=new Map<Grip,number>();
+ const add=(id:Grip,share:number)=>{
+  if(share>0)from.set(id,(from.get(id)??0)+share);
+ };
+ const mouth=bite?.lift??0;
+ const serving=bite&&!w.player.equipped?1-bite.lower:0;
+ const progress=lift?.progress??1;
+ if(lift)for(const [id,share] of lift.from)add(id,share*(1-progress)*(1-mouth));
+ add(w.player.equipped??null,(1-serving)*progress*(1-mouth));
+ add('serving',serving*progress*(1-mouth));
+ add('chin',mouth);
+ changes.set(w.gear,{item,tick:w.tick,scene:w.scene?.id,role:w.survivorRole,from});
 }
 
 /** Simulation seconds since equipping or stowing, or Infinity if unchanged. */

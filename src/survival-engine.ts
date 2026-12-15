@@ -1,3 +1,4 @@
+import {lowerServing} from './equipment-change';
 import {trainBlocked} from './terrace-cycle';
 import {stepYardResidents,yardResidentBlocksPlayer,type YardResident} from './yard-residents';
 import {applyPlayTestVitals,playerDamageBlocked} from './play-test-tools';
@@ -127,6 +128,7 @@ export function dodgePlayer(w:World,input:Vec={x:0,y:0}){
  const t=timeOf(w),p=w.player;
  if(w.stationPanel||!w.combatTest||p.downedUntil||w.phase==='over'||t<(w.dodgeReady??0)||(w.axeSwing&&!w.axeSwing.resolved)||(w.spearThrust&&!w.spearThrust.resolved)||(w.swordThrust&&!w.swordThrust.resolved)||(w.bowShot&&!w.bowShot.released))return false;
  const angle=Math.hypot(input.x,input.y)>.12?Math.atan2(input.y,input.x):DIRECTION_ANGLES[p.direction];
+ lowerServing(w);
  w.bowShot=undefined;w.axeSwing=undefined;w.spearThrust=undefined;w.swordThrust=undefined;w.attackQueuedUntil=undefined;w.attackUntil=0;w.dodge={started:t,angle};w.dodgeReady=t+COMBAT_DODGE.cooldown;
  if(w.combatStats)w.combatStats.dodges++;
  effect(w,'dodge',p,'',{angle});return true;
@@ -295,6 +297,7 @@ export function attack(w:World,held=false){
  // Survival starts empty-handed. Only the legacy mode gates melee on owning a bat.
  const t=timeOf(w);if(w.phase==='over'||(!w.progression&&!w.tools.bat)||w.player.hp<=0||w.player.downedUntil||t<w.attackReady)return false;
  const knife=isKnife(w.player.equipped)&&hasGear(w,w.player.equipped)?KNIFE_GEAR[w.player.equipped]:undefined;
+ lowerServing(w);
  const reach=knife?110:148;
  w.attackReady=t+(knife?KNIFE_COOLDOWN:.52);w.attackUntil=t+(knife ? .14 : .22);
  const candidates=w.enemies.filter(e=>e.hp>0&&distance(e,w.player)<reach&&lineClear(e,w.player,w)).sort((a,b)=>distance(a,w.player)-distance(b,w.player));
