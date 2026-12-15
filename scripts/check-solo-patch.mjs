@@ -8,7 +8,15 @@ import {startSoloRoute} from './solo-route.mjs';
 
 const {m,camp,ctrl,q,travel,saved,idle,checkpoint,tick,wait,walk,path,press,tap,checkLayout}=await startSoloRoute();
 function finishLine(){
- while(m.patchChat(camp)?.choices.some(c=>c.id==='more'))assert(m.choosePatchChat(camp,'more'));
+ const pages=[];
+ let page=m.patchChat(camp);
+ while(page){
+  pages.push(page.line);
+  if(!page.choices.some(c=>c.id==='more'))break;
+  assert(m.choosePatchChat(camp,'more',page));
+  page=m.patchChat(camp);
+ }
+ return pages.join(' ');
 }
 function talk(choice){
  tap('patch:robot');
@@ -114,7 +122,9 @@ path(m.patchMapLead(camp),7);wait(100);
 assert(q.suppliesDelivered);
 checkpoint('escort-home');
 walk(q.position,20);
-talk('welcome');assert(q.nameIntroduced);m.closePatchChat(camp);
+talk('welcome');assert(q.nameIntroduced);
+assert.match(finishLine(),/East Relay/i,'Patch passes on the next lead');
+m.closePatchChat(camp);
 walk({x:chest.x,y:chest.y+30});
 tap('rare-chest:'+chest.id);
 const {pallets,scrap}=camp.bag;
@@ -125,7 +135,7 @@ assert.equal(m.takeAllLootChestRewards(camp),0);
 assert(!m.deliverPatchSupplies(camp));
 camp.stationPanel=undefined;
 assert(m.patchJournal(camp).complete);
-const loadedCamp=checkpoint('parcel-claimed');
+const loadedCamp=checkpoint('parcel-claimed','East rail relay');
 assert.equal(loadedCamp.bag.scrap,scrap+2);
 assert.equal(loadedCamp.bag.pallets,pallets+2);
 assert(!m.deliverPatchSupplies(loadedCamp),'Patch cannot refill the chest after a reload');
