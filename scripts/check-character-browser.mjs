@@ -7,10 +7,12 @@ import {parseArgs} from 'node:util';
 import {createServer} from 'vite';
 import {createRequire} from 'node:module';
 const {chromium}=createRequire(import.meta.url)('playwright');
-const {values:{out,role,world}}=parseArgs({options:{
- out:{type:'string'},role:{type:'string',default:'hunter'},world:{type:'string'}
+const {values:{out,role,world,proof}}=parseArgs({options:{
+ proof:{type:'string'},out:{type:'string'},role:{type:'string',default:'hunter'},world:{type:'string'}
 }});
 assert(['survivor','hunter','medic','engineer'].includes(role));
+if(proof)assert(['base','alternate'].includes(proof)&&['hunter','engineer'].includes(role));
+const variant=proof==='alternate'&&role==='engineer'?role+'-alt-rust':role;
 if(out)mkdirSync(out);
 if(world)process.env.HR_WORLD=world;
 const server=await createServer({server:{host:'127.0.0.1',port:0,hmr:false},logLevel:'error'});
@@ -43,12 +45,25 @@ try{
   try{await finger('touchMove',173+dx,180+dy);await wait()}finally{await finger('touchEnd')}
  };
  const primary=page.locator('.kit-primary');
- await page.goto('http://127.0.0.1:'+server.httpServer.address().port+'/',{waitUntil:'domcontentloaded'});
+ const url='http://127.0.0.1:'+server.httpServer.address().port+'/';
+ await page.goto(url+(proof?'engineer.html':''),{waitUntil:'domcontentloaded'});
+ if(proof){
+  if(variant!==role){
+   await page.getByText('High bun',{exact:true}).tap();
+   await page.getByText('Rust',{exact:true}).tap();
+  }
+  if(role==='engineer')await page.waitForFunction(v=>document.querySelector('#character').src.endsWith('/'+v+'.webp'),variant);
+  await shot('00-comparison');
+  await tap(role==='hunter'?'Play Hunter':'Play Engineer');
+  await page.waitForURL(url+'?**');
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('humans-remain-survivor-profile-v1')).role),role);
+ }
  const intro=button('Continue to main menu');
  await intro.or(button('PLAY')).first().waitFor();
  if(await intro.isVisible())await intro.tap();
  await tap('CUSTOMISE');
  const choice=page.getByRole('radio',{name:new RegExp('^'+role+',','i')});
+ if(proof)assert.equal(await choice.getAttribute('aria-checked'),'true');
  await choice.tap();
  await shot('01-choose');await tap('Save survivor');
  await shot('02-title');await tap('PLAY');
@@ -89,13 +104,13 @@ try{
  },key);
  assert.equal(save.role,role);
  for(const item of ['repairHammer','woodenAxe','woodenPickaxe'])assert.equal(save.gear[item],1,item);
- for(const texture of ['upper','stride',role,role+'-badge',role+'-map']){
+ for(const texture of ['upper','stride',variant,variant+'-badge',variant+'-map']){
   assert(assets.has('/survival/field-motion/'+texture+'.webp'),texture);
  }
  // Opening a sandbox must preserve the active character, even when a
  // continued save has a different role from the title preference.
  const pause=()=>tap('Open game settings. Pauses game');
- const badge=()=>page.locator('.kit-vitals-toggle img[src$="/'+role+'-badge.webp"]').waitFor();
+ const badge=()=>page.locator('.kit-vitals-toggle img[src$="/'+variant+'-badge.webp"]').waitFor();
  await pause();
  const dev=page.locator('summary').filter({hasText:'Dev tools'}).first();
  if(!await dev.evaluate(el=>el.parentElement.open))await dev.tap();

@@ -1,0 +1,137 @@
+{
+  "world": "c1027a0887af73cb4af9f7c0a80e4dc9f7e5f157a63c80bd0f2a557b163c3c96",
+  "videos": [
+    {
+      "filename": "comparison.mp4",
+      "sha256": "818f29d24afc05ffd8ede9c3d71ddda91e9badd64ece594594423f25f558b8f1",
+      "stream": {
+        "width": 1412,
+        "height": 704,
+        "r_frame_rate": "30/1",
+        "duration": "13.866667",
+        "nb_frames": "416"
+      },
+      "simulation": {
+        "firstTick": 815,
+        "ticks": 832,
+        "Hz": 60,
+        "matched": [
+          "hunter",
+          "engineer"
+        ],
+        "traceSha256": "9884eadec96aa8db6d0df82686c3e8a838a3c3252dd42b977b4b0f6e855ac115"
+      },
+      "play": {
+        "width": 1600,
+        "height": 900,
+        "zoom": 1,
+        "crop": [
+          448,
+          83,
+          704,
+          646
+        ]
+      },
+      "roles": [
+        {
+          "id": "hunter",
+          "cuts": 27
+        },
+        {
+          "id": "engineer",
+          "cuts": 42
+        }
+      ],
+      "matte": {
+        "frames": 416,
+        "min": 5024,
+        "max": 5847,
+        "bounds": {
+          "left": 312,
+          "right": 396,
+          "top": 274,
+          "bottom": 382
+        },
+        "failures": []
+      },
+      "contacts": 8,
+      "loot": {
+        "name": "Collected",
+        "tick": 1648,
+        "seconds": 27.466666666666665,
+        "x": -588.2603341681963,
+        "y": 1756.717252315519,
+        "direction": "right",
+        "detail": [
+          4
+        ]
+      }
+    },
+    {
+      "filename": "alternate.mp4",
+      "sha256": "dfa2fd21c4e65e89001fef13773057a26a73178a2e17a521606b3e781a728750",
+      "stream": {
+        "width": 1412,
+        "height": 704,
+        "r_frame_rate": "30/1",
+        "duration": "13.866667",
+        "nb_frames": "416"
+      },
+      "simulation": {
+        "firstTick": 815,
+        "ticks": 832,
+        "Hz": 60,
+        "matched": [
+          "hunter",
+          "engineer"
+        ],
+        "traceSha256": "9884eadec96aa8db6d0df82686c3e8a838a3c3252dd42b977b4b0f6e855ac115"
+      },
+      "play": {
+        "width": 1600,
+        "height": 900,
+        "zoom": 1,
+        "crop": [
+          448,
+          83,
+          704,
+          646
+        ]
+      },
+      "roles": [
+        {
+          "id": "hunter",
+          "cuts": 27
+        },
+        {
+          "id": "engineer",
+          "cuts": 42
+        }
+      ],
+      "matte": {
+        "frames": 416,
+        "min": 4973,
+        "max": 5889,
+        "bounds": {
+          "left": 312,
+          "right": 396,
+          "top": 274,
+          "bottom": 382
+        },
+        "failures": []
+      },
+      "contacts": 8,
+      "loot": {
+        "name": "Collected",
+        "tick": 1648,
+        "seconds": 27.466666666666665,
+        "x": -588.2603341681963,
+        "y": 1756.717252315519,
+        "direction": "right",
+        "detail": [
+          4
+        ]
+      }
+    }
+  ]
+}

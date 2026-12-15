@@ -1,3 +1,5 @@
+> [Open the local Engineer playtest notes and two comparison clips](ENGINEER.md). The four-hood test below records the earlier baseline.
+
 # Humans Remain · Four survivors
 
 ![Hunter, Survivor, Engineer and Medic turn, sprint, equip, cut twice, draw and stow in sync](media/fidelity/lineup.webp)
