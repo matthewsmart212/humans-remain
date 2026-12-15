@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Rehearse a solo expedition with ordinary game inputs from the authored spawn.
-// Usage: node scripts/check-solo-camp.mjs [--world snapshot.json] [--snapshots dir]
+// Usage: node scripts/check-solo-camp.mjs [--world snapshot.json] [--snapshots dir] [--starter]
 // The simulation runs at 60 steps per game second. Only artwork loading is mocked.
 // Saved states can be replayed separately. This is not a device or rendering test.
 import assert from 'node:assert/strict';
@@ -10,9 +10,10 @@ import {resolve} from 'node:path';
 import {parseArgs} from 'node:util';
 import {build} from 'esbuild';
 
-const {values:{world,snapshots}}=parseArgs({options:{
+const {values:{world,snapshots,starter}}=parseArgs({options:{
  world:{type:'string',default:'native/assets/world-snapshot.json'},
  snapshots:{type:'string'},
+ starter:{type:'boolean',default:false},
 }});
 const modules=[
  'studio-play','survival-engine','authored-world','imported-art','loot-chest',
@@ -107,6 +108,7 @@ function close(){w.stationPanel=undefined;step()}
 function equip(item){assert(m.selectQuickItem(w,item),'Select '+item)}
 
 function harvest(site){
+ if(starter)wait(36*60);
  const p=w.layout.items.find(p=>p.id==='camp-outskirts-v1-'+site);
  assert(p,'Missing '+site);
  const tree=m.TREE_ART.has(p.assetId),kind=tree?'pallets':'stone';
@@ -135,6 +137,7 @@ function visit(id){
  assert(m.atCampRepairSite(w,id),'Reach '+id+' from '+xy(player));
 }
 function restore(id){
+ if(starter)wait(30*60);
  equip('repairHammer');
  visit(id);
  if(id==='headquarters'){
@@ -187,6 +190,9 @@ for(const id of ['woodenAxe','woodenPickaxe','repairHammer'])assert.equal(w.gear
 close();
 log('Claimed starter tools and read P-04 note');
 checkpoint('01-tools');
+// A second route leaves room to learn the controls. Wait through actual
+// simulation steps, including weather, hunger, nightfall and the first dawn.
+if(starter)wait(48*60);
 harvest('west-near-tree-4');
 harvest('west-near-rock-2');
 harvest('west-near-tree-5');
@@ -196,116 +202,17 @@ restore('headquarters');
 restore('well');
 restore('fire');
 checkpoint('03-repairs');
-harvest('west-lower-tree-2');
-harvest('west-lower-tree-4');
-expand(2);
-harvest('north-near-tree-2');
-harvest('north-near-rock-3');
-harvest('north-near-tree-3');
-salvage(dock('well'));
-restore('warehouse');
-tap('warehouse:');
-for(const kind of ['stone','scrap']){
- const count=m.itemCount(w,kind);
- assert(count>0);
- assert.equal(m.transferWarehouse(w,kind,false,'all'),count);
- assert.equal(m.storedCount(w,kind),count);
-}
-close();
-log('Stocked warehouse');
-restore('garden');
-harvest('west-lower-tree-2');
-harvest('west-lower-tree-4');
-harvest('west-near-tree-5');
-harvest('west-near-tree-4');
-
-// Night one. Expansion is locked until dawn. Stage the next ingredients in storage.
-visit('headquarters');
-assert.equal(w.phase,'night');
-assert.equal(w.round,1);
-tap('headquarters');
-assert.equal(m.campExpansionStatus(w),'Expand at dawn');
-close();
-visit('well');
-tap('camp:drink');
-visit('warehouse');
-tap('warehouse:');
-assert.equal(m.transferWarehouse(w,'pallets',false,'all'),16);
-close();
-log('Stored logs for Camp 3');
-checkpoint('04-first-night');
-while(m.materialTotal(w,'scrap')<12)salvage(player);
-harvest('south-near-rock-2');
-visit('headquarters');
-assert.equal(w.progression.siege.spawned,0);
-while(w.phase==='night')step();
-
-// Day two. Craft using the pack and warehouse, and run two real furnace batches.
-expand(3);
-restore('workshop');
-harvest('west-near-tree-1');
-visit('workshop');
-tap('smithy:');
-assert(m.craftSmithyGear(w,'woodenSpear'),m.smithyCraftStatus(w,'woodenSpear'));
-close();
-equip('woodenSpear');
-log('Crafted and equipped wooden spear');
-checkpoint('05-workshop');
-harvest('west-near-tree-4');
-restore('furnace');
-tap('furnace:');
-assert.equal(w.stationPanel,'furnace');
-assert(m.addFurnaceLog(w));
-assert.equal(m.queueFurnaceBatches(w,'scrap',2),2);
-close();
-log('Queued two ingots');
-wait(8*60);
-checkpoint('06-smelting');
-wait(24*60);
-tap('furnace:');
-assert.equal(m.collectIngots(w),2);
-assert.equal(m.collectIngots(w),0);
-close();
-visit('workshop');
-tap('smithy:');
-assert(m.craftSmithyGear(w,'metalPickaxe'));
-close();
-log('Crafted metal pickaxe');
-
-// Pack fruit for the longer expedition before the raid ties us to camp.
-for(const id of ['forage-v1-apple-18','forage-v1-apple-19']){
- const tree=w.layout.items.find(p=>p.id===id);
- assert(tree,'Missing orchard tree '+id);
- walk(tree,54);
- assert.equal(m.forageRemaining(w,tree),3);
- for(let remaining=2;remaining>=0;remaining--){
-  tap('forage:'+id);
-  assert.equal(m.forageRemaining(w,tree),remaining);
-  wait(26); // Allow the gather cooldown to elapse.
- }
- log('Picked three apples at '+id);
-}
-assert.equal(m.itemCount(w,'apple'),6);
-visit('well');
-tap('camp:drink');
-equip('woodenSpear');
-walk(w.progression.camp,32);
-while(w.phaseLeft>50)step();
-equip('apple');
-const foodBefore=w.hunger;
-for(let count=5;count>=3;count--){
- tap('eat:apple:');
- assert.equal(m.itemCount(w,'apple'),count);
- wait(73); // Allow the eating cooldown to elapse.
-}
-assert(w.hunger>foodBefore+25);
-equip('woodenSpear');
-log('Ate three apples and packed three for the road');
+if(starter){
+ equip('woodenAxe');
+ assert.equal(w.round,2);
+ assert.equal(w.progression.campLevel,1);
+ log('Still Camp 1. No workshop, spear or smelting');
+}else prepareExpedition();
 while(w.phaseLeft>45)step();
 checkpoint('07-before-raid');
 while(w.phase==='day')step();
 
-// Intercept each scheduled raider with the crafted wooden spear. No spawn helpers.
+// Intercept each scheduled raider with the equipped tool. No spawn helpers.
 assert.equal(w.round,2);
 log('Night 2 begins');
 const killsBefore=w.kills,seen=new Map();
@@ -318,7 +225,7 @@ while(w.phase==='night'){
   log('Engage '+e.kind+' '+xy(e));
   seen.set(e.id,e.kind);
  }
- if(distance(e)<=172&&m.lineClear(player,e,w)){
+ if(distance(e)<=(starter?96:172)&&m.lineClear(player,e,w)){
   if(!inCombat){checkpoint('08-raid');inCombat=true}
   if(!controller.holdingAttack){steer(e);press('attack')}
   else if(w.tick%10===0)steer(e);
@@ -337,15 +244,130 @@ assert.equal(w.round,3);
 assert.equal(w.phase,'day');
 assert.equal(m.daylightSeconds(w.cycle),m.EXPEDITION_DAY_SECONDS);
 assert.equal(w.phaseLeft,m.EXPEDITION_DAY_SECONDS);
-assert.equal(m.itemCount(w,'apple'),3);
-assert(w.hunger>85&&w.thirst>85,'Enough provisions for the journey');
+if(starter){
+ assert(w.hunger>60&&w.thirst>50);
+ assert.equal(player.equipped,'woodenAxe');
+ assert.equal(w.progression.campLevel,1);
+ assert(!w.gear.bag.woodenSpear);
+}else{
+ assert.equal(m.itemCount(w,'apple'),3);
+ assert(w.hunger>85&&w.thirst>85,'Enough provisions for the journey');
+ assert.equal(w.progression.ingotsSmelted,2);
+ assert.equal(w.gear.bag.metalPickaxe,1);
+ assert.equal(w.gear.bag.woodenSpear,1);
+}
 assert.equal(w.tick,540*60);
 assert(w.progression.hqHp>0);
-assert.equal(w.progression.ingotsSmelted,2);
-assert.equal(w.gear.bag.metalPickaxe,1);
-assert.equal(w.gear.bag.woodenSpear,1);
 assert(!w.creativeMode&&!w.playTestTools);
 assert(JSON.stringify(layout)===before,'Run changed the authored map');
-log('Night 2 survived. Day 3 starts with '+w.phaseLeft+'s daylight and three apples');
+log('Night 2 survived. Day 3 starts with '+w.phaseLeft+'s daylight');
 checkpoint('09-dawn');
-console.log('PASS',w.tick,'steps,',seen.size,'raid kills, HQ',w.progression.hqHp,'workshop',w.progression.buildingHp.workshop);
+console.log('PASS',w.tick,'steps,',seen.size,'raid kills, HQ',w.progression.hqHp,'Camp',w.progression.campLevel);
+
+function prepareExpedition(){
+ harvest('west-lower-tree-2');
+ harvest('west-lower-tree-4');
+ expand(2);
+ harvest('north-near-tree-2');
+ harvest('north-near-rock-3');
+ harvest('north-near-tree-3');
+ salvage(dock('well'));
+ restore('warehouse');
+ tap('warehouse:');
+ for(const kind of ['stone','scrap']){
+  const count=m.itemCount(w,kind);
+  assert(count>0);
+  assert.equal(m.transferWarehouse(w,kind,false,'all'),count);
+  assert.equal(m.storedCount(w,kind),count);
+ }
+ close();
+ log('Stocked warehouse');
+ restore('garden');
+ harvest('west-lower-tree-2');
+ harvest('west-lower-tree-4');
+ harvest('west-near-tree-5');
+ harvest('west-near-tree-4');
+
+ // Night one. Expansion is locked until dawn. Stage the next ingredients in storage.
+ visit('headquarters');
+ assert.equal(w.phase,'night');
+ assert.equal(w.round,1);
+ tap('headquarters');
+ assert.equal(m.campExpansionStatus(w),'Expand at dawn');
+ close();
+ visit('well');
+ tap('camp:drink');
+ visit('warehouse');
+ tap('warehouse:');
+ assert.equal(m.transferWarehouse(w,'pallets',false,'all'),16);
+ close();
+ log('Stored logs for Camp 3');
+ checkpoint('04-first-night');
+ while(m.materialTotal(w,'scrap')<12)salvage(player);
+ harvest('south-near-rock-2');
+ visit('headquarters');
+ assert.equal(w.progression.siege.spawned,0);
+ while(w.phase==='night')step();
+
+ // Day two. Craft using the pack and warehouse, and run two real furnace batches.
+ expand(3);
+ restore('workshop');
+ harvest('west-near-tree-1');
+ visit('workshop');
+ tap('smithy:');
+ assert(m.craftSmithyGear(w,'woodenSpear'),m.smithyCraftStatus(w,'woodenSpear'));
+ close();
+ equip('woodenSpear');
+ log('Crafted and equipped wooden spear');
+ checkpoint('05-workshop');
+ harvest('west-near-tree-4');
+ restore('furnace');
+ tap('furnace:');
+ assert.equal(w.stationPanel,'furnace');
+ assert(m.addFurnaceLog(w));
+ assert.equal(m.queueFurnaceBatches(w,'scrap',2),2);
+ close();
+ log('Queued two ingots');
+ wait(8*60);
+ checkpoint('06-smelting');
+ wait(24*60);
+ tap('furnace:');
+ assert.equal(m.collectIngots(w),2);
+ assert.equal(m.collectIngots(w),0);
+ close();
+ visit('workshop');
+ tap('smithy:');
+ assert(m.craftSmithyGear(w,'metalPickaxe'));
+ close();
+ log('Crafted metal pickaxe');
+
+ // Pack fruit for the longer expedition before the raid ties us to camp.
+ for(const id of ['forage-v1-apple-18','forage-v1-apple-19']){
+  const tree=w.layout.items.find(p=>p.id===id);
+  assert(tree,'Missing orchard tree '+id);
+  walk(tree,54);
+  assert.equal(m.forageRemaining(w,tree),3);
+  for(let remaining=2;remaining>=0;remaining--){
+   tap('forage:'+id);
+   assert.equal(m.forageRemaining(w,tree),remaining);
+   wait(26); // Allow the gather cooldown to elapse.
+  }
+  log('Picked three apples at '+id);
+ }
+ assert.equal(m.itemCount(w,'apple'),6);
+ visit('well');
+ tap('camp:drink');
+ equip('woodenSpear');
+ walk(w.progression.camp,32);
+ while(w.phaseLeft>50)step();
+ equip('apple');
+ const foodBefore=w.hunger;
+ for(let count=5;count>=3;count--){
+  tap('eat:apple:');
+  assert.equal(m.itemCount(w,'apple'),count);
+  wait(73); // Allow the eating cooldown to elapse.
+ }
+ assert(w.hunger>foodBefore+25);
+ equip('woodenSpear');
+ log('Ate three apples and packed three for the road');
+}
