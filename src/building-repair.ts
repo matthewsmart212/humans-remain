@@ -1,3 +1,4 @@
+import {setEquippedItem} from './equipment-change';
 import {timeOf,facing,STEP,type World,type Vec} from './survival-engine';
 import {CAMP_REPAIRS,buildingEstablished,type CampBuildingId} from './camp-restoration';
 import {buildingRepairStatus,buildingRepairCost,restoreCampBuilding} from './run-progression';
@@ -17,7 +18,7 @@ export function beginBuildingRepair(w:World,id:CampBuildingId){
  if(w.creativeMode)return restoreCampBuilding(w,id);
  if(id==='headquarters'||w.buildingRepair||buildingRepairStatus(w,id)!=='Ready'||!hasGear(w,'repairHammer')||w.player.hurtUntil>timeOf(w)||w.dodge||w.axeSwing||w.spearThrust||w.swordThrust||w.bowShot)return false;
  const site=repairAnchor(w,id);if(!site)return false;
- w.player.equipped='repairHammer';w.player.moving=false;w.player.sprinting=false;
+ setEquippedItem(w,'repairHammer');w.player.moving=false;w.player.sprinting=false;
  const placement=campRepairSite(w,id)?.placement;
  if(placement)w.player.direction=facing(placement.x-w.player.x,placement.y-w.player.y);
  w.buildingRepair={id,cost:{...buildingRepairCost(w,id)},started:timeOf(w),updatedAt:timeOf(w),worked:0,held:false,duration:buildingEstablished(w,id)?4:6,origin:{x:w.player.x,y:w.player.y},hp:w.player.hp,hurtUntil:w.player.hurtUntil};

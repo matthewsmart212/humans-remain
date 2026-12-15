@@ -1,3 +1,4 @@
+import {setEquippedItem} from './equipment-change';
 import {IRONWORKS_MATERIALS} from './ironworks-data';
 import {gearWeight} from './player-gear';
 import {PROVISION_IDS,PROVISIONS,isProvision,emptyProvisionCounts,type ProvisionId,type ProvisionCounts} from './food-provisions-data';
@@ -36,7 +37,7 @@ export function setItemCount(w:World,kind:InventoryKind,count:number){
  const n=normalizedCount(count);if(isProvision(kind))provisionCounts(w,'bag')[kind]=n;else if(kind in cookedKey)w[cookedKey[kind as keyof typeof cookedKey]]=n;else w.bag[kind as Resource]=n;
  // Compatibility counter only. Pickup bundles never determine capacity.
  w.loads=INVENTORY_KINDS.filter(k=>itemCount(w,k)>0).length;
- if(!n&&((isProvision(kind)&&w.player.equipped===kind)||(kind==='cookedMeat'&&w.player.equipped==='meal')||(kind==='cookedRabbit'&&w.player.equipped==='rabbitMeal')||(kind==='cookedVenison'&&w.player.equipped==='venisonMeal')||(kind==='cookedFish'&&w.player.equipped==='fishMeal')||(kind==='cookedCarp'&&w.player.equipped==='carpMeal')||(kind==='cookedPike'&&w.player.equipped==='pikeMeal')))w.player.equipped=null;
+ if(!n&&((isProvision(kind)&&w.player.equipped===kind)||(kind==='cookedMeat'&&w.player.equipped==='meal')||(kind==='cookedRabbit'&&w.player.equipped==='rabbitMeal')||(kind==='cookedVenison'&&w.player.equipped==='venisonMeal')||(kind==='cookedFish'&&w.player.equipped==='fishMeal')||(kind==='cookedCarp'&&w.player.equipped==='carpMeal')||(kind==='cookedPike'&&w.player.equipped==='pikeMeal')))setEquippedItem(w,null);
 }
 export function packWeight(w:World){return gearWeight(w)+INVENTORY_KINDS.reduce((sum,k)=>sum+realItemCount(w,k)*ITEM_RULES[k].weight,0)}
 export function packLoad(w:World){const weight=packWeight(w),burden=w.creativeMode?0:Math.max(0,Math.min(1,(weight-PACK_COMFORT)/(PACK_CAPACITY-PACK_COMFORT)));return{weight,capacity:PACK_CAPACITY,burden,speed:1-burden*.12,stamina:1+burden*.3,label:w.creativeMode?'Creative':weight>PACK_CAPACITY+.001?'Overloaded':burden>0?'Heavy':'Comfortable'}}

@@ -1,3 +1,4 @@
+import {setEquippedItem} from './equipment-change';
 import type {World} from './survival-engine';
 import {atHeadquartersStorage,nearbyChest} from './station-access';
 import {placementBounds,placementPoint} from './world-layout';
@@ -45,12 +46,12 @@ export function transferGear(w:World,id:GearKind,take:boolean,quantity=1){
  const amount=id==='arrows'?quantity:1;
  if(!Number.isSafeInteger(amount)||amount<1||(from[id]??0)<amount||take&&packWeight(w)+GEAR[id].weight*amount>PACK_CAPACITY+1e-8)return false;
  from[id]=(from[id]??0)-amount;to[id]=(to[id]??0)+amount;
- if(!take&&w.player.equipped===id&&!from[id])w.player.equipped=null;
+ if(!take&&w.player.equipped===id&&!from[id])setEquippedItem(w,null);
  return true;
 }
 export function equipGear(w:World,id:GearKind){
  if(id==='arrows'||!hasGear(w,id)||w.stationPanel||w.phase==='over'||w.player.hp<=0||w.player.downedUntil||w.axeSwing||w.bowShot||w.dodge||w.tick/60<w.attackUntil)return false;
- w.attackQueuedUntil=undefined;w.player.equipped=w.player.equipped===id?null:id;return true;
+ w.attackQueuedUntil=undefined;setEquippedItem(w,w.player.equipped===id?null:id);return true;
 }
 
 export const transferAxe=transferGear;

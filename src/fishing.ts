@@ -1,3 +1,4 @@
+import {setEquippedItem} from './equipment-change';
 import type {Direction,Vec,World} from './survival-engine';
 import type {Placement} from './world-layout';
 import {usesPaintedHomeTerrain} from './terrain-art';
@@ -418,7 +419,7 @@ export function claimFishingTackle(w:World,pierId:string):boolean{
  if(!owned&&!w.creativeMode&&packWeight(w)+GEAR.fishingRod.weight>PACK_CAPACITY+1e-8){notice(w,'Make 0.8 kg of room for the fishing rod');return false}
  if(!owned)inventory.bag.fishingRod=1;
  p.claimed=true;p.bait=FISHING_BAIT_LIMIT;
- if(inventory.bag.fishingRod)w.player.equipped='fishingRod';
+ if(inventory.bag.fishingRod)setEquippedItem(w,'fishingRod');
  notice(w,'Salvaged rod + 10 worms · Tap CAST from the pier');return true;
 }
 export function fishingBaitTargets(w:World){

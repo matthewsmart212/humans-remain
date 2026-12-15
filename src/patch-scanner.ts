@@ -1,3 +1,4 @@
+import {setEquippedItem} from './equipment-change';
 import {patchChat} from './patch-chat';
 import {SHAFT_ID} from './depot-hatches';
 import {patchDriveLead,patchDriveSite,patchReturnLead,usesHallDrive} from './patch-drive-site';
@@ -23,7 +24,7 @@ export function canBorrowPatchScanner(w:World){
 }
 export function borrowPatchScanner(w:World){
  if(!patchChat(w)||!canBorrowPatchScanner(w))return false;
- w.patchQuest!.scannerLoaned=true;w.patchQuest!.scannerOn=true;w.player.equipped='scanner';w.repairCheckpoint=true;
+ w.patchQuest!.scannerLoaned=true;w.patchQuest!.scannerOn=true;setEquippedItem(w,'scanner');w.repairCheckpoint=true;
  w.notice='Scanner equipped · '+(patchDriveLead(w)?.label??'W-6 drive')+' marked on the map.';w.noticeUntil=timeOf(w)+5;
  return true;
 }
@@ -38,10 +39,10 @@ const stageFor=(q:PatchQuestState):PatchTrailStage=>q.dispatchRead?'haulage':'fo
 export function isPatchScannerEquipped(w:World){
  return w.player.equipped==='scanner'&&patchScannerAvailable(w);
 }
-const holding=(w:World)=>isPatchScannerEquipped(w)&&!w.dodge&&!w.axeSwing&&!w.spearThrust&&!w.swordThrust&&!w.bowShot;
+export const holdingPatchScanner=(w:World)=>isPatchScannerEquipped(w)&&!w.dodge&&!w.axeSwing&&!w.spearThrust&&!w.swordThrust&&!w.bowShot;
 /** Old saves did not record power: their equipped scanner remains on. */
 export function isPatchScannerOn(w:World){return !!w.patchQuest?.scannerLoaned&&w.patchQuest.scannerOn!==false}
-const emitting=(w:World)=>holding(w)&&isPatchScannerOn(w);
+const emitting=(w:World)=>holdingPatchScanner(w)&&isPatchScannerOn(w);
 /** Power belongs to this run and survives tool changes and save/resume. */
 export function togglePatchScanner(w:World){
  if(!isPatchScannerEquipped(w))return false;
@@ -126,7 +127,7 @@ export function patchScannerHint(w:World){
 }
 export function samplePatchScan(w:World):PatchScanFrame|undefined{
  if(!patchScannerAvailable(w))return;
- const equipped=holding(w),active=equipped&&isPatchScannerOn(w),q=w.patchQuest!,scan=scans.get(q),now=timeOf(w);
+ const equipped=holdingPatchScanner(w),active=equipped&&isPatchScannerOn(w),q=w.patchQuest!,scan=scans.get(q),now=timeOf(w);
  const prints=scan?.room===w.scene?.id&&scan?.stage===stageFor(q)&&w.tick>=scan.tick?[...scan.prints.values()].flatMap(({mark,seen})=>{
   const opacity=Math.max(0,Math.min(1,1-(now-seen-PRINT_HOLD)/PRINT_FADE));
   return opacity>0?[{...mark,opacity}]:[];

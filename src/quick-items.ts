@@ -1,3 +1,4 @@
+import {setEquippedItem} from './equipment-change';
 import {PICKAXE_GEAR} from './pickaxes';
 import {hasGear,isGear,GEAR,AXE_GEAR,KNIFE_GEAR,SPEAR_GEAR,SWORD_GEAR,type GearInventory} from './player-gear';
 import {BONFIRE_FOOD_IMAGES} from './bonfire-food-art';
@@ -76,6 +77,6 @@ export function selectQuickItem(w:World,item:QuickItem){
  if(item==='meal'&&w.cooked<=0)return false;
  if(item==='venisonMeal'&&!(w.cookedVenison>0))return false;
  if(item==='rabbitMeal'&&!(w.cookedRabbit>0))return false;
- clearAttackQueue(w);w.player.equipped=item==='fists'?null:item;if(item==='torch')w.torchOn=true;
+ clearAttackQueue(w);setEquippedItem(w,item==='fists'?null:item);if(item==='torch')w.torchOn=true;
  return true;
 }
