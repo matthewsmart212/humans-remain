@@ -24,7 +24,7 @@ const closed=[
  [[[143,146,6.2,10],[185,145,6.1,10]],[[161,148,6.2,10],[201.5,141,5.1,10]],[[196.5,134.7,6.5,11.65]]],
  [[[80.5,121.5,5.8,11.8],[124.5,121,6,11.7]],[[116.5,119.5,5.1,12],[150.5,117.5,3.9,11.7]],[[146,118,4.8,12]]],
 ];
-async function blink(input,sockets){
+export async function blink(input,sockets){
  const {data,info}=await sharp(input).ensureAlpha().raw().toBuffer({resolveWithObject:true});
  const pixel=(x,y)=>(y*info.width+x)*4;
  let ink='';
