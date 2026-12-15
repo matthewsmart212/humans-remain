@@ -5,6 +5,12 @@ import {patchArrivalReply,patchDialogueFollowup,patchDialogueReply,patchDialogue
 
 import {canBorrowPatchScanner,borrowPatchScanner} from './patch-scanner';
 
+export const PATCH_HOME_NOTICE='P-04 is home · Speak to him by the chest.';
+export function clearPatchHomeNotice(w:World){
+ if(w.patchQuest?.suppliesDelivered&&w.patchQuest.nameIntroduced!==false&&w.notice===PATCH_HOME_NOTICE){
+  w.notice='';w.noticeUntil=0;
+ }
+}
 type Choice={id:string;label:string};
 type Exchange='arrival'|'wire'|'homecoming'|'welcome';
 type Turn={view:'greeting'|'topics'}|{view:'answer'|'followup';topic:PatchTopicId}|{view:'exchange';exchange:Exchange};
@@ -112,7 +118,7 @@ function show(w:World,turn:Turn,page=0,history:Cursor[]=[],existingPages?:string
  const introduction=turn.view==='exchange'&&turn.exchange==='homecoming';
  const pages=existingPages??(introduction?['I signed that letter P-04. Now that I’m staying…','Call me Patch.']:speechPages(text.line));
  if(page<0||page>=pages.length)return false;
- if(introduction&&page===1&&q.nameIntroduced===false){q.nameIntroduced=true;w.repairCheckpoint=true}
+ if(introduction&&page===1&&q.nameIntroduced===false){q.nameIntroduced=true;clearPatchHomeNotice(w);w.repairCheckpoint=true}
  const choices=page+1<pages.length?[{id:'more',label:'Continue'}]:[...text.choices];
  if(page>0||history.length)choices.push(back);
  const snapshot:PatchChat={speaker:patchSpeakerName(q),line:pages[page],choices,pageIndex:page,pageCount:pages.length,view:turn.view,question:text.question};

@@ -3,7 +3,7 @@ import {facing,moveBody,pathTo,timeOf,withinActionReach,worldBlocked,STEP,type D
 import {campLootChest,lootChestContents,lootChestInMenuRange,LOOT_CHEST_ID,LOOT_CHEST_REWARDS} from './loot-chest';
 import {PATCH_ROBOT_FRAMES,PATCH_WALK_CYCLE_DISTANCE} from './patch-art';
 import {nearbyCombatThreat} from './combat-model';
-import {closePatchChat,openPatchChat,openPatchBedChat,patchChat,stepPatchChat} from './patch-chat';
+import {PATCH_HOME_NOTICE,clearPatchHomeNotice,closePatchChat,openPatchChat,openPatchBedChat,patchChat,stepPatchChat} from './patch-chat';
 import {patchSupportSpeech} from './patch-awareness';
 import {RESTORATION_HALL_ID} from './robot-yard-rooms';
 import {yardkeeperDefeated} from './depot-raid-state';
@@ -386,7 +386,7 @@ export function deliverPatchSupplies(w:World){
  state.returnedToCamp=true;state.suppliesDelivered=true;state.nameIntroduced=false;w.repairCheckpoint=true;state.command='stay';state.moving=false;
  state.followTrail=[];state.homeTrail=[point(state.position)];
  const r=runtime(state);r.path=[];r.homeSample=point(state.position);
- say(w,'Supplies are in the chest.',4);w.notice='P-04 is home · Speak to him by the chest.';w.noticeUntil=timeOf(w)+6;
+ say(w,'Supplies are in the chest.',4);w.notice=PATCH_HOME_NOTICE;w.noticeUntil=timeOf(w)+6;
  return true;
 }
 /** One actor, bounded route queries, swept collision and no teleport recovery. */
@@ -474,7 +474,7 @@ export function validPatchQuest(value:unknown):value is PatchQuestState|undefine
 }
 /** Restore facts and real route history, never a held repair or stale speech. */
 export function restorePatchQuest(w:World){
- closePatchChat(w);
+ closePatchChat(w);clearPatchHomeNotice(w);
  w.patchRepair=undefined;
  if(w.patchQuest){runtimes.delete(w.patchQuest);w.patchQuest.moving=false;w.patchQuest.running=false}
  return ensurePatchQuest(w);

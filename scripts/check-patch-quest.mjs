@@ -257,6 +257,7 @@ try{
  assert.equal(world.notice,'P-04 is home · Speak to him by the chest.');
  assert.equal(m.patchStatus(world).title,'P-04');
  playerAt(world,q.position);assert(m.inspectPatch(world));finishLine(world);
+ assert(!world.notice.includes('Speak to him'),'The invitation clears as soon as he introduces himself');
  assert(q.nameIntroduced,'The nickname is earned when Patch speaks his introduction');
  m.closePatchChat(world);
  assert.deepEqual(m.patchMapLead(world),{...q.position,label:'Patch'});
