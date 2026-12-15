@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "qa:solo": "node scripts/check-solo-alpha.mjs",
     "env:world": "node scripts/environment-world.mjs",
     "env:capture": "node scripts/check-depot-render.mjs",
     "env:yard-route": "node scripts/check-environment-yard-route.mjs",
