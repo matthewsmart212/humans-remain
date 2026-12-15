@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createRequire} from 'node:module';
 import {build} from 'esbuild';
-const modules=['survival-engine','studio-play','world-layout','field-pose','field-meal','field-work','camp-stations','footfall',
+const modules=['survival-engine','studio-play','world-layout','field-pose','field-meal','field-work','camp-stations','player-gear','footfall',
  'food-items','food-provisions','expedition-inventory','quick-items','weather-model','field-kit','puddle-motion',
  'run-save','scene-travel','player-presentation','survivor-roles'];
 const temp=mkdtempSync(join(tmpdir(),'field-gestures-'));
@@ -186,10 +186,13 @@ for(const {id} of g.SURVIVOR_ROLES)for(const facing of Object.keys(g.DIRECTION_A
  step(w,18);
  assert.equal(g.fieldPose(w).work.action,'drink');
  assert(g.fieldPose(w).blink);
+ const paused=g.fieldPose(w);
  w.tools.torch=true;
  assert(g.selectQuickItem(w,loaded?'fists':'torch'));
+ for(const wrist of ['hand','off'])assert.deepEqual(g.fieldPose(w)[wrist],paused[wrist]);
+ assert(g.fieldWork(w).lowering);
+ step(w,8);
  assert(!g.fieldWork(w));
- step(w,12);
  w.patchRepair={worked:1.12,duration:6,held:true};
  assert.equal(g.fieldPose(w).work.action,'install');
  assert(!g.fieldWork({...w,gear:undefined}));
@@ -199,3 +202,11 @@ for(const {id} of g.SURVIVOR_ROLES)for(const facing of Object.keys(g.DIRECTION_A
  palms++;
 }
 console.log('Verified camp pickup, drinking and repair across',palms,'hand and facing combinations');
+for(const item of ['woodenSword','metalSpear','woodenAxe','metalPickaxe','woodenKnife','bow']){
+ const w=game();
+ g.gear(w).bag[item]=1;g.gear(w).bag.arrows=2;
+ assert(g.selectQuickItem(w,item));
+ step(w,14);g.startFieldWork(w,'drink');step(w);
+ assert(g.requestAttack(w),item);
+ for(let i=0;i<40;i++){assert(!g.fieldWork(w),item+' stale gesture');step(w)}
+}

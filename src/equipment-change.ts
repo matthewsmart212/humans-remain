@@ -1,4 +1,4 @@
-import {cancelFieldWork} from './field-work';
+import {lowerFieldWork} from './field-work';
 import type {World} from './survival-engine';
 import {cancelBite,fieldBite} from './field-meal';
 
@@ -13,7 +13,7 @@ const changes = new WeakMap<NonNullable<World['gear']>, Change>();
 export function setEquippedItem(w:World,item:Item){
  const previous=w.player.equipped??null;
  if(previous===item)return;
- cancelFieldWork(w);
+ lowerFieldWork(w);
  captureGrip(w,item,fieldBite(w));
  w.player.equipped=item;
 }

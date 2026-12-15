@@ -247,7 +247,7 @@ export function drawFieldActor(ctx:Context,imgs:Images,w:World & {engineerStyle?
  if(forward&&!underChin)prop();
  if((twoHands&&!behind)||view==='down')palm(ctx,art,prefix,far,off,twoHands);
  if(view!=='up')palm(ctx,art,prefix,near,hand,!!item||pose.jab||!!pose.bite&&pose.bite.age<.42,1+pose.drive*(pose.jab?.21:.05));
- if(work?.action==='drink'&&!behind){
+ if(work?.action==='drink'&&!work.lowering&&!behind){
   ctx.save();ctx.translate(...(item?off:hand));drawWaterDrops(ctx,work.phase);ctx.restore();
  }
  if(fishing&&rig)drawFishingAimMarker(ctx,w,fishing,mirror);

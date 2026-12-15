@@ -222,14 +222,14 @@ export function fieldPose(w:World,carried=false){
  if(work){
   // A loaded hand keeps its attachment while the free palm does the work.
   const installing=work.action==='install';
-  const from=carry?off:hand;
+  const from=work.offhand?off:hand;
   // Leave the space directly in front of a long carried tool clear.
   const press=work.press,spare=carry&&(view==='down'||view==='up');
   const [fx,fy]=fitting[view];
   const target:Point=drinking?chin[view]:installing?
    [(spare?-fx:fx)+dx*6*press,fy+dy*5*press-(carry?7:0)]:
    between([k.reach[0],-20-dx*4],[dx*19+flip*6,-36],work.press);
-  if(carry)off=between(from,target,work.amount);
+  if(work.offhand)off=between(from,target,work.amount);
   else{
    hand=between(from,target,work.amount);
    if(installing){
@@ -303,6 +303,6 @@ export function fieldToolContact(direction:World['player']['direction'],radius=3
 export function foragePalm(w:World){
  const pose=fieldPose(w);
  if(pose.work?.action!=='gather')return;
- const [x,y]=pose.item?pose.off:pose.hand;
+ const [x,y]=pose.work.offhand?pose.off:pose.hand;
  return {x:w.player.x+(pose.mirror?-x:x),y:w.player.y+y-4};
 }
