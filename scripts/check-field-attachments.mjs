@@ -11,7 +11,7 @@ const native=process.argv.includes('--native');
 const skia=resolve(native?'native':'.','node_modules/@shopify/react-native-skia');
 const require=createRequire(join(skia,'package.json')),temp=mkdtempSync(join(tmpdir(),'field-attachments-'));
 const modules=['world-layout','survival-engine','survivor-roles','worker-renderer','field-pose','field-art','field-gear','spears',
- 'patch-art','patch-scanner','patch-scanner-renderer','torch','fishing','fishing-renderer','skia-adapter'];
+ 'patch-art','patch-scanner','patch-scanner-renderer','torch','fishing','fishing-renderer','skia-adapter','bow-art','bow-combat'];
 const cuts=JSON.parse(readFileSync('src/field-upper.json','utf8'));
 const images={};
 let adapter,surface,font,ctx;
@@ -54,7 +54,7 @@ try{
  Object.assign(p,{x:141.25,y:208.5,walkBlend:1});
  // Read the transform as each atlas crop is painted, including mirror and bob.
  const project=(x,y)=>kit.Matrix.mapPoints(canvas.getTotalMatrix().get(),[x,y]);
- const draw=ctx.drawImage.bind(ctx),props=[],palms=[];
+ const draw=ctx.drawImage.bind(ctx),props=[],palms=[],arrows=[];
  ctx.drawImage=(image,...args)=>{
   const grip=cuts[w.survivorRole+'/grip'];
   if(image===images.fieldUpper&&grip.slice(0,4).every((n,i)=>args[i]===n)){
@@ -66,11 +66,14 @@ try{
    const [,,sw,sh,x,y,width,height]=args;
    const pixel=(u,v)=>project(x+width*u/sw,y+height*v/sh);
    props.push({hand:pixel(96,71),lens:pixel(23,96),palms:palms.length});
+  }else if(image===images.bowArrow){
+   const [x,y,width,height]=args;
+   arrows.push({centre:project(x+width/2,y+height/2),corner:project(x,y),width,height});
   }
   draw(image,...args);
  };
  const close=([x,y],[u,v],label)=>assert(Math.hypot(x-u,y-v)<.001,label+' '+[x,y]+' vs '+[u,v]);
- let count=0,casts=0;
+ let count=0,casts=0,releases=0;
  w.gear.bag.fishingRod=1;
  for(const {id} of g.SURVIVOR_ROLES)for(const [direction,angle] of Object.entries(g.DIRECTION_ANGLES)){
   w.survivorRole=id;
@@ -126,6 +129,45 @@ try{
    casts++;
   }
   w.fishingSession=undefined;
+  // Follow a single painted sprite from the hands into the separate world
+  // layer. Include off-axis shots: only the artwork is quantised to 8 views.
+  for(const tilt of [0,.19]){
+   const shot=g.createWorld(g.emptyLayout()),label=[id,direction,tilt].join(' ');
+   shot.survivorRole=id;shot.enemies=[];shot.animals=[];shot.breakables=[];
+   Object.assign(shot.player,{x:1600,y:1600,equipped:'bow',direction});
+   assert(g.shootBow(shot));
+   shot.bowShot.angle+=tilt;
+   const step=()=>{shot.tick++;g.stepBow(shot)};
+   for(let i=0;i<Math.ceil(g.BOW_SHOT.release/g.STEP)-1;i++)step();
+   function frame(){
+    arrows.length=0;
+    ctx.save();ctx.translate(144-1600,148-1600);
+    g.drawWorker(ctx,images,shot);
+    for(const part of g.bowArrowDrawables(ctx,images,shot))part.draw();
+    ctx.restore();
+    assert.equal(arrows.length,1,label+' exactly one arrow');
+    return arrows[0];
+   }
+   const held=frame(),dx=Math.cos(angle+tilt),dy=Math.sin(angle+tilt);
+   let last=held;
+   for(let tick=1;tick<=12;tick++){
+    step();
+    const arrow=shot.bowArrows[0],state={...arrow},flight=frame();
+    assert.deepEqual(arrow,state,label+' draw changes no state');
+    assert.equal(flight.width,held.width);assert.equal(flight.height,held.height);
+    const x=flight.centre[0]-last.centre[0],y=flight.centre[1]-last.centre[1];
+    assert(x*dx+y*dy>0,label+' no backwards frame');
+    if(tick===1){
+     // A texture corner tests orientation as well as the centre position.
+     // The breathing offset can change by at most .03px in one tick.
+     assert(Math.hypot(flight.corner[0]-held.corner[0]-dx*arrow.travelled,
+      flight.corner[1]-held.corner[1]-dy*arrow.travelled)<.04,label+' release jump');
+    }
+    if(tick===12)close(flight.centre,[144+arrow.x-1600,148+arrow.y-1600-48],label+' joins world track');
+    last=flight;
+   }
+   releases++;
+  }
  }
  // Pulling lifts the visible tool. A captive no longer holds a visible torch.
  Object.assign(p,{direction:'left',equipped:'torch',moving:false,sprinting:false,runBlend:0});
@@ -163,7 +205,7 @@ try{
   w.weather={reducedMotion:true};state.holding=true;w.tick+=7;assert.deepEqual(crank(),b);
   w.weather.reducedMotion=false;
  }
- console.log('PASS',native?'Expo CanvasKit':'Web CanvasKit',count,'painted grips and beam origins,',casts,'two-handed casts, all roles and 8 views, carry depth, partial casts, line endpoints and crank motion');
+ console.log('PASS',native?'Expo CanvasKit':'Web CanvasKit',count,'painted grips and beam origins,',casts,'two-handed casts,',releases,'bow releases, all roles and 8 views, carry depth, partial casts, line endpoints and crank motion');
 }finally{
  ctx?.dispose();surface?.dispose();font?.dispose();adapter?.disposeLighting();
  for(const image of Object.values(images))image?.dispose();
