@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createRequire} from 'node:module';
 import {build} from 'esbuild';
-const modules=['survival-engine','studio-play','world-layout','field-pose','field-meal','footfall',
+const modules=['survival-engine','studio-play','world-layout','field-pose','field-meal','field-work','camp-stations','footfall',
  'food-items','food-provisions','expedition-inventory','quick-items','weather-model','field-kit','puddle-motion',
  'run-save','scene-travel','player-presentation','survivor-roles'];
 const temp=mkdtempSync(join(tmpdir(),'field-gestures-'));
@@ -156,3 +156,46 @@ for(const mode of ['wet','rain','reduced','teleport','blocked','indoor','reload'
  assert(!marks.length,mode);
 }
 console.log('PASS all roles, held and final portions, 10 interrupts, 64 gait traces, puddle, rain, pause-safe contacts, reload and blocked travel');
+
+// The pickup goes to the free palm, including on reflected angles.
+// These gestures are presentation only and must never gate the next command.
+let palms=0;
+for(const {id} of g.SURVIVOR_ROLES)for(const facing of Object.keys(g.DIRECTION_ANGLES))for(const loaded of [false,true]){
+ const w=game(id);
+ w.player.direction=facing;
+ if(loaded){w.tools.torch=true;assert(g.selectQuickItem(w,'torch'))}
+ step(w,20);
+ assert.equal(g.pickup(w),false);
+ assert(!g.fieldWork(w));
+ w.loot=[{id:1,kind:'scrap',amount:1,x:w.player.x+12,y:w.player.y}];
+ assert(g.pickup(w));
+ step(w,14);
+ const pose=g.fieldPose(w),[x,y]=loaded?pose.off:pose.hand;
+ assert.equal(pose.work.action,'gather');
+ assert.equal(pose.work.amount,1);
+ assert.deepEqual(g.foragePalm(w),{x:w.player.x+(pose.mirror?-x:x),y:w.player.y+y-4});
+ assert(!g.fieldWork({...w,gear:undefined}));
+ assert(!g.fieldWork(restore(w)));
+ step(w,12);
+ assert(!g.foragePalm(w));
+ w.thirst=60;
+ w.progression.restoredBuildings=["headquarters","well"];
+ w.progression.campLevel=1;w.progression.buildingHp={well:140};
+ Object.assign(w.player,g.stationFront(w.camp,'well',w.layout,w.player));
+ assert(g.doAction(w,'drink'));
+ step(w,18);
+ assert.equal(g.fieldPose(w).work.action,'drink');
+ assert(g.fieldPose(w).blink);
+ w.tools.torch=true;
+ assert(g.selectQuickItem(w,loaded?'fists':'torch'));
+ assert(!g.fieldWork(w));
+ step(w,12);
+ w.patchRepair={worked:1.12,duration:6,held:true};
+ assert.equal(g.fieldPose(w).work.action,'install');
+ assert(!g.fieldWork({...w,gear:undefined}));
+ assert(!g.fieldWork({...w,weather:g.createWeather(undefined,true)}));
+ w.patchRepair.held=false;
+ assert(!g.fieldPose(w).work);
+ palms++;
+}
+console.log('Verified camp pickup, drinking and repair across',palms,'hand and facing combinations');

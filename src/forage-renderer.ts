@@ -1,3 +1,4 @@
+import {foragePalm} from './field-pose';
 import {campBreeze} from './camp-cloth';
 import {drawTreeContact} from './tree-contact';
 import {FORAGE_BY_ID,FORAGE_FRUIT_ART} from './forage-art';
@@ -38,7 +39,8 @@ export function drawForagePlant(ctx:CanvasRenderingContext2D,imgs:Record<string,
  }
  ctx.restore();
  if(pass==='world'&&s&&!reduced&&age>=0&&age<.38){
-  const t=age/.38,[tx,ty]=placementPoint(p,s.to.x,s.to.y,true),c=Math.cos(angle),sn=Math.sin(angle);
+  const palm=foragePalm(w)??s.to;
+  const t=age/.38,[tx,ty]=placementPoint(p,palm.x,palm.y,true),c=Math.cos(angle),sn=Math.sin(angle);
   ctx.save();ctx.globalAlpha*=Math.min(1,(1-t)*3);
   for(let i=0;i<s.picked;i++){
    const socket=fruit.points[(s.remaining+i)%fruit.points.length],image=fruitImage(socket.variation);

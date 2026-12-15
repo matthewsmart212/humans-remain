@@ -1,3 +1,4 @@
+import {fieldWork} from './field-work';
 import {fieldCondition} from './field-condition';
 import {fieldBite} from './field-meal';
 import {fishingSettle,fishingWindup} from './fishing-renderer';
@@ -52,6 +53,9 @@ const provisions:Record<WeaponView,Point>={
 // the cheek, and the raised elbow still reads against the silhouette.
 const chin:Record<WeaponView,Point>={
  down:[-1,-51],'down-right':[9,-52],right:[26,-54],'up-right':[24,-53],up:[12,-52]
+};
+const fitting:Record<WeaponView,Point>={
+ down:[-10,-34],'down-right':[7,-35],right:[24,-43],'up-right':[28,-51],up:[24,-50]
 };
 const downswing=.118;
 
@@ -210,13 +214,35 @@ export function fieldPose(w:World,carried=false){
   fishingBlend=fishingSettle(session.phase,session.charge,t-session.started);
   hand=between(hand,add(k.cast,drive*3,-load*9-(session.phase==='landing'?5:0)),fishingBlend);
  }
+ const work=active&&!bite&&!attack&&!repair&&!shooting&&!session&&!thrust&&!jab?fieldWork(w):undefined;
+ const drinking=work?.action==='drink'?work.amount:0;
+ const reach=work&&work.action!=='drink'?work.amount:0;
  const effort=drive-load*.5;
  if(!shooting&&!session)off=between(off,add(k.loose,-dx*8,-8-dy*6),Math.max(drive,load));
+ if(work){
+  // A loaded hand keeps its attachment while the free palm does the work.
+  const installing=work.action==='install';
+  const from=carry?off:hand;
+  // Leave the space directly in front of a long carried tool clear.
+  const press=work.press,spare=carry&&(view==='down'||view==='up');
+  const [fx,fy]=fitting[view];
+  const target:Point=drinking?chin[view]:installing?
+   [(spare?-fx:fx)+dx*6*press,fy+dy*5*press-(carry?7:0)]:
+   between([k.reach[0],-20-dx*4],[dx*19+flip*6,-36],work.press);
+  if(carry)off=between(from,target,work.amount);
+  else{
+   hand=between(from,target,work.amount);
+   if(installing){
+    const back:Point=view==='up'?[-20,-46]:add(target,-14*flip,-6+work.press*4);
+    off=between(off,back,work.amount);
+   }
+  }
+ }
  // Rotate the upper half around the belt. Boots retain their painted contact.
- const lean=dx*(run*.13+effort*.145+follow*.045+.135*dash+.29*slump-.17*recoil)-.08*escape;
+ const lean=dx*(run*.13+effort*.145+follow*.045+.135*dash+.29*slump-.17*recoil+.15*reach)-.08*escape;
  const x=stride.sway+Math.sin(lean)*23;
  const y=bounce+run*1.9+Math.abs(dy)*drive*dy*3+follow*1.3+
-  slump*(21+Math.abs(crawl)*1.6)+dash*4.4+recoil*2.5-escape*2;
+  reach*4.5+slump*(21+Math.abs(crawl)*1.6)+dash*4.4+recoil*2.5-escape*2;
  if(dash){
   // Bring the free arm around the ribs. The prop stays in its registered grip.
   off=between(off,add(k.loose,-dx*9,-7),dash);
@@ -251,12 +277,12 @@ export function fieldPose(w:World,carried=false){
  }
  // Sample the original 56-frame upward glance on relaxed beats.
  const lookTime=t%7.54;
- const glance=!reduced&&active&&!moving&&!carry&&!jab&&!bite&&view==="down"
+ const glance=!reduced&&active&&!moving&&!carry&&!jab&&!bite&&!work&&view==="down"
   ?smooth(Math.min(lookTime-1.2,3.54-lookTime))*smooth(1-walk)*smooth(changed/.3):0;
  const shoulder=(s:Point):Point=>add(s,x,y+lean*s[0]);
  return {direction,view,mirror,behind,item,hand,off,pitch,flip,near:shoulder(k.near),far:shoulder(k.far),
   stride,x,y,lean,run,drive,load,follow,breath,swing,bowDraw,aim,shooting,jab,fishingBlend,brace,bite,
-  slump,dash,escape,recoil,glance,blink:slump>.5||recoil>.65||escape>.7||!reduced&&active&&!drive&&!load&&!aim&&(bite?bite.nod>.84:t%3.77>3.638)};
+  slump,dash,escape,recoil,work,glance,blink:drinking>.92||slump>.5||recoil>.65||escape>.7||!reduced&&active&&!drive&&!load&&!aim&&(bite?bite.nod>.84:t%3.77>3.638)};
 }
 export type FieldPose=ReturnType<typeof fieldPose>;
 
@@ -271,4 +297,12 @@ export function fieldToolContact(direction:World['player']['direction'],radius=3
   x:(mirror?-1:1)*(x+Math.sin(lean)*23+Math.sin(pitch)*radius),
   y:y+Math.abs(dy)*dy*3-Math.cos(pitch)*radius,
  };
+}
+
+/** Catch point for produce, in world space after the rig's single mirror. */
+export function foragePalm(w:World){
+ const pose=fieldPose(w);
+ if(pose.work?.action!=='gather')return;
+ const [x,y]=pose.item?pose.off:pose.hand;
+ return {x:w.player.x+(pose.mirror?-x:x),y:w.player.y+y-4};
 }

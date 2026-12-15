@@ -1,3 +1,4 @@
+import {startFieldWork,cancelFieldWork} from './field-work';
 import {lowerServing} from './equipment-change';
 import {trainBlocked} from './terrace-cycle';
 import {stepYardResidents,yardResidentBlocksPlayer,type YardResident} from './yard-residents';
@@ -128,7 +129,7 @@ export function dodgePlayer(w:World,input:Vec={x:0,y:0}){
  const t=timeOf(w),p=w.player;
  if(w.stationPanel||!w.combatTest||p.downedUntil||w.phase==='over'||t<(w.dodgeReady??0)||(w.axeSwing&&!w.axeSwing.resolved)||(w.spearThrust&&!w.spearThrust.resolved)||(w.swordThrust&&!w.swordThrust.resolved)||(w.bowShot&&!w.bowShot.released))return false;
  const angle=Math.hypot(input.x,input.y)>.12?Math.atan2(input.y,input.x):DIRECTION_ANGLES[p.direction];
- lowerServing(w);
+ cancelFieldWork(w);lowerServing(w);
  w.bowShot=undefined;w.axeSwing=undefined;w.spearThrust=undefined;w.swordThrust=undefined;w.attackQueuedUntil=undefined;w.attackUntil=0;w.dodge={started:t,angle};w.dodgeReady=t+COMBAT_DODGE.cooldown;
  if(w.combatStats)w.combatStats.dodges++;
  effect(w,'dodge',p,'',{angle});return true;
@@ -297,7 +298,7 @@ export function attack(w:World,held=false){
  // Survival starts empty-handed. Only the legacy mode gates melee on owning a bat.
  const t=timeOf(w);if(w.phase==='over'||(!w.progression&&!w.tools.bat)||w.player.hp<=0||w.player.downedUntil||t<w.attackReady)return false;
  const knife=isKnife(w.player.equipped)&&hasGear(w,w.player.equipped)?KNIFE_GEAR[w.player.equipped]:undefined;
- lowerServing(w);
+ cancelFieldWork(w);lowerServing(w);
  const reach=knife?110:148;
  w.attackReady=t+(knife?KNIFE_COOLDOWN:.52);w.attackUntil=t+(knife ? .14 : .22);
  const candidates=w.enemies.filter(e=>e.hp>0&&distance(e,w.player)<reach&&lineClear(e,w.player,w)).sort((a,b)=>distance(a,w.player)-distance(b,w.player));
@@ -536,6 +537,7 @@ export function pickup(w:World){if(w.bruteGrab)return false;
  if(w.phase==='over'||w.player.downedUntil)return false;const l=pickupTarget(w);if(!l)return false;
  const amount=addInventory(w,l.kind,l.amount);if(!amount){announce(w,'Backpack full · Drop or store supplies');return false}
  if(l.kind==='scrap'&&!l.returned)w.scrap+=amount;
+ startFieldWork(w,'gather');
  l.amount-=amount;effect(w,'pickup',l,`+${amount} ${foodName(l.kind)|| (l.kind==='pallets'?'LOGS':l.kind.toUpperCase())}`);
  if(l.amount)announce(w,`Packed ${amount} · ${l.amount} left on the ground`);else w.loot=w.loot.filter(item=>item.id!==l.id);
  return true;
@@ -580,7 +582,7 @@ export function doAction(w:World,action:BuildAction,food?:FoodSpecies){if(w.brut
  if(action==='collectFood'){const n=collectFood(w);if(!n)return false;effect(w,'pickup',w.player,`${n} MEALS PACKED`);return true}
  if(action==='drink'){
   if(campAction(w)!=='drink'||t<w.drinkReady)return false;
-  if(w.thirst>=100)return false;w.thirst=100;w.drinkReady=t+2;effect(w,'pickup',w.player,'WATER RESTORED');return true;
+  if(w.thirst>=100)return false;w.thirst=100;w.drinkReady=t+2;startFieldWork(w,'drink');effect(w,'pickup',w.player,'WATER RESTORED');return true;
  }
  if(action==='eat'){const provision=!food&&heldProvision(w);if(provision)return consumeProvision(w,provision);const species=food??(w.player.equipped==='pikeMeal'?'pike':w.player.equipped==='carpMeal'?'carp':w.player.equipped==='fishMeal'?'fish':w.player.equipped==='venisonMeal'?'venison':w.player.equipped==='rabbitMeal'?'rabbit':'chicken');if(!eatMeal(w,species))return false;effect(w,'pickup',w.player,'MEAL EATEN');return true}
  if(action==='cook'){const raw=food??(nextRawFood(w)==='rawPike'?'pike':nextRawFood(w)==='rawCarp'?'carp':nextRawFood(w)==='rawFish'?'fish':nextRawFood(w)==='rawRabbit'?'rabbit':nextRawFood(w)==='rawVenison'?'venison':'chicken');if(!queueFood(w,raw))return false;effect(w,'build',w.camp.hearth,'FOOD QUEUED');return true}

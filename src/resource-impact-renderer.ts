@@ -1,6 +1,6 @@
 import {drawRootVegetable,provisionImageKey} from './food-provisions-art';
 import {facing,type World} from './survival-engine';
-import {fieldToolContact} from './field-pose';
+import {fieldToolContact,foragePalm} from './field-pose';
 import {recentResourceImpact,type ResourceImpact} from './resource-impacts';
 
 type Ctx=CanvasRenderingContext2D;
@@ -102,10 +102,10 @@ export function drawResourceImpact(ctx:Ctx,w:World,imgs:Record<string,HTMLImageE
  if((hit.material==='potato'||hit.material==='carrot')&&t<.38){
   const image=imgs[provisionImageKey(hit.material)];
   if(image){
-   // The same hand-height destination and gentle toss as picked fruit.
-   const u=t/.38;
-   const x=(w.player.x-hit.x)*u,y=(w.player.y-hit.y-40)*u-Math.sin(u*Math.PI)*32;
-   ctx.globalAlpha*=Math.min(1,(1-u)*3);
+   const u=t/.38,palm=foragePalm(w);
+   const x=((palm?.x??w.player.x)-hit.x)*u;
+   const y=((palm?.y??w.player.y-40)-hit.y)*u-Math.sin(u*Math.PI)*24;
+   ctx.globalAlpha*=Math.min(1,(1-u)*4);
    drawRootVegetable(ctx,image,hit.material,x,y);
   }
  }

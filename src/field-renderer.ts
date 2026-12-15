@@ -1,3 +1,4 @@
+import {drawWaterDrops} from './field-work';
 import {drawEdgeLight,drawRush} from './field-accents';
 import {BOW_SHOT} from './bow-combat';
 import {engineerPreview,type EngineerStyle} from './engineer-style';
@@ -174,7 +175,8 @@ export function drawFieldActor(ctx:Context,imgs:Images,w:World & {engineerStyle?
   pose.off[0]+(reel[0]-pose.off[0])*pose.fishingBlend,
   pose.off[1]+(reel[1]-pose.off[1])*pose.fishingBlend
  ]:pose.off;
- const twoHands=pose.fishingBlend>.02||pose.aim>.02||pose.brace>.02;
+ const work=pose.work;
+ const twoHands=!!work&&(!!item||work.action==='install')||pose.fishingBlend>.02||pose.aim>.02||pose.brace>.02;
  ctx.save();ctx.translate(held?.x??p.x,held?.y??p.y-(w.bruteGrab?.lift??0));
  if(held?.tilt)ctx.rotate(held.tilt);
  if(!held&&w.phase!=='over'&&p.hurtUntil>t&&!w.weather?.reducedMotion&&Math.floor(t*18)%2===0)ctx.globalAlpha*=.5;
@@ -237,7 +239,7 @@ export function drawFieldActor(ctx:Context,imgs:Images,w:World & {engineerStyle?
  if(forward&&underChin)prop();
  const look=Math.round(pose.glance*5);
  const expression=pose.blink&&cuts[face+'blink']?'blink':look&&cuts[face+'look'+look]?'look'+look:undefined;
- const nod=pose.bite?.nod??0;
+ const nod=pose.bite?.nod??(work?work.amount*(work.action==='install'?work.press:1):0);
  const tilt=nod*.045-lean*.45+pose.swing*.016+pose.breath*.01-pose.glance*.017+
   slump*(view==='down'||view==='up'?-.13:.105)-.09*pose.recoil+.055*pose.escape;
  const dip=nod*2.2+pose.drive*1.5-pose.load-.5*pose.breath-pose.glance*.9+3.2*slump+pose.dash;
@@ -245,6 +247,9 @@ export function drawFieldActor(ctx:Context,imgs:Images,w:World & {engineerStyle?
  if(forward&&!underChin)prop();
  if((twoHands&&!behind)||view==='down')palm(ctx,art,prefix,far,off,twoHands);
  if(view!=='up')palm(ctx,art,prefix,near,hand,!!item||pose.jab||!!pose.bite&&pose.bite.age<.42,1+pose.drive*(pose.jab?.21:.05));
+ if(work?.action==='drink'&&!behind){
+  ctx.save();ctx.translate(...(item?off:hand));drawWaterDrops(ctx,work.phase);ctx.restore();
+ }
  if(fishing&&rig)drawFishingAimMarker(ctx,w,fishing,mirror);
  ctx.restore();
 }
