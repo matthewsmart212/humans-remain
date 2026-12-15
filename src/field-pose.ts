@@ -46,6 +46,28 @@ const returnStroke:Record<WeaponView,Key>={
 const provisions:Record<WeaponView,Point>={
  down:[-30,-37],'down-right':[-28,-36],right:[24,-37],'up-right':[34,-38],up:[33,-39]
 };
+const downswing=.118;
+
+/** Sample the arc travelled by the painted tool head. The tip follows the
+ * same wrist positions and angles as the rig, including the opposite cut.
+ * Omit the accent outside the brief acceleration and on reduced motion. */
+export function toolTrail(w:World,pose:FieldPose){
+ const attack=w.axeSwing;
+ if(!attack||!pose.item||w.weather?.reducedMotion)return;
+ const time=timeOf(w)-attack.started-axeProfile(attack).contact;
+ if(time<-.105||time>.058)return;
+ const {view,x,y}=pose,k=poses[view],back=attack.cut===2?returnStroke[view]:k.wind;
+ const radius=isPickaxe(pose.item)?39:34;
+ const points:Point[]=[];
+ for(let n=0;n<=10;n++){
+  const fraction=smooth(1+(time-.068*(1-n/10))/downswing);
+  const pitch=mix(back[2],k.hit[2],fraction);
+  points.push([x+mix(back[0],k.hit[0],fraction)+Math.sin(pitch)*radius,
+               y+mix(back[1],k.hit[1],fraction)-Math.cos(pitch)*radius]);
+ }
+ return {points,opacity:.56*Math.sin(pi*(time+.105)/.163)};
+}
+
 const drawBow:Record<WeaponView,Point>={
  down:[-5,-21],'down-right':[17,-28],right:[34,-46],'up-right':[37,-60],up:[23,-68]
 };
@@ -124,8 +146,8 @@ export function fieldPose(w:World,carried=false){
  if(attack||repair){
   const spec=attack?axeProfile(attack):{duration:.65,contact:.315};
   const age=attack?t-attack.started:w.buildingRepair?(t-w.buildingRepair.started)%.65:.55-((w.repairHammerUntil??t)-t);
-  const release=spec.contact-.118;
-  const wind=smooth(age/release),sweep=smooth((age-release)/.118);
+  const release=spec.contact-downswing;
+  const wind=smooth(age/release),sweep=smooth((age-release)/downswing);
   const settle=1-smooth((age-spec.contact-.06)/Math.max(.08,spec.duration-spec.contact-.06));
   drive=sweep*settle;
   load=wind*(1-sweep);

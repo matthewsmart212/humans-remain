@@ -10,11 +10,13 @@ export function spearPose(w:World){
  const grip=weaponGrip(w),age=w.spearThrust?timeOf(w)-w.spearThrust.started:Infinity;
  return {...grip,item:p.equipped,angle:thrustAngle(grip.view,age,SPEAR_THRUST)};
 }
-export function drawSpear(ctx:CanvasRenderingContext2D,image:HTMLImageElement,pose:NonNullable<ReturnType<typeof spearPose>>,part:'whole'|'tip'|'tail'='whole'){
+export function drawSpear(ctx:CanvasRenderingContext2D,image:HTMLImageElement,pose:NonNullable<ReturnType<typeof spearPose>>,part:'whole'|'tip'|'tail'='whole',brace=0){
  ctx.save();ctx.translate(...pose.hand);ctx.rotate(pose.angle);
  // The leather grip is registered to the palm, never the tip or canvas edge.
  // A pole extends on both sides of the fist: its butt passes behind the torso
  // and head while the forward section passes in front. Never lay it over eyes.
- const k=.094,y=part==='tail'?875:0,height=part==='tip'?875:1536-y;
+ // When both hands close, keep the section between them above the jacket.
+ const seam=875+Math.round(brace*184);
+ const k=.094,y=part==='tail'?seam:0,height=part==='tip'?seam:1536-y;
  ctx.drawImage(image,0,y,1024,height,-512*k,(y-875)*k,1024*k,height*k);ctx.restore();
 }

@@ -1,6 +1,6 @@
 import {drawAxe} from './axe-renderer';
 import {drawCharacterSprite} from './character-sprite';
-import {fieldPose,type FieldPose} from './field-pose';
+import {fieldPose,toolTrail,type FieldPose} from './field-pose';
 import parts from './field-upper.json';
 import {fishingRenderState} from './fishing';
 import {drawFishingAimMarker,drawFishingAimPath,drawFishingAftermathAir,drawFishingAirborneTackle,drawFishingLine,drawFishingRod,fishingReelHand,fishingRodRig} from './fishing-renderer';
@@ -74,6 +74,30 @@ function bow(ctx:Context,images:Images,pose:FieldPose){
  ctx.restore();
 }
 
+// A tapered glint in the same warm palette as the Runner's original swing.
+function paintTrail(ctx:Context,w:World,pose:FieldPose){
+ const trail=toolTrail(w,pose);
+ if(!trail)return;
+ const {points,opacity}=trail;
+ ctx.save();
+ for(const [width,color] of [[4.6,'#d28f4e72'],[2,'#fff0ce']] as const){
+  ctx.fillStyle=color;
+  ctx.beginPath();
+  for(const sign of [1,-1]){
+   for(let i=0;i<points.length;i++){
+    const j=sign>0?i:points.length-1-i;
+    const a=points[Math.max(0,j-1)],b=points[Math.min(points.length-1,j+1)],p=points[j];
+    const dx=b[0]-a[0],dy=b[1]-a[1];
+    const k=sign*width*Math.sin(Math.PI*j/(points.length-1))/(Math.hypot(dx,dy)||1);
+    if(sign===1&&!i)ctx.moveTo(...p);
+    else ctx.lineTo(p[0]-dy*k,p[1]+dx*k);
+   }
+  }
+  ctx.save();ctx.globalAlpha*=opacity;ctx.closePath();ctx.fill();ctx.restore();
+ }
+ ctx.restore();
+}
+
 function drawHeld(ctx:Context,imgs:Images,w:World,pose:FieldPose){
  const {item,hand,pitch:angle,flip,behind,view}=pose;
  if(!item)return;
@@ -87,7 +111,7 @@ function drawHeld(ctx:Context,imgs:Images,w:World,pose:FieldPose){
  }
  if(isAxe(item)||item==='repairHammer'||isPickaxe(item)){
   const draw=item==='repairHammer'?drawRepairHammer:isPickaxe(item)?drawPickaxe:drawAxe;
-  if(image)draw(ctx,image,{hand,angle,flip,behind,elapsed:-1});
+  if(image){paintTrail(ctx,w,pose);draw(ctx,image,{hand,angle,flip,behind,elapsed:-1})}
   return;
  }
  if(isKnife(item)){
@@ -95,7 +119,7 @@ function drawHeld(ctx:Context,imgs:Images,w:World,pose:FieldPose){
   return;
  }
  if(isSpear(item)){
-  if(image)drawSpear(ctx,image,{hand,angle,view,behind,striking:!!w.spearThrust,item},behind?'whole':'tip');
+  if(image)drawSpear(ctx,image,{hand,angle,view,behind,striking:!!w.spearThrust,item},behind?'whole':'tip',pose.brace);
   return;
  }
  if(isSword(item)){if(image)drawSword(ctx,image,{hand,angle,item});return}
@@ -144,7 +168,7 @@ export function drawFieldActor(ctx:Context,imgs:Images,w:World,held?:{x:number;y
  };
  const cape=()=>piece('cape',Math.cos(DIRECTION_ANGLES[view])*(pose.run*.53+pose.swing*.055+pose.breath*.02));
  if(isSpear(item)&&!behind&&imgs[item]){
-  drawSpear(ctx,imgs[item],{hand,angle:pose.pitch,view,behind,striking:!!w.spearThrust,item},'tail');
+  drawSpear(ctx,imgs[item],{hand,angle:pose.pitch,view,behind,striking:!!w.spearThrust,item},'tail',pose.brace);
  }
  const forward=rig?!rig.behind:!behind;
  if(!forward)prop();
