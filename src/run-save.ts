@@ -47,7 +47,8 @@ import {addApprovedCampPerimeter} from './camp-perimeter';
 import {requiredImages} from './world-assets';
 import {migrateCableWorksWolfDen,migrateRailworksGrazing,retireDepotWolfDen,seedSmallholdingRabbits,seedWoodlandChestWolves} from './wildlife-population';
 
-export const RUN_SAVE_KEY='safety-last-expedition-v1';
+import {RUN_SAVE_KEY} from './solo-run';
+export {RUN_SAVE_KEY};
 /** Saved camps may retain older or owner-edited assets. Prepare their own
  * images even when the active save is inside another scene. */
 export async function prepareSavedCampArtwork(snapshot:TravelSnapshot,load:(sources:Record<string,string>)=>Promise<unknown>){
