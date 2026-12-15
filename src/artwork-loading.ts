@@ -25,10 +25,18 @@ export function loadingDeadline<T>(task:Promise<T>,timeoutMs:number,signal?:Abor
  });
 }
 
-/** Bound the total request, but restart the HTTP attempt if it stalls.
- * Mobile Safari can leave fetch() or its response body pending indefinitely.
- * Progress chunks reset the inactivity clock on a legitimately slow download.
- */
+// An aborted fetch or body reader can stay pending in a suspended browser.
+// Release the sprite loader's slot even if the transport never settles.
+function untilAbort<T>(task:Promise<T>,signal:AbortSignal){
+ return new Promise<T>((resolve,reject)=>{
+  const stop=()=>reject(aborted(signal));
+  const done=()=>signal.removeEventListener('abort',stop);
+  task.then(value=>{done();resolve(value)},error=>{done();reject(error)});
+  if(signal.aborted)stop();
+  else signal.addEventListener('abort',stop,{once:true});
+ });
+}
+
 const retryPause=(delay:number,signal?:AbortSignal)=>new Promise<void>((resolve,reject)=>{
  if(signal?.aborted){reject(aborted(signal));return}
  let timer:ReturnType<typeof setTimeout>;
@@ -37,6 +45,9 @@ const retryPause=(delay:number,signal?:AbortSignal)=>new Promise<void>((resolve,
  timer=setTimeout(finish,delay);signal?.addEventListener('abort',stop,{once:true});
 });
 
+/** Bound the total request and retry stalled attempts. Progress resets the
+ * inactivity clock on a slow download, including a full character sheet.
+ */
 export async function fetchArtworkBytes(url:string,signal?:AbortSignal,timeoutMs=90000):Promise<Uint8Array<ArrayBuffer>>{
  const deadline=Date.now()+timeoutMs;
  const stalled=()=>new Error('An artwork download stalled. Please retry.');
@@ -55,7 +66,7 @@ export async function fetchArtworkBytes(url:string,signal?:AbortSignal,timeoutMs
   const pulse=()=>{clearTimeout(idleTimer);idleTimer=setTimeout(expire,Math.min(22000,Math.max(1,deadline-Date.now())))};
   try{
    pulse();
-   const response=await fetch(url,{signal:request.signal,cache:attempt?'reload':'default'});
+   const response=await untilAbort(fetch(url,{signal:request.signal,cache:attempt?'reload':'default'}),request.signal);
    if(!response.ok){
     retryable=response.status===408||response.status===429||response.status>=500;
     void response.body?.cancel().catch(()=>{});
@@ -67,7 +78,7 @@ export async function fetchArtworkBytes(url:string,signal?:AbortSignal,timeoutMs
     let length=0;
     try{
      while(true){
-      const part=await reader.read();
+      const part=await untilAbort(reader.read(),request.signal);
       if(part.done)break;
       if(part.value?.byteLength){chunks.push(part.value);length+=part.value.byteLength;pulse()}
      }
@@ -76,7 +87,7 @@ export async function fetchArtworkBytes(url:string,signal?:AbortSignal,timeoutMs
     for(const chunk of chunks){result.set(chunk,offset);offset+=chunk.byteLength}
     return result;
    }
-   return new Uint8Array(await response.arrayBuffer());
+   return new Uint8Array(await untilAbort(response.arrayBuffer(),request.signal));
   }catch(error){
    if(signal?.aborted)throw aborted(signal);
    const network=error instanceof TypeError||error instanceof Error&&['NetworkError','AbortError'].includes(error.name);

@@ -8,6 +8,15 @@ try{
  globalThis.fetch=async(_url,{signal})=>{signal.addEventListener('abort',()=>aborted=true);return new Promise(()=>{})};
  await assert.rejects(m.fetchArtworkBytes('/stalled',undefined,25),/stalled/);assert(aborted);
  globalThis.fetch=async()=>({ok:true,arrayBuffer:()=>new Promise(()=>{})});await assert.rejects(m.fetchArtworkBytes('/stalled-body',undefined,25),/stalled/);
+ // A sprite stream can stall after the first chunk. Free the reader and
+ // release the queue slot even if the browser ignores the abort request.
+ const partial=new Response(new ReadableStream({start(controller){controller.enqueue(new Uint8Array([1]))}}));
+ globalThis.fetch=async()=>partial;
+ await assert.rejects(m.fetchArtworkBytes('/partial-sheet',undefined,25),/stalled/);
+ assert(!partial.body.locked,'Release an interrupted sheet');
+ const cancelSheet=new AbortController();
+ globalThis.fetch=()=>new Promise(()=>{queueMicrotask(()=>cancelSheet.abort())});
+ await assert.rejects(m.fetchArtworkBytes('/cancel-sheet',cancelSheet.signal),{name:'AbortError'});
  let fetches=0;
  globalThis.fetch=async()=>{fetches++;return new Response('Not found',{status:404})};await assert.rejects(m.fetchArtworkBytes('/missing',undefined,100),/404/);assert.equal(fetches,1,'Permanent missing files are not retried');
  // A failed request/body must recover in place, without restarting the world.
