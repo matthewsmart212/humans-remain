@@ -33,21 +33,24 @@ export async function blink(input,sockets){
   const samples=[];
   for(let y=Math.floor(cy-h-5);y<=cy+h+5;y++)for(let x=Math.floor(cx-w-5);x<=cx+w+5;x++){
    const k=pixel(x,y);
-   if(data[k]>202&&data[k+1]>112&&data[k+3]===255)samples.push([x,y,k]);
+   // Sample the perimeter. Exclude sparkles and the antialiased pupil.
+   if(Math.hypot((x-cx)/w,(y-cy)/h)>1.08&&data[k]>202&&data[k+1]>112&&data[k+3]===255)
+    samples.push([x,y,[data[k],data[k+1],data[k+2]]]);
   }
   if(!samples.length)throw Error('No cheek samples '+cx+','+cy);
   for(let y=Math.floor(cy-h-2);y<=cy+h+2;y++)for(let x=Math.floor(cx-w-2);x<=cx+w+2;x++){
    const distance=Math.hypot((x-cx)/(w+1),(y-cy)/(h+1));
-   if(distance>1.04)continue;
+   if(distance>=1.19)continue;
    let weight=0;
    const rgb=[0,0,0];
-   for(const [u,v,index] of samples){
+   for(const [u,v,paint] of samples){
     const q=1/(1+(x-u)**2+(y-v)**2)**1.5;
     weight+=q;
-    for(let c=0;c<3;c++)rgb[c]+=q*data[index+c];
+    for(let c=0;c<3;c++)rgb[c]+=q*paint[c];
    }
    const k=pixel(x,y);
-   for(let c=0;c<3;c++)data[k+c]=Math.round(rgb[c]/weight);
+   const mix=.5+.5*Math.cos(Math.PI*Math.max(0,(distance-.99)/.2));
+   for(let c=0;c<3;c++)data[k+c]=Math.round(mix*rgb[c]/weight+(1-mix)*data[k+c]);
   }
   ink+='<path d="M'+(cx-w)+' '+cy+'q'+w+' 4 '+(2*w)+' 0" stroke="#26110e" stroke-width="2.75" fill="none" stroke-linecap="round"/>';
  }
