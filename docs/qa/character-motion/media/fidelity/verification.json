@@ -1,0 +1,92 @@
+{
+  "baseline": "f9ff1385b95eef39e6f83c56a9142fda817ed2be",
+  "candidate": "d7d32fa02070b971ddef6912e75eb3cca68b2be9",
+  "candidateBundleSha256": "876702a6594ffcdc8342eaa7bf28404d253bfa6adf5686ec4fd674c644910929",
+  "clipFrames": 1440,
+  "playBoards": 116,
+  "detailBoards": 20,
+  "poses": 3616,
+  "frameMarginsAtLeast": 27,
+  "clips": [
+    {
+      "role": "hunter",
+      "directions": [
+        "down-right",
+        "right"
+      ],
+      "file": "hunter-woodenAxe-compare.mp4",
+      "sha256": "c071a4eae93df0d52176a7fd14e020e82fd8ab84097d6a5c0582a39626984955",
+      "codec_name": "h264",
+      "width": 1228,
+      "height": 782,
+      "pix_fmt": "yuv420p",
+      "r_frame_rate": "60/1",
+      "duration": "6.000000",
+      "nb_read_frames": "360"
+    },
+    {
+      "role": "survivor",
+      "directions": [
+        "down-right",
+        "right"
+      ],
+      "file": "survivor-woodenAxe-compare.mp4",
+      "sha256": "6505aafa2c7b38afcebce54ccbcd930d84a474108b840068542e29683694a687",
+      "codec_name": "h264",
+      "width": 1228,
+      "height": 782,
+      "pix_fmt": "yuv420p",
+      "r_frame_rate": "60/1",
+      "duration": "6.000000",
+      "nb_read_frames": "360"
+    },
+    {
+      "role": "engineer",
+      "directions": [
+        "right",
+        "up-right"
+      ],
+      "file": "engineer-metalPickaxe-compare.mp4",
+      "sha256": "3c29a714580253fbcbf45551482734465a08b51796342f84642b0f0f68a68b9c",
+      "codec_name": "h264",
+      "width": 1228,
+      "height": 782,
+      "pix_fmt": "yuv420p",
+      "r_frame_rate": "60/1",
+      "duration": "6.000000",
+      "nb_read_frames": "360"
+    },
+    {
+      "role": "medic",
+      "directions": [
+        "right",
+        "up-left"
+      ],
+      "file": "medic-bow-compare.mp4",
+      "sha256": "3ebe1ebd59c4a607c59867e9bc6ec22633734cd80a334e62143e58f5bff0c2a6",
+      "codec_name": "h264",
+      "width": 1228,
+      "height": 782,
+      "pix_fmt": "yuv420p",
+      "r_frame_rate": "60/1",
+      "duration": "6.000000",
+      "nb_read_frames": "360"
+    }
+  ],
+  "plates": [
+    {
+      "file": "crew-action.png",
+      "sha256": "da5129967ad65b8037c16593d3f1db644ccea20acdc9e5b316f2f16e60b0a8a1"
+    },
+    {
+      "file": "crew-rest.png",
+      "sha256": "269c36a912855cc02f84e93be2f07eb6853672690a76ce4620447b14be9cfe8b"
+    },
+    {
+      "file": "crew-turn.png",
+      "sha256": "6b8e3d7c771c0a7a99a0097eee73fc19b3acf6a964edf9fc69d3e749b9cc8486"
+    }
+  ],
+  "assetHashesVerified": 30,
+  "boardsProvenance": "Captured immediately before d7d32fa landed. The gameplay bundle and every drawn sprite digest match the committed d7d32fa source and artwork."
+}

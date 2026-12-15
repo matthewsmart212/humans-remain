@@ -1,0 +1,386 @@
+{
+  "notes": "The character changes while the rest of each frame stays registered. Stats compare each role with Hunter at matching simulation ticks.",
+  "roles": [
+    "hunter",
+    "survivor",
+    "engineer",
+    "medic"
+  ],
+  "world": "c1027a0887af73cb4af9f7c0a80e4dc9f7e5f157a63c80bd0f2a557b163c3c96",
+  "route": [
+    {
+      "name": "Fresh Survival",
+      "tick": 0,
+      "seconds": 0,
+      "x": 1693.637771688008,
+      "y": 1138.9987863709987,
+      "direction": "up",
+      "detail": [
+        "c1027a0887af73cb4af9f7c0a80e4dc9f7e5f157a63c80bd0f2a557b163c3c96"
+      ]
+    },
+    {
+      "name": "Claimed starter tools and read P-04 note",
+      "tick": 141,
+      "seconds": 2.35,
+      "x": 1730.6778065316764,
+      "y": 1351.3844936837684,
+      "direction": "left",
+      "detail": [
+        {
+          "fishingRod": 0,
+          "repairHammer": 1,
+          "woodenPickaxe": 1,
+          "metalPickaxe": 0,
+          "woodenAxe": 1,
+          "axe": 0,
+          "woodenKnife": 0,
+          "scrapKnife": 0,
+          "woodenSpear": 0,
+          "metalSpear": 0,
+          "woodenSword": 0,
+          "metalSword": 0,
+          "bow": 0,
+          "arrows": 0
+        }
+      ]
+    },
+    {
+      "name": "Approach west-near-tree-4",
+      "tick": 141,
+      "seconds": 2.35,
+      "x": 1730.6778065316764,
+      "y": 1351.3844936837684,
+      "direction": "left",
+      "detail": [
+        "target",
+        "-253,1127",
+        "contact",
+        "-234,1122",
+        "stance",
+        "-189,1127",
+        {
+          "x": -406.7048610366445,
+          "y": 722.8420204902054,
+          "width": 292.029,
+          "height": 432.0365743670886
+        }
+      ]
+    },
+    {
+      "name": "Quick slot axe",
+      "tick": 683,
+      "seconds": 11.383333333333333,
+      "x": -188.0032817240277,
+      "y": 1127.917580012863,
+      "direction": "left",
+      "detail": []
+    },
+    {
+      "name": "Strike west-near-tree-4",
+      "tick": 709,
+      "seconds": 11.816666666666666,
+      "x": -188.0032817240277,
+      "y": 1127.917580012863,
+      "direction": "left",
+      "detail": []
+    },
+    {
+      "name": "Contact",
+      "tick": 725,
+      "seconds": 12.083333333333334,
+      "x": -188.0032817240277,
+      "y": 1127.917580012863,
+      "direction": "left",
+      "detail": [
+        140,
+        1
+      ]
+    },
+    {
+      "name": "Contact",
+      "tick": 753,
+      "seconds": 12.55,
+      "x": -188.0032817240277,
+      "y": 1127.917580012863,
+      "direction": "left",
+      "detail": [
+        116,
+        2
+      ]
+    },
+    {
+      "name": "Contact",
+      "tick": 800,
+      "seconds": 13.333333333333334,
+      "x": -188.0032817240277,
+      "y": 1127.917580012863,
+      "direction": "left",
+      "detail": [
+        96,
+        1
+      ]
+    },
+    {
+      "name": "Contact",
+      "tick": 828,
+      "seconds": 13.799999999999999,
+      "x": -188.0032817240277,
+      "y": 1127.917580012863,
+      "direction": "left",
+      "detail": [
+        72,
+        2
+      ]
+    },
+    {
+      "name": "Contact",
+      "tick": 875,
+      "seconds": 14.583333333333334,
+      "x": -188.0032817240277,
+      "y": 1127.917580012863,
+      "direction": "left",
+      "detail": [
+        52,
+        1
+      ]
+    },
+    {
+      "name": "Contact",
+      "tick": 903,
+      "seconds": 15.049999999999999,
+      "x": -188.0032817240277,
+      "y": 1127.917580012863,
+      "direction": "left",
+      "detail": [
+        28,
+        2
+      ]
+    },
+    {
+      "name": "Contact",
+      "tick": 950,
+      "seconds": 15.833333333333334,
+      "x": -188.0032817240277,
+      "y": 1127.917580012863,
+      "direction": "left",
+      "detail": [
+        8,
+        1
+      ]
+    },
+    {
+      "name": "Contact",
+      "tick": 978,
+      "seconds": 16.3,
+      "x": -188.0032817240277,
+      "y": 1127.917580012863,
+      "direction": "left",
+      "detail": [
+        0,
+        2
+      ]
+    },
+    {
+      "name": "Drop",
+      "tick": 978,
+      "seconds": 16.3,
+      "x": -188.0032817240277,
+      "y": 1127.917580012863,
+      "direction": "left",
+      "detail": [
+        "-215,1079",
+        4
+      ]
+    },
+    {
+      "name": "Seek logs",
+      "tick": 1038,
+      "seconds": 17.3,
+      "x": -167.05602603986662,
+      "y": 1082.6860174698918,
+      "direction": "left",
+      "detail": [
+        48.181086007120335
+      ]
+    },
+    {
+      "name": "Gathered west-near-tree-4",
+      "tick": 1072,
+      "seconds": 17.866666666666667,
+      "x": -167.05602603986662,
+      "y": 1082.6860174698918,
+      "direction": "left",
+      "detail": [
+        "pallets",
+        4
+      ]
+    },
+    {
+      "name": "Approach west-near-rock-2",
+      "tick": 1094,
+      "seconds": 18.233333333333334,
+      "x": -167.05602603986662,
+      "y": 1082.6860174698918,
+      "direction": "left",
+      "detail": [
+        "target",
+        "-106,1276",
+        "contact",
+        "-160,1245",
+        "stance",
+        "-221,1252",
+        {
+          "x": -203.6237231980809,
+          "y": 1169.0287436212916,
+          "width": 196.2,
+          "height": 122.965625
+        }
+      ]
+    },
+    {
+      "name": "Strike west-near-rock-2",
+      "tick": 1155,
+      "seconds": 19.25,
+      "x": -217.01059913863344,
+      "y": 1249.245041113443,
+      "direction": "down-right",
+      "detail": []
+    },
+    {
+      "name": "Contact",
+      "tick": 1177,
+      "seconds": 19.616666666666667,
+      "x": -217.01059913863344,
+      "y": 1249.245041113443,
+      "direction": "down-right",
+      "detail": [
+        80,
+        1
+      ]
+    },
+    {
+      "name": "Contact",
+      "tick": 1229,
+      "seconds": 20.483333333333334,
+      "x": -217.01059913863344,
+      "y": 1249.245041113443,
+      "direction": "down-right",
+      "detail": [
+        60,
+        1
+      ]
+    },
+    {
+      "name": "Contact",
+      "tick": 1281,
+      "seconds": 21.35,
+      "x": -217.01059913863344,
+      "y": 1249.245041113443,
+      "direction": "down-right",
+      "detail": [
+        40,
+        1
+      ]
+    },
+    {
+      "name": "Contact",
+      "tick": 1333,
+      "seconds": 22.216666666666665,
+      "x": -217.01059913863344,
+      "y": 1249.245041113443,
+      "direction": "down-right",
+      "detail": [
+        20,
+        1
+      ]
+    },
+    {
+      "name": "Contact",
+      "tick": 1385,
+      "seconds": 23.083333333333332,
+      "x": -217.01059913863344,
+      "y": 1249.245041113443,
+      "direction": "down-right",
+      "detail": [
+        0,
+        1
+      ]
+    },
+    {
+      "name": "Drop",
+      "tick": 1385,
+      "seconds": 23.083333333333332,
+      "x": -217.01059913863344,
+      "y": 1249.245041113443,
+      "direction": "down-right",
+      "detail": [
+        "-264,1238",
+        4
+      ]
+    },
+    {
+      "name": "Gathered west-near-rock-2",
+      "tick": 1469,
+      "seconds": 24.483333333333334,
+      "x": -217.01059913863344,
+      "y": 1249.245041113443,
+      "direction": "down-right",
+      "detail": [
+        "stone",
+        4
+      ]
+    },
+    {
+      "name": "Complete",
+      "tick": 1513,
+      "seconds": 25.216666666666665,
+      "x": -217.01059913863344,
+      "y": 1249.245041113443,
+      "direction": "down-right",
+      "detail": [
+        4,
+        4
+      ]
+    }
+  ],
+  "frames": 300,
+  "pairMetrics": [
+    {
+      "role": "survivor",
+      "least": 11022,
+      "minTick": 1134,
+      "most": 18303,
+      "maxTick": 1032,
+      "left": 232,
+      "top": 132,
+      "right": 494,
+      "bottom": 347,
+      "total": 4587826
+    },
+    {
+      "role": "engineer",
+      "least": 13005,
+      "minTick": 1134,
+      "most": 19506,
+      "maxTick": 1032,
+      "left": 232,
+      "top": 132,
+      "right": 494,
+      "bottom": 348,
+      "total": 5040390
+    },
+    {
+      "role": "medic",
+      "least": 13167,
+      "minTick": 1134,
+      "most": 19400,
+      "maxTick": 1032,
+      "left": 232,
+      "top": 132,
+      "right": 494,
+      "bottom": 348,
+      "total": 5098206
+    }
+  ]
+}

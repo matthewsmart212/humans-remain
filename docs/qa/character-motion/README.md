@@ -1,10 +1,39 @@
-# Humans Remain · Field motion
+# Humans Remain · Four survivors
 
-The Hunter leads the movement set. Survivor, Engineer and Medic follow the same footfalls, reach and recovery in all eight directions. Each keeps a distinct face, outfit, hands, menu portrait, status badge and map marker. The Medic now has a copper bun, a teal cap and a field satchel.
+![Hunter, Survivor, Engineer and Medic turn, sprint, equip, cut twice, draw and stow in sync](media/fidelity/lineup.webp)
 
-[Watch a fresh Hunter gather wood and stone](media/hunter-harvest.mp4) · [Compare four casts at Stillwater](media/stillwater.mp4) · [Play the solo expedition](../solo-rail-alpha/README.md#first-session)
+[Watch the full 60 fps lineup](media/fidelity/lineup.mp4) · [Compare the previous designs](media/fidelity/crew-rest.png) · [See the four roles at the west oak](media/fidelity/crew-at-the-west-oak.mp4)
 
-![Four playable characters at rest, sprinting, cutting twice, drawing a bow and thrusting](media/roster.jpg)
+All four survivors now wear the Hunter’s hood, shoulder wrap, layered cape and boots. The same hand-painted pixels define the face opening, fringe, eyes and silhouette at each angle. The role details sit inside that outline.
+
+| Character | At walking zoom | Matched recording |
+| --- | --- | --- |
+| Hunter | Olive wool, cream binding and a stitched patch | [Axe across two angles](media/fidelity/hunter-woodenAxe-compare.mp4) |
+| Survivor | Rust wool and a brass compass pin | [Double cut](media/fidelity/survivor-woodenAxe-compare.mp4) |
+| Engineer | Slate blue, brass goggles, stitched strap and belt wrench | [Mine and recover](media/fidelity/engineer-metalPickaxe-compare.mp4) |
+| Medic | Teal, copper hair, cream cross and a marked satchel | [Draw and release](media/fidelity/medic-bow-compare.mp4) |
+
+The left side of each recording is [the previous pass](https://github.com/matthewsmart212/humans-remain/commit/f9ff1385b95eef39e6f83c56a9142fda817ed2be). The right side uses [the new paintings](https://github.com/matthewsmart212/humans-remain/commit/d7d32fa02070b971ddef6912e75eb3cca68b2be9). Both use the production Skia renderer on a clear floor, the same inputs and the same game ticks, with a Play-sized view and a 2.25× detail. The continuous lineup above uses a closer camera and changes gear through the quick bar. Download the MP4 if GitHub shows a file listing.
+
+[Walking comparison](media/fidelity/crew-turn.png) · [Action comparison](media/fidelity/crew-action.png) · [Six poses per survivor](media/fidelity/roster.jpg) · [Frame counts and hashes](media/fidelity/verification.json)
+
+## At the west oak
+
+![All four survivors switching to a pick beside the stump](media/fidelity/west-oak.jpg)
+
+[Ten seconds in Survival](media/fidelity/crew-at-the-west-oak.mp4) · [Day and night at the same tree](media/fidelity/day-night.jpg) · [Pick in moonlight](media/fidelity/pick-day-night.jpg) · [Simulation events and frame comparison](media/fidelity/harvest.json)
+
+Each run began with an empty pack on the published layout, claimed the starter tools and read Patch’s note. All four took the same route, selected the axe, cut the tree, picked up four logs and switched to the pick. The clip ends after the first mining strike. The simulation continued through collection of four stones. The recordings use scripted inputs and offscreen CanvasKit at 30 fps with the HUD hidden. The night still uses the editor’s night preview on a copy of that state.
+
+## In Play and the editor
+
+![Field characters, status badges and map markers in matching outfits](media/fidelity/reference.jpg)
+
+The top row shows Chromium renders at equal scale. The lower rows come from Play. [Original camera views](media/fidelity/ui.jpg) · [Narrow selector](media/fidelity/selector-390.jpg) · [Switch while paused](media/fidelity/switch-medic.jpg) · [Resume a Medic save](media/fidelity/resumed-medic.jpg) · [Medic map](media/fidelity/medic-map.jpg)
+
+A fresh Engineer run used touch controls in Chromium. [Choose](media/fidelity/01-choose.jpg) → [Spawn](media/fidelity/03-spawn.jpg) → [Quick bar](media/fidelity/05-choose-tool.jpg) → [Cut](media/fidelity/06-Wood-axe.jpg) → [Pick](media/fidelity/07-Wood-pick.jpg) → [Hammer](media/fidelity/08-Hammer.jpg) → [Stow](media/fidelity/09-Fists.jpg) → [Map](media/fidelity/10-map.jpg)
+
+The [testing sandbox](media/fidelity/sandbox-hunter.jpg) inherits the active role. Continue restores the saved role even when the title preference differs. [Scale previews](media/fidelity/scale.jpg) use the selected survivor next to small objects and inside buildings. The title illustration stays fixed. Stats, saves and world data keep their existing formats.
 
 ## What to try
 
@@ -12,40 +41,6 @@ The Hunter leads the movement set. Survivor, Engineer and Medic follow the same 
 2. Take the starter kit from the chest south of spawn. Select **Wood axe**, walk clear of the chest and hold **Cut** facing a tree. The second cut starts from the first follow-through. Try a late second tap and a change of direction during recovery.
 3. Switch to **Wood pick** by a rock, then to **Hammer** at the broken HQ. Watch the hand, tool head and contact cue. Choose **Fists** to stow. A tap on a quick item leaves Space available for the next action.
 4. Aim the scanner near the Yard and move the torch while turning. Cast across Stillwater and reel in a catch. The light, line and tackle track the same hand the player sees.
-
-## Before and after
-
-![Hunter axe motion comparison on the same simulation ticks at walking and detail scales](media/axe-comparison.webp)
-
-The left side uses the [solo alpha](https://github.com/matthewsmart212/humans-remain/commit/76a5dbe302710c59df1e21b081cb8669a0dd87e9). The right side shows the new character. Each six-second MP4 shows equipment, walk, sprint, planted action, action from movement and stow at 60 simulation ticks per second. Download the original if GitHub only shows a file listing.
-
-| Character | Comparisons |
-| --- | --- |
-| Hunter | [Wood axe](media/hunter-woodenAxe.mp4) · [Pick](media/hunter-metalPickaxe.mp4) · [Knife](media/hunter-scrapKnife.mp4) · [Bow](media/hunter-bow.mp4) · [Spear](media/hunter-woodenSpear.mp4) |
-| Survivor | [Sword](media/survivor-woodenSword.mp4) |
-| Engineer | [Pick](media/engineer-metalPickaxe.mp4) |
-| Medic | [Bow](media/medic-bow.mp4) |
-
-The comparisons use the actual Skia character renderer with controlled inputs on a clear floor. Seven use `82fc910`. The spear clip was recaptured at `2374019` after lifting the shaft clear of the boots. All 2,880 comparison frames decoded at the intended timestamps. These clips show animation timing independently of device performance.
-
-## Fresh Survival and touch controls
-
-**Chromium** · [Choose](media/01-choose.jpg) → [Spawn](media/03-spawn.jpg) → [Open selector](media/05-choose-tool.jpg) → [Cut](media/06-Wood-axe.jpg) → [Mine](media/07-Wood-pick.jpg) → [Repair](media/08-Hammer.jpg) → [Stow](media/09-Fists.jpg) → [Map](media/10-map.jpg)
-
-The Hunter run starts in a clean touch profile and takes the normal starter kit. The browser test taps Cut and checks the remaining selections, map and persisted gear. A separate role switch and resume test covered the [narrow selector](media/selector-390.jpg), [Engineer](media/engineer-play.jpg), [Medic status](media/medic-status.jpg) and [Medic map](media/medic-map.jpg). A failed sheet request on entry could be retried without creating an early save.
-
-<details>
-<summary>Later browser checks · expedition spoilers</summary>
-
-A second Chromium pass opened the starter chest and then resumed four separate saves from the ordinary-gear simulation. These frames show the selected character in the [shaft](media/hatch-complete.jpg), at the [W‑6](media/hall.jpg), outside the [rail relay](media/relay.jpg) and back at the [camp chest](media/home.jpg). The test checked the stored progress after each action, including collection of the Railway torch.
-
-</details>
-
-**Skia world recordings** · [Timber and stone](media/hunter-harvest.mp4) begins on the approach to the tree. The simulation started with an empty pack, took the starter cache on tick 141 and read Patch’s note. Eight axe contacts yielded four logs by tick 1045. Switching to the pick yielded four stones by tick 1432. The 30 fps clip follows the Hunter at walking zoom, with the HUD hidden. Stationary scenery was cached and shaking ground was redrawn on impact.
-
-[Stillwater](media/stillwater.mp4) starts each role on the pier with the same fishing conditions. Each claimed tackle, walked to the edge, cast, hooked and landed a 2.8 kg pike using one bait. The four views run together at 20 fps. Both recordings use the game simulation and offscreen CanvasKit with scripted input.
-
-![All four characters aim from the same end of the jetty](media/stillwater.jpg)
 
 ## Run on main
 
@@ -75,6 +70,8 @@ The read-only published response used for this pass contained 2,938 placements a
 ```bash
 npm run qa:characters
 node scripts/build-field-stride.mjs --check
+node scripts/build-field-gear.mjs --check
+node scripts/check-editor-loading.mjs
 node scripts/check-hunter-walk-frames.mjs
 npm run qa:solo
 npm run typecheck
@@ -88,6 +85,7 @@ npm --prefix native run export:ios -- --max-workers 2
 For fresh contact sheets, use a new output directory. Omit `--boards-only` to add clips with FFmpeg. Add `--compare=../before` for a second checkout with dependencies and assets.
 
 ```bash
+node scripts/capture-character-motion.mjs .qa/lineup --lineup --fps=60
 node scripts/capture-character-motion.mjs .qa/roster --roles=all --items=all --scales=play --boards-only
 node scripts/capture-character-motion.mjs .qa/cuts --roles=hunter --items=woodenAxe --directions=right,up-left --fps=60
 ```
@@ -97,7 +95,7 @@ The optional browser checks use Playwright and Chromium. Set `CHROMIUM_PATH` to 
 ```bash
 npm install --no-save --package-lock=false playwright
 npx playwright install chromium
-node scripts/check-character-browser.mjs --role hunter --out ../hunter-run --world ../hr-published.json
+node scripts/check-character-browser.mjs --role engineer --out ../engineer-run --world ../hr-published.json
 node scripts/check-browser-field-art.mjs
 npm run qa:solo -- --world ../hr-published.json --snapshots ../hr-checkpoints
 node scripts/check-solo-browser.mjs --snapshots ../hr-checkpoints --world ../hr-published.json --out ../hr-browser
@@ -105,13 +103,19 @@ node scripts/check-solo-browser.mjs --snapshots ../hr-checkpoints --world ../hr-
 
 ## Checkpoints and device limits
 
-| Pass | Result |
+| Pass | Verified |
 | --- | --- |
-| Hunter artwork | Five planted views, 88 walk and 66 sprint silhouettes. A fresh rebuild reproduced both sheets, the 85 registered upper-body cuts and all 12 portrait assets byte for byte. |
-| Motion and actions | 50,024 pose samples, 29 quick items per role, blocked movement, tap, hold, late return, interruption, repair, traversal and saved selection. The four roles were compared at identical local positions on every sampled tick. |
-| Visual review | 116 role and item boards, 3,616 poses. Recaptured eight spear boards after the carry fix. The rear clearance check covered 4,320 poses. |
-| Attachments | Each of the web and Expo dependency trees passed 576 light and grip checks and 128 two-handed fishing poses using CanvasKit. |
-| Survival | Both bundled and published layouts passed from ordinary starter gear through camp repairs, first raid, W‑6 return, East Relay, one-time reward and Night 3. |
-| Compatibility | The editor and game use the same field sheets. Saves keep their existing format. Visual co-op peers share the gait. The peer protocol still carries movement only. |
+| Sprite build | Five painted directions and three mirrors. All 128 upper-body pieces match the Hunter’s transparency, dimensions and pivots. A clean rebuild reproduced the sheet, its manifest and 12 menu, map and HUD assets byte for byte. |
+| Movement | 159 distinct boot silhouettes and 50,024 sampled poses. The cape follows the shoulder wrap and clears the heels. Eyelids and the five upward looks move inside the resting hood. |
+| Equipment | All 29 quick items per role, including equip, use where applicable, interruption, stow and resume. The 14 field textures total 1,520,960 decoded RGBA bytes, down from 65,109,920 for the original set. This compares the entire gear set, not peak device memory. |
+| Visual checks | 116 Play boards, 3,616 poses and 904 matched groups of four. All roles were visually distinct in every group. The four comparison clips total 1,440 frames. The continuous lineup contains another 720 frames. All 300 frames of each west oak run were compared with the Hunter at the same ticks. |
+| Input and saves | Chromium touch profile from Customise through the camp chest, axe action, item swaps, map and sandbox return. A separate run restored a Medic save with a Hunter title preference. [Switch to Engineer inside the sandbox and return to Medic](media/fidelity/sandbox-return.jpg). |
+| Loading | A failed gear request recovers without restarting. A stalled fetch, partial image and cancelled request free the loader. On a 1,368-placement editor fixture the retry produced the same final pixels as loading everything upfront. |
+| Survival | The published layout passed the ordinary-gear simulation through camp repairs, the first raid, W‑6 escort, East Relay, the one-time reward and Night 3. [Solo route notes](../solo-rail-alpha/README.md#first-session). |
+| Web and Expo | Both typechecks, production web build, Expo iOS export and native preparation checks passed. All 28 character and gear files in the iOS export match the source bytes. Both CanvasKit dependency sets passed 576 grip and beam checks and 128 fishing poses each. |
+
+The archived October 2026 catalogue test still expects the earlier custom-asset list without the moss wall. The same assertion fails on the starting commit and this build. The wall, library policy and archived fixture are unchanged. The scanner retains the brass grain of the shared Patch artwork.
 
 **Physical iPhone pending.** On a Mac with Xcode, signing and a connected iPhone, run `npm --prefix native run ios -- --device` after both installs. First check concurrent thumb movement and action holds, narrow safe areas and the timeline through a pause or incoming interruption. Then watch for dropped frames, memory pressure, texture edges and beam alignment during a night raid, scanner trip and cast. Background and resume each role and confirm that a save restores the selected gear without replaying the equip gesture.
+
+[Earlier character studies and Stillwater footage](FIRST-PASS.md)
