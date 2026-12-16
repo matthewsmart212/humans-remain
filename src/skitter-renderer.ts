@@ -1,3 +1,4 @@
+import {combatBarY} from './combat-cover';
 import {timeOf,type World,type Direction,type Enemy} from './survival-engine';
 import {SKITTER_LASER as L} from './skitter-model';
 import {skitterFrame,skitterView,skitterEyes,SKITTER_CELL,SKITTER_DISPLAY,SKITTER_ANCHOR} from './skitter-sprites';
@@ -53,8 +54,9 @@ export function skitterDrawables(ctx:CanvasRenderingContext2D,imgs:Record<string
   else paintedFrame(ctx,sheet,frame);
   ctx.restore();
   if(e.hp<e.maxHp){
-   ctx.save();ctx.fillStyle='#102325dd';ctx.fillRect(e.x-22,e.y-106,44,5);
-   ctx.fillStyle='#db714d';ctx.fillRect(e.x-20,e.y-105,40*clamp(e.hp/e.maxHp),3);ctx.restore();
+   const barY=combatBarY(w,e.x,e.y-106,22);
+   ctx.save();ctx.fillStyle='#102325dd';ctx.fillRect(e.x-22,barY,44,5);
+   ctx.fillStyle='#db714d';ctx.fillRect(e.x-20,barY+1,40*clamp(e.hp/e.maxHp),3);ctx.restore();
   }
  }}));
  for(const e of w.effects){

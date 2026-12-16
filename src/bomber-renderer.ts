@@ -1,3 +1,4 @@
+import {combatBarY} from './combat-cover';
 import {timeOf,type World,type Direction,type Enemy} from './survival-engine';
 import type {CampLight} from './lighting-model';
 import {BOMBER_ATTACK,bomberPulsePhase,bomberWarningRadius,bomberProgress} from './bomber-model';
@@ -166,7 +167,8 @@ export function bomberDrawables(ctx:CanvasRenderingContext2D,imgs:Record<string,
    ctx.restore();
    if(e.hp<e.maxHp||e.bomber){
     const hp=clamp(e.hp/e.maxHp),lag=m?clamp((m.healthFrom+(e.hp-m.healthFrom)*clamp((t-m.hitAt-.1)/.45))/e.maxHp):hp;
-    ctx.save();ctx.fillStyle='#0e2228eb';ctx.fillRect(e.x-31,e.y-111,62,7);ctx.fillStyle='#fce2ad';ctx.fillRect(e.x-29,e.y-109,58*Math.max(hp,lag),3);ctx.fillStyle='#df7854';ctx.fillRect(e.x-29,e.y-109,58*hp,3);ctx.restore();
+    const barY=combatBarY(w,e.x,e.y-111,31);
+    ctx.save();ctx.fillStyle='#0e2228eb';ctx.fillRect(e.x-31,barY,62,7);ctx.fillStyle='#fce2ad';ctx.fillRect(e.x-29,barY+2,58*Math.max(hp,lag),3);ctx.fillStyle='#df7854';ctx.fillRect(e.x-29,barY+2,58*hp,3);ctx.restore();
    }
   }});
  }

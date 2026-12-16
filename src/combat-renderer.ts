@@ -1,3 +1,4 @@
+import {combatBarY,addArmourCover,type ArmourOutline} from './combat-cover';
 import {houndDrawables,drawHoundGround,drawHoundEffects} from './hound-renderer';
 import {bomberDrawables} from './bomber-renderer';
 import {skitterDrawables,drawSkitterEffects} from './skitter-renderer';
@@ -53,25 +54,30 @@ export function drawCombatGround(ctx:CanvasRenderingContext2D,w:World,imgs:Recor
  ctx.restore();
 }
 
-export function combatDrawables(ctx:CanvasRenderingContext2D,imgs:Record<string,HTMLImageElement>,w:World){
+export function combatDrawables(ctx:CanvasRenderingContext2D,imgs:Record<string,HTMLImageElement>,w:World,outline?:ArmourOutline){
  const t=timeOf(w);
- const out=w.enemies.filter(e=>e.hp>0&&e.kind!=='scrap-bomber'&&e.kind!=='skitter'&&e.kind!=='iron-brute'&&e.kind!=='scrap-hound').map(e=>({y:e.y,draw:()=>{
-  const m=e.motion,direction=m?.direction??(e.faceRight?'down-right':'down-left');
-  ctx.save();ctx.translate(e.x,e.y);ctx.globalAlpha=clamp((t-(e.spawnedAt??-1))/.2);
-  const recoil=walkerRecoil(e,t,!!w.weather?.reducedMotion);ctx.translate(recoil.x,recoil.y);
-  if(e.flashUntil>t)ctx.filter='brightness(2)';
-  const row=gateGuardRow(e),guard=row!==undefined&&imgs.depotGuardFaces;
-  if(guard&&row!==undefined)drawGateGuard(ctx,guard,e,row,direction,t,!!w.weather?.reducedMotion,w.layout?.railworksVersion===4,w.layout?.railworksVersion===4?imgs.depotWatchmen:undefined);
-  else drawWalker(ctx,imgs,walkerPose(e,t,imgs),e,t,!!w.weather?.reducedMotion);
-  ctx.restore();
-  const barY=e.y-(row!==undefined&&guard&&w.layout?.railworksVersion===4?(row===1?234:181):row===1&&guard?200:153);
-  if(e.hp<e.maxHp||m?.phase==='windup'){
-   const hp=clamp(e.hp/e.maxHp),lag=m?clamp((m.healthFrom+(e.hp-m.healthFrom)*clamp((t-m.hitAt-.1)/.45))/e.maxHp):hp;
-   ctx.save();ctx.fillStyle='#0e2228eb';ctx.fillRect(e.x-31,barY,62,7);
-   ctx.fillStyle='#fce2ad';ctx.fillRect(e.x-29,barY+2,58*Math.max(hp,lag),3);
-   ctx.fillStyle='#d88457';ctx.fillRect(e.x-29,barY+2,58*hp,3);ctx.restore();
-  }
- }}));
+ const out=w.enemies.filter(e=>e.hp>0&&e.kind!=='scrap-bomber'&&e.kind!=='skitter'&&e.kind!=='iron-brute'&&e.kind!=='scrap-hound').map(e=>{
+  const draw=(mask=false)=>{
+   const m=e.motion,direction=m?.direction??(e.faceRight?'down-right':'down-left');
+   ctx.save();ctx.translate(e.x,e.y);ctx.globalAlpha=clamp((t-(e.spawnedAt??-1))/.2);
+   const recoil=walkerRecoil(e,t,!!w.weather?.reducedMotion);ctx.translate(recoil.x,recoil.y);
+   if(e.flashUntil>t)ctx.filter='brightness(2)';
+   const row=gateGuardRow(e),guard=row!==undefined&&imgs.depotGuardFaces;
+   if(guard&&row!==undefined)drawGateGuard(ctx,guard,e,row,direction,t,!!w.weather?.reducedMotion,w.layout?.railworksVersion===4,w.layout?.railworksVersion===4?imgs.depotWatchmen:undefined);
+   else drawWalker(ctx,imgs,walkerPose(e,t,imgs),e,t,!!w.weather?.reducedMotion,mask);
+   ctx.restore();
+   if(mask)return;
+   const barY=combatBarY(w,e.x,e.y-(row!==undefined&&guard&&w.layout?.railworksVersion===4?(row===1?234:181):row===1&&guard?200:153),31);
+   if(e.hp<e.maxHp||m?.phase==='windup'){
+    const hp=clamp(e.hp/e.maxHp),lag=m?clamp((m.healthFrom+(e.hp-m.healthFrom)*clamp((t-m.hitAt-.1)/.45))/e.maxHp):hp;
+    ctx.save();ctx.fillStyle='#0e2228eb';ctx.fillRect(e.x-31,barY,62,7);
+    ctx.fillStyle='#fce2ad';ctx.fillRect(e.x-29,barY+2,58*Math.max(hp,lag),3);
+    ctx.fillStyle='#d88457';ctx.fillRect(e.x-29,barY+2,58*hp,3);ctx.restore();
+   }
+  };
+  addArmourCover(outline,w,e,draw);
+  return {y:e.y,draw};
+ });
  // Defeated enemies leave a brief, depth-sorted collapse rather than vanishing.
  for(const e of w.effects){const age=t-e.born;if(e.enemyKind!=='scrap-walker'||e.type!=='kill'||age<0||age>1.1)continue;
   out.push({y:e.y,draw:()=>{
@@ -86,7 +92,7 @@ export function combatDrawables(ctx:CanvasRenderingContext2D,imgs:Record<string,
    ctx.restore();
   }});
  }
- return [...out,...bomberDrawables(ctx,imgs,w),...skitterDrawables(ctx,imgs,w),...bruteDrawables(ctx,imgs,w),...houndDrawables(ctx,imgs,w)];
+ return [...out,...bomberDrawables(ctx,imgs,w),...skitterDrawables(ctx,imgs,w),...bruteDrawables(ctx,imgs,w,outline),...houndDrawables(ctx,imgs,w)];
 }
 
 /** Self-lit visor lenses keep the same registration as the painted pose. */

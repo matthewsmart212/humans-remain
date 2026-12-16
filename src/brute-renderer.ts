@@ -1,3 +1,4 @@
+import {combatBarY,addArmourCover,type ArmourOutline} from './combat-cover';
 import {RESTORATION_HALL_ID} from './robot-yard-rooms';
 import {YARDKEEPER_PRESS} from './depot-raid-state';
 import {inDepotWorkshop} from './depot-layout';
@@ -34,33 +35,37 @@ export function bruteHeldPose(w:World,e:Enemy){
  const blend=b.phase==='hold'?clamp((t-b.since)/.16):b.phase==='release'?1-clamp((t-b.since)/BRUTE.release):1;
  return {x:physical.x+(grip.x-physical.x)*blend,y:physical.y+(grip.y+65-physical.y)*blend,tilt:b.phase==='crush'&&!w.weather?.reducedMotion?Math.sin((t-b.since)*72)*.055:0};
 }
-export function bruteDrawables(ctx:CanvasRenderingContext2D,imgs:Record<string,HTMLImageElement>,w:World){
- const t=timeOf(w),reduced=!!w.weather?.reducedMotion,out=w.enemies.filter(e=>e.hp>0&&e.kind==='iron-brute').map(e=>({y:e.y,draw:()=>{
-  const b=e.brute,direction=b?.direction??e.motion?.direction??'down',frame=bruteFrame(e,t),lift=bruteLift(e,t,!!w.weather?.reducedMotion),held=w.bruteGrab?.enemyId===e.id&&bruteCarrying(b),rear=direction.startsWith('up');
-  if(held&&rear)drawWorker(ctx,imgs,w,undefined,bruteHeldPose(w,e));
-  const offset=bruteBodyOffset(e,t,reduced),animate=canPose(ctx,reduced,e.flashUntil>t);
-  const keeper=e.depot==='yardkeeper'?imgs.depotYardkeeper:undefined;
-  ctx.save();
-  if(e.depot!=='yardkeeper')ctx.globalAlpha*=clamp((t-(e.spawnedAt??-1))/.28);
-  drawActorGroundShadow(ctx,e.x,e.y-6,keeper?116:84*(1-.28*lift/BRUTE.jumpHeight),keeper?21:16);
-  ctx.translate(e.x+offset.x,e.y-lift+offset.y);
-  if(e.flashUntil>t)ctx.filter='brightness(2)';
-  if(keeper){
-   const row=yardkeeperRow(e,t);
-   drawYardkeeper(ctx,keeper,direction,row,animate?yardkeeperPose(e,t,row):undefined);
-  }else sprite(ctx,imgs,direction,frame,false,animate?brutePose(e,t,frame):undefined);
-  const shoe=e.depot==='yardkeeper'&&!keeper&&imgs.depotPressShoe;
-  if(shoe){
-   const hand=bruteHand(e,frame);
-   ctx.translate(hand.x-e.x,hand.y-e.y);
-   if(bruteView(direction).mirror)ctx.scale(-1,1);
-   const straight=direction==='down'||direction==='up';
-   ctx.rotate(straight?.04:.14);
-   ctx.drawImage(shoe,-47,-12,94,51);
-  }
-  ctx.restore();
-  if(held&&!rear){drawWorker(ctx,imgs,w,undefined,bruteHeldPose(w,e));ctx.save();ctx.translate(e.x,e.y);sprite(ctx,imgs,direction,frame,true);ctx.restore()}
- }}));
+export function bruteDrawables(ctx:CanvasRenderingContext2D,imgs:Record<string,HTMLImageElement>,w:World,outline?:ArmourOutline){
+ const t=timeOf(w),reduced=!!w.weather?.reducedMotion,out=w.enemies.filter(e=>e.hp>0&&e.kind==='iron-brute').map(e=>{
+  const draw=(mask=false)=>{
+   const b=e.brute,direction=b?.direction??e.motion?.direction??'down',frame=bruteFrame(e,t),lift=bruteLift(e,t,!!w.weather?.reducedMotion),held=w.bruteGrab?.enemyId===e.id&&bruteCarrying(b),rear=direction.startsWith('up');
+   if(!mask&&held&&rear)drawWorker(ctx,imgs,w,undefined,bruteHeldPose(w,e));
+   const offset=bruteBodyOffset(e,t,reduced),animate=canPose(ctx,reduced,e.flashUntil>t);
+   const keeper=e.depot==='yardkeeper'?imgs.depotYardkeeper:undefined;
+   ctx.save();
+   if(e.depot!=='yardkeeper')ctx.globalAlpha*=clamp((t-(e.spawnedAt??-1))/.28);
+   if(!mask)drawActorGroundShadow(ctx,e.x,e.y-6,keeper?116:84*(1-.28*lift/BRUTE.jumpHeight),keeper?21:16);
+   ctx.translate(e.x+offset.x,e.y-lift+offset.y);
+   if(e.flashUntil>t)ctx.filter='brightness(2)';
+   if(keeper){
+    const row=yardkeeperRow(e,t);
+    drawYardkeeper(ctx,keeper,direction,row,animate?yardkeeperPose(e,t,row):undefined);
+   }else sprite(ctx,imgs,direction,frame,false,animate?brutePose(e,t,frame):undefined);
+   const shoe=e.depot==='yardkeeper'&&!keeper&&imgs.depotPressShoe;
+   if(shoe){
+    const hand=bruteHand(e,frame);
+    ctx.translate(hand.x-e.x,hand.y-e.y);
+    if(bruteView(direction).mirror)ctx.scale(-1,1);
+    const straight=direction==='down'||direction==='up';
+    ctx.rotate(straight?.04:.14);
+    ctx.drawImage(shoe,-47,-12,94,51);
+   }
+   ctx.restore();
+   if(!mask&&held&&!rear){drawWorker(ctx,imgs,w,undefined,bruteHeldPose(w,e));ctx.save();ctx.translate(e.x,e.y);sprite(ctx,imgs,direction,frame,true);ctx.restore()}
+  };
+  addArmourCover(outline,w,e,draw);
+  return {y:e.y,draw};
+ });
  for(const e of w.effects){
   const age=t-e.born;
   if(e.type!=='kill'||e.enemyKind!=='iron-brute'||age<0||age>=1.65)continue;
@@ -176,7 +181,7 @@ export function drawBruteEffects(ctx:CanvasRenderingContext2D,imgs:Record<string
    const halo=ctx.createRadialGradient(x,y,0,x,y,r*3);halo.addColorStop(0,'#ff3824ae');halo.addColorStop(1,'#ff241900');ctx.fillStyle=halo;circle(ctx,x,y,r*3);ctx.fill();ctx.fillStyle=b.phase==='crush'?'#fff0b2':'#ff7c5c';circle(ctx,x,y,r*.68);ctx.fill();
   }
   if(e.depot==='yardkeeper'||e.hp<e.maxHp||b.phase!=='stalk'){
-   const hp=clamp(e.hp/e.maxHp),lag=e.motion?clamp((e.motion.healthFrom+(e.hp-e.motion.healthFrom)*clamp((t-e.motion.hitAt-.1)/.5))/e.maxHp):hp,x=e.x-49,y=e.y-(e.depot==='yardkeeper'?(imgs.depotYardkeeper?346:237):245)-lift;ctx.fillStyle='#122226ee';ctx.fillRect(x,y,98,9);ctx.fillStyle='#ffd299';ctx.fillRect(x+2,y+2,94*Math.max(hp,lag),5);ctx.fillStyle='#d95d3e';ctx.fillRect(x+2,y+2,94*hp,5);
+   const hp=clamp(e.hp/e.maxHp),lag=e.motion?clamp((e.motion.healthFrom+(e.hp-e.motion.healthFrom)*clamp((t-e.motion.hitAt-.1)/.5))/e.maxHp):hp,x=e.x-49,y=combatBarY(w,e.x,e.y-(e.depot==='yardkeeper'?(imgs.depotYardkeeper?346:237):245)-lift,49);ctx.fillStyle='#122226ee';ctx.fillRect(x,y,98,9);ctx.fillStyle='#ffd299';ctx.fillRect(x+2,y+2,94*Math.max(hp,lag),5);ctx.fillStyle='#d95d3e';ctx.fillRect(x+2,y+2,94*hp,5);
    if(e.depot==='yardkeeper'){
     ctx.save();ctx.font="800 13px 'Barlow Condensed'";ctx.textAlign='center';ctx.strokeStyle='#192322';ctx.lineWidth=3;ctx.fillStyle='#edd5a0';
     ctx.strokeText('YARDKEEPER',e.x,y-5);ctx.fillText('YARDKEEPER',e.x,y-5);ctx.restore();

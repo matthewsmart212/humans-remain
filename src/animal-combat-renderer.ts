@@ -1,3 +1,4 @@
+import {combatBarY} from './combat-cover';
 import {timeOf,type World} from './survival-engine';
 
 type View={x:number;y:number;width:number;height:number;scale:number};
@@ -23,7 +24,7 @@ export function drawAnimalHealth(ctx:CanvasRenderingContext2D,w:World,view:View)
   const isDeer=!!a.deer,stag=a.deer?.kind==='stag',age=a.lastHitAt===undefined?Infinity:t-a.lastHitAt,recent=age>=0&&age<3.5,angry=(stag&&!!a.deer?.retaliation)||!!a.predator?.engaged;
   if(!recent&&!angry)continue;
   const head=a.predator?100:stag?142:isDeer?124:a.rabbit?66:65;
-  const width=(isDeer||a.predator?40:32)/s,height=6/s,x=a.x-width/2,y=a.y-head-10/s;
+  const width=(isDeer||a.predator?40:32)/s,height=6/s,x=a.x-width/2,y=combatBarY(w,a.x,a.y-head-10/s,width/2+7/s);
   if(x+width<view.x-8/s||x>view.x+view.width+8/s||y+height<view.y-20/s||y>view.y+view.height+20/s)continue;
   const max=a.maxHp&&a.maxHp>0?a.maxHp:stag?96:isDeer?64:a.chicken||a.rabbit?32:48;
   const hp=clamp(a.hp/max);

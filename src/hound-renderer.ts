@@ -1,3 +1,4 @@
+import {combatBarY} from './combat-cover';
 import {timeOf,type World,type Direction,type Enemy} from './survival-engine';
 import {HOUND as H} from './hound-model';
 import {houndView,houndFrame,houndEyes,houndVents,houndLift,houndPose,houndBiteWindup,HOUND_CELL,HOUND_DISPLAY,HOUND_ANCHOR} from './hound-sprites';
@@ -143,7 +144,7 @@ export function drawHoundEffects(ctx:CanvasRenderingContext2D,w:World){
    lens(ctx,p.x,p.y,r*k,true,drive);
   }
   if(e.hp<e.maxHp||h.phase==='charge'){
-   const x=e.x-33,y=e.y-168-lift,hp=clamp(e.hp/e.maxHp);
+   const x=e.x-33,y=combatBarY(w,e.x,e.y-168-lift,33),hp=clamp(e.hp/e.maxHp);
    ctx.fillStyle='#102421e8';ctx.fillRect(x,y,66,7);ctx.fillStyle='#ffe0a9';ctx.fillRect(x+2,y+2,62*hp,3);
   }
   ctx.restore();

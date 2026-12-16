@@ -54,10 +54,10 @@ export function walkerJoints(ctx:CanvasRenderingContext2D,pose:WalkerPose,e:Enem
  }
 }
 
-export function drawWalker(ctx:CanvasRenderingContext2D,imgs:Images,pose:WalkerPose,e:Enemy,t:number,reduced:boolean){
+export function drawWalker(ctx:CanvasRenderingContext2D,imgs:Images,pose:WalkerPose,e:Enemy,t:number,reduced:boolean,mask=false){
  const sheet=imgs[pose.key];if(!sheet)return;
- drawActorGroundShadow(ctx,0,-2,52,10);
- if(!reduced&&pose.mode==='walk'){
+ if(!mask)drawActorGroundShadow(ctx,0,-2,52,10);
+ if(!mask&&!reduced&&pose.mode==='walk'){
   const {landing}=footwork(pose);
   const step=((e.walkDistance??0)/3+32-landing)%32,progress=(step%16)/10;
   if(progress<1){
