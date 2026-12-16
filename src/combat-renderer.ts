@@ -4,30 +4,16 @@ import {skitterDrawables,drawSkitterEffects} from './skitter-renderer';
 import {bruteDrawables,drawBruteGround,drawBruteEffects} from './brute-renderer';
 import {timeOf,type World,type Enemy,type Direction} from './survival-engine';
 import {WALKER_ATTACK} from './combat-model';
-import {walkerPose,walkerView,walkerEyes,walkerRecoil,walkerAttackFistOffset,WALKER_ATTACK_WINDUP_END,WALKER_CELL,WALKER_ANCHOR,WALKER_DISPLAY,type WalkerPose} from './walker-sprites';
+import {walkerPose,walkerRecoil,walkerAttackFistOffset,walkerFistOffset,WALKER_ATTACK_WINDUP_END,WALKER_DISPLAY} from './walker-sprites';
+import {drawWalker,walkerJoints,drawFallenWalker} from './walker-motion';
+import {onPose} from './mechanical-pose';
+import {filings} from './mechanical-effects';
 
 const SIZE=WALKER_DISPLAY,TAU=Math.PI*2,clamp=(n:number)=>Math.max(0,Math.min(1,n));
-function drawPose(ctx:CanvasRenderingContext2D,imgs:Record<string,HTMLImageElement>,pose:WalkerPose){
- const sheet=imgs[pose.key];if(!sheet)return;
- ctx.save();if(pose.mirror)ctx.scale(-1,1);
- const k=SIZE/pose.cell;
- ctx.drawImage(sheet,(pose.frame%pose.cols)*pose.cell,Math.floor(pose.frame/pose.cols)*pose.cell,pose.cell,pose.cell,-pose.anchor[0]*k,-pose.anchor[1]*k,SIZE,SIZE);
- ctx.restore();
-}
-function drawSprite(ctx:CanvasRenderingContext2D,imgs:Record<string,HTMLImageElement>,direction:Direction,frame:number){
- const view=walkerView(direction),sheet=imgs[view.key];if(!sheet)return;
- ctx.save();if(view.mirror)ctx.scale(-1,1);
- const k=SIZE/WALKER_CELL;ctx.drawImage(sheet,(frame%4)*WALKER_CELL,Math.floor(frame/4)*WALKER_CELL,WALKER_CELL,WALKER_CELL,-WALKER_ANCHOR[0]*k,-WALKER_ANCHOR[1]*k,SIZE,SIZE);
- if(frame>=10){
-  // Disabled glass is dark even if a generated fall pose retained red pixels.
-  for(const [x,y,r] of walkerEyes(direction,frame)){ctx.fillStyle='#10191c';ctx.beginPath();ctx.ellipse((x-WALKER_ANCHOR[0])*k,(y-WALKER_ANCHOR[1])*k,r*k*1.25,r*k*1.1,0,0,TAU);ctx.fill()}
- }
- ctx.restore();
-}
 function gateGuardRow(enemy:Enemy){
  return enemy.depot==='outer-west'?0:enemy.depot==='outer-east'?1:undefined;
 }
-function drawGateGuard(ctx:CanvasRenderingContext2D,sheet:HTMLImageElement,e:Enemy,row:number,direction:Direction,t:number,reduced:boolean,surveyed:boolean,front?:HTMLImageElement){
+function drawGateGuard(ctx:CanvasRenderingContext2D,sheet:HTMLImageElement,e:Pick<Enemy,'motion'|'moving'|'walkDistance'>,row:number,direction:Direction,t:number,reduced:boolean,surveyed:boolean,front?:HTMLImageElement){
  const side=direction==='left'||direction==='right',back=direction.startsWith('up');
  const column=back?2:side?1:direction==='down'?0:3;
  const mirror=side?direction==='left':column===3&&direction==='down-right';
@@ -76,7 +62,7 @@ export function combatDrawables(ctx:CanvasRenderingContext2D,imgs:Record<string,
   if(e.flashUntil>t)ctx.filter='brightness(2)';
   const row=gateGuardRow(e),guard=row!==undefined&&imgs.depotGuardFaces;
   if(guard&&row!==undefined)drawGateGuard(ctx,guard,e,row,direction,t,!!w.weather?.reducedMotion,w.layout?.railworksVersion===4,w.layout?.railworksVersion===4?imgs.depotWatchmen:undefined);
-  else drawPose(ctx,imgs,walkerPose(e,t,imgs));
+  else drawWalker(ctx,imgs,walkerPose(e,t,imgs),e,t,!!w.weather?.reducedMotion);
   ctx.restore();
   const barY=e.y-(row!==undefined&&guard&&w.layout?.railworksVersion===4?(row===1?234:181):row===1&&guard?200:153);
   if(e.hp<e.maxHp||m?.phase==='windup'){
@@ -88,22 +74,37 @@ export function combatDrawables(ctx:CanvasRenderingContext2D,imgs:Record<string,
  }}));
  // Defeated enemies leave a brief, depth-sorted collapse rather than vanishing.
  for(const e of w.effects){const age=t-e.born;if(e.enemyKind!=='scrap-walker'||e.type!=='kill'||age<0||age>1.1)continue;
-  out.push({y:e.y,draw:()=>{ctx.save();ctx.translate(e.x,e.y);ctx.globalAlpha=1-clamp((age-.35)/.75);drawSprite(ctx,imgs,e.direction??'down',age<.14?10:11);ctx.restore()}});
+  out.push({y:e.y,draw:()=>{
+   const reduced=!!w.weather?.reducedMotion;
+   ctx.save();ctx.translate(e.x,e.y);ctx.globalAlpha=1-clamp((age-.48)/.62);
+   if(e.guardRow!==undefined&&imgs.depotGuardFaces){
+    // Compatibility with the old depot fixture. Keep the correct casing.
+    const drop=clamp(age/.32);
+    if(!reduced){ctx.rotate((e.guardRow===0?1:-1)*drop*.32);ctx.scale(1,1-drop*.42)}
+    drawGateGuard(ctx,imgs.depotGuardFaces,{moving:false},e.guardRow,e.direction??'down',t,reduced,w.layout?.railworksVersion===4,w.layout?.railworksVersion===4?imgs.depotWatchmen:undefined);
+   }else drawFallenWalker(ctx,imgs,e.direction??'down',age,e.id,e.angle??0,reduced);
+   ctx.restore();
+  }});
  }
  return [...out,...bomberDrawables(ctx,imgs,w),...skitterDrawables(ctx,imgs,w),...bruteDrawables(ctx,imgs,w),...houndDrawables(ctx,imgs,w)];
 }
 
 /** Self-lit visor lenses keep the same registration as the painted pose. */
-export function drawWalkerEmissives(ctx:CanvasRenderingContext2D,w:World){
+export function drawWalkerEmissives(ctx:CanvasRenderingContext2D,w:World,imgs?:Record<string,HTMLImageElement>){
  const t=timeOf(w);
  for(const e of w.enemies){if(e.hp<=0||e.kind!=='scrap-walker'||gateGuardRow(e)!==undefined)continue;
-  const pose=walkerPose(e,t),k=SIZE/pose.cell,recoil=walkerRecoil(e,t,!!w.weather?.reducedMotion);
+  const pose=walkerPose(e,t,imgs),k=SIZE/pose.cell,reduced=!!w.weather?.reducedMotion,recoil=walkerRecoil(e,t,reduced);
+  if(!pose.eyes.length||imgs&&!imgs[pose.key])continue;
+  const joint=walkerJoints(ctx,pose,e,t,reduced);
+  const power=e.motion?.phase==='windup'?clamp((t-e.motion.since)/WALKER_ATTACK.windup):0;
+  const focus=reduced?1:1+power*.44+Math.sin(t*4.1+e.id)*.063;
   ctx.save();ctx.translate(e.x+recoil.x,e.y+recoil.y);if(pose.mirror)ctx.scale(-1,1);ctx.globalAlpha=clamp((t-(e.spawnedAt??-1))/.2);
   for(const [ex,ey,radius] of pose.eyes){
-   const x=(ex-pose.anchor[0])*k,y=(ey-pose.anchor[1])*k,r=radius*k;
-   ctx.save();ctx.translate(x,y);ctx.scale(r*3,r*3);
+   const lensPoint=onPose(joint,ex,ey,pose.cell);
+   const x=(lensPoint.x-pose.anchor[0])*k,y=(lensPoint.y-pose.anchor[1])*k,r=radius*k;
+   ctx.save();ctx.translate(x,y);ctx.scale(r*3*focus,r*3*focus);
    const halo=ctx.createRadialGradient(0,0,0,0,0,1);halo.addColorStop(0,'#ff271aa6');halo.addColorStop(1,'#ff271a00');ctx.fillStyle=halo;ctx.fillRect(-1,-1,2,2);
-   ctx.scale(1/3,1/3);
+   ctx.scale(1/(3*focus),1/(3*focus));
    const lens=ctx.createRadialGradient(0,0,0,0,0,1);lens.addColorStop(0,'#fff1d4');lens.addColorStop(.2,'#ffa28b');lens.addColorStop(.55,'#ff3026');lens.addColorStop(1,'#ab1020');ctx.fillStyle=lens;ctx.beginPath();ctx.ellipse(0,0,1,1,0,0,TAU);ctx.fill();
    ctx.restore();
   }
@@ -113,12 +114,14 @@ export function drawWalkerEmissives(ctx:CanvasRenderingContext2D,w:World){
 
 /** Short, pose-registered servo charge and tapered punch streaks. These render
  * after darkness, share the strike clock, and disappear immediately on interrupt. */
-function drawWalkerPunch(ctx:CanvasRenderingContext2D,w:World,t:number){
+function drawWalkerPunch(ctx:CanvasRenderingContext2D,w:World,t:number,imgs:Record<string,HTMLImageElement>){
  const reduced=!!w.weather?.reducedMotion;
  for(const e of w.enemies){const m=e.motion;if(e.hp<=0||e.kind!=='scrap-walker'||!m||!['windup','strike'].includes(m.phase))continue;
   const age=t-m.since,charging=m.phase==='windup',progress=charging?clamp(age/WALKER_ATTACK.windup):clamp(age/WALKER_ATTACK.strike);
-  const pose=walkerPose(e,t);
-  const fist=walkerAttackFistOffset(m.direction,pose.mode==='attack'?pose.frame:WALKER_ATTACK_WINDUP_END),x=e.x+fist.x,y=e.y+fist.y,r=charging?13+progress*10:23-progress*8;
+  const pose=walkerPose(e,t,imgs);
+  if(!imgs[pose.key]||gateGuardRow(e)!==undefined&&imgs.depotGuardFaces)continue;
+  const fist=pose.mode==='attack'?walkerAttackFistOffset(m.direction,pose.frame):walkerFistOffset(m.direction,pose.frame);
+  const x=e.x+fist.x,y=e.y+fist.y,r=charging?13+progress*10:23-progress*8;
   ctx.save();ctx.globalAlpha=charging?.35+progress*.55:1-progress*.8;
   const halo=ctx.createRadialGradient(x,y,3,x,y,r*1.8);halo.addColorStop(0,'#ffca6840');halo.addColorStop(.45,'#ff641c70');halo.addColorStop(1,'#ff361000');
   ctx.fillStyle=halo;ctx.beginPath();ctx.ellipse(x,y,r*1.8,r*1.8,0,0,TAU);ctx.fill();
@@ -130,7 +133,7 @@ function drawWalkerPunch(ctx:CanvasRenderingContext2D,w:World,t:number){
    }
    if(!reduced){ctx.strokeStyle='#ffe6a5';ctx.lineWidth=1.4;ctx.beginPath();for(let i=0;i<5;i++){const a=i*TAU/5+e.id*.7,near=r+4,far=near+(1-progress)*15;ctx.moveTo(x+Math.cos(a)*near,y+Math.sin(a)*near);ctx.lineTo(x+Math.cos(a)*far,y+Math.sin(a)*far)}ctx.stroke()}
   }else if(!reduced){
-   const from=walkerAttackFistOffset(m.direction,WALKER_ATTACK_WINDUP_END),sx=e.x+from.x,sy=e.y+from.y;
+   const from=pose.mode==='attack'?walkerAttackFistOffset(m.direction,WALKER_ATTACK_WINDUP_END):walkerFistOffset(m.direction,4),sx=e.x+from.x,sy=e.y+from.y;
    // Curved streaks connect the actual coiled windup fist to the extended striking fist in each view.
    for(let strand=-1;strand<=1;strand++){
     const dx=x-sx,dy=y-sy,len=Math.max(1,Math.hypot(dx,dy)),bend=12+strand*6;
@@ -161,13 +164,16 @@ function drawWalkerImpact(ctx:CanvasRenderingContext2D,x:number,y:number,age:num
  * allocation per spark; all expire with the existing 1.2-second effect queue. */
 export function drawCombatFeedback(ctx:CanvasRenderingContext2D,w:World,imgs:Record<string,HTMLImageElement>={}){
  if(!w.combatTest)return;const t=timeOf(w),reduced=w.weather?.reducedMotion;ctx.save();
- drawWalkerPunch(ctx,w,t);
+ drawWalkerPunch(ctx,w,t,imgs);
  drawSkitterEffects(ctx,w);drawHoundEffects(ctx,w);
  drawBruteEffects(ctx,imgs,w);
  for(const e of w.effects.slice(-48)){const age=t-e.born;if(age<0||age>1.05)continue;
   if(e.target==='animal'||e.target==='player')continue;
   if(e.type==='enemy-strike'&&e.enemyKind==='scrap-walker'){
-   if((e.amount??0)>0)drawWalkerImpact(ctx,e.x,e.y,age,e.angle??0,!!reduced,e.id);
+   if((e.amount??0)>0){
+    drawWalkerImpact(ctx,e.x,e.y,age,e.angle??0,!!reduced,e.id);
+    if(!reduced)filings(ctx,e.x,e.y,e.angle??0,e.id,age/.29,62);
+   }
    continue;
   }
   if(e.target!=='rock'&&['hit','kill','damage','enemy-strike'].includes(e.type)&&age<.38){

@@ -122,7 +122,9 @@ export function walkerPose(e:Enemy,t:number,imgs?:Readonly<Record<string,unknown
  if(m&&(m.phase==='windup'||m.phase==='strike'||(m.phase==='recover'&&age<WALKER_ATTACK.recovery*.92))){
   const atk=walkerAttackView(direction);
   if(!imgs||imgs[atk.key]){
-   const frame=walkerAttackFrame(m.phase,age);
+   // A building takes damage on the first strike tick. The ordinary
+   // player hit remains .055 seconds into the swing.
+   const frame=walkerAttackFrame(m.phase,e.siegeTarget&&m.phase==='strike'?age+WALKER_ATTACK.contact:age);
    return {
     key:atk.key,mirror:atk.mirror,frame,cell:WALKER_V4_CELL,cols:WALKER_V4_COLS,
     anchor:v4.attackAnchors[source]??WALKER_V4_ANCHOR,

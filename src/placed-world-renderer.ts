@@ -487,7 +487,7 @@ export function drawWorldEditor(ctx:CanvasRenderingContext2D,atlas:Atlas,imgs:Re
  if(scan)drawPatchScanner(ctx,imgs.patchScenery,scan,viewport);
  if(view.playing&&w.fishingSession)drawFishingSignals(ctx,w,nightStrength(w));
  // These are light sources: darkness and weather must not dim their cores.
- if(w.combatTest){drawCombatGround(ctx,w,imgs);drawBomberGround(ctx,w);drawWalkerEmissives(ctx,w);drawBomberEmissives(ctx,w)}
+ if(w.combatTest){drawCombatGround(ctx,w,imgs);drawBomberGround(ctx,w);drawWalkerEmissives(ctx,w,imgs);drawBomberEmissives(ctx,w)}
  if(view.playing)drawPatchFeedback(ctx,imgs,w,{...viewport,scale:pickupScale});
  if(view.playing)drawResourceOutlines(ctx,imgs,w,{x:c.x,y:c.y,width:ctx.canvas.width/c.scale,height:ctx.canvas.height/c.scale,scale:pickupScale},view.hideFoliage,pickupCues);
  if(view.playing)drawResourceImpact(ctx,w,imgs);
