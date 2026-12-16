@@ -71,7 +71,7 @@ export function visibleCampLights(lights:CampLight[],view:LightViewport):CampLig
 // contact spill, without adding a pass or invalidating the camp lightmap.
 export function combatLights(world:World,view:LightViewport){
  const lights=bomberLights(world);
- if(lights.length>=2||world.weather?.reducedMotion||!world.effects.length)return lights;
+ if(lights.length>=2||world.weather?.reducedMotion||!world.effects?.length)return lights;
  const t=timeOf(world);
  for(let i=world.effects.length-1;i>=0&&lights.length<2;i--){
   const e=world.effects[i],age=t-e.born;
