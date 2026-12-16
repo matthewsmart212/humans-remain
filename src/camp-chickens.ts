@@ -1,3 +1,4 @@
+import {advancePreyStride,preyFrame,type Footfall} from './prey-motion';
 import plan from './camp-perimeter-layout.json';
 import {usesPaintedHomeTerrain} from './terrain-art';
 import {placementBodies} from './world-layout';
@@ -6,7 +7,7 @@ import {timeOf,worldBlocked,type Direction,type World} from './survival-engine';
 import {animalEscapeTarget,animalTravelLeash,moveAnimal,updateAnimalFacing as updateChickenFacing,type AnimalSteering} from './animal-motion';
 export {updateAnimalFacing as updateChickenFacing} from './animal-motion';
 
-export type ChickenMotion=AnimalSteering&{home:{x:number;y:number};direction:Direction;turnCandidate?:Direction;turnSince?:number;distance:number;state:'idle'|'walk'|'run'|'peck';since:number;until:number;thinkAt:number;target:{x:number;y:number};seed:number;cycle:number;deadAt?:number;hitAt?:number};
+export type ChickenMotion=AnimalSteering&{home:{x:number;y:number};direction:Direction;turnCandidate?:Direction;turnSince?:number;distance:number;stride?:number;footfall?:Footfall;state:'idle'|'walk'|'run'|'peck';since:number;until:number;thinkAt:number;target:{x:number;y:number};seed:number;cycle:number;deadAt?:number;hitAt?:number};
 const wallIds=new Set(plan.placements.filter(p=>!p.id.startsWith('camp-original-gate-')).map(p=>p.id));
 const random=(seed:number)=>{const n=Math.sin(seed*127.1+311.7)*43758.5453;return n-Math.floor(n)};
 export const CHICKEN_COUNT=10,CHICKEN_LEASH=180;
@@ -66,16 +67,11 @@ export function stepCampChickens(w:World,seconds:number){
   if(d<5){m.state='idle';m.since=t;m.until=t+.35;continue}
   const step=Math.min(d,(m.state==='run'?165:48)*seconds),x=a.x,y=a.y;
   const moved=moveAnimal(w,a,m,dx,dy,step,12,animalTravelLeash(m,CHICKEN_LEASH,t),t);
-  if(moved>.01){a.moving=true;m.distance+=moved;updateChickenFacing(m,a.x-x,a.y-y,t,wasMoving);a.right=a.x>x}
+  if(moved>.01){a.moving=true;advancePreyStride(m,a,x,y,moved,t);updateChickenFacing(m,a.x-x,a.y-y,t,wasMoving);a.right=a.x>x}
   else{m.state='idle';m.since=t;m.until=t+.7}
  }
 }
 
 export function chickenFrame(w:World,a:World['animals'][number]){
- const m=a.chicken!,t=timeOf(w);
- if(a.hp<=0){const age=t-(m.deadAt??t);return age<.08?12:age<.2?13:age<.34?14:15}
- if(m.hitAt!==undefined&&t-m.hitAt<.21)return t-m.hitAt<.09?12:13;
- if(a.moving)return (m.state==='run'?4:0)+Math.floor(m.distance/(m.state==='run'?48:34)*4)%4;
- if(m.state==='peck'){const age=(t-m.since)%1.3;return age<.18?8:age<.3?10:age<.43?11:age<.55?10:8}
- return (t-m.since)%4.7>4.58?9:8;
+ return preyFrame(a,a.chicken!,timeOf(w));
 }

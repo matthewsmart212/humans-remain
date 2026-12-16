@@ -30,7 +30,10 @@ try{
  const food=make();food.loot=[];m.addCarriedPickup(food,'rawVenison',3);const packed=m.packWeight(food);
  assert(m.dropBackpackItem(food,'venisonRaw',1).ok);assert(m.pickup(food));assert.equal(m.packWeight(food),packed);
  assert(m.dropBackpackItem(food,'venisonRaw','all').ok);assert.equal(food.loot.length,1);assert(m.pickup(food));assert.equal(food.bag.rawVenison,3);
- Object.assign(food.player,m.stationFront(food.camp,'hearth'));assert(m.doAction(food,'cook','venison'));assert.equal(food.bag.rawVenison,2);food.tick+=1080;m.stepBonfireCooking(food);assert.equal(m.collectFood(food),1);assert.equal(food.cookedVenison,1);
+ Object.assign(food.player,m.stationFront(food.camp,'hearth'));assert(m.doAction(food,'cook','venison'));assert.equal(food.bag.rawVenison,2);food.tick+=1080;m.stepBonfireCooking(food);
+ const meal=food.loot.find(l=>l.kind==='cookedVenison');assert(meal&&meal.flight);
+ Object.assign(food.player,{x:meal.x,y:meal.y});assert(!m.pickup(food),'Wait for the cooked portion to land');
+ food.tick+=60;assert(m.pickup(food));assert.equal(food.cookedVenison,1);
  Object.assign(food.player,snapshot.layout.spawn);assert(m.selectQuickItem(food,'venisonMeal'));assert(!m.attack(food));food.hunger=30;food.player.hp=70;
  const controller=new m.FieldKitController(),action=controller.sample(food).action;assert.equal(action.label,'EAT');assert(controller.press(food,action));controller.release();assert.equal(food.hunger,80);assert.equal(food.player.hp,82);assert.equal(food.cookedVenison,0);
  food.cooked=1;food.cookedRabbit=1;food.cookedVenison=2;food.loot=[{id:food.serial++,x:food.player.x,y:food.player.y,kind:'cookedVenison',amount:1}];assert(m.pickup(food));assert.equal(m.totalCooked(food),5);
@@ -52,7 +55,8 @@ try{
  }
  fs.mkdirSync('.qa/deer',{recursive:true});await sharp({create:{width:1792,height:448,channels:4,background:'#b5a47a'}}).composite(proofs).png().toFile('.qa/deer/directions.png');
  for(const url of Object.values(m.VENISON_FOOD_IMAGES)){const meta=await sharp('public'+url).metadata();assert(meta.hasAlpha);assert.equal(meta.width,256)}
- assert.equal(m.QUICK_ITEMS.length+m.QUICK_EMPTY_SLOTS,5,'Quick bar supports tools and three owned meal types');
- const result={passed:true,doe:6,stag:6,frames:160,directionalViewsPerAnimal:8,textureAtlases:10,decodedBytes:10*896*896*4,artworkBytes:manifest.records.reduce((n,r)=>n+r.webpBytes,0),checks:['safe separated clearings outside camp; isolated editor draft','leashed collision-aware walk and run, grazing, nearby flee, distant sleeping','distance-driven quadruped gait, timed hit/fall/downed','doe four punches or two axe cuts; stag six punches or three axe cuts; no axe stamina cost','two/three venison portions; no duplicate harvest','raw/cooked venison cooking, collection, hold, use, drop/recollect and scene travel','stack weight conservation across three foods','one atlas draw per visible animal and offscreen culling','160 complete transparent padded frames with intact antlers','six quick slots including refillable canteen'],physicalIPhoneTested:false};
+ const quick=m.availableQuickItems({axes:{axe:1,woodenAxe:0},cooked:1,cookedRabbit:1,cookedVenison:1});
+ assert.deepEqual(quick.map(item=>item.id),['fists','axe','meal','rabbitMeal','venisonMeal']);
+ const result={passed:true,doe:6,stag:6,frames:160,directionalViewsPerAnimal:8,textureAtlases:10,decodedBytes:10*896*896*4,artworkBytes:manifest.records.reduce((n,r)=>n+r.webpBytes,0),checks:['safe separated clearings outside camp; isolated editor draft','leashed collision-aware walk and run, grazing, nearby flee, distant sleeping','distance-driven quadruped gait, timed hit/fall/downed','doe four punches or two axe cuts; stag six punches or three axe cuts; no axe stamina cost','two/three venison portions; no duplicate harvest','raw/cooked venison cooking, collection, hold, use, drop/recollect and scene travel','stack weight conservation across three foods','one atlas draw per visible animal and offscreen culling','160 complete transparent padded frames with intact antlers','quick slots for fists, axe and all three meat portions'],physicalIPhoneTested:false};
  fs.mkdirSync('docs/qa/camp-deer-v1',{recursive:true});fs.writeFileSync('docs/qa/camp-deer-v1/checks.json',JSON.stringify(result,null,2)+'\n');console.log(JSON.stringify(result,null,2));
 }finally{fs.rmSync(temp,{recursive:true,force:true})}

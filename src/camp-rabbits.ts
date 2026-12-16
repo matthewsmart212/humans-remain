@@ -1,3 +1,4 @@
+import {advancePreyStride,preyFrame} from './prey-motion';
 import {seedCampChickens,updateChickenFacing,type ChickenMotion} from './camp-chickens';
 import {timeOf,worldBlocked,type World} from './survival-engine';
 
@@ -47,15 +48,10 @@ export function stepCampRabbits(w:World,seconds:number){
   if(d<6){m.state='idle';m.since=t;m.until=t+.5;continue}
   const running=m.state==='run',step=Math.min(d,(running?215:72)*seconds),x=a.x,y=a.y;
   const moved=moveAnimal(w,a,m,dx,dy,step,12,animalTravelLeash(m,RABBIT_LEASH,t),t);
-  if(moved>.01){a.moving=true;m.distance+=moved;m.hop+=moved/(running?76:48);updateChickenFacing(m,a.x-x,a.y-y,t,wasMoving);a.right=a.x>x}
+  if(moved>.01){a.moving=true;advancePreyStride(m,a,x,y,moved,t);updateChickenFacing(m,a.x-x,a.y-y,t,wasMoving);a.right=a.x>x}
   else{m.state='idle';m.since=t;m.until=t+.55}
  }
 }
 export function rabbitFrame(w:World,a:World['animals'][number]){
- const m=a.rabbit!,t=timeOf(w);
- if(a.hp<=0)return t-(m.deadAt??t)<.18?14:15;
- if(m.hitAt!==undefined&&t-m.hitAt<.21)return t-m.hitAt<.09?12:13;
- if(a.moving)return (m.state==='run'?4:0)+Math.floor(m.hop*4)%4;
- if(m.state==='peck'){const age=(t-m.since)%1.6;return age<.25?8:age<.45?10:age<1.1?11:age<1.3?10:8}
- return (t-m.since)%3.7>3.54?9:8;
+ return preyFrame(a,a.rabbit!,timeOf(w));
 }

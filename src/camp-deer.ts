@@ -1,3 +1,4 @@
+import {advancePreyStride,preyFrame} from './prey-motion';
 import {seedCampChickens,updateChickenFacing,type ChickenMotion} from './camp-chickens';
 import {damagePlayer,facing,lineClear,moveBody,timeOf,worldBlocked,type World} from './survival-engine';
 import {visiblePlacements} from './layout-views';
@@ -7,7 +8,7 @@ import {TREE_ART} from './tree-chopping';
 import {animalEscapeTarget,animalTravelLeash,moveAnimal,commitAnimalFacing} from './animal-motion';
 
 export type DeerKind='doe'|'stag';
-export type DeerMotion=ChickenMotion&{kind:DeerKind;stride:number;reactedHitAt?:number;fightReady?:number;fleeUntil?:number;retaliation?:{phase:'warn'|'charge';since:number;angle:number}};
+export type DeerMotion=ChickenMotion&{kind:DeerKind;stride:number;reactedHitAt?:number;fightReady?:number;fleeUntil?:number;strike?:{at:number;x:number;y:number;angle:number};retaliation?:{phase:'warn'|'charge';since:number;angle:number}};
 export const DEER_COUNT=6,DEER_LEASH=400;
 export const DEER_HEALTH={doe:64,stag:96} as const;
 export const STAG_ATTACK={windup:.55,duration:1,speed:560,reach:54,damage:12,cooldown:4.5,retreat:2.2} as const;
@@ -60,16 +61,19 @@ export function stepCampDeer(w:World,seconds:number){
     updateChickenFacing(m,Math.cos(attack.angle),Math.sin(attack.angle),t,false);
     if(t-attack.since<STAG_ATTACK.windup)continue;
     commitAnimalFacing(m,facing(Math.cos(attack.angle),Math.sin(attack.angle)),t);
-    attack.phase='charge';attack.since=t;m.state='run';m.since=t;
+    attack.phase='charge';attack.since=t;m.stride=Math.floor(m.stride);m.state='run';m.since=t;
    }
    if(t-attack.since>=STAG_ATTACK.duration){retreat();continue}
    // Committed direction: a sidestep can evade it. Never home or hit through walls.
    const x=a.x,y=a.y,dx=Math.cos(attack.angle),dy=Math.sin(attack.angle);
    moveBody(w,a,dx*STAG_ATTACK.speed*seconds,dy*STAG_ATTACK.speed*seconds,20);
-   const moved=Math.hypot(a.x-x,a.y-y);a.moving=moved>.01;m.distance+=moved;m.stride+=moved/130;
+   const moved=Math.hypot(a.x-x,a.y-y);a.moving=moved>.01;if(a.moving)advancePreyStride(m,a,x,y,moved,t);
    const px=w.player.x-a.x,py=w.player.y-a.y,d=Math.hypot(px,py);
    if(d<STAG_ATTACK.reach&&(d<1||(px*dx+py*dy)/d>Math.cos(Math.PI*.4))&&lineClear(a,w.player,w)){
-    if(damagePlayer(w,STAG_ATTACK.damage,false,a))moveBody(w,w.player,dx*24,dy*24,19);
+    if(damagePlayer(w,STAG_ATTACK.damage,false,a)){
+     m.strike={at:t,x:w.player.x,y:w.player.y,angle:attack.angle};
+     moveBody(w,w.player,dx*24,dy*24,19);
+    }
     retreat();continue;
    }
    if(moved<.01)retreat();
@@ -94,16 +98,10 @@ export function stepCampDeer(w:World,seconds:number){
   if(d<6){m.state='idle';m.since=t;m.until=t+.5;continue}
   const running=m.state==='run',step=Math.min(d,(running?275:78)*seconds),x=a.x,y=a.y;
   const moved=moveAnimal(w,a,m,dx,dy,step,20,animalTravelLeash(m,DEER_LEASH,t),t);
-  if(moved>.01){a.moving=true;m.distance+=moved;m.stride+=moved/(running?130:85);updateChickenFacing(m,a.x-x,a.y-y,t,wasMoving);a.right=a.x>x}
+  if(moved>.01){a.moving=true;advancePreyStride(m,a,x,y,moved,t);updateChickenFacing(m,a.x-x,a.y-y,t,wasMoving);a.right=a.x>x}
   else{m.state='idle';m.since=t;m.until=t+.35}
  }
 }
 export function deerFrame(w:World,a:World['animals'][number]){
- const m=a.deer!,t=timeOf(w);
- if(a.hp<=0)return t-(m.deadAt??t)<.18?14:15;
- if(m.hitAt!==undefined&&t-m.hitAt<.21)return t-m.hitAt<.09?12:13;
- if(m.retaliation?.phase==='warn')return t-m.retaliation.since<.32?10:11;
- if(a.moving)return (m.state==='run'?4:0)+Math.floor(m.stride*4)%4;
- if(m.state==='peck'){const age=(t-m.since)%2.4;return age<.3?8:age<.55?10:age<1.8?11:age<2.1?10:8}
- return (t-m.since)%4.1>3.94?9:8;
+ return preyFrame(a,a.deer!,timeOf(w));
 }
