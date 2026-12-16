@@ -1,6 +1,6 @@
 import {FISHING_LANDING_SECONDS,fishingOpenWater,fishingRenderState} from './fishing';
 import type {FishingRenderState,FishingVisualFish} from './fishing-types';
-import {drawFishingFishAt} from './fishing-water-life';
+import {drawFishingFishAt,fishingFishSnout} from './fishing-water-life';
 import {riverWaterContains} from './river-collision';
 import {facing,timeOf,type Direction,type World} from './survival-engine';
 import type {WeaponPoint,WeaponView} from './weapon-grip';
@@ -13,6 +13,8 @@ const SIDES=[-1,1] as const,GUIDES=[5,10,15,19] as const;
 const directions:Record<Direction,Point>={down:{x:0,y:1},'down-right':{x:.707,y:.707},right:{x:1,y:0},'up-right':{x:.707,y:-.707},up:{x:0,y:-1},'up-left':{x:-.707,y:-.707},left:{x:-1,y:0},'down-left':{x:-.707,y:.707}};
 const stroke=(ctx:RoundedContext)=>ctx.strokeRounded?ctx.strokeRounded():ctx.stroke();
 const lerp=(a:number,b:number,t:number)=>a+(b-a)*t;
+const smooth=(t:number)=>t*t*(3-2*t);
+const turnToward=(angle:number,target:number,progress:number)=>angle+Math.atan2(Math.sin(target-angle),Math.cos(target-angle))*smooth(clamp(progress));
 type FloatPoint=Point&{waterY:number;height:number;dip:number};
 type DrawingCache={rig:FishingRodRig;crank:[number,number];float:FloatPoint;aim:Point[];waterFish:FishingVisualFish;airFish:FishingVisualFish;aftermathFish:FishingVisualFish};
 const geometry=new WeakMap<World,DrawingCache>();
@@ -41,6 +43,9 @@ export function fishingAimCurve(w:World,s:FishingRenderState){
 // same suspended fish into the pack as the rod returns to its shoulder.
 const hoistX=(distance:number,direction:Direction)=>lerp(distance,directions[direction].x*24,.88);
 const hoistY=-40,hookOffset=13;
+const liftProgress=(s:FishingRenderState)=>clamp((s.phaseProgress-.52)/.48);
+const hoistRoll=(t:number,reduced:boolean,drone:boolean)=>reduced?0:Math.sin(t*Math.PI)*Math.sin(t*8)*(drone?.09:.25);
+const suspendedAngle=(fish:FishingVisualFish)=>fish.species==='drone'||fish.variant===3?-.35:-Math.PI/2;
 
 /** The same endpoint drives the airborne float and the line, on both renderers. */
 export function fishingFloatPosition(w:World,s:FishingRenderState){
@@ -51,7 +56,7 @@ export function fishingFloatPosition(w:World,s:FishingRenderState){
   x=point.x;y=point.y;const groundY=lerp(w.player.y+direction.y*14,p.y,t);height=groundY-y;
  }
  if(s.phase==='landing'){
-  const t=clamp((s.phaseProgress-.52)/.48);
+  const t=smooth(liftProgress(s));
   x=lerp(p.x,w.player.x+hoistX(p.x-w.player.x,s.direction),t);y=lerp(p.y,w.player.y+hoistY,t);
   height=Math.sin(t*Math.PI)*22;y-=height;
  }
@@ -161,7 +166,15 @@ export function drawFishingAimMarker(ctx:CanvasRenderingContext2D,w:World,s:Fish
 /** Draw before the rod so the linen always leaves the final tip guide. */
 export function drawFishingLine(ctx:CanvasRenderingContext2D,w:World,s:FishingRenderState,rig:FishingRodRig){
  const float=fishingFloatPosition(w,s);if(!s.lineVisible||!float)return;
- const endX=(float.x-w.player.x)*(rig.mirror?-1:1),endY=float.y-w.player.y-2;
+ let endX=float.x-w.player.x,endY=float.y-w.player.y-2;
+ if(s.phase==='landing'&&s.fish&&s.fish.species!=='drone'&&s.fish.variant!==3){
+  // Bring the line up with the snout as the animal clears the surface.
+  // A fixed attachment disappears into the middle of a long pike.
+  const t=liftProgress(s),lift=smooth(t),roll=hoistRoll(t,!!w.weather?.reducedMotion,false);
+  const reach=fishingFishSnout(s.fish);
+  endX+=Math.sin(roll)*reach*lift;endY+=(hookOffset+2-Math.cos(roll)*reach)*lift;
+ }
+ if(rig.mirror)endX=-endX;
  const length=Math.hypot(endX-rig.tip.x,endY-rig.tip.y);
  const taut=s.phase==='reeling'||s.phase==='landing',sag=taut?Math.max(1.5,7*(1-s.tension)):Math.min(34,6+length*.055);
  ctx.save();ctx.beginPath();for(let i=0;i<=24;i++){const t=i/24,x=lerp(rig.tip.x,endX,t),y=lerp(rig.tip.y,endY,t)+4*t*(1-t)*sag;i?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.strokeStyle='#183f37';ctx.globalAlpha*=.45;ctx.lineWidth=1.8;stroke(ctx);
@@ -286,7 +299,9 @@ function polygon(ctx:CanvasRenderingContext2D,points:readonly (readonly [number,
  * Its one dim red lens has no additive glow or offscreen effects. */
 export function drawFishingDroneAt(ctx:CanvasRenderingContext2D,fish:FishingVisualFish,time:number,reduced:boolean,aboveWater=false){
  ctx.save();ctx.translate(fish.x,fish.y);ctx.rotate(fish.angle);ctx.scale(fish.size,fish.size);
- ctx.globalAlpha*=aboveWater?1:.62;
+ ctx.globalAlpha*=aboveWater?1:.65;
+ // A loose bearing rocks with the current. The torn motor stays seized.
+ const t=reduced?0:time,drag=reduced?0:Math.sin(t*2.7+.56*Math.sin(t*4.2));
  ctx.strokeStyle=aboveWater?'#4c4939':'#28463e';ctx.lineWidth=3.3;ctx.beginPath();
  for(let i=0;i<DRONE_ARMS.length;i++){
   const [sx,sy]=DRONE_ARMS[i];ctx.moveTo(sx*8,sy*5);ctx.lineTo(sx*(i===2?20:22),sy*(i===2?8:14));
@@ -295,19 +310,47 @@ export function drawFishingDroneAt(ctx:CanvasRenderingContext2D,fish:FishingVisu
   const [sx,sy]=DRONE_ARMS[i],x=sx*(i===2?20:22),y=sy*(i===2?8:14);
   ctx.strokeStyle=aboveWater?'#716850':'#476758';ctx.lineWidth=1.6;ctx.beginPath();
   for(let j=0;j<=15;j++){const a=(.18+j/15*(i===2?1.2:1.76))*Math.PI,px=x+Math.cos(a)*7.5,py=y+Math.sin(a)*5;i===2&&j===0?ctx.moveTo(px,py):j?ctx.lineTo(px,py):ctx.moveTo(px,py)}ctx.stroke();
-  ctx.fillStyle=aboveWater?'#3c4439':'#223e35';ctx.beginPath();ctx.ellipse(x,y,2.5,2,0,0,TAU);ctx.fill();
-  ctx.strokeStyle=aboveWater?'#99896a':'#6d8270';ctx.lineWidth=1.15;ctx.beginPath();ctx.moveTo(x-5,y+1.3);ctx.lineTo(x+4.2,y-1.3);ctx.stroke();
+  const angle=i===2?-.86:i*1.82-.4+sx*drag*(.42+i*.12);
+  const dx=Math.cos(angle),dy=Math.sin(angle);
+  ctx.fillStyle=aboveWater?'#bc995d':'#829976';ctx.beginPath();
+  for(const side of SIDES){
+   const radius=i===2&&side>0?2.4:6;
+   ctx.moveTo(x,y);
+   ctx.lineTo(x+side*(dx*radius-dy*1.35),y+side*(dy*radius+dx*1.35)*.64);
+   ctx.lineTo(x+side*(dx*radius+dy*.85),y+side*(dy*radius-dx*.85)*.64);
+   ctx.lineTo(x+side*(dx*1.5+dy*.7),y+side*(dy*1.5-dx*.7)*.64);
+   ctx.closePath();
+  }
+  ctx.fill();
+  ctx.fillStyle=aboveWater?'#383732':'#223e35';ctx.beginPath();ctx.ellipse(x,y,2.1,1.66,0,0,TAU);ctx.fill();
+  ctx.fillStyle=aboveWater?'#ddc380':'#829976';ctx.beginPath();ctx.ellipse(x-.3,y-.35,.91,.66,0,0,TAU);ctx.fill();
  }
  ctx.fillStyle=aboveWater?'#3b4338':'#1e3c34';polygon(ctx,DRONE_SHELL);ctx.fill();
  ctx.fillStyle=aboveWater?'#7b8060':'#56725a';polygon(ctx,DRONE_TOP);ctx.fill();
- ctx.fillStyle=aboveWater?'#7d5136':'#4b5941';ctx.beginPath();ctx.ellipse(-7,-4,4.3,2.1,0,0,TAU);ctx.ellipse(3,6,3.8,1.9,0,0,TAU);ctx.fill();
+ if(aboveWater){
+  ctx.strokeStyle='#272b22';ctx.lineWidth=.73;ctx.stroke();
+  ctx.fillStyle='#c2ba8e';ctx.beginPath();
+  for(const [x,y] of DRONE_ARMS){ctx.moveTo(x*8+.7,y*5);ctx.ellipse(x*8,y*5,.7,.63,0,0,TAU)}
+  ctx.fill();
+ }
+ ctx.fillStyle=aboveWater?'#7d5136':'#4b5941';ctx.beginPath();ctx.ellipse(-7,-4,4.3,2.1,0,0,TAU);ctx.moveTo(6.8,6);ctx.ellipse(3,6,3.8,1.9,0,0,TAU);ctx.fill();
  ctx.strokeStyle=aboveWater?'#b2ad81':'#7e9580';ctx.lineWidth=.7;ctx.beginPath();ctx.moveTo(-8,-7);ctx.lineTo(7,-7);ctx.lineTo(11,-1);ctx.stroke();
+ // Enamel hazard chevrons, split by the corroded vent.
+ ctx.strokeStyle=aboveWater?'#e9b665':'#879264';ctx.lineWidth=1.3;ctx.beginPath();
+ ctx.moveTo(-11,2);ctx.lineTo(-8,6);ctx.lineTo(-5,4);
+ ctx.moveTo(-9,1);ctx.lineTo(-7,3.5);ctx.lineTo(-5,2.5);ctx.stroke();
  ctx.fillStyle=aboveWater?'#303c32':'#1c3931';ctx.fillRect(-6,-3,10,5);
  ctx.strokeStyle=aboveWater?'#a79c72':'#7b8e70';ctx.lineWidth=.65;ctx.beginPath();for(let i=0;i<4;i++){ctx.moveTo(-5+i*2.2,-2);ctx.lineTo(-5+i*2.2,1)}ctx.stroke();
  ctx.fillStyle='#222f2b';ctx.beginPath();ctx.ellipse(10,-1.5,3.7,3.1,0,0,TAU);ctx.fill();
- ctx.save();ctx.globalAlpha*=reduced?.8:.74+Math.sin(time*2)*.08;ctx.fillStyle=aboveWater?'#a9553b':'#765240';ctx.beginPath();ctx.ellipse(10.4,-1.7,2.1,1.8,0,0,TAU);ctx.fill();ctx.restore();
+ ctx.save();ctx.globalAlpha*=reduced?.8:.75+Math.sin(t*2)*.22;ctx.fillStyle=aboveWater?'#d56236':'#ac593a';ctx.beginPath();ctx.ellipse(10.4,-1.7,2.1,1.8,0,0,TAU);ctx.fill();ctx.restore();
  ctx.fillStyle=aboveWater?'#d3a579':'#9b9979';ctx.beginPath();ctx.ellipse(10,-2.4,.6,.45,0,0,TAU);ctx.fill();
- ctx.strokeStyle=aboveWater?'#47523e':'#335240';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(-11,5);ctx.lineTo(-15,12);ctx.lineTo(-12,18);ctx.lineTo(-16,24);ctx.moveTo(-2,10);ctx.lineTo(-4,18);ctx.lineTo(-1,23);ctx.stroke();
+ // A frayed cable follows a beat behind the tug on its anchor.
+ const sway=reduced?0:Math.sin(t*2.7-.9),tipX=-16+sway*3.5,tipY=23+drag;
+ ctx.strokeStyle=aboveWater?'#47523e':'#335240';ctx.lineWidth=1.25;ctx.beginPath();
+ ctx.moveTo(-11,5);ctx.lineTo(-15+drag,12);ctx.lineTo(-12+2*drag,18);ctx.lineTo(tipX,tipY);
+ ctx.moveTo(-2,10);ctx.lineTo(-4+sway,18);ctx.lineTo(-1+drag*2,23);ctx.stroke();
+ ctx.strokeStyle=aboveWater?'#ce804c':'#867655';ctx.lineWidth=.83;ctx.beginPath();
+ ctx.moveTo(tipX-1.6,tipY+1.2);ctx.lineTo(tipX,tipY);ctx.lineTo(tipX+.52,tipY+2.1);ctx.stroke();
  ctx.restore();
 }
 function catchObject(ctx:CanvasRenderingContext2D,fish:FishingVisualFish,time:number,reduced:boolean,activity:number,surface:number,aboveWater=false){
@@ -324,16 +367,28 @@ function droplets(ctx:CanvasRenderingContext2D,x:number,y:number,progress:number
   ctx.moveTo(gx,gy-lift);ctx.lineTo(gx-.35,gy-lift-1.5-fade*1.6);
  }stroke(ctx);ctx.restore();
 }
-function fishWake(ctx:CanvasRenderingContext2D,fish:FishingVisualFish,strength:number,reduced:boolean,warning=false){
+function fishWake(ctx:CanvasRenderingContext2D,fish:FishingVisualFish,strength:number,time:number,reduced:boolean,warning=false){
  if(reduced||fish.species==='drone')return;
  const ux=Math.cos(fish.angle),uy=Math.sin(fish.angle),size=fish.size;
- ctx.save();ctx.strokeStyle=warning?'#d1c69c':'#b1c8b2';ctx.globalAlpha*=warning?.25:.14+strength*.19;ctx.lineWidth=warning?.9:1.05;
- ctx.beginPath();for(const side of SIDES){let open=false;for(let i=0;i<8;i++){
-  const along=(warning?13+i*1.2:-18-i*3.1)*size,across=side*(warning?4+i*.35:5+i*.75)*size;
-  const x=fish.x+ux*along-uy*across,y=fish.y+uy*along+ux*across;
-  if(!riverWaterContains(x,y,3)){open=false;continue}
-  open?ctx.lineTo(x,y):ctx.moveTo(x,y);open=true;
- }}ctx.stroke();ctx.restore();
+ const nose=fish.species==='pike'?22:13,tail=fish.species==='pike'?26:fish.species==='carp'?21:17;
+ ctx.save();ctx.strokeStyle=warning?'#d1c69c':'#bcd5be';ctx.globalAlpha*=warning?.3:.18+strength*.23;ctx.lineWidth=warning?.94:1.05;
+ ctx.beginPath();for(const side of SIDES){
+  let open=false;
+  for(let i=0;i<8;i++){
+   const along=(warning?nose+i*1.2:-tail-i*2.8)*size;
+   const eddy=Math.sin(time*10-i*.69)*(.62+strength);
+   const across=(side*(warning?3+i*.62:5+i*(.76+strength*.56))+eddy)*size;
+   const x=fish.x+ux*along-uy*across,y=fish.y+uy*along+ux*across;
+   if(!riverWaterContains(x,y,3)){open=false;continue}
+   open?ctx.lineTo(x,y):ctx.moveTo(x,y);open=true;
+  }
+ }
+ ctx.stroke();ctx.restore();
+ if(strength>.25&&!warning){
+  // A spray at the tail, clear of the float's hook cue at the centre.
+  const x=fish.x-ux*tail*size,y=fish.y-uy*tail*size;
+  droplets(ctx,x,y,(time*2.25)%1,.29+.3*strength,false);
+ }
 }
 function feedingCues(ctx:CanvasRenderingContext2D,w:World,s:FishingRenderState,reduced:boolean){
  if(s.phase!=='equipped'&&s.phase!=='ready'&&s.phase!=='aiming')return;
@@ -349,15 +404,54 @@ function feedingCues(ctx:CanvasRenderingContext2D,w:World,s:FishingRenderState,r
   }
  }
 }
+// Compute the unobstructed return once per catch. A short channel used to
+// teleport a released fish back to the impact point on the first dry frame.
+const returnDistances=new WeakMap<FishingVisualFish,number>();
+function returnDistance(w:World,fish:FishingVisualFish,origin:Point,ux:number,uy:number){
+ const cached=returnDistances.get(fish);if(cached!==undefined)return cached;
+ const radius=Math.max(28,fish.size*(fish.species==='pike'?39:35));
+ let result=0;
+ for(let i=1;i<=8;i++){
+  const distance=i*9;
+  if(!fishingOpenWater(w,{x:origin.x+ux*distance,y:origin.y+uy*distance},radius))break;
+  result=distance;
+ }
+ returnDistances.set(fish,result);return result;
+}
 function aftermathWater(ctx:CanvasRenderingContext2D,w:World,s:FishingRenderState,reduced:boolean){
  const a=s.aftermath;if(!a||a.kind!=='release')return;
  const progress=clamp(a.age/a.duration);if(progress<.42)return;
  const swim=clamp((progress-.42)/.58),dx=a.to.x-a.from.x,dy=a.to.y-a.from.y,length=Math.max(1,Math.hypot(dx,dy)),fish=drawing(w).aftermathFish;
- const distance=swim*74,x=a.to.x+dx/length*distance,y=a.to.y+dy/length*distance;
- const clear=riverWaterContains(x,y,Math.max(18,a.fish.size*35));
- Object.assign(fish,a.fish,{x:clear?x:a.to.x,y:clear?y:a.to.y,angle:Math.atan2(dy,dx)});
- ctx.save();ctx.globalAlpha*=1-swim*.8;catchObject(ctx,fish,reduced?0:timeOf(w),reduced,2.4,.8);fishWake(ctx,fish,.55,reduced);ctx.restore();
- const splash=clamp((progress-.42)/.26);if(splash<1){ring(ctx,a.to.x,a.to.y,8+splash*29,(1-splash)*.5);droplets(ctx,a.to.x,a.to.y,splash,1,reduced)}
+ const ux=dx/length,uy=dy/length,drone=a.fish.species==='drone',time=reduced?0:timeOf(w);
+ const distance=drone||reduced?0:(1-(1-swim)**2)*returnDistance(w,a.fish,a.to,ux,uy);
+ Object.assign(fish,a.fish,{x:a.to.x+ux*distance,y:a.to.y+uy*distance,angle:drone?-.35:Math.atan2(dy,dx)});
+ ctx.save();ctx.globalAlpha*=1-smooth(swim);
+ catchObject(ctx,fish,time,reduced,2.35-swim*1.4,.82-swim*.54);
+ fishWake(ctx,fish,.73*(1-swim),time,reduced);ctx.restore();
+ const splash=clamp((progress-.42)/.26);
+ if(splash<1&&!reduced){ring(ctx,a.to.x,a.to.y,8+splash*25,(1-splash)*.5);droplets(ctx,a.to.x,a.to.y,splash,1,false)}
+}
+
+// The simulation tangent reverses on every release of REEL. Keep the catch
+// on that exact route but let it turn into the pull before each surge.
+function catchHeading(w:World,s:FishingRenderState,fish:FishingVisualFish,time:number){
+ const drone=fish.species==='drone',session=w.fishingSession;
+ if(s.phase==='casting'||s.phase==='waiting'){
+  const target=s.target;
+  if(!target||drone||Math.hypot(fish.x-target.x,fish.y-target.y)<.1)return fish.angle;
+  return turnToward(fish.angle,Math.atan2(target.y-fish.y,target.x-fish.x),s.phase==='casting'?s.phaseProgress:1);
+ }
+ if(s.phase!=='reeling'&&s.phase!=='landing')return fish.angle;
+ // Anchor the lift to a single starting angle. Otherwise a heading near
+ // the antipode can swap turn directions half-way through the hoist.
+ const landing=s.phase==='landing',age=landing?s.age:0;
+ const elapsed=session&&session.fish===s.fish?timeOf(w)-session.behaviorSince-age:s.age-age;
+ const pull=s.fightBehavior==='warning'?smooth(clamp((s.warning??0)*1.4)):
+  s.fightBehavior==='surge'?1:1-smooth(clamp(elapsed/.44));
+ const away=Math.atan2(fish.y-w.player.y,fish.x-w.player.x);
+ const weave=Math.sin((time?time-age:0)*(fish.species==='pike'?4.5:2.7));
+ const angle=drone?-.25*pull+weave*.08:away+(1-pull)*2.61+weave*(.31-.18*pull);
+ return landing?turnToward(angle,suspendedAngle(fish),s.phaseProgress/.52):angle;
 }
 
 /** Active fish and the float remain under the pier artwork, just like ambient
@@ -369,20 +463,21 @@ export function drawFishingWaterAction(ctx:CanvasRenderingContext2D,w:World,s=fi
  if(s.phase==='equipped'||s.phase==='ready'||s.phase==='aiming'||s.phase==='caught')return;
  const now=reduced?0:timeOf(w),float=fishingFloatPosition(w,s);
  if(s.fish&&riverWaterContains(s.fish.x,s.fish.y,8)&&!(s.phase==='landing'&&s.phaseProgress>.52)){
-  const warning=s.fightBehavior==='warning',surge=s.fightBehavior==='surge'?(s.surge??1):0;
+  const warning=s.phase==='reeling'&&s.fightBehavior==='warning',surge=s.phase==='reeling'&&s.fightBehavior==='surge'?(s.surge??1):0;
   const struggle=s.phase==='escaped'?2.7:warning?.65:s.phase==='reeling'?1.1+surge*2.3:s.phase==='bite'?1.4:s.phase==='nibble'?.65:.8;
   const fish=Object.assign(drawing(w).waterFish,s.fish);
-  if(warning&&fish.species!=='drone'){
-   // The animal visibly turns away before the pull; it never changes its
-   // simulation position or crosses the water-safe fight route.
-   const away=Math.atan2(fish.y-w.player.y,fish.x-w.player.x),turn=clamp((s.warning??0)*1.4),blend=turn*turn*(3-2*turn);
-   fish.angle+=Math.atan2(Math.sin(away-fish.angle),Math.cos(away-fish.angle))*blend;
-  }
-  catchObject(ctx,fish,now,reduced,struggle,s.phase==='reeling'?.9:.58);
-  if(s.phase==='reeling'||s.phase==='escaped')fishWake(ctx,fish,surge,reduced,warning);
+  fish.angle=catchHeading(w,s,fish,now);
+  const lifting=s.phase==='landing'?smooth(clamp(s.phaseProgress/.52)):0;
+  catchObject(ctx,fish,now,reduced,struggle+lifting,s.phase==='reeling'?.9:.58+.42*lifting);
+  if(s.phase==='reeling'||s.phase==='escaped')fishWake(ctx,fish,s.phase==='escaped'?.88*(1-s.phaseProgress):surge,now,reduced,warning);
   if(!reduced&&(surge>.2||s.phase==='bite')){
    const p=(s.age*(surge>.2?1.7:1.2))%1;ring(ctx,s.fish.x,s.fish.y,8+p*22,(1-p)*(surge>.2?.32:.18));
   }
+ }
+ if(!reduced&&s.phase==='landing'&&s.fish&&s.phaseProgress>.52){
+  const p=liftProgress(s);
+  ring(ctx,s.fish.x,s.fish.y,6+p*20,(1-p)*.55,1.15);
+  droplets(ctx,s.fish.x,s.fish.y,p,s.fish.species==='drone'?.95:.73,false);
  }
  if(!s.bobberVisible||!float)return;
  const onWater=riverWaterContains(float.x,float.waterY,14);
@@ -407,16 +502,19 @@ export function drawFishingAftermathAir(ctx:CanvasRenderingContext2D,w:World,s:F
  if(a.kind==='release'){
   if(progress>=.42||reduced)return;
   const t=progress/.42,dx=a.to.x-a.from.x,dy=a.to.y-a.from.y;
-  Object.assign(fish,a.fish,{x:lerp(a.from.x,a.to.x,t)-w.player.x,y:lerp(a.from.y-36,a.to.y,t)-w.player.y-Math.sin(t*Math.PI)*43,angle:Math.atan2(dy,dx)+Math.sin(t*Math.PI)*.16});
+  const start=suspendedAngle(a.fish),side=hoistX(dx,facing(dx,dy));
+  const angle=a.fish.species==='drone'?start:turnToward(start,Math.atan2(dy,dx),t);
+  Object.assign(fish,a.fish,{x:lerp(a.from.x+side,a.to.x,t)-w.player.x,
+   y:lerp(a.from.y+hoistY+hookOffset,a.to.y,t)-w.player.y-Math.sin(t*Math.PI)*43,angle});
   catchObject(ctx,fish,timeOf(w),false,2,1,true);droplets(ctx,fish.x,fish.y,t,.42,false,false);
  }else{
   if(reduced)return;
   const dx=a.to.x-a.from.x,side=hoistX(dx,facing(dx,a.to.y-a.from.y));
-  const tuck=progress*progress*(3-2*progress);
+  const tuck=smooth(progress);
   const angle=a.fish.species==='drone'?-.35:lerp(-Math.PI/2,side<0?-.35:.35-Math.PI,tuck);
   Object.assign(fish,a.fish,{x:side*(1-tuck),y:hoistY+hookOffset-Math.sin(tuck*Math.PI)*11,
    angle,size:a.fish.size*(1-tuck*.2)});
-  ctx.save();ctx.globalAlpha*=1-tuck;catchObject(ctx,fish,timeOf(w),false,.7,1,true);ctx.restore();
+  ctx.save();ctx.globalAlpha*=1-tuck;catchObject(ctx,fish,timeOf(w),false,1.8-1.1*tuck,1,true);ctx.restore();
  }
 }
 
@@ -430,7 +528,12 @@ export function drawFishingAirborneTackle(ctx:CanvasRenderingContext2D,w:World,s
  if(s.phase!=='landing'||s.phaseProgress<=.52||!s.fish)return;
  const float=fishingFloatPosition(w,s);if(!float)return;
  const reduced=!!w.weather?.reducedMotion,p=drawing(w).airFish,drone=s.species==='drone'||s.fish.variant===3;
- Object.assign(p,s.fish,{x:(float.x-w.player.x)*(mirror?-1:1),y:float.y-w.player.y+hookOffset,angle:drone?-.35: -Math.PI/2+(reduced?0:Math.sin(s.age*17)*.18)});
+ const t=liftProgress(s),roll=hoistRoll(t,reduced,drone);
+ // Undo the actor's reflection about the catch itself. The fork, markings
+ // and broken rotor must stay on the same side across all three draw passes.
+ ctx.save();ctx.translate((float.x-w.player.x)*(mirror?-1:1),float.y-w.player.y+hookOffset*smooth(t));
+ if(mirror)ctx.scale(-1,1);
+ Object.assign(p,s.fish,{x:0,y:0,angle:suspendedAngle(s.fish)+roll});
  catchObject(ctx,p,reduced?0:timeOf(w),reduced,1.8,1,true);
- droplets(ctx,p.x,p.y,(s.phaseProgress-.52)/.48,drone?.65:.45,reduced,false);
+ droplets(ctx,0,0,t,drone?.48:.32,reduced,false);ctx.restore();
 }

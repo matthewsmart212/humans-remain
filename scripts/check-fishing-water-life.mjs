@@ -36,6 +36,31 @@ try{
  assert(maxRate>minRate*2,'Short accelerations vary the cruising speed');
  assert.deepEqual(m.fishingFishPosition(fish[0],24.8),m.fishingFishPosition(fish[0],24.8),'Motion is a deterministic world-clock function');
 
+ // Record the local fin outline before the body's first fill. Frame deltas
+ // must stay bounded even when the world has been running for several hours.
+ function fins(draw){
+  const vertices=[];let filled=false;
+  const record=(x,y)=>{if(!filled)vertices.push(x,y)};
+  const ctx=new Proxy({globalAlpha:1,moveTo:record,lineTo:record,fill(){filled=true}},{get:(o,key)=>o[key]??(()=>{})});
+  draw(ctx);assert(vertices.length>10);return vertices;
+ }
+ let maxFinStep=0;
+ for(const f of fish){
+  let previous;
+  for(let i=0;i<120;i++){
+   const t=14400+i/60,pose=m.fishingFishPosition(f,t);
+   const ambient=fins(ctx=>m.drawFishingFish(ctx,f,t,false));
+   if(previous)for(let k=0;k<ambient.length;k++)maxFinStep=Math.max(maxFinStep,Math.abs(ambient[k]-previous[k]));
+   previous=ambient;
+   if(i===0){
+    const activity=Math.min(1.8,pose.speed/(Math.abs(f.speed)*(f.rx+f.ry)*.5));
+    const hooked=fins(ctx=>m.drawFishingFishAt(ctx,{...f,...pose},t,false,activity));
+    assert.deepEqual(hooked,ambient,'The reserved fish keeps its fin beat when hooked');
+   }
+  }
+ }
+ assert(maxFinStep<2.6,'No late-session phase jumps at 60 Hz, got '+maxFinStep);
+
  const init=require('canvaskit-wasm'),kit=await init({locateFile:name=>path.join(path.dirname(require.resolve('canvaskit-wasm')),name)});globalThis.CanvasKit=kit;
  const skia=m.JsiSkApi(kit),adapter=m.createSkiaAdapter(skia),font=skia.Font(undefined,14);
  fs.mkdirSync(output,{recursive:true});
@@ -63,6 +88,6 @@ try{
  fs.writeFileSync(path.join(output,'fish-anatomy.png'),render(1.5,false,true));
  if(process.argv.includes('--motion'))for(let frame=0;frame<96;frame++)fs.writeFileSync(path.join(output,`motion-${String(frame).padStart(3,'0')}.png`),render(frame/16));
  font.dispose();adapter.disposeLighting();
- const report={result:'pass',fish:fish.length,forms:new Set(fish.map(f=>f.variant)).size,waterSamples,averageWorldUnitsPerSecond:speeds,slowestInstantaneousSpeed:Number(minRate.toFixed(2)),fastestInstantaneousSpeed:Number(maxRate.toFixed(2)),cachedWaterValidation:true,reducedMotion:true,physicalIPhoneTested:false};
+ const report={result:'pass',fish:fish.length,forms:new Set(fish.map(f=>f.variant)).size,maxFinStep:Number(maxFinStep.toFixed(2)),waterSamples,averageWorldUnitsPerSecond:speeds,slowestInstantaneousSpeed:Number(minRate.toFixed(2)),fastestInstantaneousSpeed:Number(maxRate.toFixed(2)),cachedWaterValidation:true,reducedMotion:true,physicalIPhoneTested:false};
  fs.writeFileSync(path.join(output,'report.json'),JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify(report));
 }finally{fs.rmSync(temp,{recursive:true,force:true})}

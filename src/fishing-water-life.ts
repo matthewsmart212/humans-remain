@@ -10,7 +10,7 @@ export type FishingFishOrbit={
  drawRadius:number;species?:FishSpecies;kg?:number;
 };
 type Pose={x:number;y:number;angle:number;speed:number;phase:number};
-type Drawing={now:Pose;then:Pose};
+type Drawing={now:Pose;then:Pose;spine:Float32Array};
 type ControlledFish={pose:Pose;activity:number;surface:number;aboveWater:boolean};
 const schools=new WeakMap<Placement,{geometry:FishingPierGeometry;fish:readonly FishingFishOrbit[]}>();
 const drawings=new WeakMap<FishingFishOrbit,Drawing>();
@@ -106,18 +106,27 @@ const pikeProfile=[{x:24.2,width:.2},{x:23.6,width:1.05},{x:18.4,width:1.5},...A
 function bend(x:number,wave:number,amplitude:number,shape:Shape){
  const u=Math.max(0,(shape.head+1-x)/shape.length);return Math.sin(u*4.2-wave)*u*u*amplitude;
 }
-function body(ctx:CanvasRenderingContext2D,wave:number,amplitude:number,width:number,shape:Shape,offset=0){
+function body(ctx:CanvasRenderingContext2D,spine:Float32Array,width:number,shape:Shape,offset=0){
  const profile=shape.profile;
  ctx.beginPath();
  for(let i=0;i<profile.length;i++){
-  const p=profile[i],y=bend(p.x,wave,amplitude,shape)-p.width*width+offset;
+  const p=profile[i],y=spine[i]-p.width*width+offset;
   i?ctx.lineTo(p.x,y):ctx.moveTo(p.x,y);
  }
- for(let i=profile.length-1;i>=0;i--){const p=profile[i];ctx.lineTo(p.x,bend(p.x,wave,amplitude,shape)+p.width*width+offset)}
+ for(let i=profile.length-1;i>=0;i--){const p=profile[i];ctx.lineTo(p.x,spine[i]+p.width*width+offset)}
  ctx.closePath();ctx.fill();
 }
-function fin(ctx:CanvasRenderingContext2D,wave:number,amplitude:number,points:readonly (readonly [number,number])[],shape:Shape){
- for(let i=0;i<points.length;i++){const [x,y]=points[i],by=y+bend(x,wave,amplitude,shape);i?ctx.lineTo(x,by):ctx.moveTo(x,by)}ctx.closePath();
+// Fold about the joint, keeping the fin attached to the travelling spine.
+// The base of the tail and the first point on each paired fin are the pivots.
+type Fin=Shape['near'];
+function fin(ctx:CanvasRenderingContext2D,wave:number,amplitude:number,points:Fin,shape:Shape,spread:number,sweep=0){
+ const root=points[0][1];
+ for(let i=0;i<points.length;i++){
+  const [x,y]=points[i],reach=y-root,px=x+sweep*Math.abs(reach);
+  const py=root+reach*spread+bend(px,wave,amplitude,shape);
+  i?ctx.lineTo(px,py):ctx.moveTo(px,py);
+ }
+ ctx.closePath();
 }
 const tail=[[-15.6,-.9],[-21.2,-4.4],[-24.8,-4.9],[-23.4,-2.5],[-21.4,0],[-23.4,2.5],[-24.8,4.9],[-21.2,4.4],[-15.6,.9]] as const;
 const dorsal=[[-9,-2.7],[-8.4,-5.1],[-6.9,-4.2],[-6,-7.2],[-4.6,-5.3],[-3.2,-7.7],[-2,-5.4],[-.5,-7.1],[.5,-4.7],[1.7,-5.8],[2.7,-3]] as const;
@@ -137,7 +146,12 @@ const shapes:readonly Shape[]=[
 ];
 const SIDES=[-1,1] as const;
 
-function marks(ctx:CanvasRenderingContext2D,variant:number,wave:number,amplitude:number,shape:Shape,aboveWater:boolean){
+/** Local distance from the attachment centre to the painted mouth. */
+export function fishingFishSnout(fish:{variant:number;species?:string;size:number}){
+ return shapes[speciesIndex(fish.variant,fish.species)].head*fish.size;
+}
+
+function marks(ctx:CanvasRenderingContext2D,variant:number,wave:number,amplitude:number,shape:Shape,aboveWater:boolean,breath:number){
  const color=(aboveWater?landedPalettes:palettes)[variant];ctx.save();ctx.globalAlpha*=.62;ctx.fillStyle=color.mark;ctx.strokeStyle=color.mark;
  if(variant===0){
   // Broken, slightly swept perch bars remain inside the flank.
@@ -150,18 +164,27 @@ function marks(ctx:CanvasRenderingContext2D,variant:number,wave:number,amplitude
    const x=6.6-i*3.4+(row%2)*1.7,y=(row-1)*2.5+bend(x,wave,amplitude,shape);
    ctx.moveTo(x-.9,y-1.1);ctx.lineTo(x+.35,y);ctx.lineTo(x-.9,y+1.1);
   }ctx.stroke();ctx.beginPath();
-  for(const side of SIDES){ctx.moveTo(14,side*1.4);ctx.lineTo(16.1,side*3);ctx.lineTo(14.5,side*4)}ctx.stroke();
+  for(const side of SIDES){ctx.moveTo(13.4,side*1.1);ctx.lineTo(16.1,side*(2.5+breath*.4));ctx.lineTo(14.5+breath*.6,side*(3.6+breath*.4))}ctx.stroke();
  }else{
   // Pike are slender and mottled, with a long, unmistakably flat snout.
   ctx.beginPath();for(let i=0;i<10;i++){
-   const x=10.3-i*3.1,y=(i%2?1.6:-1.4)+bend(x,wave,amplitude,shape);ctx.ellipse(x,y,.85,.45,0,0,TAU);
+   const x=10.3-i*3.1,y=(i%2?1.6:-1.4)+bend(x,wave,amplitude,shape);ctx.moveTo(x+.85,y);ctx.ellipse(x,y,.85,.45,0,0,TAU);
   }ctx.fill();ctx.strokeStyle='#284536';ctx.lineWidth=.55;ctx.beginPath();ctx.moveTo(16.2,0);ctx.lineTo(23.1,.15);ctx.stroke();
  }
- // Small eyes and gill cuts add anatomy without a bright outlined sprite.
- ctx.globalAlpha*=1.25;ctx.beginPath();
- ctx.fillStyle='#263d2a';for(const sign of SIDES)ctx.ellipse(shape.head-(variant===2?7:3.2),sign*1.6,.56,.44,0,0,TAU);
- ctx.fill();ctx.lineWidth=.5;ctx.beginPath();
- ctx.strokeStyle='#35503b';for(const sign of SIDES){const g=shape.gill;ctx.moveTo(g+1,bend(g+1,wave,amplitude,shape)+sign*.7);ctx.lineTo(g-.3,bend(g-.3,wave,amplitude,shape)+sign*2.1);ctx.lineTo(g+.25,bend(g+.25,wave,amplitude,shape)+sign*(variant===1?4.8:2.9))}ctx.stroke();ctx.restore();
+ // A narrow gleam around each pupil reads even when hoisted vertically.
+ const eye=shape.head-(variant===2?8.2:4),ey=variant===1?1.84:1.31;
+ ctx.globalAlpha*=1.5;ctx.fillStyle=aboveWater?'#ffd999':color.shine;ctx.beginPath();
+ for(const side of SIDES){ctx.moveTo(eye+1.08,side*ey);ctx.ellipse(eye,side*ey,1.08,.86,0,0,TAU)}
+ ctx.fill();ctx.fillStyle=aboveWater?'#31241c':'#18382c';ctx.beginPath();
+ for(const side of SIDES){ctx.moveTo(eye+.8,side*ey);ctx.ellipse(eye+.09,side*ey,.71,.64,0,0,TAU)}
+ ctx.fill();ctx.lineWidth=.55;ctx.beginPath();ctx.strokeStyle=aboveWater?'#564226':'#35503b';
+ const g=shape.gill,cut=g-.3-breath*.43;
+ for(const sign of SIDES){
+  ctx.moveTo(g+1,bend(g+1,wave,amplitude,shape)+sign*.7);
+  ctx.lineTo(cut,bend(cut,wave,amplitude,shape)+sign*2.1);
+  ctx.lineTo(g+.25,bend(g+.25,wave,amplitude,shape)+sign*(variant===1?4.8:2.9));
+ }
+ ctx.stroke();ctx.restore();
 }
 
 function brokenRing(ctx:CanvasRenderingContext2D,x:number,y:number,r:number,flatten:number,rotation=0){
@@ -173,36 +196,83 @@ function brokenRing(ctx:CanvasRenderingContext2D,x:number,y:number,r:number,flat
  ctx.stroke();
 }
 
+// Quick schooling perch, broad slow carp strokes, then a pike's kick and coast.
+const longestProfile=Math.max(...shapes.map(shape=>shape.profile.length));
+const cadence=[12.2,8.3,10.1],baseFlex=[2.1,1.75,2.8],flex=[1.65,1.36,2.1];
+
 /** Six small shared-renderer fish: no raster, layer or shader is made per frame. */
 export function drawFishingFish(ctx:CanvasRenderingContext2D,f: FishingFishOrbit,time:number,reduced:boolean,controlled?:ControlledFish){
- let scratch=drawings.get(f);if(!scratch){scratch={now:emptyPose(),then:emptyPose()};drawings.set(f,scratch)}
+ let scratch=drawings.get(f);if(!scratch){scratch={now:emptyPose(),then:emptyPose(),spine:new Float32Array(longestProfile)};drawings.set(f,scratch)}
  // Reduced motion freezes the actual pose as well as fins and surface effects.
  if(reduced)time=0;
  const pose=controlled?.pose??poseAt(f,time,scratch.now),age=(time+f.rippleOffset)%f.period;
  const surface=controlled?.surface??Math.pow(.5+.5*Math.cos(age/f.period*TAU),3);
  const activity=controlled?.activity??Math.min(1.8,pose.speed/(Math.abs(f.speed)*(f.rx+f.ry)*.5));
  const variant=speciesIndex(f.variant,f.species),shape=shapes[variant];
- const wave=reduced?0:time*([10.7,7.9,9.3][variant]+activity*1.7)+f.phase*3+.5*Math.sin(time*f.tempo+f.phase);
- const amplitude=reduced?0:[2.1,1.75,2.8][variant]+activity*[1.8,1.4,2.3][variant];
- const color=(controlled?.aboveWater?landedPalettes:palettes)[variant],bodyWidth=1;
+ // A weight-derived phase survives the change from school to hooked fish.
+ // Crucially, speed only modulates amplitude. Multiplying the world clock by
+ // instantaneous speed makes late-session fish flip between random poses.
+ const seed=(f.kg??f.phase)*13.7,clock=time*cadence[variant]+seed;
+ const pulse=reduced?0:Math.sin(time*3+seed);
+ const wave=reduced?0:clock+(variant===2?1.35:.5)*pulse;
+ const stroke=reduced?0:Math.sin(wave-3.2),fan=reduced?0:Math.sin(wave*.5);
+ const effort=Math.min(3.4,activity),breath=reduced?0:Math.sin(wave*.68);
+ const amplitude=reduced?0:(baseFlex[variant]+effort*flex[variant])*(variant===2?.87+.2*Math.cos(time*3+seed):1);
+ const color=(controlled?.aboveWater?landedPalettes:palettes)[variant];
+ const spine=scratch.spine;
+ for(let i=0;i<shape.profile.length;i++)spine[i]=bend(shape.profile[i].x,wave,amplitude,shape);
  ctx.save();ctx.translate(pose.x,pose.y);ctx.rotate(pose.angle);ctx.scale(f.size,f.size);
- ctx.globalAlpha*=controlled?.aboveWater?1:(.53+.22*surface)*(1-f.depth*.22);
- // All fins share one subdued, translucent pass below the fleshy body.
- ctx.save();ctx.globalAlpha*=.64;ctx.fillStyle=color.fin;ctx.beginPath();
- fin(ctx,wave,amplitude,shape.tail,shape);fin(ctx,wave,amplitude,shape.dorsal,shape);fin(ctx,wave,amplitude,shape.near,shape);fin(ctx,wave,amplitude,shape.far,shape);fin(ctx,wave,amplitude,shape.rear,shape);ctx.fill();ctx.restore();
- ctx.fillStyle=color.body;body(ctx,wave,amplitude,bodyWidth,shape);
- ctx.save();ctx.globalAlpha*=.78;ctx.fillStyle=color.flank;body(ctx,wave,amplitude,bodyWidth*.72,shape,.24);ctx.restore();
- ctx.save();ctx.globalAlpha*=.64;ctx.fillStyle=color.back;body(ctx,wave,amplitude,bodyWidth*.30,shape,-.42);ctx.restore();
- marks(ctx,variant,wave,amplitude,shape,!!controlled?.aboveWater);
- // A narrow, interrupted flank glint belongs inside the fish, never its edge.
- ctx.save();ctx.globalAlpha*=.25+.1*surface;ctx.strokeStyle=color.shine;ctx.lineWidth=.48;ctx.beginPath();
- for(let i=3;i<=11;i++){const p=shape.profile[i],y=bend(p.x,wave,amplitude,shape)-p.width*bodyWidth*.38;i===3?ctx.moveTo(p.x,y):ctx.lineTo(p.x,y)}ctx.stroke();ctx.restore();
- if(!reduced&&surface>.55&&!controlled?.aboveWater){
-  // Two short trailing disturbances only appear as a fish nears the surface.
-  ctx.save();ctx.globalAlpha*=surface*.11;ctx.strokeStyle='#a0b8a5';ctx.lineWidth=.55;ctx.beginPath();
+ ctx.globalAlpha*=controlled?.aboveWater?1:(.59+.25*surface)*(1-f.depth*.22);
+ // The paired fins scull against one another while the dorsal and anal
+ // fins follow the body. The fork opens as it sweeps through centre.
+ const scull=.97-.065*effort+.13*fan,fanOut=1.08-.18*stroke*stroke;
+ ctx.save();ctx.globalAlpha*=controlled?.aboveWater?.94:.77;ctx.fillStyle=color.fin;ctx.beginPath();
+ fin(ctx,wave,amplitude,shape.tail,shape,fanOut);
+ fin(ctx,wave,amplitude,shape.dorsal,shape,.98+.13*fan);
+ fin(ctx,wave,amplitude,shape.near,shape,scull+.26*stroke,.17*stroke-.06*effort);
+ fin(ctx,wave,amplitude,shape.far,shape,scull-.26*stroke,-.17*stroke-.06*effort);
+ fin(ctx,wave,amplitude,shape.rear,shape,1-.12*fan);
+ ctx.fill();
+ if(controlled?.aboveWater){ctx.strokeStyle='#513d2a';ctx.lineWidth=.52;ctx.stroke()}
+ // Two rays on each lobe turn with the caudal fin, tapering into the tip.
+ const root=shape.tail[0][0],tip=shape.tail[2][0]+1;
+ ctx.strokeStyle=color.shine;ctx.globalAlpha*=.62;ctx.lineWidth=.45;ctx.beginPath();
+ for(const side of SIDES)for(let i=0;i<2;i++){
+  const x=tip+i*2.2;
+  const mid=(x+root)*.5,reach=side*(-shape.tail[2][1]-1.35-i*1.6)*fanOut;
+  ctx.moveTo(root-.3,bend(root,wave,amplitude,shape)+side*.35);
+  ctx.lineTo(mid,bend(mid,wave,amplitude,shape)+reach*.53);
+  ctx.lineTo(x,bend(x,wave,amplitude,shape)+reach);
+ }
+ ctx.stroke();ctx.restore();
+ ctx.fillStyle=color.body;body(ctx,spine,1,shape);
+ if(controlled?.aboveWater){ctx.strokeStyle='#403524';ctx.lineWidth=.51;ctx.stroke()}
+ ctx.save();ctx.globalAlpha*=.87;ctx.fillStyle=color.flank;body(ctx,spine,.76,shape,.13);ctx.restore();
+ ctx.save();ctx.globalAlpha*=.71;ctx.fillStyle=color.back;body(ctx,spine,.31,shape,-.34);ctx.restore();
+ marks(ctx,variant,wave,amplitude,shape,!!controlled?.aboveWater,breath);
+ // Light rolls across the upper scales as the fish banks.
+ ctx.save();ctx.globalAlpha*=.36+.18*surface+.11*fan;ctx.strokeStyle=color.shine;ctx.lineWidth=.53;ctx.beginPath();
+ for(let i=3;i<=13;i++){
+  const p=shape.profile[i],y=spine[i]-p.width*(.45+.09*stroke);
+  i===3||i===10?ctx.moveTo(p.x,y):ctx.lineTo(p.x,y);
+ }
+ ctx.stroke();ctx.restore();
+ if(!reduced&&surface>.55&&!controlled){
+  // Two slim wakes open behind the fork, fading in with the surface pass.
+  ctx.save();ctx.globalAlpha*=(surface-.55)*.56;ctx.strokeStyle='#b7d6c1';ctx.lineWidth=.67;ctx.beginPath();
   for(const side of SIDES)for(let i=0;i<6;i++){
-   const x=(variant===2?-22:-17)-i*2.7,y=side*(5+i*.47)+bend(x,wave,amplitude,shape)*.24;i?ctx.lineTo(x,y):ctx.moveTo(x,y);
-  }ctx.stroke();ctx.restore();
+   const x=tip+5-i*2.2,y=side*(5+i*.73)+bend(x,wave,amplitude,shape)*.36;
+   i?ctx.lineTo(x,y):ctx.moveTo(x,y);
+  }
+  ctx.stroke();
+  // A few silvery pinpricks trail the moving fork during a surface pass.
+  ctx.fillStyle='#e1efe0';ctx.globalAlpha*=1.65;ctx.beginPath();
+  for(let i=0;i<3;i++){
+   const u=(time*1.4+i*.33)%1,x=tip-1-u*6;
+   const y=(i%2?1:-1)*(2+u*4)+stroke,r=Math.sin(u*Math.PI)*.87;
+   ctx.moveTo(x+r,y);ctx.ellipse(x,y,r,r*.74,0,0,TAU);
+  }
+  ctx.fill();ctx.restore();
  }
  ctx.restore();
  if(reduced||controlled)return;
@@ -223,7 +293,8 @@ const controlledFish=palettes.map((_,variant)=>({
 }));
 export function drawFishingFishAt(ctx:CanvasRenderingContext2D,fish:{x:number;y:number;angle:number;size:number;variant:number;species?:string;kg?:number},time:number,reduced:boolean,activity=1,surface=.6,aboveWater=false){
  const drawing=controlledFish[speciesIndex(fish.variant,fish.species)];
- drawing.fish.size=fish.size;Object.assign(drawing.control.pose,{x:fish.x,y:fish.y,angle:fish.angle,speed:activity*20,phase:time});
+ drawing.fish.size=fish.size;drawing.fish.kg=fish.kg;
+ const pose=drawing.control.pose;pose.x=fish.x;pose.y=fish.y;pose.angle=fish.angle;
  drawing.control.activity=activity;drawing.control.surface=surface;drawing.control.aboveWater=aboveWater;
  drawFishingFish(ctx,drawing.fish,time,reduced,drawing.control);
 }

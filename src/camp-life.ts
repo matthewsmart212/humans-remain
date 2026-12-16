@@ -162,9 +162,18 @@ export function drawCampFireflies(ctx:Ctx,w:World,v:LightViewport){
    if(glow<.04)continue;
    const x=a+121*Math.sin(seed+t*.39)+24*Math.sin(1.47*t+i);
    const y=b+66*Math.cos(1.7*seed+t*.61)+17*Math.sin(2.32*t+seed);
-   soft(ctx,x,y,17,17,'#d9db55',glow*.46);
-   ctx.save();ctx.globalAlpha*=glow;ctx.fillStyle='#fff5a3';
-   ctx.beginPath();ctx.ellipse(x,y,2.3,2,0,0,turn);ctx.fill();ctx.restore();
+   // Angle the wing pair along its looping flight, with a soft lantern
+   // that swells independently of the wing beat.
+   const vx=47.19*Math.cos(seed+t*.39)+35.28*Math.cos(1.47*t+i);
+   const vy=-40.26*Math.sin(1.7*seed+t*.61)+39.44*Math.cos(2.32*t+seed);
+   const spread=2.2+Math.sin(35*t+seed),r=1.35+.85*glow;
+   soft(ctx,x,y,12+6*glow,12+6*glow,'#d9db55',glow*.52);
+   ctx.save();ctx.globalAlpha*=glow;ctx.translate(x,y);ctx.rotate(Math.atan2(vy,vx));
+   ctx.fillStyle='#dcf6b678';ctx.beginPath();
+   ctx.ellipse(.6,spread,1.05,1.95,0,0,turn);
+   ctx.moveTo(1.65,-spread);ctx.ellipse(.6,-spread,1.05,1.95,0,0,turn);ctx.fill();
+   ctx.fillStyle='#51452a';ctx.beginPath();ctx.ellipse(2,0,1.7,1.29,0,0,turn);ctx.fill();
+   ctx.fillStyle='#fff5a3';ctx.beginPath();ctx.ellipse(-.45,0,r,r*.86,0,0,turn);ctx.fill();ctx.restore();
   }
  }
 }

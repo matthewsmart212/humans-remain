@@ -7,36 +7,59 @@ function oval(ctx:Ctx,x:number,y:number,rx:number,ry:number,colour:string){
  ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,turn);ctx.fillStyle=colour;ctx.fill();
 }
 
-// Painted forewings and scalloped hindwings fold together around the body.
+// Separate jointed fore- and hindwings. The dark margins and paired
+// cream windows remain legible at the size of a flower in the garden.
+type Wing=readonly (readonly [number,number])[];
+const fore=[[0,-2],[5,-6.5],[10,-9.2],[13,-9],[14.2,-6.5],[13.6,-3.7],[12,-2.8],[12.2,-1.7],[9.8,.5],[3,3],[0,3]] as const;
+const forePanel=[[.7,-1.5],[5.7,-5.5],[9.2,-7.1],[11,-6.4],[10,-2.2],[7.5,.1],[1,2.4]] as const;
+const hind=[[0,.6],[8,-2],[10,2.6],[9.7,5],[8.4,5.4],[8.2,6.8],[6.7,7],[6,8.1],[3.3,7.2],[0,3]] as const;
+const hindPanel=[[.6,1.8],[7,-.6],[8.4,2.6],[7.1,5.6],[5.1,6.3],[2.1,4.7]] as const;
+const ink='#39231b';
+function paintWing(ctx:Ctx,points:Wing,colour:string){
+ ctx.beginPath();ctx.moveTo(points[0][0],points[0][1]);
+ for(let i=1;i<points.length;i++)ctx.lineTo(points[i][0],points[i][1]);
+ ctx.closePath();ctx.fillStyle=colour;ctx.fill();
+}
 function butterfly(ctx:Ctx,t:number,honey:boolean,wild=false){
  const phase=(t/(honey?11.7:9.8)+(honey?.48:0))%1;
- // Pause on a corner post for the last part of each trip.
+ // Settle gently on a post, then breathe the wings while perched.
  const u=Math.min(1,phase*1.2),angle=u*turn-Math.sin(u*turn);
- const flight=Math.min(1,Math.sin(u*Math.PI)*3),across=Math.sin(angle);
+ const lift=Math.min(1,Math.sin(u*Math.PI)*3),flight=lift*lift*(3-2*lift),across=Math.sin(angle);
  const width=106+26*Math.sin(2*angle),depth=honey?99:-92;
  const x=(honey?444:211)+across*width;
  const y=(honey?248:438)+depth*(1-Math.cos(angle))+across*29;
  const dx=width*Math.cos(angle)+52*across*Math.cos(2*angle),dy=depth*across+29*Math.cos(angle);
- const height=flight*(29+13*Math.sin(2.1*t)+4*Math.sin(8*t));
- const spread=.35+.36*flight+(.11+.18*flight)*Math.sin(t*(honey?30:26)+1.2*Math.sin(t*4));
+ const beat=t*(honey?29:wild?25:27)+1.2*Math.sin(t*4);
+ const height=flight*(29+13*Math.sin(2.1*t)+4*Math.sin(8*t)-1.3*Math.sin(beat));
+ const bank=.14*flight*Math.sin(2*angle+1.1);
+ const open=(.45+.17*Math.sin(t*3.4))*(1-flight)+.63*flight;
+ const spread=open+.35*flight*Math.sin(beat),trailing=open+.31*flight*Math.sin(beat-.58);
  ctx.save();
- oval(ctx,x+height*.13,y,6+spread*5,3,'#3017074d');
+ ctx.save();ctx.globalAlpha*=1-.36*flight;
+ oval(ctx,x+height*.13,y,5+spread*5,2.3+flight,'#3017074d');
+ ctx.restore();
  ctx.translate(x,y-height);
- ctx.rotate(Math.atan2(dx,-dy)+.23*Math.sin(t*3)*flight);
+ ctx.rotate(Math.atan2(dx,-dy)+.21*Math.sin(t*3)*flight);
  const size=honey?.87:1;
  ctx.scale(size,size);
  for(let side=-1;side<=1;side+=2){
-  ctx.save();ctx.scale(spread*side,1);ctx.translate(0,spread*2-2);
-  ctx.beginPath();ctx.moveTo(0,-2);ctx.lineTo(7,-8);ctx.lineTo(12,-9);ctx.lineTo(14,-6);
-  ctx.lineTo(12,0);ctx.lineTo(9,2);ctx.lineTo(9,6);ctx.lineTo(5,8);ctx.lineTo(0,4);
-  ctx.closePath();ctx.fillStyle='#462c1b';ctx.fill();
-  oval(ctx,5,3.6,3.3,3,wild?'#469797':honey?'#e99137':'#dcc17e');
-  ctx.beginPath();ctx.moveTo(.6,-1);ctx.lineTo(8,-7);ctx.lineTo(11,-6);
-  ctx.lineTo(10,-1);ctx.lineTo(2,3);ctx.closePath();ctx.fillStyle=wild?'#a4e6dc':honey?'#ffd76e':'#fff8ce';ctx.fill();
-  oval(ctx,7,-2,1,1,'#694522');
+  const offset=side*bank;
+  ctx.save();ctx.scale(side*(trailing-offset),1);ctx.rotate(.18*(trailing-.5));
+  paintWing(ctx,hind,ink);paintWing(ctx,hindPanel,wild?'#469797':honey?'#e99137':'#d8ad65');
+  oval(ctx,6,4.5,1.44,1.15,ink);oval(ctx,6.25,4.45,.61,.59,'#ffe4a2');
+  ctx.restore();
+  ctx.save();ctx.scale(side*(spread-offset),1);ctx.rotate(.32*(spread-.72));
+  paintWing(ctx,fore,ink);paintWing(ctx,forePanel,wild?'#94dedc':honey?'#ffd76e':'#fff8ce');
+  ctx.strokeStyle=wild?'#39666d':'#884928';ctx.lineWidth=.65;ctx.beginPath();
+  ctx.moveTo(.7,1.2);ctx.lineTo(6.3,-2.2);ctx.lineTo(9.8,-6.9);
+  ctx.moveTo(6.3,-2.2);ctx.lineTo(10,-2.4);ctx.stroke();
+  oval(ctx,11.9,-6.6,.85,.88,'#ffefd1');oval(ctx,11.5,-4.35,.68,.63,'#ffefd1');
   ctx.restore();
  }
- oval(ctx,0,0,1.45,5,'#371f15');
+ ctx.strokeStyle=ink;ctx.lineWidth=.84;ctx.beginPath();
+ ctx.moveTo(-2.5,-7);ctx.lineTo(0,-3.4);ctx.lineTo(2.5,-7);ctx.stroke();
+ oval(ctx,0,.8,1.31,4.8,ink);oval(ctx,0,-3.2,1.6,1.6,ink);
+ oval(ctx,-.34,-1,.53,1.9,wild?'#8cb6b0':'#dcb069');
  ctx.restore();
 }
 
