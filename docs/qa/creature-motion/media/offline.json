@@ -1,0 +1,64 @@
+{
+  "passed": true,
+  "renderer": "Production native Skia via CanvasKit",
+  "physicalIPhoneTested": false,
+  "networkRequests": 0,
+  "packagedArt": [
+    "fonts/barlow-condensed-black.ttf",
+    "fonts/barlow-medium.ttf",
+    "survival/predators-v1/wolf/left.webp",
+    "survival/field-predators/stride.webp",
+    "survival/predators-v1/boar/left.webp",
+    "survival/reclamation-depot-v2/yardkeeper.webp"
+  ],
+  "checks": [
+    {
+      "name": "wolf",
+      "key": "predatorStride",
+      "width": 390,
+      "height": 844,
+      "atlasPixels": 2204,
+      "motionPixels": 2527
+    },
+    {
+      "name": "wolf",
+      "key": "predatorStride",
+      "width": 844,
+      "height": 390,
+      "atlasPixels": 550,
+      "motionPixels": 644
+    },
+    {
+      "name": "boar",
+      "key": "predatorStride",
+      "width": 390,
+      "height": 844,
+      "atlasPixels": 1913,
+      "motionPixels": 2314
+    },
+    {
+      "name": "boar",
+      "key": "predatorStride",
+      "width": 844,
+      "height": 390,
+      "atlasPixels": 496,
+      "motionPixels": 595
+    },
+    {
+      "name": "yardkeeper",
+      "key": "depotYardkeeper",
+      "width": 390,
+      "height": 844,
+      "atlasPixels": 32929,
+      "motionPixels": 44372
+    },
+    {
+      "name": "yardkeeper",
+      "key": "depotYardkeeper",
+      "width": 844,
+      "height": 390,
+      "atlasPixels": 8270,
+      "motionPixels": 11087
+    }
+  ]
+}
