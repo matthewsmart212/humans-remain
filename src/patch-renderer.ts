@@ -3,13 +3,15 @@ import {drawActorGroundShadow} from './actor-ground-shadow';
 import {drawPatchBubble} from './patch-speech-bubble';
 import {patchChat} from './patch-chat';
 import {publishPatchChatActors} from './patch-chat-bounds';
-import {patchSpriteFrame,type PatchSpriteFrame} from './patch-animation';
+import {patchRestPose,patchSpriteFrame,type PatchSpriteFrame} from './patch-animation';
+import {canPose,drawPose,onPose,type Pose} from './mechanical-pose';
+import {filings} from './mechanical-effects';
 import {patchLandmarks,patchRescueSite} from './patch-placement';
 import {patchScenerySprites} from './patch-scenery';
 import {ASSET_BY_ID} from './world-assets';
 import {placementArtPoint} from './world-layout';
 import {patchBeacon,patchRepairProgress,patchSpeech} from './patch-quest';
-import {lineClear,type Vec,type World} from './survival-engine';
+import {lineClear,timeOf,type Vec,type World} from './survival-engine';
 import type {PresentedWorld} from './player-presentation';
 import type {FoliageViewport} from './foliage-renderer';
 
@@ -38,11 +40,15 @@ function visibleFrame(p:NonNullable<ReturnType<typeof pose>>,imgs?:Readonly<Reco
  if(imgs.patchRobot)return patchSpriteFrame('idle',p.direction);
  if(!p.damaged&&imgs.patchWalk)return patchSpriteFrame('walk',p.direction);
 }
-/** The nighttime spill and hot lamp use the same registered atlas point as the painted lamp. */
-function emitter(position:Vec&{scale:number},frame:PatchSpriteFrame){
+function rest(w:World,frame:PatchSpriteFrame,moving:boolean){
+ if(!moving&&!w.weather?.reducedMotion)return patchRestPose(frame,timeOf(w),!!patchSpeech(w),patchRepairProgress(w));
+}
+/** The nighttime spill and hot lamp follow the painted mount, including the helmet tilt. */
+function emitter(position:Vec&{scale:number},frame:PatchSpriteFrame,motion?:Pose){
+ const lamp=onPose(motion,...frame.lamp,PATCH_ROBOT_CELL);
  return {
-  x:position.x+(frame.lamp[0]-PATCH_ROBOT_ANCHOR[0])*position.scale,
-  y:position.y+(frame.lamp[1]-PATCH_ROBOT_ANCHOR[1])*position.scale,
+  x:position.x+(lamp.x-PATCH_ROBOT_ANCHOR[0])*position.scale,
+  y:position.y+(lamp.y-PATCH_ROBOT_ANCHOR[1])*position.scale,
  };
 }
 /** Tight masonry/metal contacts belong beneath the complete prop painting. */
@@ -88,10 +94,20 @@ export function patchDrawables(ctx:CanvasRenderingContext2D,imgs:Record<string,H
   // Art contains the leg/arm movement. Keep the registered feet at the actor's
   // actual ground point: no rotating or bobbing a standing sprite to fake it.
   const [left,top,width,height]=frame.destination;
-  ctx.drawImage(image,...frame.source,p.x+(left-PATCH_ROBOT_ANCHOR[0])*scale,p.y+(top-PATCH_ROBOT_ANCHOR[1])*scale,width*scale,height*scale);
+  const x=p.x+(left-PATCH_ROBOT_ANCHOR[0])*scale,y=p.y+(top-PATCH_ROBOT_ANCHOR[1])*scale;
+  const motion=editor?undefined:rest(w,frame,p.moving);
+  if(motion&&canPose(ctx,false)){
+   ctx.translate(x,y);ctx.scale(scale,scale);
+   drawPose(ctx,image,frame.source[0],frame.source[1],PATCH_ROBOT_CELL,motion);
+  }else ctx.drawImage(image,...frame.source,x,y,width*scale,height*scale);
   ctx.restore();
   const progress=patchRepairProgress(w);
   if(progress>0){
+   if(frame.image==='patchDamaged'&&w.patchRepair?.held&&!w.weather?.reducedMotion){
+    // Timed to actual repair work, at the open servo in his left boot.
+    const beat=progress*8;
+    filings(ctx,x+106*scale,y+186*scale,-2.1,Math.floor(beat),(beat%1)*2.6,31*scale);
+   }
    const rx=29*visualScale,ry=10*visualScale,cy=p.y+2*visualScale;
    ctx.save();ctx.strokeStyle='#25251fcc';ctx.lineWidth=3*visualScale;ctx.beginPath();ctx.ellipse(p.x,cy,rx,ry,0,0,TAU);ctx.stroke();
    // The native Canvas adapter draws complete ellipses. Explicit arc points
@@ -110,7 +126,7 @@ export function drawPatchFeedback(ctx:CanvasRenderingContext2D,imgs:Record<strin
  if(talking)publishPatchChatActors(w,p,{x:view.x,y:view.y,scale:view.scale||1});
  const frame=visibleFrame(p,imgs);if(!frame)return;
  if(Math.hypot(p.x-w.player.x,p.y-w.player.y)>1000||!lineClear(w.player,p,w))return;
- const pulse=patchBeacon(w),{x:lampX,y:lampY}=emitter(p,frame);
+ const pulse=patchBeacon(w),{x:lampX,y:lampY}=emitter(p,frame,canPose(ctx,false)?rest(w,frame,p.moving):undefined);
  if(pulse>0){
   const visualScale=p.scale/.3;
   ctx.save();ctx.globalAlpha=pulse;const radius=14*visualScale;
@@ -144,5 +160,5 @@ export function patchNightLight(w:World,view:FoliageViewport,imgs?:Readonly<Reco
  // .10–.95 envelope retains its original ~.76 peak and three-flash timing.
  const signal=(pulse-.10)/.85;
  const strength=talking ? .72+pulse*.18 : .46+.30*signal;
- return {...emitter(p,frame),radius,strength};
+ return {...emitter(p,frame,rest(w,frame,p.moving)),radius,strength};
 }

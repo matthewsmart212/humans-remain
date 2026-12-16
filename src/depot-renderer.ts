@@ -163,7 +163,7 @@ export function addDepotDrawables(ctx:CanvasRenderingContext2D,images:Images,w:W
  if(!w.scene&&(!depotEnabled(w.layout)||!shellVisible&&!yardTrackVisible(view,430)))return;
  const residents=yardResidentsForWorld(w);
  const visibleResidents=residentDrawables(ctx,images,w.scene?[...residents,...yardWorksRoomResidentsAt(w.scene.id,clock,reducedMotion)]
-  :residents,view,reducedMotion);
+  :residents,view,reducedMotion,clock);
  draws.push(...visibleResidents);
  for(const resident of visibleResidents)cover?.(resident,resident.bounds);
  if(w.scene){addHallBench(ctx,images,w,draws,view);return}

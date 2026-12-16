@@ -2,6 +2,7 @@ import {PATCH_ROBOT_CELL,PATCH_ROBOT_FRAMES,PATCH_WALK_CYCLE_DISTANCE,PATCH_WALK
 import atlas from './patch-rescue-frames.json';
 import walkLamps from './patch-rescue-walk-v3.json';
 import runLamps from './patch-rescue-run-v3.json';
+import {ease,type Pose} from './mechanical-pose';
 import type {Direction} from './survival-engine';
 
 export type PatchSpriteMode='damaged'|'idle'|'walk'|'run';
@@ -41,4 +42,39 @@ export function patchSpriteFrame(mode:PatchSpriteMode,direction:Direction,distan
  if(mode==='damaged')return damaged;
  const row=PATCH_ROBOT_FRAMES[direction];
  return mode==='idle'?idle[row]:strides[mode][row][patchWalkPhase(distance)];
+}
+
+// Two short movements, separated by a hold. A rigid helmet turns about the
+// neck. The breastplate follows partway and the planted legs stay untouched.
+// The damaged chassis also keeps the supporting hand and exposed knee fixed.
+export function patchRestPose(frame:PatchSpriteFrame,seconds:number,speaking:boolean,repair:number):Pose|undefined{
+ const seated=frame.image==='patchDamaged';
+ if(!seated&&frame.image!=='patchRobot')return;
+ const pulse=(t:number,start:number,peak:number,end:number)=>ease((t-start)/(peak-start))*ease((end-t)/(end-peak));
+ let tilt=0,lift=0;
+ if(seated){
+  // His damaged servo tries to engage on each of the three beacon calls.
+  // Fitting the new part gradually lets him sit up again.
+  const t=seconds%5.4,attempt=t<2.7?pulse(t%.9,0,.16,.65):0;
+  lift=1.75*attempt+4*ease(repair);
+  tilt=.036*attempt+.065*ease(repair);
+ }else{
+  const t=seconds%5;
+  const listen=pulse(t,.36,.95,2.1),turn=pulse(t,2.75,3.58,4.86);
+  tilt=.086*listen-.053*turn;
+  lift=2.1*listen+1.55*turn;
+  if(frame.row>=5)tilt=-tilt;
+ }
+ if(speaking){
+  // A small double nod on spoken lines, even during the rescue conversation.
+  const t=seconds%1.5;
+  lift-=3.35*pulse(t,0,.17,.44)+2.1*pulse(t,.44,.58,.93);
+ }
+ if(!tilt&&!lift)return;
+ const neck=seated?138:114,cx=seated?141:128;
+ const c=Math.cos(tilt)-1,s=Math.sin(tilt);
+ return (x,y)=>{
+  const weight=1-ease((y-neck)/(seated?32:56));
+  return {x:x+weight*((x-cx)*c-(y-neck)*s),y:y+weight*((x-cx)*s+(y-neck)*c-lift)};
+ };
 }

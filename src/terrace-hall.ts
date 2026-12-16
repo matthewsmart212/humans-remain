@@ -154,10 +154,13 @@ function training(ctx:Context,rig:HTMLImageElement,gait:HTMLImageElement,room:HT
  }
  shackle(ctx,knotX,knotY);
  light(ctx,x,y,36,9,shade,.96);
- ctx.save();ctx.translate(x,y);ctx.scale(side*.47,.47);
+ // Plant the incoming boot, face the spotter, then set the outbound foot
+ // before the first travelling frame. Keep the front-facing antenna fixed.
+ const front=phase>3.32&&phase<3.78;
+ const facing=front?1:phase>=3.78?-side:side;
+ ctx.save();ctx.translate(x,y);ctx.scale(facing*.47,.47);
  if(phase>3.1){
-  const turn=phase>3.32;
-  ctx.drawImage(rig,turn?0:256,turn?88:136,256,256,-128,-228,256,256);
+  ctx.drawImage(rig,front?0:256,front?88:136,256,256,-128,-228,256,256);
  }else{
   const frame=Math.floor(progress*72)%24;
   ctx.drawImage(gait,frame%12*156,Math.floor(frame/12)*168,156,168,-104,-216,208,224);
