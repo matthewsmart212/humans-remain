@@ -1,14 +1,14 @@
-> [Open the four-character playtest, footage and verification notes](CREW.md).
+> [Open the current painted crew, footage and verification notes](CREW.md).
 
-> [Open the local Engineer playtest notes and two comparison clips](ENGINEER.md). The four-hood test below records the earlier baseline.
+> [Read the archived two-character playtest notes and view the early clips](ENGINEER.md). The four-hood test below records the earlier baseline.
 
-# Humans Remain · Four survivors
+# Humans Remain · Four survivors · archived hood study
 
 ![Hunter, Survivor, Engineer and Medic turn, sprint, equip, cut twice, draw and stow in sync](media/fidelity/lineup.webp)
 
 [Watch the full 60 fps lineup](media/fidelity/lineup.mp4) · [Compare the previous designs](media/fidelity/crew-rest.png) · [See the four roles at the west oak](media/fidelity/crew-at-the-west-oak.mp4)
 
-All four survivors now wear the Hunter’s hood, shoulder wrap, layered cape and boots. The same hand-painted pixels define the face opening, fringe, eyes and silhouette at each angle. The role details sit inside that outline.
+In this earlier study all four survivors wore the Hunter’s hood, shoulder wrap, layered cape and boots. The same hand-painted pixels define the face opening, fringe, eyes and silhouette at each angle. The role details sit inside that outline.
 
 | Character | At walking zoom | Matched recording |
 | --- | --- | --- |

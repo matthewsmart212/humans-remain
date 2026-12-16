@@ -1,4 +1,6 @@
-# Hunter and Engineer playtest
+# Hunter and Engineer playtest · archive
+
+[Current painted crew and live fitting room](CREW.md) · The recordings and command examples below refer to the first two-character checkpoint.
 
 [Watch the comparison](media/engineer/comparison.mp4) · [Watch the high bun and rust shirt](media/engineer/alternate.mp4) · [Check the axe grip](media/engineer/grip.png)
 

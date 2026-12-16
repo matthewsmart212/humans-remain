@@ -1,8 +1,10 @@
-# Humans Remain · Field crew playtest
+# Humans Remain · Painted crew playtest
 
 [Eight directions](media/crew/turns.png) · [First run](media/crew/crew-at-the-oak.mp4) · [Gear in motion](media/crew/kit.mp4) · [Four camp actions](media/crew/fieldwork.mp4) · [Stillwater](media/crew/stillwater.mp4)
 
-![Four survivors in Survival at the first oak](media/crew/crew-at-the-oak.jpg)
+![Survivor, Engineer, Hunter and Medic in the order of the supplied painting](media/crew/lineup.png)
+
+This enlarged view uses the actual southeast idle pose, empty hands and a light background for checking seams. Open [the oak recording](media/crew/crew-at-the-oak.mp4) for normal walking size in Survival.
 
 ## Play
 
@@ -22,7 +24,20 @@ The recorded snapshot had 2,938 placements and 15 art records. The prepared Surv
 
 ## Checkpoints
 
-The local branch is `codex/crew-polish`. The main baseline is `9ea617163af1d98a9e73bbe7379f1dc619e6c817`. The previous Hunter and Engineer candidate is `dae227b23ceb3bee08057de4991f3894c289a53b`. The earlier wardrobe experiment remains on a separate local branch at `da22642`.
+The local branch is `codex/painted-crew`, from the archive checkpoint `16431e9`. The main baseline is `9ea617163af1d98a9e73bbe7379f1dc619e6c817`. The previous Hunter and Engineer candidate is `dae227b23ceb3bee08057de4991f3894c289a53b`. The earlier wardrobe experiment remains on a separate local branch at `da22642`.
+
+| Commit | Change and check |
+| --- | --- |
+| `1a0ae6c` | Registered the three new painted turnarounds on Hunter’s frame. Each blink is a whole head. |
+| `0def8e4` | Cut the shearling, bedroll, work shirt, spanner, mantle and medical bag. Fixed a painted hand left behind during the swing and a duplicate pouch. Checked the arm sockets and all 159 original strides. |
+| `d1eceeb` | A light background exposed gaps under the front hood and the northeast hairline. Added a shadow under the original paint and a check at 15 points across each neck. The 126 cuts fit one 2,048 × 1,886 texture. |
+| `74f062e` | The two private previews draw the current sprites. The formation starts with empty hands. Chromium checked four fittings and the 29-item routine. |
+| `5767a78` | Four independent Survival runs matched for 864 ticks through the first four logs. The gear reel and stills use the same final gameplay atlas. |
+| `3d93248` | Verified camp collection and repairs. Day and night Stillwater runs agree with the other two characters on fishing inputs, grips, steps and reward. |
+
+The painted heads and coats replace the earlier appearance below. The historical landing stills show the previous outfits.
+
+### Earlier movement work
 
 | Commit | Change and check |
 | --- | --- |
@@ -45,9 +60,11 @@ The local branch is `codex/crew-polish`. The main baseline is `9ea617163af1d98a9
 
 ## Verification
 
-The pose suite checked 50,024 poses. The [anchor comparison](media/crew/anchors.json) checked 21,392 renders and 4,480 axe grips. Maximum difference from Hunter was zero pixels at the feet and axe grip, and 0.55 pixels at the painted crown.
+The pose suite checked 50,024 poses. The [anchor comparison](media/crew/anchors.json) checked 21,392 renders and 4,480 axe grips. Maximum difference from Hunter was zero pixels at the feet and axe grip, and 0.82 pixels at the painted crown. Across adjacent turns the three new default heads changed by at most 0.55 pixels in width or height and 0.28 pixels at the crown.
 
 The equipment suite covered four characters, 29 items and eight facings with 17,732 Skia frames, 10,308 measured grips and 1,248 bites. Maximum measured hand registration error was below 0.00001 pixels. Fixtures supply the full inventory. The tests use the real well and pier actions for repair and fishing and sample additional bearings separately. The touch runs used the normal title, starter chest, role selection, map, save and return from the testing sandbox for each role.
+
+The web build and offline iOS export passed. The packaged art matched the source for 37 web files and 28 native files.
 
 The solo regression passed the first raid with headquarters at 240 HP, the ordinary-gear Restoration Hall and W-6 route, the one-time parcel, the East rail relay and return, and Night 3 through the next morning. This is a separate automated route.
 
@@ -78,6 +95,19 @@ for role in hunter survivor engineer medic
 do
   node scripts/check-character-browser.mjs --role "$role" --proof crew --world .qa/published.json
 done
+```
+
+## Rebuild the art
+
+The input sheets in `scripts/field-art/models/` are build sources. The game loads the packed WebP and the individual character portraits. The first five source poses supply the eight directions with the same mirroring as Hunter. All four keep the original stride, boot positions and equipment timing. The Engineer’s spanner belongs to the belt. The hammer appears when equipped. The private fitting room pairs the copper bun and cream work shirt with the existing dark-haired alternate and rust palette. The old proof URL tokens still select alternate art.
+
+```sh
+node scripts/build-field-upper.mjs
+node scripts/build-field-badges.mjs
+node scripts/check-field-motion.mjs
+node scripts/check-field-portraits.mjs
+node scripts/crew-proof/reference-sets.mjs
+node scripts/crew-proof/check-reference-sets.mjs
 ```
 
 ## Recreate the evidence
