@@ -3,6 +3,7 @@ import {BOMBER_ATTACK} from './bomber-model';
 import atlas from '../public/survival/scrap-bomber-v1/atlas.json';
 
 const imageKey=(image:string)=>'bomber-'+image.split('/').at(-1)!.replace('.webp','');
+export const BOMBER_STRIDE=14,BOMBER_DISPLAY=150;
 export const BOMBER_CELL=atlas.cell[0],BOMBER_ANCHOR=atlas.anchor;
 export const BOMBER_EXPLOSION=atlas.explosion;
 export const BOMBER_IMAGE_SOURCES:Record<string,string>={
@@ -24,21 +25,21 @@ export function bomberFrame(e:Enemy,t:number){
   // The second NE hurt source turns to the camera. Never show that bad heading.
   return (m?.direction==='up-right'||m?.direction==='up-left'||hitAge<.11)?8:9;
  }
- return e.moving?atlas.walkFrames[Math.floor((e.walkDistance||0)/14)%atlas.walkFrames.length]:atlas.idleFrame;
+ return e.moving?atlas.walkFrames[Math.floor((e.walkDistance||0)/BOMBER_STRIDE)%atlas.walkFrames.length]:atlas.idleFrame;
 }
 
 /** Measured glass centres, rather than red-rust colour detection. */
 const BEACONS:Record<string,readonly (readonly [number,number])[]>={
- down:[[189.5,114.4],[189.9,113.9],[189.2,113.2],[189.6,114.4],[190.6,145.1],[192.1,124.6],[184,132.8],[185.6,122.6],[200.3,58.4],[191.7,91.9]],
- 'down-left':[[182,92],[181,92],[180,91],[182,91],[183,103],[178.8,110.5],[169.9,127.1],[174.4,122.2],[188,64],[181,79]],
- right:[[252,109.9],[250.8,112.2],[255,110.5],[251.6,111.2],[254.6,112.8],[246.1,121.7],[257.2,127.9],[251.1,139.1],[236.7,39.4],[254.1,82.9]],
- 'up-right':[[178.3,99.4],[174.5,99.6],[176.8,100.4],[174.5,99.8],[177,120.2],[177.9,120.1],[181.2,115.5],[172.4,131.8],[178.1,50.5],[178.5,70.8]],
- up:[[198.2,86.6],[197.1,84.5],[183.8,85.6],[176.2,88.4],[200.6,102.2],[207.3,112],[178.8,115.4],[179,128.5],[202,51],[200.7,65.1]],
+ down:[[189.5,114.4],[189.9,113.9],[189.2,113.2],[189.6,114.4],[190.6,145.1],[192.1,124.6],[184,132.8],[185.6,122.6],[200.3,58.4],[191.7,91.9],[190,166],[217,135]],
+ 'down-left':[[182,92],[181,92],[180,91],[182,91],[183,103],[178.8,110.5],[169.9,127.1],[174.4,122.2],[188,64],[181,79],[168,154],[252,154]],
+ right:[[252,109.9],[250.8,112.2],[255,110.5],[251.6,111.2],[254.6,112.8],[246.1,121.7],[257.2,127.9],[251.1,139.1],[236.7,39.4],[254.1,82.9],[254,154],[254,165]],
+ 'up-right':[[178.3,99.4],[174.5,99.6],[176.8,100.4],[174.5,99.8],[177,120.2],[177.9,120.1],[181.2,115.5],[172.4,131.8],[178.1,50.5],[178.5,70.8],[175,150],[244,154]],
+ up:[[198.2,86.6],[197.1,84.5],[183.8,85.6],[176.2,88.4],[200.6,102.2],[207.3,112],[178.8,115.4],[179,128.5],[202,51],[200.7,65.1],[181,145],[262,157]],
 };
 const sourceView=(direction:Direction)=>atlas.directions[direction].image.split('/').at(-1)!.replace('.webp','');
-/** Source-cell coordinates; the renderer applies the sprite mirror. */
+/** The articulated gait uses the neutral shell for all four quarters. */
 export function bomberBeacon(direction:Direction,frame:number):readonly [number,number]{
- return BEACONS[sourceView(direction)][Math.max(0,Math.min(9,frame))];
+ return BEACONS[sourceView(direction)][frame<4?0:Math.min(11,frame)];
 }
 /** Reuse the existing painted dome where the diagonal source omitted it. */
 export const BOMBER_BEACON_PATCH={imageKey:'bomber-down',crop:[173,101,36,34],anchor:[190,114],outline:[[188,102],[195,103],[201,108],[203,119],[208,123],[207,130],[197,134],[181,133],[174,128],[174,123],[178,120],[178,111],[181,105]]} as const;
@@ -64,7 +65,7 @@ const NORMAL_EYES:Record<string,number[][][]>={
 export function bomberEyes(direction:Direction,frame:number){
  if(frame>=4&&frame<=7)return bomberWarningEyes(direction,frame);
  if(frame>=10)return[];
- return NORMAL_EYES[sourceView(direction)]?.[frame>=8?frame-4:frame]??[];
+ return NORMAL_EYES[sourceView(direction)]?.[frame>=8?frame-4:0]??[];
 }
 
 /** Fixed centre of the four warning silhouettes in source-cell coordinates.

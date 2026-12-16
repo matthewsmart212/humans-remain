@@ -1,27 +1,48 @@
 import {timeOf,type World,type Direction,type Enemy} from './survival-engine';
 import type {CampLight} from './lighting-model';
 import {BOMBER_ATTACK,bomberPulsePhase,bomberWarningRadius,bomberProgress} from './bomber-model';
-import {BOMBER_CELL,BOMBER_ANCHOR,BOMBER_EXPLOSION,bomberView,bomberFrame,bomberBeacon,bomberEyes,bomberWarningAnchor,BOMBER_BEACON_PATCH,bomberNeedsBeacon} from './bomber-sprites';
+import {drawActorGroundShadow} from './actor-ground-shadow';
+import {crawlPose,drawBomberGait,placeCrawlerShell,type CrawlPose} from './crawler-gait';
+import {crawlerImpact,crawlerWreck} from './crawler-impact';
+import {BOMBER_DISPLAY as SIZE,BOMBER_CELL,BOMBER_ANCHOR,BOMBER_EXPLOSION,bomberView,bomberFrame,bomberBeacon,bomberEyes,bomberWarningAnchor,BOMBER_BEACON_PATCH,bomberNeedsBeacon} from './bomber-sprites';
 
-const SIZE=150,TAU=Math.PI*2,clamp=(n:number)=>Math.max(0,Math.min(1,n));
+const TAU=Math.PI*2,clamp=(n:number)=>Math.max(0,Math.min(1,n));
 // A closed oval with equal axes remains a complete circle on every Skia backend.
 function circle(ctx:CanvasRenderingContext2D,x:number,y:number,r:number){
  ctx.beginPath();ctx.ellipse(x,y,r,r,0,0,TAU);ctx.closePath();
 }
-function sprite(ctx:CanvasRenderingContext2D,imgs:Record<string,HTMLImageElement>,direction:Direction,frame:number){
- const view=bomberView(direction),im=imgs[view.key];if(!im)return;
- const k=SIZE/BOMBER_CELL;ctx.save();if(view.mirror)ctx.scale(-1,1);
- ctx.drawImage(im,frame%4*BOMBER_CELL,Math.floor(frame/4)*BOMBER_CELL,BOMBER_CELL,BOMBER_CELL,-BOMBER_ANCHOR[0]*k,-BOMBER_ANCHOR[1]*k,SIZE,SIZE);
+// Sprite and lights share the same hit impulse and planted fuse clock.
+// The warning circle is independent of this small mechanical compression.
+function placeBomber(ctx:CanvasRenderingContext2D,e:Enemy,t:number,reduced:boolean,direction:Direction,frame:number){
+ ctx.translate(e.x,e.y);crawlerImpact(ctx,e,t,reduced);
+ if(bomberView(direction).mirror)ctx.scale(-1,1);
+ if(frame<4)return crawlPose('scrap-bomber',e.moving?e.walkDistance??0:undefined,t,e.id,reduced);
+ if(!reduced&&e.bomber){
+  const age=t-e.bomber.armedAt,pulse=Math.sin(TAU*bomberPulsePhase(age));
+  ctx.translate(0,-8);ctx.rotate(pulse*(.011+.009*bomberProgress(age)));ctx.translate(0,8);
+ }
+}
+function rockShell(ctx:CanvasRenderingContext2D,pose:CrawlPose){
+ const k=SIZE/BOMBER_CELL;
+ ctx.scale(k,k);ctx.translate(-BOMBER_ANCHOR[0],-BOMBER_ANCHOR[1]);placeCrawlerShell(ctx,pose);
+ ctx.translate(BOMBER_ANCHOR[0],BOMBER_ANCHOR[1]);ctx.scale(1/k,1/k);
+}
+function sprite(ctx:CanvasRenderingContext2D,imgs:Record<string,HTMLImageElement>,direction:Direction,frame:number,pose?:CrawlPose){
+ const im=imgs[bomberView(direction).key];if(!im)return;
+ const k=SIZE/BOMBER_CELL;
+ if(pose){
+  ctx.save();ctx.scale(k,k);ctx.translate(-BOMBER_ANCHOR[0],-BOMBER_ANCHOR[1]);
+  drawBomberGait(ctx,im,direction,pose);ctx.restore();
+ }else ctx.drawImage(im,frame%4*BOMBER_CELL,Math.floor(frame/4)*BOMBER_CELL,BOMBER_CELL,BOMBER_CELL,-BOMBER_ANCHOR[0]*k,-BOMBER_ANCHOR[1]*k,SIZE,SIZE);
  if(bomberNeedsBeacon(direction,frame)){
   const lamp=imgs[BOMBER_BEACON_PATCH.imageKey];
   if(lamp){
    const [bx,by]=bomberBeacon(direction,frame),patch=BOMBER_BEACON_PATCH,[cx,cy,cw,ch]=patch.crop;
-   ctx.save();ctx.translate((bx-BOMBER_ANCHOR[0])*k,(by-BOMBER_ANCHOR[1])*k);ctx.scale(k,k);
+   ctx.save();if(pose)rockShell(ctx,pose);ctx.translate((bx-BOMBER_ANCHOR[0])*k,(by-BOMBER_ANCHOR[1])*k);ctx.scale(k,k);
    ctx.beginPath();patch.outline.forEach(([x,y],i)=>i?ctx.lineTo(x-patch.anchor[0],y-patch.anchor[1]):ctx.moveTo(x-patch.anchor[0],y-patch.anchor[1]));ctx.closePath();ctx.clip();
    ctx.drawImage(lamp,cx,cy,cw,ch,cx-patch.anchor[0],cy-patch.anchor[1],cw,ch);ctx.restore();
   }
  }
- ctx.restore();
 }
 export function bomberWarningCentre(e:Enemy){
  const direction=e.motion?.direction??'down',view=bomberView(direction),[x,y]=bomberWarningAnchor(direction),k=SIZE/BOMBER_CELL;
@@ -64,14 +85,13 @@ export function bomberLights(w:World):CampLight[]{
 }
 /** Emissive details are composited after darkness and atmospheric washes. */
 export function drawBomberEmissives(ctx:CanvasRenderingContext2D,w:World){
- const t=timeOf(w),k=SIZE/BOMBER_CELL;
+ const t=timeOf(w),k=SIZE/BOMBER_CELL,reduced=!!w.weather?.reducedMotion;
  for(const e of w.enemies){
   if(e.kind!=='scrap-bomber'||e.hp<=0||e.bomber?.detonated)continue;
-  const direction=e.motion?.direction??'down',view=bomberView(direction),frame=bomberFrame(e,t);
+  const direction=e.motion?.direction??'down',frame=bomberFrame(e,t);
   const armed=!!e.bomber,pulse=armed&&!w.weather?.reducedMotion ? .5+.5*Math.cos(bomberPulsePhase(t-e.bomber!.armedAt)*TAU) : .65;
-  ctx.save();ctx.translate(e.x,e.y);
-  const m=e.motion;if(m&&t-m.hitAt<.18&&!armed&&!w.weather?.reducedMotion){const recoil=Math.sin(clamp((t-m.hitAt)/.18)*Math.PI)*3;ctx.translate(Math.cos(m.hitAngle)*recoil,Math.sin(m.hitAngle)*recoil)}
-  if(view.mirror)ctx.scale(-1,1);
+  ctx.save();const pose=placeBomber(ctx,e,t,reduced,direction,frame);
+  if(pose)rockShell(ctx,pose);
   ctx.globalAlpha=clamp((t-(e.spawnedAt??-1))/.2);ctx.filter='none';
   for(const [ex,ey,radius] of bomberEyes(direction,frame)){
    const x=(ex-BOMBER_ANCHOR[0])*k,y=(ey-BOMBER_ANCHOR[1])*k,r=radius*k;
@@ -87,18 +107,62 @@ export function drawBomberEmissives(ctx:CanvasRenderingContext2D,w:World){
   ctx.save();ctx.translate(x,y);ctx.scale(17,17);ctx.globalAlpha*=.5+.25*pulse;
   const glow=ctx.createRadialGradient(0,0,0,0,0,1);glow.addColorStop(0,'#ff1e28');glow.addColorStop(1,'#ff3b1700');ctx.fillStyle=glow;ctx.fillRect(-1,-1,2,2);ctx.restore();
   ctx.fillStyle='#ff4030';circle(ctx,x,y,3.2);ctx.fill();ctx.fillStyle='#ffe2a0';circle(ctx,x,y,1.3);ctx.fill();
+  if(armed&&!reduced){
+   // Follow the accelerating audio cue, including its fractional cycles.
+   const phase=bomberPulsePhase(t-e.bomber!.armedAt),rise=phase%1;
+   ctx.save();ctx.translate(x,y);ctx.rotate(phase*Math.PI);
+   ctx.globalAlpha*=.45+.55*pulse;ctx.fillStyle='#ffedbf';
+   ctx.beginPath();ctx.ellipse(4,0,1.4,.82,0,0,TAU);ctx.fill();ctx.restore();
+   ctx.save();ctx.globalAlpha*=1-rise;ctx.strokeStyle='#ffb350';ctx.lineWidth=1.15;
+   ctx.beginPath();
+   for(let i=-1;i<=1;i+=2){
+    const px=x+(5+rise*10)*i,py=y-rise*11;
+    ctx.moveTo(px,py);ctx.lineTo(px+i*3,py-2);
+   }
+   ctx.stroke();ctx.restore();
+  }
   ctx.restore();
+ }
+ // Keep the brief flash over the atmosphere without whitening the painted smoke.
+ for(const e of w.effects){
+  const age=t-e.born;if(e.type!=='bomber-blast'||age<0||age>=.31||reduced)continue;
+  const life=1-age/.31,r=42+age*320;
+  ctx.save();ctx.translate(e.x,e.y-38-age*135);ctx.scale(r,r);ctx.globalAlpha*=life;
+  const light=ctx.createRadialGradient(0,0,0,0,0,1);
+  light.addColorStop(0,'#fff0ada0');light.addColorStop(.4,'#ff6d1935');light.addColorStop(1,'#ff401300');
+  ctx.fillStyle=light;ctx.fillRect(-1,-1,2,2);ctx.restore();
+ }
+}
+// Isolated, painted metal chips from the existing blast page. All have a
+// transparent border, so they can tumble independently of the smoke plume.
+const chips=[
+ [1098,139,38,46],[1623,155,50,52],[291,698,31,30],[331,735,44,56],
+ [776,748,29,31],[99,771,41,41],[803,785,30,30],[646,811,39,51],
+] as const;
+function blastChips(ctx:CanvasRenderingContext2D,image:HTMLImageElement,id:number,age:number){
+ if(age>.79)return;
+ for(let i=0;i<chips.length;i++){
+  const [sx,sy,w,h]=chips[i],a=i*TAU/chips.length+id*.9;
+  const life=.49+(i%4)*.093,progress=age/life;if(progress>=1)continue;
+  const travel=(98+26*(i%3))*progress*(1.6-.6*progress);
+  const height=36*(1-progress)+4*progress*(1-progress)*(60+23*(i%4));
+  const px=Math.cos(a)*travel,py=Math.sin(a)*travel*.54-height;
+  const scale=.3+.06*(i%3);
+  ctx.save();ctx.globalAlpha*=clamp((1-progress)*4);ctx.translate(px,py);
+  ctx.rotate(a+age*(i%2?9:-13));ctx.scale(scale,scale);
+  ctx.drawImage(image,sx,sy,w,h,-w/2,-h/2,w,h);ctx.restore();
  }
 }
 export function bomberDrawables(ctx:CanvasRenderingContext2D,imgs:Record<string,HTMLImageElement>,w:World){
- const t=timeOf(w),out:{y:number;draw:()=>void}[]=[];
+ const t=timeOf(w),reduced=!!w.weather?.reducedMotion,out:{y:number;draw:()=>void}[]=[];
  for(const e of w.enemies){if(e.kind!=='scrap-bomber'||e.hp<=0)continue;
   out.push({y:e.y,draw:()=>{
    const direction=e.motion?.direction??'down',frame=bomberFrame(e,t),m=e.motion;
-   ctx.save();ctx.translate(e.x,e.y);
-   ctx.globalAlpha=clamp((t-(e.spawnedAt??-1))/.2);
-   if(m&&t-m.hitAt<.18&&!e.bomber&&!w.weather?.reducedMotion){const recoil=Math.sin(clamp((t-m.hitAt)/.18)*Math.PI)*3;ctx.translate(Math.cos(m.hitAngle)*recoil,Math.sin(m.hitAngle)*recoil)}
-   if(e.flashUntil>t)ctx.filter='brightness(1.8)';sprite(ctx,imgs,direction,frame);
+   ctx.save();ctx.globalAlpha*=clamp((t-(e.spawnedAt??-1))/.2);
+   drawActorGroundShadow(ctx,e.x,e.y-5,40,10);
+   const pose=placeBomber(ctx,e,t,reduced,direction,frame);
+   if(e.flashUntil>t)ctx.filter='brightness(2)';
+   sprite(ctx,imgs,direction,frame,pose);
    ctx.restore();
    if(e.hp<e.maxHp||e.bomber){
     const hp=clamp(e.hp/e.maxHp),lag=m?clamp((m.healthFrom+(e.hp-m.healthFrom)*clamp((t-m.hitAt-.1)/.45))/e.maxHp):hp;
@@ -107,7 +171,22 @@ export function bomberDrawables(ctx:CanvasRenderingContext2D,imgs:Record<string,
   }});
  }
  for(const e of w.effects){const age=t-e.born;
-  if(e.type==='kill'&&e.enemyKind==='scrap-bomber'&&age>=0&&age<1.1)out.push({y:e.y,draw:()=>{ctx.save();ctx.translate(e.x,e.y);ctx.globalAlpha=1-clamp((age-.35)/.75);sprite(ctx,imgs,e.direction??'down',age<.14?10:11);ctx.restore()}});
+  if(e.type==='kill'&&e.enemyKind==='scrap-bomber'&&age>=0&&age<1.1)out.push({y:e.y,draw:()=>{
+   const direction=e.direction??'down';
+   ctx.save();ctx.translate(e.x,e.y);
+   crawlerWreck(ctx,age,true,e.angle??0,reduced,frame=>{
+    if(bomberView(direction).mirror)ctx.scale(-1,1);
+    // The diagonal wreck's last cell faces the camera. Roll onto the rear
+    // plate instead so the striped power unit stays on the same side.
+    const facing=frame===11&&direction.startsWith('up-')?'up':direction;
+    sprite(ctx,imgs,facing,frame);
+    const [bx,by]=bomberBeacon(facing,frame),k=SIZE/BOMBER_CELL;
+    const x=(bx-BOMBER_ANCHOR[0])*k,y=(by-BOMBER_ANCHOR[1])*k;
+    ctx.fillStyle='#212a2ce0';circle(ctx,x,y,5);ctx.fill();
+    ctx.fillStyle='#928775';circle(ctx,x-1.3,y-1.6,.95);ctx.fill();
+   });
+   ctx.restore();
+  }});
   if(e.type!=='bomber-blast'||age<0||age>1.06)continue;
   out.push({y:e.y+.5,draw:()=>{
    const frame=bomberBlastFrame(age);if(frame<0)return;
@@ -115,10 +194,7 @@ export function bomberDrawables(ctx:CanvasRenderingContext2D,imgs:Record<string,
    ctx.globalAlpha=age<.82?1:clamp((1.06-age)/.24);
    if(im)ctx.drawImage(im,frame%BOMBER_EXPLOSION.columns*cell,Math.floor(frame/BOMBER_EXPLOSION.columns)*cell,cell,cell,e.x-BOMBER_EXPLOSION.anchor[0]*k,e.y-BOMBER_EXPLOSION.anchor[1]*k,size,size);
    else{ctx.fillStyle='#e9913c';ctx.beginPath();ctx.arc(e.x,e.y-20,Math.max(1,70*(1-age/1.06)),0,TAU);ctx.fill()}
-   if(!w.weather?.reducedMotion&&age<.55){
-    ctx.globalAlpha=1-age/.55;
-    for(let i=0;i<8;i++){const a=i*TAU/8+e.id*.9,d=age*(100+(i%3)*55),x=e.x+Math.cos(a)*d,y=e.y-35+Math.sin(a)*d*.6-80*age+140*age*age;ctx.fillStyle=i%2?'#c27c38':'#587f78';ctx.save();ctx.translate(x,y);ctx.rotate(a+age*6);ctx.fillRect(-3,-2,6,4);ctx.restore()}
-   }
+   if(im&&!reduced){ctx.translate(e.x,e.y);blastChips(ctx,im,e.id,age)}
    ctx.restore();
   }});
  }

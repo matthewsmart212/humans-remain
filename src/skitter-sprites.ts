@@ -8,7 +8,8 @@ export const SKITTER_CELL=384,SKITTER_ANCHOR=[192,320] as const,SKITTER_DISPLAY=
 const key=(image:string)=>'skitter-'+image.split('/').at(-1)!.replace('.webp','');
 export const SKITTER_IMAGE_SOURCES:Record<string,string>=Object.fromEntries([...new Set(Object.values(atlas.directions).map(v=>v.image))].map(image=>[key(image),image]));
 export function skitterView(direction:Direction){const v=atlas.directions[direction];return {key:key(v.image),mirror:v.mirror}}
-export function skitterEyes(direction:Direction,frame:number){const source=atlas.directions[direction].image.split('/').at(-1)!.replace('.webp','');return atlas.eyes[source]?.[frame]??[]}
+// Gait quarters 0–3 articulate the same shell, so its glass never jumps between sockets.
+export function skitterEyes(direction:Direction,frame:number){const source=atlas.directions[direction].image.split('/').at(-1)!.replace('.webp','');return atlas.eyes[source]?.[frame<4?0:frame]??[]}
 export function skitterFrame(e:Enemy,t:number){
  const m=e.motion,age=m?t-m.since:0;
  if(m?.phase==='stagger')return t-m.hitAt<SKITTER_LASER.stagger*.55?8:9;
