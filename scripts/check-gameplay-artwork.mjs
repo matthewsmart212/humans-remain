@@ -158,7 +158,26 @@ try{
  assert(roomLoads.depotSurfaceHatch,'Ladder exit prepares the matching surface hatch');
  roomStream.dispose();
  const nativeBundle=fs.readFileSync('native/bundled-art.ts','utf8');
+ // The Yard aliases use the exact Walker pages already present on iOS.
+ // These are bound by the combat module, independently of the world export.
+ const nativeWalker=fs.readFileSync('native/walker-art.ts','utf8');
+ assert(fs.readFileSync('native/game-renderer.ts','utf8').includes('WALKER_NATIVE_ART[url]'));
  const bindings=new Map([...nativeBundle.matchAll(/^\s*"([^"]+)":require\("([^"]+)"\)/gm)].map(([,url,file])=>[url,file]));
+ for(const [,url,file] of nativeWalker.matchAll(/^\s*'([^']+)':require\('([^']+)'\)/gm))bindings.set(url,file);
+ const clearing={...w,scene:undefined,enemies:[],effects:[],animals:[]};
+ assert(!m.gameplayImageSources(clearing).predatorStride);
+ for(const kind of ['boar','wolf']){
+  const sources=m.gameplayImageSources({...clearing,animals:[{...w.player,predator:{kind}}]});
+  assert(sources.predatorStride&&sources.predatorStride===m.spawnImages(kind).predatorStride);
+  assert.equal(sources.predatorStride,m.EDITOR_IMAGE_SOURCES.predatorStride);
+ }
+ const boss={...clearing,scene:hall,patchQuest:{scannerLoaned:true}};
+ assert(!m.gameplayImageSources(clearing).depotYardkeeper);
+ const press=m.patchGameplayImages(boss).depotYardkeeper;
+ assert(press&&m.gameplayImageSources(boss).depotYardkeeper===press);
+ const claimed={...boss,patchQuest:{scannerLoaned:true,servoClaimed:true}};
+ assert.equal(m.patchGameplayImages({...claimed,effects:[{yardkeeper:true}]}).depotYardkeeper,press);
+ assert(!m.patchGameplayImages(claimed).depotYardkeeper);
  const urls=new Set([...Object.values(m.depotImageSources),...Object.values(m.sceneImages(m.DEPOT_SHAFT_SCENE))]);
  for(const key of ['terrace-depot','engine-house-interior']){
   const path='/survival/reclamation-robot-yard/'+key+'.webp';
