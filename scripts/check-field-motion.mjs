@@ -347,6 +347,27 @@ for(const [key,cut] of Object.entries(cuts)){
  painted.set(key,createHash('sha256').update(pixels).digest('hex'));
 }
 upper.delete();
+// Breathing, looking up and leaning all move the painted head against
+// the collar. Check the actual ink overlap, including the alternate head,
+// at each side of the neck as well as directly under the chin.
+function neckline(key,x,fromTop){
+ const [,,w,h,left,top,width,height]=cuts[key],alpha=masks.get(key);
+ const u=Math.floor((x-left)*w/width);
+ assert(u>=0&&u<w,key+' neck width');
+ for(let row=0;row<h;row++){
+  const y=fromTop?row:h-row-1;
+  if(alpha[y*w+u]>=192)return top+(y+Number(!fromTop))*height/h;
+ }
+ assert.fail(key+' missing under the chin');
+}
+for(const id of [...roles,'engineer-alt'])for(const view of Object.keys(views)){
+ const prefix=id+'/'+view+'/';
+ const garment=id.startsWith('engineer')?'engineer/'+view+'/body':prefix+'collar';
+ for(let x=-7;x<=7;x++){
+  const overlap=neckline(prefix+'head',x,false)-neckline(garment,x,true);
+  assert(overlap>1.75,prefix+'neck overlap '+overlap+' at '+x);
+ }
+}
 const registered=(a,b)=>{
  assert.deepEqual(cuts[a].slice(2),cuts[b].slice(2),a+' follows '+b+' pivot');
  assert(masks.get(a).equals(masks.get(b)),a+' follows '+b+' outline');

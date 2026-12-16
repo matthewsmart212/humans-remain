@@ -25,6 +25,7 @@ async function measure(index,file){
   assert(left<right&&top<bottom,key+' is empty');
   result[key]={w,h,box,paint:hash(rgba),mask:hash(alpha),
    size:[(right-left)*box[2]/w,(bottom-top)*box[3]/h,box[1]+top*box[3]/h]};
+  if(key.startsWith('hunter/')&&key.endsWith('/collar'))result[key].pixels=rgba;
  }
  return result;
 }
@@ -34,7 +35,21 @@ for(const id of 'abc'){
  const root='.qa/looks/'+id;
  const set=await measure(root+'/src/field-upper.json',root+'/art/upper.webp');
  for(const [key,part] of Object.entries(current)){
-  if(key.startsWith('hunter/')||/\/(hand|grip)$/.test(key))assert.deepEqual(set[key],part,id+' '+key);
+  if(part.pixels){
+   // Hunter's new neck shadow sits under the original scarf. The archive
+   // must still match every opaque pixel in its original world position.
+   const old=set[key],offset=Math.round((old.box[1]-part.box[1])*part.h/part.box[3]);
+   assert.equal(part.w,old.w);
+   assert.equal(old.box[0],part.box[0]);
+   assert.equal(old.h+offset,part.h);
+   for(let i=0;i<old.pixels.length;i+=4)if(old.pixels[i+3]===255)
+    assert.equal(old.pixels.readUInt32LE(i),part.pixels.readUInt32LE(i+4*part.w*offset),key);
+  }else if(key.startsWith('hunter/'))assert.deepEqual(set[key],part,id+' '+key);
+  else if(/\/(hand|grip)$/.test(key)){
+   // The new crew have different gloves. Match every alpha and socket
+   // against the archive with just the painted RGB allowed to change.
+   assert.deepEqual(set[key],{...part,paint:set[key].paint},id+' '+key);
+  }
  }
  const largest=[0,0,0];
  for(const role of ['survivor','engineer','medic']){

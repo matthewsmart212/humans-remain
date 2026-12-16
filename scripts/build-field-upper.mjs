@@ -20,7 +20,18 @@ const front=await hunter(async(name,source,origin,scale,path,outline)=>{
  const original=path?await mask(source,path,outline):source;
  const [view,layerName]=name.split('/');
  const piece=layerName??name;
- const add=(key,art)=>part(key,art,origin,scale);
+ // The head tilts independently from the scarf. Back its neckline with
+ // the ink shadow under the jaw, keeping the original collar on top.
+ // This also covers the narrow transparent crescent in Hunter's scarf.
+ const add=async(key,art)=>{
+  // The Engineer’s shoulder straps sit on the body, below the collar.
+  if(piece===(key.startsWith('engineer')?'body':'collar')){
+   const rx=key.startsWith('engineer')?42:61;
+   const shadow=svg(283,436,`<ellipse fill="#281511" cx="142" cy="205" rx="${rx}" ry="27"/>`);
+   art=await layer(shadow,art);
+  }
+  return part(key,art,origin,scale);
+ };
  const bake=async(painting,frame)=>add('hunter/'+view+'/'+frame,await layer(hoods[view],
   {input:await expression(painting,view,frame),blend:'atop'}));
  if(piece.startsWith('look'))return bake(original,piece);
