@@ -3,6 +3,7 @@ import {commitAnimalFacing,moveAnimal,updateAnimalFacing} from './animal-motion'
 import {damagePlayer,facing,moveBody,pathTo,timeOf,type Animal,type Vec,type World} from './survival-engine';
 import {routeClear,clearSight,type PredatorNavigationBudget} from './predator-navigation';
 import {predatorFrame} from './predator-art';
+import {advancePredatorStride,predatorLaunch,predatorTravelFrame,predatorRestFrame} from './predator-motion';
 import type {PredatorMotion} from './camp-predators';
 
 export const WOLF_HUNT={health:144,notice:460,pursue:335,trackRange:1100,forgetAfter:9,escapeAfter:2,stagger:.18,staggerCooldown:1.7} as const;
@@ -82,7 +83,7 @@ export function stepWolfHunt(w:World,a:Animal,seconds:number,budget:WolfNavigati
   // A short locked final tell leaves a real sidestep window; no homing lunge.
   if(age<spec.warning-spec.commit&&h.visible)m.angle=Math.atan2(p.y-a.y,p.x-a.x);
   updateAnimalFacing(m,Math.cos(m.angle),Math.sin(m.angle),t,false);
-  if(age+1e-9>=spec.warning){commitAnimalFacing(m,facing(Math.cos(m.angle),Math.sin(m.angle)),t);change(m,'attack',t)}
+  if(age+1e-9>=spec.warning){commitAnimalFacing(m,facing(Math.cos(m.angle),Math.sin(m.angle)),t);change(m,'attack',t);if(h.attack==='lunge')predatorLaunch(m,a,t)}
   return;
  }
  if(m.state==='attack'){
@@ -90,13 +91,16 @@ export function stepWolfHunt(w:World,a:Animal,seconds:number,budget:WolfNavigati
   if(age>=spec.duration){finish(m,h,t);return}
   // The bite is a small grounded step; only the lunge covers a long distance.
   moveBody(w,a,dx*spec.speed*seconds,dy*spec.speed*seconds,BODY);
-  const moved=Math.hypot(a.x-before.x,a.y-before.y);a.moving=moved>.01;m.distance+=moved;
+  const moved=Math.hypot(a.x-before.x,a.y-before.y);a.moving=moved>.01;advancePredatorStride(m,before,a,moved,t);
   const px=p.x-a.x,py=p.y-a.y,d=Math.hypot(px,py);
   if(!h.resolved&&age+1e-9>=spec.contact){
    const touches=d<=spec.reach&&(d<1||(px*dx+py*dy)/d>Math.cos(Math.PI*.34))&&clearSight(w,a,p);
    if(touches){
     h.resolved=true;
-    if(damagePlayer(w,spec.damage,false,a))moveBody(w,p,dx*(h.attack==='bite'?10:22),dy*(h.attack==='bite'?10:22),19);
+    if(damagePlayer(w,spec.damage,false,a)){
+     m.strike={x:p.x,y:p.y,angle:m.angle,at:t};
+     moveBody(w,p,dx*(h.attack==='bite'?10:22),dy*(h.attack==='bite'?10:22),19);
+    }
     else if(w.dodge&&w.combatStats)w.combatStats.evades++;
     finish(m,h,t,true);return;
    }
@@ -128,21 +132,28 @@ export function stepWolfHunt(w:World,a:Animal,seconds:number,budget:WolfNavigati
  function travel(target:Vec,speed:number,facePlayer:boolean){
   const dx=target.x-a.x,dy=target.y-a.y,d=Math.hypot(dx,dy);if(d<4)return;
   const x=a.x,y=a.y,moved=moveAnimal(w,a,m,dx,dy,Math.min(d,speed*seconds),BODY,Infinity,t);
-  if(moved>.01){a.moving=true;m.distance+=moved;updateAnimalFacing(m,facePlayer?p.x-a.x:a.x-x,facePlayer?p.y-a.y:a.y-y,t,wasMoving);a.right=a.x>x}
+  if(moved>.01){a.moving=true;advancePredatorStride(m,{x,y},a,moved,t);updateAnimalFacing(m,facePlayer?p.x-a.x:a.x-x,facePlayer?p.y-a.y:a.y-y,t,wasMoving);a.right=a.x>x}
  }
 }
 export function wolfFrame(w:World,a:Animal){
  const m=a.predator!,h=m.wolf,t=timeOf(w),age=t-m.since;
- if(!h)return predatorFrame('wolf','idle',age);
+ if(!h)return a.moving?predatorTravelFrame(m):predatorRestFrame(m,t);
  if(t<h.flinchUntil)return predatorFrame('wolf','hit',WOLF_HUNT.stagger-(h.flinchUntil-t));
- if(m.state==='warn')return h.attack==='bite'?(age<.1?10:11):predatorFrame('wolf','warning',age);
- if(m.state==='attack')return h.attack==='bite'?(age<WOLF_ATTACKS.bite.contact?10:15):13+Math.min(2,Math.floor(age/.1));
+ const spec=WOLF_ATTACKS[h.attack];
+ if(m.state==='warn'){
+  if(age>=spec.warning-spec.commit)return 12;
+  return age<spec.warning*.32?10:11;
+ }
+ if(m.state==='attack'){
+  if(h.attack==='bite')return age<spec.contact?14:15;
+  // Hold the open jaws until contact, even at maximum lunge range.
+  return age<.115?13:14;
+ }
  if(m.state==='recover'){
   const contactAge=m.contactAt===undefined?Infinity:t-m.contactAt;
-  if(contactAge<.12)return h.attack==='bite'?15:14;
-  if(contactAge<.24)return 15;
-  return age<.45?16:17;
+  if(contactAge<.105)return h.attack==='bite'?15:14;
+  if(contactAge<.19||age<.09)return 15;
+  return age<spec.recovery*.67?16:17;
  }
- if(a.moving)return predatorFrame('wolf',m.state==='pursue'?'run':'walk',m.distance/(m.state==='pursue'?350:140));
- return predatorFrame('wolf',m.engaged?'warning':'idle',age);
+ return a.moving?predatorTravelFrame(m):predatorRestFrame(m,t);
 }

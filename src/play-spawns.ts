@@ -1,3 +1,4 @@
+import {PREDATOR_STRIDE} from './creature-art';
 import {DIRECTION_ANGLES,distance,facing,lineClear,timeOf,worldBlocked,type Animal,type Vec,type World} from './survival-engine';
 import {COMBAT_ENEMY_LIMIT,type EnemyKind} from './enemy-types';
 import {spawnCombatEnemies,clearCombatEnemies,type SpawnView} from './studio-combat';
@@ -42,7 +43,8 @@ export function spawnImages(kind:SpawnSelection):Record<string,string>{
  if(kind==='iron-brute')return BRUTE_IMAGE_SOURCES;
  if(kind==='chicken')return CHICKEN_IMAGES;
  if(kind==='rabbit')return RABBIT_IMAGES;
- return Object.fromEntries(Object.entries(kind==='doe'||kind==='stag'?DEER_IMAGES:PREDATOR_IMAGES).filter(([key])=>key.startsWith(kind)));
+ const pages=Object.fromEntries(Object.entries(kind==='doe'||kind==='stag'?DEER_IMAGES:PREDATOR_IMAGES).filter(([key])=>key.startsWith(kind)));
+ return kind==='wolf'||kind==='boar'?{...pages,...PREDATOR_STRIDE}:pages;
 }
 /** Runtime-only entities: no habitat slots, map placements or saved records. */
 export function spawnPlayCreature(w:World,kind:SpawnSelection,requested:number,view?:SpawnView){

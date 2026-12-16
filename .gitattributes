@@ -345,3 +345,7 @@ public/survival/expedition-menu-v2/loading-panel.webp -filter -diff -merge
 
 # Source turnarounds for the offline field actor build.
 /scripts/field-art/models/*.png -filter -diff -merge -text
+
+# Directional stride art and captured Skia creature reviews.
+/public/survival/field-predators/** -filter -diff -merge -text
+/docs/qa/creature-motion/media/** -filter -diff -merge -text

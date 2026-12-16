@@ -1,3 +1,4 @@
+import {HALL_GUARD} from './creature-art';
 import {wallPageImages} from './railworks-wall-pages';
 import {walkLandmarkImages} from './railworks-landmarks';
 import {SURVEY_FOLIAGE_IMAGE} from './railworks-foliage';
@@ -61,7 +62,7 @@ export const DEPOT_IMAGES={
  depotPress:repaint+'salvage-press.webp',
  depotServiceCart:'/survival/reclamation-depot-v4/diagnostic-trolley.webp',
  depotYardDetails:repaint+'service-furniture.webp',
- depotYardkeeper:repaint+'yardkeeper.webp',
+ ...HALL_GUARD,
  depotWorkshop:'/survival/reclamation-depot-v3/drive-shop-roof.webp',
  depotWorkshopSigns:repaint+'workshop-signs.webp',
  depotInterior:repaint+'drive-shop-floor.webp',

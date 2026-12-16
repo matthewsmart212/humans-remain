@@ -1,3 +1,4 @@
+import {HALL_GUARD} from './creature-art';
 import {fieldBite} from './field-meal';
 import type {World} from './survival-engine';
 import {LOOT_CHEST_IMAGES} from './loot-chest';
@@ -43,6 +44,10 @@ export function patchGameplayImages(w:World):Record<string,string>{
  const out:Record<string,string>={};
  // Keep the scanner sprite while it is still in hand on the return trip.
  if(w.player.equipped==='scanner'||(w.scene?.id===RESTORATION_HALL_ID&&!w.patchQuest?.servoClaimed))out.patchScenery=PATCH_SCENERY_IMAGE;
+ // Stream the Hall press during the fade, and keep it through the final
+ // collapse even if the player immediately collects the W-6.
+ if(w.scene?.id===RESTORATION_HALL_ID&&(w.patchQuest?.scannerLoaned&&!w.patchQuest.servoClaimed||
+    w.enemies.some(e=>e.depot==='yardkeeper')||w.effects.some(f=>f.yardkeeper)))Object.assign(out,HALL_GUARD);
  if(w.scene||!w.layout)return out;
  // Native keeps the raid Walkers resident. The yard Skitter uses its own
  // combat pages once mobilised, separate from its compact inspector sheet.

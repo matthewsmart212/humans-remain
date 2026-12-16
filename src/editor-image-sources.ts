@@ -1,3 +1,4 @@
+import {PREDATOR_STRIDE} from './creature-art';
 import {NIGHT_WAVES} from './camp-siege';
 import {spawnImages} from './play-spawns';
 import {IRONWORKS_IMAGES,FURNACE_FIRE_IMAGES} from './ironworks-data';
@@ -26,7 +27,7 @@ import type {SurvivorRoleId} from './survivor-roles';
 // The editor has no legacy factory scene, monsters, spare hearth tiers or asset-yard backdrops.
 // Placed art is supplied separately by requiredImages(), including roofs and every animated frame.
 export const RAID_IMAGE_SOURCES:Record<string,string>=Object.assign({},...Array.from(new Set(NIGHT_WAVES.flat())).map(kind=>spawnImages(kind)));
-export const EDITOR_IMAGE_SOURCES:Record<string,string>={...FIELD_GEAR_IMAGES,stone:STONE_IMAGE,...RAID_IMAGE_SOURCES,...IRONWORKS_IMAGES,...FURNACE_FIRE_IMAGES,...PROVISION_IMAGES,...SCRAP_IMAGES,...WAREHOUSE_IMAGES,...CHICKEN_IMAGES,...RABBIT_IMAGES,...DEER_IMAGES,...PREDATOR_IMAGES,...CAMPFIRE_ART,...BONFIRE_FOOD_IMAGES,...RABBIT_FOOD_IMAGES,...VENISON_FOOD_IMAGES,...FISH_FOOD_IMAGES,bagScrap:'/survival/ui-backpack-v1/scrap.png',bagFuel:'/survival/ui-backpack-v1/fuel.png',...FIELD_MOTION_IMAGES,homeGround:HOME_TERRAIN.image};
+export const EDITOR_IMAGE_SOURCES:Record<string,string>={...FIELD_GEAR_IMAGES,stone:STONE_IMAGE,...RAID_IMAGE_SOURCES,...IRONWORKS_IMAGES,...FURNACE_FIRE_IMAGES,...PROVISION_IMAGES,...SCRAP_IMAGES,...WAREHOUSE_IMAGES,...CHICKEN_IMAGES,...RABBIT_IMAGES,...DEER_IMAGES,...PREDATOR_IMAGES,...PREDATOR_STRIDE,...CAMPFIRE_ART,...BONFIRE_FOOD_IMAGES,...RABBIT_FOOD_IMAGES,...VENISON_FOOD_IMAGES,...FISH_FOOD_IMAGES,bagScrap:'/survival/ui-backpack-v1/scrap.png',bagFuel:'/survival/ui-backpack-v1/fuel.png',...FIELD_MOTION_IMAGES,homeGround:HOME_TERRAIN.image};
 // Build opens with placed objects, the camp overview, its static cooking and
 // storage props, and the idle player. Spare weapons, food and furnace animation
 // frames cannot block opening the world. Play prepares only the current run.

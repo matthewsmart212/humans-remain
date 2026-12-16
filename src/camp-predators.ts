@@ -1,4 +1,5 @@
 import {seedCampChickens} from './camp-chickens';
+import type {PredatorBeats} from './predator-motion';
 import type {AnimalSteering} from './animal-motion';
 import {timeOf,worldBlocked,type Vec,type World} from './survival-engine';
 import {predatorFrame,type PredatorKind} from './predator-art';
@@ -9,7 +10,7 @@ import {TREE_ART} from './tree-chopping';
 import {stepBoarHunt,boarFrame,BOAR_HUNT,BOAR_ATTACKS,type BoarHunt} from './boar-hunt';
 import {stepWolfHunt,wolfFrame,WOLF_HUNT,WOLF_ATTACKS,type WolfHunt} from './wolf-hunt';
 
-export type PredatorMotion=AnimalSteering&{kind:PredatorKind;home:Vec;target:Vec;seed:number;distance:number;state:'idle'|'walk'|'pursue'|'warn'|'attack'|'recover'|'return'|'circle'|'search';since:number;until:number;thinkAt:number;readyAt:number;engaged:boolean;angle:number;wolf?:WolfHunt;boar?:BoarHunt;contactAt?:number;seenAt?:number;hitAt?:number;deadAt?:number;reactedHitAt?:number};
+export type PredatorMotion=AnimalSteering&PredatorBeats&{kind:PredatorKind;home:Vec;target:Vec;seed:number;distance:number;state:'idle'|'walk'|'pursue'|'warn'|'attack'|'recover'|'return'|'circle'|'search';since:number;until:number;thinkAt:number;readyAt:number;engaged:boolean;angle:number;wolf?:WolfHunt;boar?:BoarHunt;contactAt?:number;seenAt?:number;hitAt?:number;deadAt?:number;reactedHitAt?:number};
 export const PREDATOR_RULES={
  boar:{health:BOAR_HUNT.health,notice:BOAR_HUNT.notice,range:BOAR_ATTACKS.charge.trigger,warning:BOAR_ATTACKS.charge.warning,duration:BOAR_ATTACKS.charge.duration,speed:BOAR_ATTACKS.charge.speed,pursue:BOAR_HUNT.pursue,damage:BOAR_ATTACKS.charge.damage,reach:BOAR_ATTACKS.charge.reach,recovery:BOAR_ATTACKS.charge.recovery,cooldown:3.1,meat:3},
  wolf:{health:WOLF_HUNT.health,notice:WOLF_HUNT.notice,range:WOLF_ATTACKS.lunge.trigger,warning:WOLF_ATTACKS.lunge.warning,duration:WOLF_ATTACKS.lunge.duration,speed:WOLF_ATTACKS.lunge.speed,pursue:WOLF_HUNT.pursue,damage:WOLF_ATTACKS.lunge.damage,reach:WOLF_ATTACKS.lunge.reach,recovery:WOLF_ATTACKS.lunge.recovery,cooldown:3.6,meat:2},

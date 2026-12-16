@@ -14,9 +14,12 @@ import {PixelRatio} from 'react-native';
 import {CROP_NATIVE_ART} from './crop-art';
 import {FORAGE_NATIVE_ART} from './forage-art';
 import {BUNDLED_ART} from './bundled-art';
+import {HALL_GUARD,PREDATOR_STRIDE} from '../src/creature-art';
 import {FIELD_MOTION_IMAGES} from '../src/field-art';
 import {FIELD_GEAR_IMAGES} from '../src/field-gear';
 const fieldModules:Record<string,number>={
+ [HALL_GUARD.depotYardkeeper]:require('../public/survival/reclamation-depot-v2/yardkeeper.webp'),
+ [PREDATOR_STRIDE.predatorStride]:require('../public/survival/field-predators/stride.webp'),
  [FIELD_MOTION_IMAGES.fieldUpper]:require('../public/survival/field-motion/upper.webp'),
  [FIELD_MOTION_IMAGES.fieldStride]:require('../public/survival/field-motion/stride.webp'),
  [FIELD_GEAR_IMAGES.woodenAxe]:require('../public/survival/field-gear/wooden-axe.webp'),

@@ -2,6 +2,7 @@ import {commitAnimalFacing,moveAnimal,updateAnimalFacing} from './animal-motion'
 import {damagePlayer,facing,moveBody,pathTo,timeOf,type Animal,type Vec,type World} from './survival-engine';
 import {routeClear,clearSight,type PredatorNavigationBudget} from './predator-navigation';
 import {predatorFrame} from './predator-art';
+import {advancePredatorStride,predatorLaunch,predatorTravelFrame,predatorRestFrame} from './predator-motion';
 import type {PredatorMotion} from './camp-predators';
 
 export const BOAR_HUNT={health:192,notice:400,pursue:315,trackRange:1000,forgetAfter:8,escapeAfter:2,stagger:.2,staggerCooldown:2} as const;
@@ -81,7 +82,7 @@ export function stepBoarHunt(w:World,a:Animal,seconds:number,budget:BoarNavigati
   // A short locked final tell leaves a real sidestep window; no homing charge.
   if(age<spec.warning-spec.commit&&h.visible)m.angle=Math.atan2(p.y-a.y,p.x-a.x);
   updateAnimalFacing(m,Math.cos(m.angle),Math.sin(m.angle),t,false);
-  if(age+1e-9>=spec.warning){commitAnimalFacing(m,facing(Math.cos(m.angle),Math.sin(m.angle)),t);change(m,'attack',t)}
+  if(age+1e-9>=spec.warning){commitAnimalFacing(m,facing(Math.cos(m.angle),Math.sin(m.angle)),t);change(m,'attack',t);if(h.attack==='charge')predatorLaunch(m,a,t)}
   return;
  }
  if(m.state==='attack'){
@@ -89,13 +90,16 @@ export function stepBoarHunt(w:World,a:Animal,seconds:number,budget:BoarNavigati
   if(age>=spec.duration){finish(m,h,t);return}
   // A grounded tusk shove at close range; a committed running charge outside it.
   moveBody(w,a,dx*spec.speed*seconds,dy*spec.speed*seconds,BODY);
-  const moved=Math.hypot(a.x-before.x,a.y-before.y);a.moving=moved>.01;m.distance+=moved;
+  const moved=Math.hypot(a.x-before.x,a.y-before.y);a.moving=moved>.01;advancePredatorStride(m,before,a,moved,t);
   const px=p.x-a.x,py=p.y-a.y,d=Math.hypot(px,py);
   if(!h.resolved&&age+1e-9>=spec.contact){
    const touches=d<=spec.reach&&(d<1||(px*dx+py*dy)/d>Math.cos(Math.PI*.34))&&clearSight(w,a,p);
    if(touches){
     h.resolved=true;
-    if(damagePlayer(w,spec.damage,false,a))moveBody(w,p,dx*(h.attack==='gore'?18:38),dy*(h.attack==='gore'?18:38),19);
+    if(damagePlayer(w,spec.damage,false,a)){
+     m.strike={x:p.x,y:p.y,angle:m.angle,at:t};
+     moveBody(w,p,dx*(h.attack==='gore'?18:38),dy*(h.attack==='gore'?18:38),19);
+    }
     else if(w.dodge&&w.combatStats)w.combatStats.evades++;
     finish(m,h,t,true);return;
    }
@@ -125,21 +129,27 @@ export function stepBoarHunt(w:World,a:Animal,seconds:number,budget:BoarNavigati
  function travel(target:Vec,speed:number,facePlayer:boolean){
   const dx=target.x-a.x,dy=target.y-a.y,d=Math.hypot(dx,dy);if(d<4)return;
   const x=a.x,y=a.y,moved=moveAnimal(w,a,m,dx,dy,Math.min(d,speed*seconds),BODY,Infinity,t);
-  if(moved>.01){a.moving=true;m.distance+=moved;updateAnimalFacing(m,facePlayer?p.x-a.x:a.x-x,facePlayer?p.y-a.y:a.y-y,t,wasMoving);a.right=a.x>x}
+  if(moved>.01){a.moving=true;advancePredatorStride(m,{x,y},a,moved,t);updateAnimalFacing(m,facePlayer?p.x-a.x:a.x-x,facePlayer?p.y-a.y:a.y-y,t,wasMoving);a.right=a.x>x}
  }
 }
 export function boarFrame(w:World,a:Animal){
  const m=a.predator!,h=m.boar,t=timeOf(w),age=t-m.since;
- if(!h)return predatorFrame('boar','idle',age);
+ if(!h)return a.moving?predatorTravelFrame(m):predatorRestFrame(m,t);
  if(t<h.flinchUntil)return predatorFrame('boar','hit',BOAR_HUNT.stagger-(h.flinchUntil-t));
- if(m.state==='warn')return h.attack==='gore'?(age<.1?10:11):predatorFrame('boar','warning',age);
- if(m.state==='attack')return h.attack==='gore'?(age<BOAR_ATTACKS.gore.contact?12:15):predatorFrame('boar','charge',age);
+ const spec=BOAR_ATTACKS[h.attack];
+ if(m.state==='warn'){
+  if(age>=spec.warning-spec.commit)return 12;
+  return age<spec.warning*.32?10:11;
+ }
+ if(m.state==='attack'){
+  if(h.attack==='gore')return age<spec.contact?12:15;
+  return age<.065?13:predatorTravelFrame(m);
+ }
  if(m.state==='recover'){
   const contactAge=m.contactAt===undefined?Infinity:t-m.contactAt;
-  if(contactAge<.12)return h.attack==='gore'?15:14;
-  if(contactAge<.24)return 15;
-  return age<.45?16:17;
+  if(contactAge<.105)return h.attack==='gore'?15:14;
+  if(contactAge<.19||age<.09)return 15;
+  return age<spec.recovery*.67?16:17;
  }
- if(a.moving)return predatorFrame('boar',m.state==='pursue'?'run':'walk',m.distance/(m.state==='pursue'?350:140));
- return predatorFrame('boar',m.engaged?'warning':'idle',age);
+ return a.moving?predatorTravelFrame(m):predatorRestFrame(m,t);
 }
