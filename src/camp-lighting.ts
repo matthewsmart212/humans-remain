@@ -9,7 +9,7 @@ import {bomberLights} from './bomber-renderer';
 import {furnaceLights} from './furnace-renderer';
 import {campLootChest,lootChestOpened,lootChestRemaining} from './loot-chest';
 import {torchBeam,type TorchBeam} from './torch';
-import type {World} from './survival-engine';
+import {timeOf,type World} from './survival-engine';
 import {daylightSeconds,RUN_NIGHT_SECONDS} from './survival-cycle';
 import {ASSET_BY_ID,type WorldAsset} from './world-assets';
 import {placementBounds,placementPoint,type WorldLayout,type Placement} from './world-layout';
@@ -66,6 +66,28 @@ export function visibleCampLights(lights:CampLight[],view:LightViewport):CampLig
  const cx=view.x+view.width/2,cy=view.y+view.height/2;
  return visible.sort((a,b)=>Math.hypot(a.x-cx,a.y-cy)/a.radius-Math.hypot(b.x-cx,b.y-cy)/b.radius).slice(0,MAX_NIGHT_LIGHTS);
 }
+// Two moving red lights are already reserved in the night shader. An
+// armed Bomber always keeps its warning. Reuse free slots for short-lived
+// contact spill, without adding a pass or invalidating the camp lightmap.
+export function combatLights(world:World,view:LightViewport){
+ const lights=bomberLights(world);
+ if(lights.length>=2||world.weather?.reducedMotion||!world.effects.length)return lights;
+ const t=timeOf(world);
+ for(let i=world.effects.length-1;i>=0&&lights.length<2;i--){
+  const e=world.effects[i],age=t-e.born;
+  if(age<0||age>=.52)continue;
+  const blast=e.type==='bomber-blast',laser=e.type==='skitter-laser';
+  const punch=e.type==='enemy-strike'&&e.enemyKind==='scrap-walker'&&(e.amount??0)>0;
+  if(!blast&&!laser&&!punch)continue;
+  const life=1-age/(blast?.52:laser?.22:.2);
+  if(life<=0)continue;
+  const x=e.x,y=e.y-(blast?46+age*95:0);
+  const radius=blast?166+80*(1-life):laser?110:85;
+  if(x+radius<view.x||x-radius>view.x+view.width||y+radius<view.y||y-radius>view.y+view.height)continue;
+  lights.push({x,y,radius,strength:(blast?.96:laser?.72:.52)*life*life*(3-2*life)});
+ }
+ return lights;
+}
 export type CampLightingContext=CanvasRenderingContext2D&{drawNightLighting:(lights:CampLight[],amount:number,viewport:LightViewport,torch?:TorchBeam,warningLights?:CampLight[],rescueLight?:CampLight,scan?:PatchScanFrame,yard?:YardLights,footing?:CampLight)=>void};
 export function drawCampLighting(ctx:CanvasRenderingContext2D,world:World,view:LightViewport,images?:Readonly<Record<string,unknown>>,scan?:PatchScanFrame){
  const amount=nightStrength(world),torch=torchBeam(world,images);if(amount<=0&&!torch)return;
@@ -80,5 +102,5 @@ export function drawCampLighting(ctx:CanvasRenderingContext2D,world:World,view:L
  // Leave enough moonlight to read a melee telegraph and its target together.
  // Keep this moving falloff separate from the baked camp lights.
  const footing=world.cycle&&amount>0?{x:world.player.x,y:world.player.y-32,radius:240,strength:.48}:undefined;
- (ctx as CampLightingContext).drawNightLighting(lights.length<=MAX_NIGHT_LIGHTS?lights:visibleCampLights(lights,view),amount,view,torch,bomberLights(world),amount>0?patchNightLight(world,view,images):undefined,scan,works,footing);
+ (ctx as CampLightingContext).drawNightLighting(lights.length<=MAX_NIGHT_LIGHTS?lights:visibleCampLights(lights,view),amount,view,torch,combatLights(world,view),amount>0?patchNightLight(world,view,images):undefined,scan,works,footing);
 }
