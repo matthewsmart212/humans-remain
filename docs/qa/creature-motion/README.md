@@ -65,12 +65,24 @@ node scripts/creature-proof/camp.mjs .qa/published.json .qa/camp.mp4
 - The creature suite passed 652 action and facing combinations, 112 AI encounters, 781 Skia frames and 256 Walker foot poses. It also compared masked and unmasked frames for three large robots standing both behind and in front of Hunter.
 - The gait tests covered 23,976 prey poses, 8,212 heavy poses and 640 crawler samples. The largest measured jump in the centre of a prey sprite at a gait transition was 1.17 world pixels. Lake checks sampled 14,400 points across four simulated hours.
 - Both TypeScript checks, the web build and the offline iOS export passed. The export contains byte-identical copies of the predator stride sheet, Yardkeeper sheet, two Walker pages and the survivor upper-body sheet. Vite still flags large chunks and the browser shims for CanvasKit's Node imports.
-- Five older checks also fail on the unchanged painted-crew checkpoint. `check-native-authored-world` expects 2,740 placements and counts 3,129. `check-yard-fabrication-art` and `check-yard-motion-coverage` expect old shed, jig and service-arm fixtures. `check-yard-works-haul` and `check-yard-works-freight-loader` test paths across blocked floor in the older factory layout. The current depot renderer uses the resident and room schedules. Their checks passed. No map or save data was rewritten to make these checks pass.
+- Sixteen additional checks passed, including the individual tests for all five hostile robot classes, the 12-enemy cap, current Walker balance, animal steering and retaliation, and the masked garden outline on both rendering paths.
+
+### Seven checks with matching failures on the starting commit
+
+I ran these again against `6bd1366` to distinguish old fixtures and baseline differences from new regressions.
+
+- `check-native-authored-world` expects 2,740 placements and counts 3,129.
+- `check-yard-fabrication-art` and `check-yard-motion-coverage` expect old shed, jig and service-arm fixtures.
+- `check-yard-works-haul` and `check-yard-works-freight-loader` test paths across blocked floor in the older factory layout. The current depot renderer uses the resident and room schedules. Their checks passed.
+- `check-combat-v2` still expects an undamaged player 30 ticks after wind-up starts, a 10-point hit, and the old eight-pose sheet. The active Walker has a 0.294-second wind-up and a 22-point hit. `check-scrap-walker` passed the current eight-direction timing and 32-frame art checks.
+- `check-camp-occlusion` compares ground clipping with an older terrain drawing fixture. At the west edge the maximum channel difference is 75 and the mean is 1.147 on both commits. That test draws only terrain.
+
+No map, save or combat timing was changed to satisfy an old fixture.
 
 ### Next checks, in order
 
 1. Run a cold launch on a physical iPhone. Check frame pacing and memory through a full 12-robot pack, repeated spawns, the Hall entry and exit, and resuming a save.
 2. Check east and northeast feet, the Brute grip and escape, Bomber warnings at night, overlapping silhouettes and reduced motion on the phone.
-3. Reconcile the five older world and factory tests with the intended native snapshot and active Yard layout before release.
+3. Reconcile the older checks with the native snapshot, current Yard and Walker. Inspect the western terrain comparison before release.
 
 The preview and recordings are private. Main, published world data and the live deployment were left alone.
