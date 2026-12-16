@@ -2,11 +2,11 @@
   "builds": [
     {
       "label": "candidate",
-      "commit": "79cc79dc0c068170a80ae59613272a04060d0297",
-      "bundleSha256": "79aae2f36b819412921f04500859a35879b5d0c14e96d337274a0e05c2aab74b",
+      "commit": "74f062e8ab61a24b070a4e7c9c987ebc2c5e64bb",
+      "bundleSha256": "81d2432f2a791edc97ed95b92a610937c6d1763e8154b68196d26283cc37684b",
       "imageSha256": {
         "/survival/field-motion/stride.webp": "7014140609d8dbbebce82eebc0b9c0a61594a170dcc7aa67cf66548ffef8fb28",
-        "/survival/field-motion/upper.webp": "16a3a0b63dd5805b10969f54fc1947646bdfa0a7a8bf051011da197c53aaa005",
+        "/survival/field-motion/upper.webp": "220477b71a272d6ed809c9fb7ac18770df89bc39aa20830d02f687ebea2e312b",
         "/survival/field-gear/wooden-axe.webp": "6ac1d23f7de3e93c27fd904c26b45e12aaac3e0e1536dd6047398e74fcadb96a",
         "/survival/field-gear/camp-axe.webp": "246c28398e070cbcb3b69db4c60b3bee31c5a8f99d8a8d2c1b329ffd3faa7f61",
         "/survival/field-gear/wooden-pick.webp": "90dc425e965ce09c2e0b71b590ff145968a61e08b2c65eefad148188fd4ddf41",

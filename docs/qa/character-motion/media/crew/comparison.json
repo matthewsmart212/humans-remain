@@ -410,15 +410,15 @@
     }
   ],
   "minimumDifferentPixels": {
-    "survivor": 5053,
-    "engineer": 5149,
-    "medic": 5145
+    "survivor": 5485,
+    "engineer": 5206,
+    "medic": 5229
   },
   "sha256": {
     "world": "c1027a0887af73cb4af9f7c0a80e4dc9f7e5f157a63c80bd0f2a557b163c3c96",
-    "upper": "16a3a0b63dd5805b10969f54fc1947646bdfa0a7a8bf051011da197c53aaa005",
-    "renderer": "7b3760f78697a24b1d7dbc0f6d26f325ccf02386e310ee914b4dc49bd80d4f3c",
+    "upper": "220477b71a272d6ed809c9fb7ac18770df89bc39aa20830d02f687ebea2e312b",
+    "renderer": "708822289a74ba8abd8a65a48b621a0fa9aa59f74d51432e88011fc45438d853",
     "trace": "a81807388a02601b9805cc720283a8c83e30316daaaa418bf39754c4dea71fd8",
-    "video": "9bba25f3dd1a9fbbd1fd9b2bd344fa8c454cf2af552b1e8943c5271ae1de965f"
+    "video": "314628e2cc7c1d7e80578b34d26e501517ae036470c5f4bb0ddaf995120773c2"
   }
 }
