@@ -1,17 +1,16 @@
 import sharp from 'sharp';
 import {mkdir} from 'node:fs/promises';
 import {hunter} from './field-art/hunter.mjs';
-import {stitchGloves} from './field-art/gloves.mjs';
-import {engineerHead} from './field-art/engineer-head.mjs';
-import {survivorHead} from './field-art/survivor-head.mjs';
-import {medicHead} from './field-art/medic-head.mjs';
+import {crewArm} from './field-art/crew-arms.mjs';
+import {alternateHead} from './field-art/engineer-head.mjs';
+import {paintedHead} from './field-art/turnarounds.mjs';
 import {crewWear} from './field-art/workwear.mjs';
 import {expression,closedEyes} from './field-art/expressions.mjs';
 import {portrait} from './field-art/portraits.mjs';
 import {mask,part,pack,layer,output,svg} from './field-art/pack.mjs';
 
 await mkdir(output,{recursive:true});
-const heads={survivor:survivorHead,medic:medicHead,engineer:view=>engineerHead(view,false),'engineer-alt':view=>engineerHead(view,true)};
+const heads=['survivor','medic','engineer','engineer-alt'];
 const coats={survivor:'survivor',medic:'medic',engineer:'engineer','engineer-rust':'engineer'};
 const hoods={},frontArt={};
 
@@ -30,19 +29,18 @@ const front=await hunter(async(name,source,origin,scale,path,outline)=>{
  if(piece==='head'){
   hoods[view]=original;
   if(view==='down')await bake(await closedEyes(original,view),'blink');
-  for(const [key,paint] of Object.entries(heads)){
-   const {head,blink}=await paint(view);
+  for(const key of heads){
+   const {head,blink}=key==='engineer-alt'?await alternateHead(view):await paintedHead(key,view);
    await add(key+'/'+name,head);
    if(blink)await add(key+'/'+view+'/blink',blink);
    if(view==='down')frontArt[key]=head;
   }
  }else if(piece==='grip'||piece==='hand'){
-  const gloves=await stitchGloves(piece,original);
-  await add('survivor/'+name,original);
-  for(const key of ['engineer','medic'])await add(key+'/'+name,gloves);
+  for(const role of ['survivor','medic','engineer'])await add(role+'/'+name,await crewArm(role,piece,original));
  }else{
   for(const [key,role] of Object.entries(coats)){
-   const art=await crewWear(role,view,piece,original,key==='engineer-rust');
+   const rust=key==='engineer-rust';
+   const art=layerName?await crewWear(role,view,piece,rust):await crewArm(role,piece,original,rust);
    if(!art)continue;
    await add(key+'/'+name,art);
    if(view==='down'||piece==='sleeve')frontArt[key+'/'+piece]=art;

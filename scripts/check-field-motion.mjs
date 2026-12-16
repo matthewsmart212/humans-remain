@@ -321,7 +321,7 @@ assert(upper&&upper.width()<=2048&&upper.height()<=2048);
 const keys=new Set(),pieces=['sleeve','cuff','hand','grip'];
 const faces=['down/blink','down-right/blink','right/blink',...Object.keys(views).map(v=>v+'/head')];
 const clothes=['sleeve','cuff',...Object.keys(views).flatMap(view=>[view+'/body',view+'/collar'])];
-const capeAt=(role,view)=>role==='hunter'||role!=='engineer'&&['right','up-right','up'].includes(view);
+const capeAt=(role,view)=>role==='hunter'||role==='medic'||role==='survivor'&&['right','up-right','up'].includes(view);
 for(const role of roles){
  for(const part of [...pieces,...faces,...clothes])keys.add(role+'/'+part);
  for(const view of Object.keys(views))if(capeAt(role,view))keys.add(role+'/'+view+'/cape');
@@ -442,7 +442,7 @@ try{
    if(capeAt(role,p.view)){
     const m=part(prefix+'cape').matrix;
     if(role!=='hunter'){
-     if(cape)assert.deepEqual(m,cape,prefix+gait+' scarf and mantle drift');
+     if(cape)assert.deepEqual(m,cape,prefix+gait+' pack and mantle drift');
      cape=m;
     }
    }

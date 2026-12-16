@@ -156,7 +156,7 @@ function frame(w,d,t){
  results.actors++;
  const joints=[feet,body,collar,head[0],...sleeves,...cuffs,...wrists];
  if(item)joints.push(only('axe'));
- const cape=role==='hunter'||role!=='engineer'&&['right','up-right','up'].includes(view);
+ const cape=role==='hunter'||role==='medic'||role==='survivor'&&['right','up-right','up'].includes(view);
  if(cape)only(role+'/'+view+'/cape');
  assert.equal(recorded.length,joints.length+Number(cape),label+' unexpected extra layer');
  return {pose,contact:!!w.axeSwing?.resolved,transforms:joints.map(r=>r.matrix),feet:feet.args,wrists:wrists.map(r=>r.args.slice(4))};

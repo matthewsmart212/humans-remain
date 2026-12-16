@@ -26,10 +26,19 @@ const round=v=>Math.round(v*1000)/1000;
 // Store a source rectangle followed by its exact world-space destination.
 // The sleeve and palm have their own joint pivots. All other parts share the sole pivot.
 export async function part(name,input,origin,scale){
- const {data,info}=await sharp(input).trim({threshold:1}).png().toBuffer({resolveWithObject:true});
+ let {data,info}=await sharp(input).trim({threshold:1}).png().toBuffer({resolveWithObject:true});
  const [kx,ky]=Array.isArray(scale)?scale:[scale,scale];
  const x=-(origin[0]+info.trimOffsetLeft)*kx,y=-(origin[1]+info.trimOffsetTop)*ky;
- parts.push({name,input:data,width:info.width,height:info.height,dest:[x,y,info.width*kx,info.height*ky].map(round)});
+ const {width,height}=info;
+ const dest=[x,y,width*kx,height*ky].map(round);
+ // The broad cloth panels, especially the Medic's two layers of cape, can
+ // use three source pixels per play pixel. Keep exact original positions,
+ // unscaled face paintings, hands, sleeves and the approved Hunter cuts.
+ if(!name.startsWith('hunter/')&&/\/(body|cape|collar)$/.test(name)){
+  ({data,info}=await sharp(data).resize(Math.ceil(width*.8),Math.ceil(height*.8),{fit:'fill'})
+   .png().toBuffer({resolveWithObject:true}));
+ }
+ parts.push({name,input:data,width:info.width,height:info.height,dest});
 }
 export async function pack(){
  await mkdir(output,{recursive:true});
