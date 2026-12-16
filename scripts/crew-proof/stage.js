@@ -93,7 +93,10 @@ function resize(){
  canvas.style.aspectRatio=(columns*336)+' / '+(354*(4/columns));
 }
 async function init(){
- team=roles.map(practice);sync();resize();
+ // Show the outfits unobstructed. Keep the scripted gear changes in the motion demo.
+ team=roles.map(practice);
+ for(const actor of team){actor.item='fists';for(let i=0;i<22;i++)actor.step()}
+ sync();resize();
  renderer=await createWebWorld(canvas,(ctx,_atlas,imgs)=>{
   // WebWorld owns the physical surface and debounces rotation. Use the
   // dimensions it actually drew, including the current device pixel ratio.

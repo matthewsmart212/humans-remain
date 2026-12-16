@@ -23,6 +23,7 @@ try{
  };
  const saved=()=>page.evaluate(()=>Object.entries(localStorage));
  const before=await saved();
+ assert.equal((await step(1))[1],'fists','The initial lineup shows all four outfits');
  for(const role of ['hunter','survivor','engineer','medic']){
   await tap('#crew button[value="'+role+'"]');
   assert.equal((await page.locator('#play span').textContent()).toLowerCase(),'play '+role);

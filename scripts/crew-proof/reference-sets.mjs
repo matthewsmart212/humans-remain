@@ -1,6 +1,6 @@
 // node scripts/crew-proof/reference-sets.mjs
 // Prepare three local Vite playtests. These copies live outside the client build.
-// The archived upper sheets already include the current Hunter, palms and grips.
+// The archived upper sheets already include the current Hunter and grip positions.
 // Each blink is a complete painted head. There is no character editor here.
 import {cpSync,mkdirSync,readFileSync,readdirSync,writeFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
@@ -50,9 +50,6 @@ for(const [id,commit] of Object.entries(sets)){
  const drill='scripts/crew-proof/';
  for(const file of ['stage.js','drill.js'])cpSync(drill+file,root+'/'+drill+file);
  replace(drill+'stage.js',"location.href='/?proof='","location.href='./?proof='");
- replace(drill+'stage.js','team=roles.map(practice);sync();resize();',`team=roles.map(practice);
- for(const actor of team){actor.item='fists';for(let i=0;i<22;i++)actor.step()}
- sync();resize();`);
 
  const tabs=Object.keys(sets).map(key=>
   `<a href="../${key}/crew.html" ${key===id?'aria-current="page"':''}>${key.toUpperCase()}</a>`).join('');

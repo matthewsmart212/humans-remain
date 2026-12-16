@@ -58,10 +58,13 @@ try{
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('humans-remain-survivor-profile-v1')).role),role);
  }else if(proof){
   if(variant!==role){
-   await page.getByText('High bun',{exact:true}).tap();
+   await page.getByText('Dark hair',{exact:true}).tap();
    await page.getByText('Rust',{exact:true}).tap();
   }
-  if(role==='engineer')await page.waitForFunction(v=>document.querySelector('#character').src.endsWith('/'+v+'.webp'),variant);
+  await page.waitForFunction(v=>{
+   const sample=document.querySelector('#character');
+   return sample.dataset.painted===v&&sample.complete&&sample.naturalHeight===490;
+  },role==='engineer'?variant:'engineer');
   await shot('00-comparison');
   await tap(role==='hunter'?'Play Hunter':'Play Engineer');
   await page.waitForURL(url+'?**');
@@ -73,6 +76,9 @@ try{
  await tap('CUSTOMISE');
  const choice=page.getByRole('radio',{name:new RegExp('^'+role+',','i')});
  if(proof)assert.equal(await choice.getAttribute('aria-checked'),'true');
+ // Play can reuse the fitting room's cached portrait. Check it on the
+ // character card independently of the network assertions below.
+ if(proof&&proof!=='crew')await choice.locator('img[src$="/'+variant+'.webp"]').evaluate(img=>img.decode());
  await choice.tap();
  await shot('01-choose');await tap('Save survivor');
  await shot('02-title');await tap('PLAY');

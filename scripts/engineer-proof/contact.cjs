@@ -20,7 +20,7 @@ function locate(dir,role,index){
  for(const [j,id] of ['hunter','engineer','alt/engineer'].entries()){
   const ty=y(j)+ch/2;
   text(j===0?'HUNTER':'ENGINEER',20,ty-12,28,true,'ffe4ad',false);
-  text(['Reference','Workshop','Bun + rust'][j],20,ty+16,19,false,'c2c9b3',false);
+  text(['Reference','Copper bun','Dark + rust'][j],20,ty+16,19,false,'c2c9b3',false);
   for(const [i,[dir,tick]] of takes.entries()){
    const b=await locate(out,id,tick).extract({left:i===11?307:288,top:246,width:cw,height:ch}).png().toBuffer();
    entries.push({input:b,left:x(i),top:y(j)});
