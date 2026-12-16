@@ -1,0 +1,101 @@
+@font-face{font-family:Barlow;src:url('/fonts/barlow-medium.ttf')}
+@font-face{font-family:Display;src:url('/fonts/barlow-condensed-black.ttf')}
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ink:#10221f;--paper:#fff0cd;--muted:#aec5b9;--amber:#ffc675;--line:#39534a;--leaf:#1d352f}
+body{margin:0;color:var(--paper);background:radial-gradient(ellipse at 58% -15%,#2b4437,transparent 66%),#0e1d1b;font:16px/1.4 Barlow,system-ui}
+main{max-width:1300px;margin:auto;padding:18px max(25px,env(safe-area-inset-left)) 42px max(25px,env(safe-area-inset-right))}
+header,nav,.brand,.title,#tabs,#actions,#lights,#clock,button,footer{display:flex;align-items:center}
+header,footer,.title{justify-content:space-between}
+header{border-bottom:1px solid var(--line);padding-bottom:15px}
+a{color:inherit;text-decoration:none}a:hover{color:var(--amber)}
+.brand,h1,h2,h3,#tabs button,#roster button{font:normal 23px/1 Display,sans-serif;text-transform:uppercase;letter-spacing:.035em}
+.brand{gap:10px}.brand svg{color:var(--amber)}
+nav{gap:24px}#play{color:var(--amber)}#play span{margin-left:4px}
+h1,h2,h3{margin:0}
+h1{font-size:clamp(40px,4.2vw,58px)}
+.title{padding:21px 0 19px}
+#tabs{background:#0b1c19;border:1px solid var(--line);border-radius:9px;padding:4px;gap:2px}
+button{border:1px solid transparent;color:var(--muted);background:transparent;cursor:pointer;justify-content:center;font:inherit;line-height:1;touch-action:manipulation;border-radius:6px;min-height:39px;gap:8px;padding:7px 13px}
+button:hover{color:var(--paper);background:#385349}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+#tabs button{font-size:17px;padding:7px 24px;min-height:34px}
+button[aria-pressed=true],#tabs button[aria-pressed=true]{color:#1f2a21;background:var(--amber)}
+#panel{display:grid;grid-template-columns:clamp(240px,23%,296px) minmax(0,1fr);gap:18px}
+#roster{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,1fr);gap:10px;min-width:0}
+#roster button{position:relative;display:flex;flex-direction:column;justify-content:center;min-width:0;padding:9px 3px 12px;gap:4px;background:radial-gradient(ellipse at 50% 40%,#2f4a3d,#182d28 83%);border:1px solid var(--line);font-size:clamp(15px,1.45vw,19px);color:#d6dfc9;border-radius:10px;text-align:center;overflow:hidden}
+#roster button::before{content:"";position:absolute;top:10px;left:10px;width:5px;height:5px;border-radius:50%;background:#537263}
+#roster img{height:clamp(64px,8.3vw,110px);width:90%;object-fit:contain;filter:drop-shadow(1px 5px 3px #0a181a66)}
+#roster button:hover{border-color:#87a293}
+#roster button[aria-pressed=true]{border-color:var(--amber);background:radial-gradient(ellipse at 50% 43%,#6b593a,#2b3326 90%);color:var(--amber);box-shadow:inset 0 0 0 1px var(--amber)}
+#roster button[aria-pressed=true]::before{background:var(--amber)}
+article{border-radius:13px;border:1px solid #466455;overflow:hidden;background:#152c27;box-shadow:0 8px 24px #08191538;display:flex;flex-direction:column;min-width:0}
+#stage{position:relative;min-height:345px;flex:auto;aspect-ratio:2.03;background:#0f211a;width:100%}
+canvas,#loading,#stage::after{position:absolute;inset:0;width:100%;height:100%}
+#stage::after{content:'';box-shadow:inset 0 0 58px 12px #12171055;background:linear-gradient(164deg,#192114aa,transparent 32%);pointer-events:none}
+#stage>*:not(canvas){position:absolute;z-index:1}
+#loading{display:grid;place-items:center;background:#122720c4}#loading[hidden]{display:none}
+h2{top:20px;left:23px;font-size:clamp(25px,2.8vw,40px);text-shadow:0 3px 4px #151611aa}
+#lights{right:16px;top:16px;gap:6px}
+#lights button,#compass{color:var(--paper);background:#0e201ddb;border:1px solid #ffffff48}
+#lights button[aria-pressed=true]{background:var(--amber);color:var(--ink)}
+#zoom{padding:8px 10px}
+#compass{bottom:14px;right:16px;width:108px;height:108px;border-radius:50%;display:grid;place-items:center}
+#compass[hidden]{display:none}
+#compass button{position:absolute;min-height:0;width:30px;height:30px;padding:0;border-radius:50%;transform:rotate(var(--turn)) translateY(-38px)}
+#compass button::before{content:'';border:solid currentColor;border-width:2px 2px 0 0;transform:translateY(2px) rotate(-45deg);width:8px;height:8px}
+#compass span{font:18px Display;color:var(--paper)}
+#controls{padding:14px 18px}
+#actions{gap:6px;flex-wrap:wrap}
+#actions button{background:#223f36;border:1px solid #38594c;color:var(--paper)}
+#actions button:hover{border-color:#86ad91}
+#actions button[aria-pressed=true]{background:var(--amber);color:var(--ink);border-color:var(--amber)}
+#clock{margin-top:12px;border-top:1px solid var(--line);padding-top:10px;gap:4px}
+#clock button{min-width:40px;padding:8px;color:var(--paper)}
+#clock #rate{min-width:58px;background:#213b33}
+input{flex:1;min-width:0;margin:0 11px;accent-color:var(--amber);cursor:pointer}
+output{color:var(--muted);font-size:15px;min-width:48px;text-align:right;font-variant-numeric:tabular-nums}
+footer{padding:14px 1px;color:var(--muted);font-size:14px}
+#films{margin-top:24px;padding-top:25px;border-top:1px solid var(--line)}
+h3{font-size:31px;margin-bottom:17px}
+.reels{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+figure{margin:0}video{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;background:#0b1816;border-radius:9px;border:1px solid var(--line)}
+figcaption{margin-top:9px;color:var(--muted)}
+@media(max-width:960px){
+ main{padding:14px}#panel{gap:10px;grid-template-columns:196px minmax(0,1fr)}#roster{gap:6px}#controls{padding:10px}#actions button{padding:6px 10px;min-height:36px}#stage{min-height:290px}#compass{transform-origin:bottom right;transform:scale(.84)}
+}
+@media(max-width:765px){
+ .title{padding:13px 0}h1{font-size:32px}#tabs button{font-size:15px;padding:5px 11px}nav{gap:14px;font-size:15px}
+ #panel{grid-template-columns:1fr}#roster{grid-template-columns:repeat(6,1fr);grid-template-rows:none}#roster button{font-size:14px;padding:3px 1px 6px}#roster img{height:53px}
+ #roster button::before{top:5px;left:5px;width:4px;height:4px}
+ footer span+span{display:none}.reels{grid-template-columns:1fr}#films{margin-top:10px}
+}
+@media(max-width:565px){
+ main{padding:12px 10px}header{padding-bottom:11px}.brand{font-size:18px;gap:6px}.brand svg{width:20px}
+ nav{font-size:14px;gap:10px}h1{font-size:27px}#tabs button{font-size:14px;padding:4px 8px;min-height:31px}
+ #roster{grid-template-columns:repeat(3,1fr)}#roster button{flex-direction:row;font-size:14px;min-height:47px;border-radius:7px}
+ #roster img{width:38%;height:39px}#roster button::before{display:none}
+ h2{top:14px;left:13px;font-size:23px}#lights{right:9px;top:8px}#lights button{min-height:33px;padding:6px 9px}
+ #stage{aspect-ratio:1.15;min-height:230px}#compass{bottom:8px;right:8px}
+ #controls{padding:9px}#actions{gap:4px}#actions button{flex:1 1 auto;min-height:35px;font-size:15px;padding:6px 9px}
+ #clock{gap:0;padding-top:6px;margin-top:8px}#clock button{min-width:33px;padding:4px 6px}#clock #rate{min-width:45px}input{margin:0 7px}
+}
+#roster .boss{height:clamp(64px,8.3vw,110px);aspect-ratio:1;background-size:500% 400%;background-repeat:no-repeat;filter:drop-shadow(1px 5px 3px #0a181a66)}
+@media(max-width:765px){#roster .boss{height:53px}}
+@media(max-width:565px){#roster .boss{height:35px}#roster button{font-size:13px}}
+@media(max-width:385px){#roster button{font-size:12px}#roster .boss{height:30px}#tabs button{padding-inline:6px}#controls{padding-inline:6px}}
+@media(max-width:355px){nav a:first-child{display:none}.title{flex-wrap:wrap;gap:6px}#roster button{flex-direction:column;font-size:12px}#roster img{width:70%;height:36px}}
+@media(max-height:500px) and (orientation:landscape){
+ main{padding:5px 9px}
+ header{display:none}
+ .title{padding:0 0 5px}
+ h1{font-size:23px}#tabs{padding:2px}#tabs button{min-height:27px;font-size:14px;padding:3px 13px}
+ #panel{grid-template-columns:clamp(144px,22vw,200px) minmax(0,1fr);gap:8px}
+ #roster{gap:4px;grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(3,1fr)}
+ #roster button{font-size:13px;padding:3px 1px;gap:0}
+ #roster img,#roster .boss{height:clamp(41px,15vh,65px)}
+ #stage{aspect-ratio:auto;height:calc(100dvh - 139px);min-height:159px}
+ h2{font-size:22px;top:10px;left:13px}#lights{right:8px;top:8px}#lights button{min-height:31px;padding:5px 8px}
+ #compass{transform:scale(.72);right:7px;bottom:7px}
+ #controls{padding:6px 9px}#actions{gap:4px}#actions button{min-height:32px;flex:auto;font-size:14px;padding:4px 6px}
+ #clock{margin-top:5px;padding-top:4px}#clock button{min-height:32px;padding:4px}
+}

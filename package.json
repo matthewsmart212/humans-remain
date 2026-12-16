@@ -6,6 +6,7 @@
   "scripts": {
     "qa:characters": "node scripts/check-field-motion.mjs && node scripts/check-item-handoffs.mjs && node scripts/check-field-attachments.mjs && node scripts/check-field-portraits.mjs",
     "qa:crew": "npm run qa:characters && node scripts/check-field-gestures.mjs && node scripts/check-field-recovery.mjs && node scripts/check-resource-impacts.mjs && node scripts/check-crew-equipment.mjs && node scripts/check-engineer-anchors.mjs",
+    "qa:creatures": "node scripts/check-prey-animation.mjs && node scripts/check-predator-motion.mjs && node scripts/check-heavy-animation.mjs && node scripts/check-crawler-motion.mjs && node scripts/check-friendly-robots.mjs && node scripts/check-fishing-water-life.mjs && node scripts/check-gameplay-artwork.mjs && node scripts/check-native-creatures.mjs && node scripts/check-creature-guide.mjs",
     "qa:solo": "node scripts/check-solo-alpha.mjs",
     "env:world": "node scripts/environment-world.mjs",
     "env:capture": "node scripts/check-depot-render.mjs",

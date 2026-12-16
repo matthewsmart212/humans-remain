@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#10241f">
+<link rel="icon" href="/survival/field-motion/hunter-badge.webp">
+<title>Humans Remain · Field guide</title>
+<link rel="stylesheet" href="/scripts/creature-proof/stage.css">
+</head>
+<body>
+<main>
+<header>
+ <a class="brand" href="/"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path fill="currentColor" d="M14 0 24 14h-5l8 10H15v4h-2v-4H1l8-10H4z"/><path d="M14 9v11m-5-5 5 4 5-4" stroke="#132822" stroke-width="2"/></svg>Humans Remain</a>
+ <nav><a href="/crew.html">Survivors</a><a href="/" id="play">Play game <svg width="12" height="12" viewBox="0 0 12 12" stroke="currentColor" stroke-width="1.6" fill="none" aria-hidden="true"><path d="M1 11 11 1H3m8 0v8"/></svg></a></nav>
+</header>
+<section class="title">
+ <h1>Field guide</h1>
+ <div id="tabs" role="group" aria-label="Group"></div>
+</section>
+<div id="panel">
+ <div id="roster" role="group" aria-label="Select a subject"></div>
+ <article>
+  <section id="stage">
+   <canvas id="view" aria-label="Live Skia preview"></canvas>
+   <h2 id="name"></h2>
+   <div id="lights">
+    <button id="zoom" aria-pressed="false" aria-label="Widen view" title="Widen view"><svg width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
+    <button id="night" aria-pressed="false">Night</button>
+   </div>
+   <div id="loading" role="status">Entering the clearing…</div>
+   <div id="compass" role="group" aria-label="Face direction"></div>
+  </section>
+  <div id="controls">
+   <div id="actions" role="group" aria-label="Motion"></div>
+   <div id="clock">
+    <button id="pause" aria-label="Pause" title="Play or pause"></button>
+    <button id="replay" aria-label="Replay" title="Replay"><svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none"><path d="M3 10a9 9 0 1 1 1 7M3 3v7h7"/></svg></button>
+    <button id="step" aria-label="Step forward one frame" title="Step one frame"><svg width="20" height="20" fill="currentColor" viewBox="0 0 24 24"><path d="M4 4v16l12-8zM17 4h3v16h-3z"/></svg></button>
+    <button id="rate" aria-label="Change playback speed">1×</button>
+    <input id="seek" type="range" min="0" max="150" step="1" value="0" aria-label="Scrub animation">
+    <output id="timer" for="seek"></output>
+   </div>
+  </div>
+ </article>
+</div>
+<footer><span>Practice clearing · Your save stays untouched.</span><span>← → Turn &nbsp; / &nbsp; Space Pause &nbsp; / &nbsp; . Step</span></footer>
+<section id="films">
+ <h3>From the field</h3>
+ <div class="reels">
+  <figure><video controls playsinline preload="none" poster="/docs/qa/creature-motion/media/encounters.webp" src="/docs/qa/creature-motion/media/encounters.mp4" aria-label="Encounters · Wildlife and machines"></video><figcaption>Encounters · Wildlife and machines</figcaption></figure>
+  <figure><video controls playsinline preload="none" poster="/docs/qa/creature-motion/media/camp.webp" src="/docs/qa/creature-motion/media/camp.mp4" aria-label="Camp · Walking zoom"></video><figcaption>Camp · Walking zoom</figcaption></figure>
+  <figure><video controls playsinline preload="none" poster="/docs/qa/creature-motion/media/heavy.webp" src="/docs/qa/creature-motion/media/heavy.mp4" aria-label="Hound, Brute and Yardkeeper"></video><figcaption>Hound, Brute and Yardkeeper</figcaption></figure>
+  <figure><video controls playsinline preload="none" poster="/docs/qa/creature-motion/media/prey.webp" src="/docs/qa/creature-motion/media/prey.mp4" aria-label="Foraging, flight and falls"></video><figcaption>Foraging, flight and falls</figcaption></figure>
+  <figure><video controls playsinline preload="none" poster="/docs/qa/creature-motion/media/stillwater.webp" src="/docs/qa/creature-motion/media/stillwater.mp4" aria-label="Stillwater · Hunter lands a pike"></video><figcaption>Stillwater · Hunter lands a pike</figcaption></figure>
+  <figure><video controls playsinline preload="none" poster="/docs/qa/creature-motion/media/waterlife.webp" src="/docs/qa/creature-motion/media/waterlife.mp4" aria-label="Close up · Lake and meadow"></video><figcaption>Close up · Lake and meadow</figcaption></figure>
+ </div>
+</section>
+</main>
+<script type="module" src="/scripts/creature-proof/stage.js"></script>
+</body>
+</html>
