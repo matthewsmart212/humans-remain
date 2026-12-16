@@ -90,10 +90,10 @@ async function rehearse(legacy){
   const p=placement(site);
   walk(site,p.x,p.y+45);
   press(p.id+':'+verb);
-  if(verb==='READ'){
+  if(['READ','FIT','CHECK','OPEN'].includes(verb)){
    step();
    assert.equal(kit.sample(world).stationPanel,'patch-evidence');
-   assert.equal(game.patchEvidence(world).wind,site);
+   assert.equal(game.patchEvidence(world).wind,verb==='CHECK'||verb==='OPEN'?'pump':site);
    world.stationPanel=undefined;
   }
  }

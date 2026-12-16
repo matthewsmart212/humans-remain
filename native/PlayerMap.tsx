@@ -1,7 +1,7 @@
 import {NATIVE_MAP_PORTRAITS} from './field-portraits';
 import {campRaidNotice} from '../src/camp-hud';
 import React,{memo,useCallback,useEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react';
-import {AccessibilityInfo,Animated,BackHandler,Easing,PixelRatio,Platform,Pressable,StyleSheet,Text,View,type GestureResponderEvent} from 'react-native';
+import {AccessibilityInfo,Animated,BackHandler,Easing,Image,PixelRatio,Platform,Pressable,StyleSheet,Text,View,type GestureResponderEvent} from 'react-native';
 import AnimatedUI,{useAnimatedReaction,useAnimatedStyle,useDerivedValue,useSharedValue,type SharedValue} from 'react-native-reanimated';
 import {GestureDetector,GestureStateManager,useManualGesture,type ManualGesture} from 'react-native-gesture-handler';
 import {scheduleOnRN,scheduleOnUI} from 'react-native-worklets';
@@ -26,6 +26,8 @@ import {playerMapLabels} from '../src/player-map-labels';
 import {PLAYER_MAP_NIGHT,playerMapNightAmount,playerMapInk} from '../src/player-map-lighting';
 import {patchMapLead,samePatchMapLead} from '../src/patch-map';
 import {PatchFieldJournal} from './PatchFieldJournal';
+import {WindStory} from '../src/WindStory';
+import {storyTitle} from '../src/wind-story-data';
 import {patchJournalStage,patchLeadTitle} from '../src/patch-journal';
 import {clearWaypoint,currentWaypoint,placeWaypoint,WaypointTap,WAYPOINT_PIN} from '../src/waypoint';
 
@@ -134,6 +136,10 @@ function NativePlayerMap({world,width,height,safe,onClose,active=true,fullZoom=f
  const continuous=continuousCamera?.(Math.min(MIN_PLAY_ZOOM,zoom?.get()??1))??undefined;
  const portrait=useImage(NATIVE_MAP_PORTRAITS[world.current?.survivorRole??'survivor']);
  const [sample,setSample]=useState(()=>sampleWorld(world.current!));
+ const [reading,setReading]=useState(false);
+ const hasBook=active&&!sample.scene&&!!sample.world.progression?.windPass;
+ const bookOpen=hasBook&&reading;
+ useEffect(()=>{if(!hasBook)setReading(false)},[hasBook]);
  const [placingWaypoint,setPlacingWaypoint]=useState(false),waypointTap=useRef(new WaypointTap());
  useEffect(()=>{setPlacingWaypoint(false);waypointTap.current.cancel()},[sample.world,sample.scene]);
  const scene=useMemo(()=>playerMapScene(sample.world),[sample.world,sample.layout,sample.scene]);
@@ -241,6 +247,11 @@ function NativePlayerMap({world,width,height,safe,onClose,active=true,fullZoom=f
  const findMe=()=>{const w=world.current;if(!w)return;following.current=true;uiFollowing.value=true;uiEpoch.value=++cameraEpoch.current;updateCamera({zoom:Math.max(cameraRef.current.zoom,w.scene?1:outdoorMinimumZoom),focus:{x:w.player.x,y:w.player.y}})};
  const fit=()=>{following.current=false;uiFollowing.value=false;uiEpoch.value=++cameraEpoch.current;updateCamera({zoom:1,focus:{x:scene.bounds.left+scene.bounds.width/2,y:scene.bounds.top+scene.bounds.height/2}})};
  const target=currentWaypoint(sample.world),lead=sample.lead;
+ const patch=active&&patchJournalStage(sample.world);
+ // Leave the north edge of the map clear on phones at Wind Pass.
+ const bookAnchor=width<=640&&height>=460
+  ? {bottom:Math.max(12,safe.bottom)+(patch||lead?110:0)}
+  : {top:Math.max(12,safe.top)+(sample.raid&&width<=760?42:0)};
  const showLead=()=>{
   if(!lead)return;
   setPlacingWaypoint(false);
@@ -259,7 +270,7 @@ function NativePlayerMap({world,width,height,safe,onClose,active=true,fullZoom=f
  return <Animated.View pointerEvents={active?'auto':'none'} style={[s.overlay,{opacity:continuous?1:progress,backgroundColor:'transparent'}]}>
   {sources.map(url=><MapTextureLoader key={url+'|'+retry} textureKey={url} source={url===PLAYER_MAP_TERRAIN_URL?require('../public/maps/world-illustrated.webp'):BUNDLED_ART[url]??(url.startsWith('/')?WORLD_URL+url:url)} onImage={reportTexture} diagnostics={diagnostics}/>)}
   {features.illustrations.length>0&&<MapTextureLoader key={'camp-art|'+retry} textureKey="camp-art" source={require('../public/maps/camp-atlas-v2.webp')} onImage={reportTexture} diagnostics={diagnostics}/>}
-  <AnimatedUI.View style={[s.panel,{borderWidth:0,borderRadius:0},mapOpacity]}>
+  <AnimatedUI.View pointerEvents={bookOpen?'none':'auto'} accessibilityElementsHidden={bookOpen} importantForAccessibility={bookOpen?'no-hide-descendants':'auto'} style={[s.panel,{borderWidth:0,borderRadius:0},mapOpacity]}>
    <View ref={body} style={s.map} onLayout={event=>{const {width,height}=event.nativeEvent.layout;gesture.current=null;setSize({width:Math.max(1,width),height:Math.max(1,height)});body.current?.measureInWindow((x,y)=>{origin.current={x,y}})}}>
     {/* Kept mounted while closed: creating the native canvas at the open threshold stalls a pinch. */}
     <Canvas pointerEvents="none" style={StyleSheet.absoluteFill}>
@@ -308,17 +319,28 @@ function NativePlayerMap({world,width,height,safe,onClose,active=true,fullZoom=f
    {lead&&<Pressable accessibilityRole="button" accessibilityLabel={`Show ${lead.label} on the map`} onPress={showLead} style={({pressed})=>[s.lead,{left:Math.max(12,safe.left),bottom:Math.max(12,safe.bottom)},pressed&&s.pressed]}>
     <ControlSymbol kind="location"/><View><Text style={s.leadTitle}>{patchLeadTitle(sample.world)}</Text><Text style={s.leadLabel}>Locate {lead.label}</Text></View>
    </Pressable>}
-   {active&&patchJournalStage(sample.world)&&<PatchFieldJournal world={sample.world} width={size.width} height={size.height} safe={safe}/>}
+   {hasBook&&!placingWaypoint&&<Pressable accessibilityRole="button" accessibilityLabel={`Read ${storyTitle}, Wind Pass`}
+    onPress={()=>{waypointTap.current.cancel();setReading(true)}}
+    style={({pressed})=>[s.book,{left:Math.max(12,safe.left),...bookAnchor,maxWidth:width-Math.max(12,safe.left)-Math.max(12,safe.right)-60},pressed&&s.pressed]}>
+    <Image source={require('../public/survival/patch-ui-v1/journal-book.png')} resizeMode="contain" style={{width:28,height:28}}/>
+    {width<=700&&height<460?<Text style={s.bookTitle}>Wind Pass</Text>:
+     <View style={{flexShrink:1}}><Text style={s.bookSite}>WIND PASS</Text><Text style={s.bookTitle}>{storyTitle}</Text></View>}
+   </Pressable>}
+   {patch&&<PatchFieldJournal world={sample.world} width={size.width} height={size.height} safe={safe}/>}
    {active&&sample.raid&&<View pointerEvents="none" style={[s.raid,{top:Math.max(12,safe.top)}]}><Text style={s.raidLabel}>{sample.raid}</Text></View>}
    <MapAction kind="place" label={placingWaypoint?'Cancel waypoint placement':'Place waypoint'} selected={placingWaypoint} top={Math.max(12,safe.top)+58} right={Math.max(12,safe.right)} onPress={()=>{waypointTap.current.cancel();setPlacingWaypoint(v=>!v)}}/>
    {sample.waypoint&&<MapAction kind="clear" label="Remove waypoint" top={Math.max(12,safe.top)+116} right={Math.max(12,safe.right)} onPress={removeDestination}/>}
    {placingWaypoint&&<View pointerEvents="none" style={[s.placementHint,{top:Math.max(12,safe.top)+62,right:Math.max(12,safe.right)+64}]}><Text style={s.placementText}>Tap a spot to set your waypoint</Text></View>}
   </AnimatedUI.View>
+  {bookOpen&&<WindStory world={sample.world} mode="journal" safe={safe} onClose={()=>setReading(false)}/>}
  </Animated.View>;
 }
 export default memo(NativePlayerMap);
 
 const s=StyleSheet.create({
+ book:{position:'absolute',minHeight:54,paddingHorizontal:12,paddingVertical:6,gap:10,alignItems:'center',flexDirection:'row',backgroundColor:'#1b2625',borderColor:'#cf9e60',borderWidth:1,borderRadius:6},
+ bookSite:{color:'#f2bf78',fontFamily:atlasFont,fontSize:14,lineHeight:17,letterSpacing:1.5},
+ bookTitle:{color:'#fff0cc',fontFamily:Platform.OS==='ios'?'Georgia':'serif',fontSize:18,lineHeight:22},
  lead:{position:'absolute',minHeight:48,paddingHorizontal:12,paddingVertical:6,borderWidth:1,borderColor:'#ab8c58',borderRadius:6,flexDirection:'row',gap:10,alignItems:'center',backgroundColor:'#272a24f5'},
  leadTitle:{fontFamily:atlasFont,fontSize:11,color:'#f0c88c'},leadLabel:{fontFamily:atlasFont,fontSize:15,color:'#fff1d2'},
  waypointLabel:{position:'absolute',width:68,paddingVertical:3,borderWidth:1,borderColor:'#b99355',borderRadius:5,backgroundColor:'#123b3de8'},waypointText:{fontFamily:atlasFont,fontSize:11,color:'#f4e6c7',textAlign:'center'},placementHint:{position:'absolute',maxWidth:180,paddingVertical:9,paddingHorizontal:13,borderWidth:1,borderColor:'#bd985a',borderRadius:9,backgroundColor:'#143b3ef2'},placementText:{fontFamily:atlasFont,fontSize:13,lineHeight:16,color:'#f4e6c7'},

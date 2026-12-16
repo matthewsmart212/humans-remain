@@ -1,3 +1,4 @@
+import {windReading} from './wind-moment';
 import {restoreYardResidents,stepYardResidents} from './yard-residents';
 import {clearDepotLanding,depotBlocked,depotEnabled} from './depot-layout';
 import {placeRailworks} from './railworks-placement';
@@ -74,7 +75,7 @@ export function createCampPlaySession(draft:WorldLayout,from?:{x:number;y:number
 export type SimulationPhase='simMovementMs'|'simProgressionMs'|'simCombatMs'|'simWildlifeMs'|'simEnvironmentMs'|'simSurvivalMs';
 export type SimulationProfiler=(phase:SimulationPhase,ms:number)=>void;
 export function stepCampPlaySession(world:World,input:{x:number;y:number},sprint:boolean,swing:boolean,profile?:SimulationProfiler,peers?:readonly CoopPeer[]){
- if(world.phase==='over')return;
+ if(world.phase==='over'||windReading.has(world))return;
  let phaseStart=profile?performance.now():0;
  const finishPhase=profile?(phase:SimulationPhase)=>{const now=performance.now();profile(phase,now-phaseStart);phaseStart=performance.now()}:undefined;
  stepGates(world,STEP);

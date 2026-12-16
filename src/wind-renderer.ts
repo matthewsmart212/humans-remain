@@ -30,6 +30,34 @@ export function windLights(layout:WorldLayout,view:LightViewport):CampLight[]{
 }
 
 type Box={x:number;y:number;width:number;height:number};
+// Kit’s cup at the harness bench and its schoolmates on the cistern lip.
+// Work inside the fixture’s transform so the rims stay seated under flips,
+// rotations, depth fades and editor resizes. The origin is the base of the cup.
+function enamelCup(ctx:CanvasRenderingContext2D,b:Box,u:number,v:number,size:number,full:boolean,reverse=false){
+ ctx.save();
+ ctx.translate(b.x+u*b.width,b.y+v*b.height);
+ ctx.scale((reverse?-1:1)*size,size);
+ function oval(x:number,y:number,rx:number,ry:number,paint:string){
+  ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fillStyle=paint;ctx.fill();
+ }
+ oval(2,1,13,3.5,'#261509a8');
+ ctx.beginPath();ctx.ellipse(10,-9,5,5.5,0,0,Math.PI*2);
+ ctx.strokeStyle='#461c0f';ctx.lineWidth=4;ctx.stroke();
+ ctx.strokeStyle='#df6033';ctx.lineWidth=2;ctx.stroke();
+ ctx.beginPath();ctx.moveTo(-10,-17);ctx.lineTo(-9,-2);
+ ctx.quadraticCurveTo(0,3,9,-2);ctx.lineTo(10,-17);ctx.closePath();
+ ctx.fillStyle='#992613';ctx.fill();ctx.strokeStyle='#35170f';ctx.lineWidth=1.6;ctx.stroke();
+ oval(-2,-10,6,8,'#cf3b19');
+ ctx.fillStyle='#ff9651';ctx.fillRect(-6,-13,2,8);
+ oval(0,-17,11.5,4.7,'#4f2b1c');
+ oval(0,-17,10.5,3.8,'#ffe2a8');
+ oval(0,-17,8.6,2.4,full?'#57938c':'#5e3124');
+ // Flecks of exposed metal below the rolled cream rim.
+ ctx.fillStyle='#482019';ctx.fillRect(3,-14,3,3);ctx.fillRect(1,-12,2,1);
+ ctx.fillStyle='#ffeab1';ctx.fillRect(-7,-20,4,1.5);
+ if(full)ctx.fillRect(-3,-17,5,1.5);
+ ctx.restore();
+}
 export function drawWindFixture(ctx:CanvasRenderingContext2D,w:World,p:Placement,b:Box,im:HTMLImageElement,
  imgs:Record<string,HTMLImageElement>,time:number){
  const id=p.assetId,post=id==='wind-post',pump=id==='wind-pump';
@@ -41,6 +69,11 @@ export function drawWindFixture(ctx:CanvasRenderingContext2D,w:World,p:Placement
  const progress=w.progression?.windPass;
  drawActorGroundShadow(ctx,p.x,p.y-width*.05,width*.62,width*.16);
  ctx.drawImage(im,b.x,b.y,b.width,b.height);
+ if(id==='wind-bench')enamelCup(ctx,b,.135,.57,b.width/186,!!progress?.tank);
+ if(id==='wind-spring'){
+  enamelCup(ctx,b,.20,.592,b.width/252,!!progress?.tank,true);
+  enamelCup(ctx,b,.335,.639,b.width/239,!!progress?.tank);
+ }
  ctx.save();
  if(pump){
   const wheel=imgs[assetImageKey(WIND_ROTOR)];

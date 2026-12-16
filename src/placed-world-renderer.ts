@@ -1,3 +1,4 @@
+import {windReveal} from './wind-moment';
 import {drawWindFixture} from './wind-renderer';
 import {drawFootfalls} from './footfall';
 import {fieldAnimationAvailable} from './field-pose';
@@ -398,7 +399,7 @@ export function editorCamera(width:number,height:number,w:World,view:EditorView,
  }
  const pan=stationMenuPan(w,lw,lh,{x,y,scale:scale/pixelRatio},followPlay,now);
  const base={x:x+pan.x,y:y+pan.y,scale:scale/pixelRatio};
- const shot=followPlay&&meetingEnabled?patchMeetingCamera(w,base,lw,lh,now):{...base,meeting:0};
+ const shot=followPlay&&meetingEnabled?patchMeetingCamera(w,w.layout?.windPassVersion?windReveal(w,base,lw,lh):base,lw,lh,now):{...base,meeting:0};
  return {...shot,scale:shot.scale*pixelRatio};
 }
 function drawGroundedWorker(ctx:CanvasRenderingContext2D,imgs:Record<string,HTMLImageElement>,w:World,atlas:Atlas){

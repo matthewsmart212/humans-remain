@@ -1,0 +1,92 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {basename} from 'node:path';
+import {build} from 'esbuild';
+
+// Both adapters run against their real cue tracker, with only the speakers,
+// browser network and React Native asset module replaced for headless use.
+const code=await build({stdin:{resolveDir:process.cwd(),contents:`
+ export * from './src/patch-audio-cues';
+ export * from './src/patch-audio';
+ export * from './native/patch-audio';
+`},bundle:true,platform:'node',format:'esm',write:false,plugins:[{name:'audio-stubs',setup(b){
+ b.onResolve({filter:/^expo-audio$/},()=>({path:'expo-audio',namespace:'player'}));
+ b.onLoad({filter:/.*/,namespace:'player'},()=>({contents:'export const createAudioPlayer=globalThis.createMockPlayer;'}));
+ b.onLoad({filter:/\.wav$/},({path})=>({contents:'module.exports='+JSON.stringify(basename(path,'.wav'))}));
+}}]});
+const requests=[],web=[],native=[],loading=[];
+globalThis.createMockPlayer=id=>({play(){native.push(id)},remove(){}});
+globalThis.window={AudioContext:class{
+ state='running';
+ createBufferSource(){return {connect(){},start(){web.push(this.buffer)},stop(){}}}
+ createGain(){return {connect(){},gain:{}}}
+ async decodeAudioData(id){return id}
+ async close(){}
+}};
+globalThis.fetch=async url=>{
+ const id=basename(url,'.wav');requests.push(id);
+ return {arrayBuffer:()=>new Promise(resolve=>loading.push(()=>resolve(id)))};
+};
+const decode=async()=>{await Promise.resolve();for(const resolve of loading.splice(0))resolve();await new Promise(resolve=>setImmediate(resolve))};
+const game=await import('data:text/javascript;base64,'+Buffer.from(code.outputFiles[0].text).toString('base64'));
+const world=()=>({progression:{},phase:'day',player:{hp:100},tick:0});
+const sites={cart:'wind-cart',tent:'wind-tent',pump:'brake',tank:'wind-water',harness:'wind-harness'};
+for(const cue of Object.values(sites)){
+ const wav=readFileSync('public/audio/patch/'+cue+'.wav');
+ assert.equal(wav.toString('ascii',0,4),'RIFF');
+ assert.equal(wav.toString('ascii',8,12),'WAVE');
+ assert.equal(wav.readUInt32LE(40),wav.length-44);
+ const seconds=wav.readUInt32LE(40)/wav.readUInt32LE(28);
+ assert(seconds>.5&&seconds<3.3);
+ let peak=0;
+ for(let i=44;i<wav.length;i+=2)peak=Math.max(peak,Math.abs(wav.readInt16LE(i)));
+ assert(peak>8000&&peak<20000,cue+' has signal with headroom');
+}
+for(const order of [['cart','pump','tank','tent','harness'],['tent','cart','pump','tank','harness'],['pump','tank','harness','tent','cart']]){
+ const w=world(),player=new game.PatchAudio(),phone=new game.NativePatchAudio();
+ phone.enabled=true;
+ const step=(active=true)=>{player.update(w,active);phone.update(w,active)};
+ step();
+ for(const [i,key] of order.entries()){
+  (w.progression.windPass??={})[key]=true;
+  step(); // Touch can arrive before the first browser audio unlock.
+  if(i===0){
+   player.unlock();
+   assert.deepEqual(requests.splice(0),[...game.PATCH_CUES]);
+   assert(!game.PATCH_CUES.some(id=>id.startsWith('wind-')),'Trail cues stay cold until used');
+  }
+  step();await decode();step();step();
+  assert.deepEqual(native.splice(0),[sites[key]]);
+  assert.deepEqual(web.splice(0),[sites[key]]);
+  assert.deepEqual(requests.splice(0),key==='pump'?[]:[sites[key]]);
+ }
+ const resumed=structuredClone(w);
+ step(false);step();player.update(resumed,true);phone.update(resumed,true);
+ assert.equal(web.length+native.length,0,'Pause and restore never replay discoveries');
+ player.dispose();phone.stop();
+}
+for(const reason of ['mute','pause','travel','reload','dispose']){
+ const w=world(),player=new game.PatchAudio();
+ player.unlock();await decode();player.update(w,true);
+ w.progression.windPass={cart:true};player.update(w,true);
+ if(reason==='mute')player.enabled=false;
+ if(reason==='travel')w.scene={};
+ if(reason==='reload')w.progression=structuredClone(w.progression);
+ if(reason==='dispose')player.dispose();
+ player.update(w,reason!=='pause');
+ await decode();player.enabled=true;w.scene=undefined;player.update(w,true);
+ assert.equal(web.length,0,reason+' invalidates pending playback');
+ player.dispose();
+}
+const muted=new game.NativePatchAudio(),silent=world();
+muted.update(silent,true);silent.progression.windPass={pump:true};muted.update(silent,true);
+muted.enabled=true;muted.update(silent,true);assert.equal(native.length,0);
+
+// The pump shares its latch with a pickup inside Restoration Hall. Playing
+// that existing cue must not depend on Wind Pass or the outdoor queue.
+const hall=world(),player=new game.PatchAudio();
+hall.scene={id:'robot-yard-restoration-hall'};hall.patchQuest={};
+player.unlock();await decode();player.update(hall,true);
+hall.patchQuest.servoClaimed=true;player.update(hall,true);
+assert.deepEqual(web,['brake']);player.dispose();
+console.log('Wind Pass audio passed three discovery orders, first touch, no replay, mute and delayed decode cancellation.');

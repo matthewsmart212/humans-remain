@@ -1,3 +1,5 @@
+import {windRecords as notes} from './wind-story-data';
+import {turnWindMechanism} from './wind-moment';
 import {startFieldWork} from './field-work';
 import type {PlayInteraction} from './play-interaction';
 import {drinkWater,timeOf,withinActionReach,type Vec,type World} from './survival-engine';
@@ -14,7 +16,8 @@ export function validWindPass(value:unknown){
 }
 
 const sites=['cart','pump','tank','tent','spring','bench'] as const;
-type Site=typeof sites[number];
+export type WindSite=typeof sites[number];
+type Site=WindSite;
 const index=new WeakMap<WorldLayout,Map<Site,number>>();
 function slots(layout:WorldLayout){
  let saved=index.get(layout);
@@ -35,32 +38,26 @@ function slots(layout:WorldLayout){
 function near(w:World,site:Site):Vec|undefined{
  const layout=w.layout;
  if(!w.progression||w.scene||!layout?.windPassVersion)return;
- const i=slots(layout).get(site);
- if(i===undefined)return;
- const p=layout.items[i];
- if(p?.id!=='wind-'+site||p.assetId!==p.id)return;
+ const p=windFixture(layout,site);
+ if(!p)return;
  if(!p.flipY&&(Math.abs(w.player.x-p.x)>90+45*p.scale||Math.abs(w.player.y-p.y)>90+45*p.scale))return;
  const [x,y]=placementPoint(p,p.x,p.y+45*p.scale);
  if(withinActionReach(w,{x,y},90))return {x,y};
 }
 
-const notes={
- cart:{
-  wind:'cart',title:'One short',provenance:'Stillwater School · Roll call',art:'/survival/wind-pass-v1/cart.webp',
-  text:'East Relay says our train arrived. We crossed the lake in fishing boats. Seventeen children at the cart. There should be eighteen.',
-  annotationLabel:'On the back',annotation:'North to the red blades, then southeast to the tent at Lantern Fold.',
- },
- tent:{
-  wind:'tent',title:'Eighteen cups',provenance:'Lantern Fold · Night register',art:'/survival/wind-pass-v1/tent.webp',
-  text:'Kit ran ahead with the cups. We filled them in a row on the bench. I counted twice before I let anyone drink.',
-  annotationLabel:'For the next crossing',annotation:'Release the pump brake northwest of here. Open the tank valve. Rinse the spare harness at the bench. It’s yours.',
- },
-} as const;
+export function windFixture(layout:WorldLayout,site:Site){
+ const i=slots(layout).get(site);
+ if(i===undefined)return;
+ const p=layout.items[i];
+ if(p?.id==='wind-'+site&&p.assetId===p.id)return p;
+}
 export function windPassNote(w:World){
  if(w.stationPanel!=='patch-evidence')return;
  const q=w.progression?.windPass;
  if(q?.cart&&near(w,'cart'))return notes.cart;
  if(q?.tent&&near(w,'tent'))return notes.tent;
+ if(q?.harness&&near(w,'bench'))return notes.bench;
+ if(near(w,'pump')||near(w,'tank')||near(w,'spring')||near(w,'bench'))return notes.pump;
 }
 
 // The journal keeps the original register entries, even if an editor moves
@@ -106,8 +103,10 @@ function use(w:World,site:Site,verb:string){
  if(!run||w.phase==='over'||w.player.hp<=0||w.player.downedUntil||w.bruteGrab||w.stationPanel||!near(w,site))return false;
  const current=prompt(w,site);
  if(current.verb!==verb)return false;
- const notice=(message:string)=>{w.notice=message;w.noticeUntil=timeOf(w)+6;return true};
- if(verb==='CHECK')return notice(current.hint);
+ if(verb==='CHECK'){
+  w.stationPanel='patch-evidence';
+  return true;
+ }
  if(site==='spring')return !!run.windPass?.tank&&w.thirst<=99&&drinkWater(w);
  const q=run.windPass??={};
  if(site==='cart'||site==='tent'){
@@ -117,16 +116,21 @@ function use(w:World,site:Site,verb:string){
  }
  w.repairCheckpoint=true;
  startFieldWork(w,'gather');
+ if(site==='pump'||site==='tank')turnWindMechanism(w,site,windFixture(w.layout!,site)!);
  if(site==='pump'){
   q.pump=true;
-  return notice('Pump running · Open the red valve on the tank to the east.');
+  return true;
  }
  if(site==='tank'){
   q.tank=true;
-  return notice('Clean water · Head southeast to Lantern Fold. Check the bench by the spring.');
+  // Even a survivor who went straight to the pump learns who the water
+  // was for and where to claim the keeper's reward.
+  w.stationPanel='patch-evidence';
+  return true;
  }
  q.harness=true;
- return notice('Rescue harness fitted · Sprinting now costs 20% less stamina.');
+ w.stationPanel='patch-evidence';
+ return true;
 }
 
 export function windPassInteraction(w:World):PlayInteraction|undefined{

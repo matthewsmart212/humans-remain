@@ -23,7 +23,9 @@ export const windAssets=[
   anchor:EVACUATION_BACKPACK_ANCHOR.map(v=>v*192),allowTransparency:false},
  part('pump','Wind pump',550,788,504,[[.23,.89],[.77,.89],[.8,.99],[.2,.99]]),
  part('tank','Header tank',478,631,292,[[.06,.74],[.94,.74],[.97,.99],[.03,.99]]),
- part('cart','School cart',376,391,208,[[.05,.46],[.61,.39],[.9,.65],[.8,.84],[.17,.77]]),
+ // Sort at the wheels. The scarf below them lies on the ground, so a reader
+ // standing on it must be in front of the cart even at the collision stop.
+ {...part('cart','School cart',376,391,208,[[.05,.46],[.61,.39],[.9,.65],[.8,.84],[.17,.77]]),sortPoint:[.5,.8] as [number,number]},
  part('tent','Rescue bivouac',590,426,428,[[.23,.6],[.83,.61],[.96,.93],[.07,.96]]),
  part('bench','Harness bench',324,232,186,[[.08,.68],[.92,.68],[.92,.99],[.08,.99]]),
  part('spring','Stone cistern',416,329,239,[[.03,.6],[.2,.43],[.8,.43],[.97,.6],[.93,.84],[.72,.98],[.22,.94],[.07,.82]]),
