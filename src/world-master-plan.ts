@@ -10,6 +10,10 @@ export type PlanRoute={id:string;from:string;to:string;via?:readonly PlanPoint[]
 export type PlanDistrict={id:string;number:number;name:string;direction:string;centre:PlanPoint;outline:readonly PlanPoint[];node:string;ground:string;purpose:string;status:'built'|'planned';statusLabel?:string;colour:string};
 export const districtStatusLabel=(district:PlanDistrict)=>district.statusLabel??(district.status==='built'?'Existing home base':'Ground built · content planned');
 export const WORLD_PLAN_BOUNDS:PlanRect=WORLD_GROUND_BOUNDS;
+// The square planning sheet and the pan/zoom controls share the same centred,
+// isotropic projection, even when the ridge makes the world taller than wide.
+const {x,y,width,height}=WORLD_PLAN_BOUNDS,size=Math.max(width,height);
+export const WORLD_PLAN_FRAME={x:x+(width-size)/2,y:y+(height-size)/2,unit:size/1000};
 // The revision-68 saved hearth, converted without rounding or moving anything.
 export const WORLD_PLAN_CAMP:PlanPoint=[2422.3919283440346,2268.9620145056724];
 export const WORLD_PLAN_NODES:Record<string,PlanPoint>={

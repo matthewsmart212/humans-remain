@@ -22,14 +22,14 @@ export function nativeMapPoint(point:MapPoint,view:PlayerMapView){'worklet';retu
 export function nativeMapPan(view:PlayerMapView,from:MapPoint,to:MapPoint,width:number,height:number){
  'worklet';return{x:view.x+from.x/view.scale-(to.x-width/2)/view.scale,y:view.y+from.y/view.scale-(to.y-height/2)/view.scale};
 }
-export type NativeMapLabelData={x:number;y:number;kind:string;label:string;illustration?:{x:number;y:number;width:number;height:number;rotation:number;kind:string}};
+export type NativeMapLabelData={x:number;y:number;kind:string;label:string;minScale?:number;illustration?:{x:number;y:number;width:number;height:number;rotation:number;kind:string}};
 export function nativeMapLabel(data:NativeMapLabelData,view:PlayerMapView,width:number,height:number,campSpan:number){
  'worklet';
  const art=data.illustration,anchor=nativeMapPoint(art??data,view),detail=Math.max(0,Math.min(1,(campSpan*view.scale-260)/40));
  const factor=art?.kind==='camp'?Math.max(1,28/(art.width*view.scale)):1,artHeight=art?(Math.abs(Math.sin(art.rotation))*art.width+Math.abs(Math.cos(art.rotation))*art.height)*view.scale*factor:24;
  const w=data.label.length*7+8,h=15,top=data.kind==='headquarters'?anchor.y-artHeight/2-h-5:anchor.y+(data.kind==='camp'?Math.max(28,artHeight/2+4):artHeight/2+4),left=anchor.x-w/2;
  const inView=anchor.x>=-120&&anchor.y>=-120&&anchor.x<=width+120&&anchor.y<=height+120,inside=left>=8&&top>=8&&left+w<=width-8&&top+h<=height-8,controls=left<width&&left+w>width-76&&top<184&&top+h>0;
- const opacity=data.kind==='camp'||data.kind==='mine'||data.kind==='vehicle'||data.kind==='depot'||data.kind==='windmill'||data.kind==='fishing'?1:detail;
+ const opacity=data.kind==='camp'||data.kind==='mine'||data.kind==='vehicle'||data.kind==='depot'||data.kind==='windmill'||data.kind==='fishing'||(data.kind==='tent'&&view.scale>=(data.minScale??0))?1:detail;
  return{anchor,left,top,width:w,opacity:inView?opacity:0,labelOpacity:inView&&inside&&!controls?opacity:0};
 }
 /** Mirrors the tile request coverage, not the per-pixel camera transform. */

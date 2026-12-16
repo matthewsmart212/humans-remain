@@ -25,9 +25,7 @@ import {PLAYER_MAP_MARKER,mapArtDisplayFactor} from '../src/player-map-art';
 import {playerMapLabels} from '../src/player-map-labels';
 import {PLAYER_MAP_NIGHT,playerMapNightAmount,playerMapInk} from '../src/player-map-lighting';
 import {patchMapLead,samePatchMapLead} from '../src/patch-map';
-import {PatchFieldJournal} from './PatchFieldJournal';
-import {WindStory} from '../src/WindStory';
-import {storyTitle} from '../src/wind-story-data';
+import {QuestBook} from '../src/QuestBook';
 import {patchJournalStage,patchLeadTitle} from '../src/patch-journal';
 import {clearWaypoint,currentWaypoint,placeWaypoint,WaypointTap,WAYPOINT_PIN} from '../src/waypoint';
 
@@ -137,7 +135,7 @@ function NativePlayerMap({world,width,height,safe,onClose,active=true,fullZoom=f
  const portrait=useImage(NATIVE_MAP_PORTRAITS[world.current?.survivorRole??'survivor']);
  const [sample,setSample]=useState(()=>sampleWorld(world.current!));
  const [reading,setReading]=useState(false);
- const hasBook=active&&!sample.scene&&!!sample.world.progression?.windPass;
+ const hasBook=active&&!!(patchJournalStage(sample.world)||(!sample.scene&&sample.world.progression?.windPass));
  const bookOpen=hasBook&&reading;
  useEffect(()=>{if(!hasBook)setReading(false)},[hasBook]);
  const [placingWaypoint,setPlacingWaypoint]=useState(false),waypointTap=useRef(new WaypointTap());
@@ -247,10 +245,9 @@ function NativePlayerMap({world,width,height,safe,onClose,active=true,fullZoom=f
  const findMe=()=>{const w=world.current;if(!w)return;following.current=true;uiFollowing.value=true;uiEpoch.value=++cameraEpoch.current;updateCamera({zoom:Math.max(cameraRef.current.zoom,w.scene?1:outdoorMinimumZoom),focus:{x:w.player.x,y:w.player.y}})};
  const fit=()=>{following.current=false;uiFollowing.value=false;uiEpoch.value=++cameraEpoch.current;updateCamera({zoom:1,focus:{x:scene.bounds.left+scene.bounds.width/2,y:scene.bounds.top+scene.bounds.height/2}})};
  const target=currentWaypoint(sample.world),lead=sample.lead;
- const patch=active&&patchJournalStage(sample.world);
  // Leave the north edge of the map clear on phones at Wind Pass.
  const bookAnchor=width<=640&&height>=460
-  ? {bottom:Math.max(12,safe.bottom)+(patch||lead?110:0)}
+  ? {bottom:Math.max(12,safe.bottom)+(lead?70:0)}
   : {top:Math.max(12,safe.top)+(sample.raid&&width<=760?42:0)};
  const showLead=()=>{
   if(!lead)return;
@@ -319,20 +316,18 @@ function NativePlayerMap({world,width,height,safe,onClose,active=true,fullZoom=f
    {lead&&<Pressable accessibilityRole="button" accessibilityLabel={`Show ${lead.label} on the map`} onPress={showLead} style={({pressed})=>[s.lead,{left:Math.max(12,safe.left),bottom:Math.max(12,safe.bottom)},pressed&&s.pressed]}>
     <ControlSymbol kind="location"/><View><Text style={s.leadTitle}>{patchLeadTitle(sample.world)}</Text><Text style={s.leadLabel}>Locate {lead.label}</Text></View>
    </Pressable>}
-   {hasBook&&!placingWaypoint&&<Pressable accessibilityRole="button" accessibilityLabel={`Read ${storyTitle}, Wind Pass`}
+   {hasBook&&!placingWaypoint&&<Pressable accessibilityRole="button" accessibilityLabel="Open quest journal"
     onPress={()=>{waypointTap.current.cancel();setReading(true)}}
     style={({pressed})=>[s.book,{left:Math.max(12,safe.left),...bookAnchor,maxWidth:width-Math.max(12,safe.left)-Math.max(12,safe.right)-60},pressed&&s.pressed]}>
     <Image source={require('../public/survival/patch-ui-v1/journal-book.png')} resizeMode="contain" style={{width:28,height:28}}/>
-    {width<=700&&height<460?<Text style={s.bookTitle}>Wind Pass</Text>:
-     <View style={{flexShrink:1}}><Text style={s.bookSite}>WIND PASS</Text><Text style={s.bookTitle}>{storyTitle}</Text></View>}
+    <Text style={s.bookTitle}>Quest journal</Text>
    </Pressable>}
-   {patch&&<PatchFieldJournal world={sample.world} width={size.width} height={size.height} safe={safe}/>}
    {active&&sample.raid&&<View pointerEvents="none" style={[s.raid,{top:Math.max(12,safe.top)}]}><Text style={s.raidLabel}>{sample.raid}</Text></View>}
    <MapAction kind="place" label={placingWaypoint?'Cancel waypoint placement':'Place waypoint'} selected={placingWaypoint} top={Math.max(12,safe.top)+58} right={Math.max(12,safe.right)} onPress={()=>{waypointTap.current.cancel();setPlacingWaypoint(v=>!v)}}/>
    {sample.waypoint&&<MapAction kind="clear" label="Remove waypoint" top={Math.max(12,safe.top)+116} right={Math.max(12,safe.right)} onPress={removeDestination}/>}
    {placingWaypoint&&<View pointerEvents="none" style={[s.placementHint,{top:Math.max(12,safe.top)+62,right:Math.max(12,safe.right)+64}]}><Text style={s.placementText}>Tap a spot to set your waypoint</Text></View>}
   </AnimatedUI.View>
-  {bookOpen&&<WindStory world={sample.world} mode="journal" safe={safe} onClose={()=>setReading(false)}/>}
+  {bookOpen&&<QuestBook world={sample.world} safe={safe} onClose={()=>setReading(false)}/>}
  </Animated.View>;
 }
 export default memo(NativePlayerMap);

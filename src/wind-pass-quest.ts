@@ -1,4 +1,6 @@
+import type {WindCaption} from './wind-trail';
 import {windRecords as notes} from './wind-story-data';
+import {ringWindBell} from './wind-bell';
 import {turnWindMechanism} from './wind-moment';
 import {startFieldWork} from './field-work';
 import type {PlayInteraction} from './play-interaction';
@@ -15,7 +17,7 @@ export function validWindPass(value:unknown){
   &&(!q.tank||!!q.pump)&&(!q.harness||!!q.tank);
 }
 
-const sites=['cart','pump','tank','tent','spring','bench'] as const;
+const sites=['cart','pump','tank','tent','spring','bench','bell'] as const;
 export type WindSite=typeof sites[number];
 type Site=WindSite;
 const index=new WeakMap<WorldLayout,Map<Site,number>>();
@@ -51,50 +53,69 @@ export function windFixture(layout:WorldLayout,site:Site){
  const p=layout.items[i];
  if(p?.id==='wind-'+site&&p.assetId===p.id)return p;
 }
+// Distances and compass directions follow the same placements as collision
+// and interaction, including player-edited sites and upgraded saves.
+export function nearbyWindSite(w:World,radius:number){
+ if(w.scene||!w.layout?.windPassVersion)return;
+ let nearest:Site|undefined,best=radius*radius;
+ for(const site of sites){
+  const p=windFixture(w.layout,site);
+  if(!p)continue;
+  const d=(w.player.x-p.x)**2+(w.player.y-p.y)**2;
+  if(d<=best){nearest=site;best=d}
+ }
+ return nearest;
+}
+
+const bearings=['east','southeast','south','southwest','west','northwest','north','northeast'];
+function toward(w:World,site:Site,name:string){
+ const p=windFixture(w.layout!,site);
+ if(!p)return name+' missing';
+ const angle=Math.atan2(p.y-w.player.y,p.x-w.player.x);
+ return name+' to the '+bearings[(Math.round(4*angle/Math.PI)+8)%8];
+}
+
+// The last result is per live expedition, never part of a save. Multiple
+// observers can read it without consuming or replaying each other's events.
+const feedback=new WeakMap<World,{at:number;caption:WindCaption}>();
+export const windFeedback=(w:World)=>feedback.get(w);
+function report(w:World,text:string,kind:'result'|'reward'='result'){
+ feedback.set(w,{at:w.tick,caption:{kind,text}});
+ return true;
+}
+
+// Only the first opened register can introduce the quest. Starting at the
+// pump already unlocked the journal, and reopening a page is a reread.
+const firstReads=new WeakSet<World>();
+export function isWindQuestStart(w:World):boolean{
+ return firstReads.has(w)&&!!windPassNote(w);
+}
+
 export function windPassNote(w:World){
  if(w.stationPanel!=='patch-evidence')return;
  const q=w.progression?.windPass;
  if(q?.cart&&near(w,'cart'))return notes.cart;
  if(q?.tent&&near(w,'tent'))return notes.tent;
- if(q?.harness&&near(w,'bench'))return notes.bench;
- if(near(w,'pump')||near(w,'tank')||near(w,'spring')||near(w,'bench'))return notes.pump;
 }
 
-// The journal keeps the original register entries, even if an editor moves
-// or removes the cart later. Machine progress never reveals an unread page.
-export const windJournalArt:Readonly<Record<string,string>>={
- 'wind-cart':notes.cart.art,'wind-tent':notes.tent.art,
- 'wind-tank':'/survival/wind-pass-v1/tank.webp','wind-bench':'/survival/wind-pass-v1/bench.webp',
-};
-export function windJournalEntries(q:WindPassProgress){
- const pages=[];
- for(const note of [notes.cart,notes.tent]){
-  if(q[note.wind])pages.push({id:'wind-'+note.wind,title:note.title,text:note.text+' '+note.annotation});
- }
- if(q.pump)pages.push({id:'wind-tank',title:'Wind Pass',text:q.tank?
-  'The tank is feeding Lantern Fold again. I can drink at the stone spring southeast of the pump. The harness bench is just south of the water.':
-  'The blades are turning. I still need to open the red valve on the tank east of the pump.'});
- if(q.harness)pages.push({id:'wind-bench',title:'Rescue harness',
-  text:'A rinse at the spring freed the buckle. The straps take the weight off my shoulders. Sprinting now costs 20% less stamina.'});
- return pages;
-}
+const water='Clean water at Lantern Fold';
+const fitted='Harness fitted · Sprint cost −20%';
 
 function prompt(w:World,site:Site){
  const q=w.progression?.windPass;
- const lead=q?.pump?'Open the red valve on the tank east of the pump.':'Release the brake under the red blades.';
- const folded=q?.harness?'The spring at Lantern Fold runs clear.':'Find the harness on the bench southeast at Lantern Fold.';
  switch(site){
+  case 'bell':return {title:'School bell',verb:'RING',hint:'Ring once'};
   case 'cart':case 'tent':
    return {title:notes[site].provenance,verb:'READ',hint:notes[site].title};
   case 'pump':
-   return {title:'Wind pump',verb:q?.pump?'CHECK':'RELEASE',hint:q?.pump?(q.tank?folded:lead):'Release the brake'};
+   return {title:'Wind pump',verb:q?.pump?'CHECK':'RELEASE',hint:!q?.pump?'Release the brake':q.tank?water:'Pump running · '+toward(w,'tank','Valve')};
   case 'tank':
-   return {title:'Header tank',verb:q?.pump&&!q.tank?'OPEN':'CHECK',hint:q?.tank?folded:q?.pump?'Turn the red valve':lead};
+   return {title:'Header tank',verb:q?.pump&&!q.tank?'OPEN':'CHECK',hint:q?.tank?water:q?.pump?'Turn the red valve':'Tank empty · '+toward(w,'pump','Pump')};
   case 'spring':
-   if(!q?.tank)return {title:'Stagnant spring',verb:'CHECK',hint:q?.pump?'Open the red tank valve northwest of here.':'Find the red blades northwest. Release the pump brake.'};
+   if(!q?.tank)return {title:'Dry spring',verb:'CHECK',hint:'Spring dry · '+(q?.pump?toward(w,'tank','Valve'):toward(w,'pump','Pump'))};
    return {title:'Lantern spring',verb:'DRINK',hint:w.thirst>99?'Fully hydrated':timeOf(w)<w.drinkReady?'Drink again shortly':'Restore water'};
   case 'bench':
-   return {title:'Rescue harness',verb:q?.tank&&!q.harness?'FIT':'CHECK',hint:q?.harness?'Fitted · 20% less stamina to sprint':q?.tank?'Rinse and fit the harness':'Buckle jammed. Restore clean water northwest. '+lead};
+   return {title:'Rescue harness',verb:q?.tank&&!q.harness?'FIT':'CHECK',hint:q?.harness?fitted:q?.tank?'Rinse and fit the harness':'Buckle jammed · '+(q?.pump?toward(w,'tank','Valve'):toward(w,'pump','Pump'))};
  }
 }
 
@@ -103,13 +124,17 @@ function use(w:World,site:Site,verb:string){
  if(!run||w.phase==='over'||w.player.hp<=0||w.player.downedUntil||w.bruteGrab||w.stationPanel||!near(w,site))return false;
  const current=prompt(w,site);
  if(current.verb!==verb)return false;
- if(verb==='CHECK'){
-  w.stationPanel='patch-evidence';
+ if(site==='bell'){
+  if(!ringWindBell(w))return false;
+  turnWindMechanism(w,site,windFixture(w.layout!,site)!);
   return true;
  }
+ if(verb==='CHECK')return report(w,current.hint);
  if(site==='spring')return !!run.windPass?.tank&&w.thirst<=99&&drinkWater(w);
  const q=run.windPass??={};
  if(site==='cart'||site==='tent'){
+  if(!q.cart&&!q.tent&&!q.pump)firstReads.add(w);
+  else firstReads.delete(w);
   if(!q[site]){q[site]=true;w.repairCheckpoint=true}
   w.stationPanel='patch-evidence';
   return true;
@@ -119,18 +144,14 @@ function use(w:World,site:Site,verb:string){
  if(site==='pump'||site==='tank')turnWindMechanism(w,site,windFixture(w.layout!,site)!);
  if(site==='pump'){
   q.pump=true;
-  return true;
+  return report(w,prompt(w,site).hint);
  }
  if(site==='tank'){
   q.tank=true;
-  // Even a survivor who went straight to the pump learns who the water
-  // was for and where to claim the keeper's reward.
-  w.stationPanel='patch-evidence';
-  return true;
+  return report(w,water,'reward');
  }
  q.harness=true;
- w.stationPanel='patch-evidence';
- return true;
+ return report(w,fitted,'reward');
 }
 
 export function windPassInteraction(w:World):PlayInteraction|undefined{

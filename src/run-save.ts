@@ -182,12 +182,13 @@ function migrateWindPass(w:World,landings:SavedPoint[]){
  const q=w.patchQuest;
  const occupied=[...landings,layout.spawn,...w.loot,...w.animals,...w.enemies,
   ...(q?.servoInstalled?[q.position,...q.followTrail,...q.homeTrail]:[])];
- const existing=new Set(layout.items.map(p=>p.id));
+ const existing=new Map(layout.items.map(p=>[p.id,p]));
  const items=[];
  for(const p of next.items){
-  if(p.solid&&(p.id==='wind-cart'||p.id.startsWith('wind-grove-'))&&!existing.has(p.id)&&
+  const old=existing.get(p.id);
+  if(p.solid&&p.id.startsWith('wind-')&&(!old||old.x!==p.x||old.y!==p.y)&&
      placementBodies(p).some(c=>occupied.some(a=>hitCollider(c,a.x,a.y,22)))){
-   if(p.id==='wind-cart')items.push({...p,solid:false}); // retain the school register
+   if(p.id===p.assetId||p.id==='wind-supply')items.push({...p,solid:false}); // retain interactions
    continue;
   }
   items.push(p);
@@ -214,7 +215,7 @@ export function decodeRun(text:string):TravelSnapshot{
   if(w.layout.patchSiteVersion!==undefined&&w.layout.patchSiteVersion!==1)throw Error('The saved maintenance site version is unsupported.');
   if(!validPatchQuest(w.patchQuest))throw Error('The saved companion progress is incomplete.');
   if(!validWindPass(w.progression?.windPass))throw Error('The saved Wind Pass progress is incomplete.');
-  if(w.layout.windPassVersion!==undefined&&w.layout.windPassVersion!==WIND_PASS_VERSION)throw Error('The saved Wind Pass version is unsupported.');
+  if(w.layout.windPassVersion!==undefined&&w.layout.windPassVersion!==1&&w.layout.windPassVersion!==WIND_PASS_VERSION)throw Error('The saved Wind Pass version is unsupported.');
   if(!validDepotRaid(w.depotRaid)||!validDepotEnemies(w.enemies,w.depotRaid))throw Error('The saved depot encounter is incomplete.');
   if(['cookedFish','cookedCarp','cookedPike'].some(key=>{const value=w[key as 'cookedFish'|'cookedCarp'|'cookedPike'];return value!==undefined&&(!Number.isSafeInteger(value)||value<0)}))throw Error('The saved fish inventory is incomplete.');
   if(w.progression&&!validRestorationSave(w.progression))throw Error('The saved building repairs are incomplete.');

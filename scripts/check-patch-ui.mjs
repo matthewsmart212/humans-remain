@@ -364,7 +364,7 @@ try{
  const {tray,options,labels,buttons,end}=readChat();
  assert.deepEqual(labels,['Ask Patch','Follow me','Stay here','Return to camp']);
  // The game-wide paragraph rule once left dispatch evidence nearly invisible on parchment.
- const journalFixture=wrap('<div class="patch-field-notes"><section class="field-notes-book"><div class="field-notes-scroll"><div class="field-notes-entry"><article><p>Stores transfer 14.</p></article></div></div></section></div>');
+ const journalFixture=wrap('<section data-testid="quest-book"><p data-testid="quest-ink">Stores transfer 14.</p></section>');
  const evidence=descendants(journalFixture).find(node=>node.tag==='p');
  const selected=buttons.filter(button=>button.attrs['aria-pressed']==='true');
  assert.deepEqual(selected.map(button=>button.attrs['data-choice']),[world.patchQuest.command],'The active command is announced to screen readers');

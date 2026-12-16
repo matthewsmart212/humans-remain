@@ -25,7 +25,7 @@ try{
  assert.equal(p.patchRouteContacts(p.WORLD_PLAN_BATCHES.find(b=>b.id==='A4').bounds).length,0,'The reserved western woodland patch must stay road-free');
  // The shipped grid replaced the directional sector paintings and now spans the full plan.
  const tiles=new Map(p.OUTDOOR_SOURCE_TILES.map(tile=>[tile.key,tile]));
- assert.equal(tiles.size,16*16+27+6);assert.deepEqual(p.OUTDOOR_SOURCE_BOUNDS,p.WORLD_PLAN_BOUNDS);
+ assert.equal(tiles.size,16*16+27+6+8);assert.deepEqual(p.OUTDOOR_SOURCE_BOUNDS,p.WORLD_PLAN_BOUNDS);
  for(const tile of tiles.values()){
   assert(p.insideRect([tile.x,tile.y],p.WORLD_PLAN_BOUNDS)&&p.insideRect([tile.x+tile.width,tile.y+tile.height],p.WORLD_PLAN_BOUNDS),'Ground tile extends outside the blueprint');
   if(tile.westKey)assert.equal(overlap(tile,tiles.get(tile.westKey)).width,p.WORLD_GROUND_OVERLAP,'East/west tiles overlap at their painted seam');
@@ -42,6 +42,8 @@ try{
  for(const point of p.YARD_SHELL_OUTLINE)assert(p.OUTDOOR_FOOTPRINT.contains(point.x,point.y),'Yard walls sit on installed ground');
  assert(p.WORLD_PLAN_RAIL.some(rail=>rail.id==='factory-siding'),'The east siding remains on the district blueprint');
  const published=JSON.parse(fs.readFileSync('public/planning/world-plan.json','utf8')),publishedFactory=published.districts.find(d=>d.id==='factory');
+ assert.deepEqual(published.bounds,p.WORLD_PLAN_BOUNDS);
+ assert.equal(published.builtTextureCount,tiles.size);
  assert.equal(publishedFactory.purpose,factory.purpose);
  assert.equal(publishedFactory.statusLabel,p.districtStatusLabel(factory));
  assert(fs.readFileSync('public/world-plan.html','utf8').includes(p.districtStatusLabel(factory)),'The generated district list describes the current yard');

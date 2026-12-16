@@ -8,6 +8,7 @@ const sounds:Record<PatchCue,number>={
  brake:require('../public/audio/patch/brake.wav'),
  servo:require('../public/audio/patch/servo.wav'),
  home:require('../public/audio/patch/home.wav'),
+ 'wind-bell':require('../public/audio/patch/wind-bell.wav'),
  'wind-cart':require('../public/audio/patch/wind-cart.wav'),
  'wind-tent':require('../public/audio/patch/wind-tent.wav'),
  'wind-water':require('../public/audio/patch/wind-water.wav'),

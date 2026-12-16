@@ -1,26 +1,31 @@
 # Wind Pass and Lantern Fold
 
-From home, follow the eastern side of the abandoned woodland camp and look for the pennants at the birch bend. Read the register at the tipped cart and follow the wheel ruts north. The western fork leads to the brake under the red blades. Open the tank to the east and trace the exposed pipe southeast to Lantern Fold. Check the tent, spring and harness bench. There is a shorter return west to the fork.
-
 ## The Eighteenth Cup
 
-A tipped school cart, a pump keeper’s log and the teacher’s night register tell the story of the evacuation across Stillwater. The survivor responds to the order in which you find them and to the East Relay log. The red cup appears on the spring and bench. Both respond to the valve.
+Leave camp to the northwest. Keep the river on your left, pass east of the abandoned woodland camp and look for red pennants at the birches. At the tipped school cart, read the roll call. The schoolbag holds supplies.
 
-Follow the gold line under the survivor’s thoughts. At the fork you can take the east path to check on the children first, or go straight to the red blades. Releasing the brake widens the view briefly while you keep control. Opening the tank reveals the keeper’s promise. Fit the harness at the bench south of the spring to reduce sprint cost by 20% for that expedition.
+Follow the wheel ruts north. At the fork, bear left to the wind pump. Check the supply chest west of the red blades, release the brake and follow the exposed pipe uphill past the old map edge. Open the tank’s red valve. The pipe leads northwest to the teacher’s tent at Lantern Fold and then on to the spring.
 
-Read at your own pace. Tap Continue or press E to advance, use the left arrow to go back and Escape to leave. Open the map and choose The Eighteenth Cup to check the next step or reread discoveries, including in earlier saves without Patch. This uses existing Wind Pass progress. Page state, one-shot thoughts, sounds and camera movement never go into the save.
+Drink at the spring. The workbench on the last rise holds a rescue harness. Fitting it reduces sprint stamina cost by 20% for this expedition, including when carrying a load. Pull the rope at the school bell if you like. Take the quieter eastern path downhill through the orchard and old kitchen garden to rejoin the fork.
 
-## Publication and compatibility
+## Quest journal
 
-The shared authored-world upgrade adds Wind Pass version 1 after East Relay. The web client and Expo bundle include the placements, terrain, artwork and atlas extension. The published layout (revision 124 during development) and the older offline snapshot (115) remain separate inputs. Do not upload a prepared QA fixture over the owner's draft or the published layout. Older clients can still load their familiar world.
+The two school records open on READ. Moving the machinery and fitting the harness keep the player in control. The bell can be rung again after it comes to rest. Reduced motion keeps the camera steady.
 
-The upgrade preserves existing placement IDs and positions and runs once per eligible layout. When a previous run resumes, approach scenery yields to occupants and saved landings. A moved or deleted fixture stays edited. Pump, valve, harness and the two register readings belong to the expedition. The rotor and spring respond to that state without changing shared collision geometry. The harness applies a 0.8 multiplier to sprint stamina use, including carried load.
+Use the book icon, J or the atlas to revisit discoveries. A Light Left On, The Last Carriage and The Eighteenth Cup each have a single current objective. Select one to read its entries. Compass marks are optional. Replacing an existing pin takes an explicit action.
 
-## Reproduction
+Open pages pause local survival time, including hunger, thirst and the outdoor raid clock during an indoor visit. Close the book to resume. Walking, ordinary map use and mechanical actions still use time. A pause does not suspend other survivors. Reading state, camera movements, reactions and bell strikes are transient.
 
-- Run `node scripts/check-wind-walk.mjs` and `node scripts/check-wind-stream.mjs`. Both also accept a published world export as the first argument.
-- Run `node scripts/check-wind-pass.mjs` for interaction, persistence, story order and reward checks. Run `node scripts/check-wind-audio.mjs` for first-use sounds, mute and replay behavior.
-- At phone width use one tap on READ, CHECK, OPEN or FIT. The first page should wait for input. Tap RELEASE once and check the rotor turns without opening CHECK. Test both the story and map with touch and keyboard.
-- Run `WIND_PASS_QA_ONLY=1 node scripts/check-native-authored-world.mjs` to check offline artwork and native drawing calls using CanvasKit. This does not measure hardware frame time.
-- Use `tools/environment/wind-pass.capture.json` with the environment render harness for day and night review.
-- Build with the intended GITHUB_SHA set and run `node scripts/check-release-identity.mjs` in the same environment. Verify the live page and both world endpoints report the commit and Wind Pass version. Check the base revision independently and walk a previous save across the northern boundary.
+## Publication and saves
+
+Wind Pass version 2 is applied after East Relay on web and Expo. The northern ridge adds eight terrain tiles without rescaling the original world. Published world 124 and offline snapshot 115 remain separate inputs. Do not publish prepared QA exports over an editor draft or the base layout.
+
+The upgrade moves untouched stock fixtures on the upper trail. The cart, pump, supply chest and established areas keep their coordinates. Custom edits and deletions survive. New solid scenery yields to occupants and saved landings. Progress, consumed loot, compass pins and harness benefits remain part of the expedition.
+
+## Verification
+
+- Run `node scripts/check-wind-walk.mjs`, `node scripts/check-wind-pacing.mjs`, `node scripts/check-quest-time.mjs` and `node scripts/check-wind-stream.mjs`. For a published world export, pass the filename to the walk and stream tests and use `--world <export>` for pacing and timing. The stream model separates hot local visits from a full trip beyond the texture retention interval.
+- Run `node scripts/check-wind-pass.mjs` with and without `--world <export>` for interactions, upgrades, co-op poses, reverse order, rewards and persistence. Run `node scripts/check-wind-audio.mjs` for first-use sounds, muting and repeat behavior.
+- Walk the trail on a narrow screen. Check both records, marks and page turning with touch and keyboard. Open the journal before dusk, then close it and check that time advances again. Test returning along both paths.
+- Run `WIND_PASS_QA_ONLY=1 node scripts/check-native-authored-world.mjs` and use `tools/environment/wind-pass.capture.json` for day and night review. CanvasKit checks do not measure device frame times.
+- Build with GITHUB_SHA set and run `node scripts/check-release-identity.mjs` in the same environment. Verify the live page and both world endpoints report the commit and Wind Pass version, check the base revision independently and walk a previous save across the northern boundary.

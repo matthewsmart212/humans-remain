@@ -1,4 +1,5 @@
 import {patchLetterPostscript,patchLetterDirections} from './patch-letter';
+import {useQuestReading} from './use-quest-reading';
 import React,{useCallback,useLayoutEffect,useRef,useState,useSyncExternalStore} from 'react';
 import type {World} from './survival-engine';
 import StationMenu from './StationMenu';
@@ -39,6 +40,7 @@ export function PatchNotePanel({world,onClose,onChange}:Props){
 }
 
 function LetterReader({world,onClose}:Pick<Props,'world'|'onClose'>){
+ useQuestReading(world);
  const [side,setSide]=React.useState<'letter'|'sketch'|'memory'>('letter');
  const reverse=side!=='letter',memory=side==='memory';
  const caption=reverse?'Read letter':'Turn over';

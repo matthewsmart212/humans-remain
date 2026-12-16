@@ -1,3 +1,4 @@
+import {windBellStrike} from './wind-bell';
 import {drawActorGroundShadow} from './actor-ground-shadow';
 import type {LightViewport,CampLight} from './lighting-model';
 import type {World} from './survival-engine';
@@ -8,7 +9,7 @@ import {placementArtPoint,type Placement,type WorldLayout} from './world-layout'
 // Match the lamp mounts in normalized sprite coordinates, including editor transforms.
 const mounts:Record<string,[number,number,number]>={
  'wind-post':[.095,.366,425], 'wind-pump':[.505,.35,435],
- 'wind-tent':[.277,.57,380], 'wind-tank':[.174,.475,335],
+ 'wind-bell':[.124,.545,485], 'wind-tent':[.277,.57,380], 'wind-tank':[.174,.475,335],
 };
 const posts=new WeakMap<WorldLayout,Placement[]>();
 export function windLights(layout:WorldLayout,view:LightViewport):CampLight[]{
@@ -58,9 +59,30 @@ function enamelCup(ctx:CanvasRenderingContext2D,b:Box,u:number,v:number,size:num
  if(full)ctx.fillRect(-3,-17,5,1.5);
  ctx.restore();
 }
+// During a strike, separate the suspended bronze from the fixed timber and
+// rope in the same texture. Idle and reduced-motion use a single draw.
+function drawSchoolBell(ctx:CanvasRenderingContext2D,w:World,b:Box,im:HTMLImageElement){
+ const at=windBellStrike(w),age=at===undefined?Infinity:(w.tick-at)/60;
+ for(const u of [.17,.825])drawActorGroundShadow(ctx,b.x+b.width*u,b.y+b.height*.939,b.width*.155,b.height*.065);
+ if(age<0||age>=2.5||w.weather?.reducedMotion){
+  ctx.drawImage(im,b.x,b.y,b.width,b.height);
+  return;
+ }
+ ctx.save();
+ ctx.translate(b.x,b.y);ctx.scale(b.width/384,b.height/384);
+ const slice=(x:number,y:number,width:number,height:number)=>ctx.drawImage(im,x,y,width,height,x,y,width,height);
+ slice(0,0,384,135);slice(0,135,139,84);slice(0,219,384,165);
+ slice(139,135,6,38);slice(236,135,148,72);slice(225,207,159,12);
+ ctx.translate(190,135);
+ ctx.rotate(.29*Math.sin(age*10.2)*Math.exp(-age*1.9));
+ ctx.translate(-190,-135);
+ slice(145,135,91,38);slice(139,173,97,34);slice(139,207,86,12);
+ ctx.restore();
+}
 export function drawWindFixture(ctx:CanvasRenderingContext2D,w:World,p:Placement,b:Box,im:HTMLImageElement,
  imgs:Record<string,HTMLImageElement>,time:number){
  const id=p.assetId,post=id==='wind-post',pump=id==='wind-pump';
+ if(id==='wind-bell')return drawSchoolBell(ctx,w,b,im);
  if(id==='wind-slab'||id==='wind-pipe'){
   ctx.drawImage(im,b.x,b.y,b.width,b.height);
   return;

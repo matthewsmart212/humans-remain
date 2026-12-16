@@ -6,6 +6,7 @@ import {build} from 'esbuild';
 // Both adapters run against their real cue tracker, with only the speakers,
 // browser network and React Native asset module replaced for headless use.
 const code=await build({stdin:{resolveDir:process.cwd(),contents:`
+ export * from './src/wind-bell';
  export * from './src/patch-audio-cues';
  export * from './src/patch-audio';
  export * from './native/patch-audio';
@@ -15,7 +16,7 @@ const code=await build({stdin:{resolveDir:process.cwd(),contents:`
  b.onLoad({filter:/\.wav$/},({path})=>({contents:'module.exports='+JSON.stringify(basename(path,'.wav'))}));
 }}]});
 const requests=[],web=[],native=[],loading=[];
-globalThis.createMockPlayer=id=>({play(){native.push(id)},remove(){}});
+globalThis.createMockPlayer=id=>({play(){native.push(id)},async seekTo(t){assert.equal(t,0)},remove(){}});
 globalThis.window={AudioContext:class{
  state='running';
  createBufferSource(){return {connect(){},start(){web.push(this.buffer)},stop(){}}}
@@ -29,9 +30,9 @@ globalThis.fetch=async url=>{
 };
 const decode=async()=>{await Promise.resolve();for(const resolve of loading.splice(0))resolve();await new Promise(resolve=>setImmediate(resolve))};
 const game=await import('data:text/javascript;base64,'+Buffer.from(code.outputFiles[0].text).toString('base64'));
-const world=()=>({progression:{},phase:'day',player:{hp:100},tick:0});
+const world=()=>({fire:{},progression:{},phase:'day',player:{hp:100},tick:0});
 const sites={cart:'wind-cart',tent:'wind-tent',pump:'brake',tank:'wind-water',harness:'wind-harness'};
-for(const cue of Object.values(sites)){
+for(const cue of [...Object.values(sites),'wind-bell']){
  const wav=readFileSync('public/audio/patch/'+cue+'.wav');
  assert.equal(wav.toString('ascii',0,4),'RIFF');
  assert.equal(wav.toString('ascii',8,12),'WAVE');
@@ -65,6 +66,33 @@ for(const order of [['cart','pump','tank','tent','harness'],['tent','cart','pump
  assert.equal(web.length+native.length,0,'Pause and restore never replay discoveries');
  player.dispose();phone.stop();
 }
+// Visiting the arch makes no sound. Each deliberate strike plays once, even
+// without the school register. Both adapters reuse the first decoded sound.
+{
+ const w=world(),player=new game.PatchAudio(),phone=new game.NativePatchAudio();
+ phone.enabled=true;
+ const step=(active=true)=>{player.update(w,active);phone.update(w,active)};
+ player.unlock();await decode();step();
+ assert(!requests.splice(0).includes('wind-bell'));
+ assert.equal(web.length+native.length,0);
+ assert(game.ringWindBell(w));
+ step();step();await decode();step();
+ assert.deepEqual(requests.splice(0),['wind-bell']);
+ assert.deepEqual(web.splice(0),['wind-bell']);
+ assert.deepEqual(native.splice(0),['wind-bell']);
+ w.tick=149;assert(!game.ringWindBell(w));step();
+ assert.equal(web.length+native.length,0);
+ w.tick=150;assert(game.ringWindBell(w));step();await decode();step();
+ assert.deepEqual(requests.splice(0),[]);
+ assert.deepEqual(web.splice(0),['wind-bell']);
+ assert.deepEqual(native.splice(0),['wind-bell']);
+ step(false);step();step();
+ player.enabled=false;phone.enabled=false;
+ w.tick=300;assert(game.ringWindBell(w));step();
+ player.enabled=true;phone.enabled=true;step();await decode();step();
+ assert.equal(web.length+native.length,0,'No delayed bell after pause or mute');
+ player.dispose();phone.stop();
+}
 for(const reason of ['mute','pause','travel','reload','dispose']){
  const w=world(),player=new game.PatchAudio();
  player.unlock();await decode();player.update(w,true);
@@ -89,4 +117,4 @@ hall.scene={id:'robot-yard-restoration-hall'};hall.patchQuest={};
 player.unlock();await decode();player.update(hall,true);
 hall.patchQuest.servoClaimed=true;player.update(hall,true);
 assert.deepEqual(web,['brake']);player.dispose();
-console.log('Wind Pass audio passed three discovery orders, first touch, no replay, mute and delayed decode cancellation.');
+console.log('Wind Pass audio passed three discovery orders, school bell, first touch, no replay, mute and delayed decode cancellation.');

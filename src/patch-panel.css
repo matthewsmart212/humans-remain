@@ -154,24 +154,48 @@
 .camp-studio .field-kit .station-menu.patch-note-menu .patch-evidence-sheet p.patch-evidence-annotation { margin: 8px 0 0; font-style: italic; }
 .patch-evidence-annotation small { display: block; font: 600 12px/1.5 'Barlow', sans-serif; color: #63543d; }
 
-/* React Native Web maps Pressable and the heading to real buttons and h1.
-   Keep the world editor's generic toolbar colors out of the story reader. */
-.world-editor [data-testid="wind-story"] {
+
+/* Protect the native journal controls from the generic editor toolbar. */
+.world-editor [data-testid="quest-book"] {
  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
-.world-editor [data-testid="wind-story"] h1 { font-family: Georgia, 'Times New Roman', serif; }
-.world-editor [data-testid="wind-story"] button {
- background: #091616dc;
- border: 1px solid #e2bc7c99;
- min-height: 44px;
+.world-editor [data-testid="quest-book"] h1 { font-family: Georgia, 'Times New Roman', serif; }
+.world-editor.camp-studio [data-testid="quest-book"] button {
+ background: transparent;
+ border-radius: 0;
+ border: none;
+ box-shadow: none;
  padding: 0;
 }
-.world-editor [data-testid="wind-story"] button[aria-label="Close story"] { border-radius: 50%; }
-.world-editor [data-testid="wind-story"] button[data-testid="wind-continue"] {
- background: #ffc775;
- border: 1px solid #ffdaa1;
+.world-editor.camp-studio [data-testid="quest-book"] button:focus-visible {outline: 2px solid #bf7927 !important;outline-offset: -2px}
+.world-editor.camp-studio [data-testid="quest-book"] [data-testid="quest-action"] {
  padding: 0 16px;
- min-height: 46px;
+ min-height: 44px;
 }
-.world-editor [data-testid="wind-story"] button[data-testid="wind-continue"]:hover { background: #ffdb9b; }
-.world-editor [data-testid="wind-story"] button:focus-visible { outline: 2px solid #fff3d9; outline-offset: 3px; }
+.world-editor.camp-studio [data-testid="quest-book"] :is([data-testid="quest-first"],[data-testid="quest-next"]) {
+ gap: 14px;
+ min-height: 70px;
+}
+.world-editor.camp-studio [data-testid="quest-book"] [data-testid="quest-next"] { border-top: 1px solid #91724a75 }
+.world-editor.camp-studio [data-testid="quest-book"] :is([data-testid="quest-first"],[data-testid="quest-next"]):hover { background: #88541312 }
+.world-editor [data-testid="quest-book"] [data-testid="quest-ink"] {
+ color: #2b2118;
+ -webkit-text-fill-color: #2b2118;
+}
+.camp-studio .field-kit [data-testid="quest-toggle"] {
+ background-color: #113839;
+ padding: 0;
+ border: 1px solid #c8a876;
+ border-radius: 12px;
+ top: calc(var(--kit-top,12px) + 50px);
+ left: var(--kit-left,14px);
+}
+.field-kit:has(.kit-vitals-toggle[data-expanded=true]) [data-testid="quest-toggle"] {display:none}
+.world-editor [data-testid="quest-book"] [aria-live="polite"] {text-wrap: pretty}
+.field-kit:has(.kit-vitals-toggle[data-expanded=true]) [data-testid="wind-caption"] {display:none}
+@media (orientation:portrait) {
+ .field-kit [data-testid="wind-caption"] {top:calc(var(--kit-top) + 104px) !important}
+}
+@media (orientation:portrait) and (max-width:355px) {
+ .field-kit[data-waypoint=true] [data-testid="wind-caption"] {top:calc(var(--kit-top) + 152px) !important}
+}

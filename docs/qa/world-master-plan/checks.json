@@ -14,11 +14,11 @@
   "campAnchorUnchanged": true,
   "runtimeSourceBounds": {
     "x": -7200,
-    "y": -9912.5,
+    "y": -13625,
     "width": 23712.5,
-    "height": 23712.5
+    "height": 27425
   },
-  "groundTiles": 289,
+  "groundTiles": 297,
   "yardWallsAndTerracesBuilt": true,
   "widerFactoryStatus": "planned"
 }

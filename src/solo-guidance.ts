@@ -1,4 +1,5 @@
 import {isAxe} from './player-gear';
+import {nearbyWindSite} from './wind-pass-quest';
 import {relayLead} from './east-relay';
 import {campAccessLevel,buildingRestored,CAMP_REPAIRS} from './camp-restoration';
 import {materialTotal} from './camp-materials';
@@ -13,6 +14,9 @@ export function guidanceForInput(message:string|undefined,touch:boolean){
 
 function nextCampStep(w:World){
  if(w.scene||!w.progression||w.creativeMode||w.round>FIRST_CAMP_RAID_NIGHT)return;
+ // At expedition distance the camp tutorial can wait for the return.
+ const camp=w.progression.camp;
+ if(Math.hypot(w.player.x-camp.x,w.player.y-camp.y)>3200)return;
  const level=campAccessLevel(w);
  if(level===0){
   if(!campLootChest(w))return;
@@ -55,7 +59,8 @@ export class SoloGuidance {
    next='Face the robots and hold Attack. Dodge out of orange arcs.';
   else if(w.cycle?.longDay&&w.phase==='day'&&w.phaseLeft>EXPEDITION_DAY_SECONDS-20)
    next='Long day · Drink at the well and pack food for the road.';
-  else if((q?.discovered&&!q.suppliesDelivered)||relayLead(w))next=tracker;
+  // A side trip should still surface day/night and raid messages above.
+  else if((q?.discovered&&!q.suppliesDelivered)||relayLead(w))next=nearbyWindSite(w,1800)?undefined:tracker;
   else next=nextCampStep(w);
   if(next&&!this.seen.has(next)){
    this.seen.add(next);this.current=next;this.until=t+8;

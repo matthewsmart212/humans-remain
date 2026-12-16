@@ -10,20 +10,26 @@ import sharp from 'sharp';
 const read=file=>JSON.parse(readFileSync(file,'utf8'));
 const source=read(process.argv[2]??'native/assets/world-snapshot.json');
 const modules=['authored-world','depot-space','editor-image-sources','gameplay-artwork','imported-art',
- 'placed-world-renderer','studio-play','wind-art','world-assets'];
+ 'placed-world-renderer','studio-play','wind-art','wind-pass-ground','outdoor-terrain','world-assets'];
 const {outputFiles}=await build({stdin:{contents:modules.map(id=>"export * from './src/"+id+"';").join('\n'),resolveDir:process.cwd()},
  write:false,bundle:true,platform:'node',format:'esm',logLevel:'error'});
 const game=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].text).toString('base64'));
 game.installImportedArt(source.records);
 const layout=game.prepareAuthoredWorld(source.layout);
-assert.equal(layout.windPassVersion,1);
+assert.equal(layout.windPassVersion,2);
 const before={...layout,windPassVersion:undefined,items:layout.items.filter(p=>!p.id.startsWith('wind-'))};
 const world=game.createCampPlaySession(layout,undefined,'survival');
-for(const [x,y] of [[-960,-6655],[-912,-7000],[-1160,-8240],[-2750,-7615]]){
+const main=game.windPassTrail,outer=game.returnTrail,garden=game.foldTrail;
+const visit=id=>{
+ const p=layout.items.find(p=>p.id==='wind-'+id);
+ return [p.x,p.y+45*p.scale];
+};
+for(const [x,y] of [...garden,...main,...outer,[-960,-6655],[-912,-7000],[-1160,-8240],...['pump','tank','tent','spring','bench','bell'].map(visit)]){
  const pose={...world,player:{...world.player,x,y}};
  for(const zoom of [1,.7]){
   const c=game.editorCamera(980,565,pose,{playing:true,follow:true,zoom},1,0,false);
-  assert(c.x>=-3854&&c.x+980/c.scale<=-164&&c.y>=-8745,'Walking camera stays on painted ground');
+  if(y< -6400)for(const a of [c.x+1,c.x+980/c.scale-1])for(const b of [c.y+1,c.y+565/c.scale-1])
+   assert(game.OUTDOOR_FOOTPRINT.contains(a,b),'Walking camera stays on painted ground at '+[x,y,zoom]);
   assert(x>=c.x&&x<c.x+980/c.scale&&y>=c.y&&y<c.y+565/c.scale);
  }
 }
@@ -72,9 +78,24 @@ for(const camera of [portrait,landscape,{...landscape,zoom:.7}]){
  for(const [x,y] of [[1620,1050],[-1510,6410],[6950,7490],[-5460,-3000],...yard])
   assert.deepEqual(sources(layout,x,y,camera),sources(before,x,y,camera),'Existing placement requests changed at '+[x,y]);
 }
-const approach=[[-500,-2500],[-1440,-3470],[-1480,-4070],[-2130,-4470],[-2660,-4975],[-2510,-4885],[-2440,-6400]];
-const loop=[approach.at(-1),[-2160,-6790],[-2750,-7615],[-3090,-7405],[-2280,-7755],
- [-1580,-7430],[-1335,-6955],[-912,-7000],[-960,-6655],[-2160,-6790],approach.at(-1)];
+const approach=[[-500,-2500],[-1440,-3470],[-1480,-4070],[-2130,-4470],visit('cart'),visit('lunch'),[-2440,-6400]];
+// Walk the actual ruts north, detouring to the interaction points, then
+// return via the high ledge and lower garden. Repeat from the same woodland
+// approach without resetting the live cache between trips.
+const reverse=points=>points.slice().reverse();
+const stops=['pump','tank','tent','spring','bench'].map(visit);
+const north=main.filter(([,y])=>y<approach.at(-1)[1]).flatMap((at,i,route)=>{
+ const site=stops.find(([,y])=>y<=at[1]&&y>(route[i+1]?.[1]??-Infinity));
+ if(site===stops[0])return [at,site,visit('supply'),at];
+ return site?[at,site,at]:[at];
+});
+const summit=[main.at(-1),[-2540,-12630],[-2540,-12880],visit('bell')];
+const gardenFork=garden.findIndex(([x,y])=>x===outer[0][0]&&y===outer[0][1]);
+assert(gardenFork>0);
+const trip=[...approach,...north,...summit,...reverse(summit),...reverse(outer),...reverse(garden.slice(0,gardenFork+1)),...reverse(approach)];
+assert(stops.every(at=>trip.includes(at)),'Full excursion reaches every interaction');
+const pumpRun=main.filter(([,y])=>y<=-5670&&y>=-7510);
+const benchRun=[...main.filter(([,y])=>y<=-11010),...summit];
 async function sample(camera,l){
  const held=new Map();
  let loads=[],now=0;
@@ -97,10 +118,10 @@ async function sample(camera,l){
   now+=250;
  }
  async function pass(points){
-  const requests=[];
+  const requests=[],start=now;
   let burst=0,windBurst=0,peakResident=0,largestBatch=[];
   for(let i=1;i<points.length;i++){
-   const [x,y]=points[i-1],[u,v]=points[i],samples=Math.ceil(Math.hypot(u-x,v-y)/(285*.25));
+   const [x,y]=points[i-1],[u,v]=points[i],samples=Math.max(1,Math.ceil(Math.hypot(u-x,v-y)/(285*.25)));
    for(let j=1;j<=samples;j++){
     await sampleAt(x+(u-x)*j/samples,y+(v-y)*j/samples);
     requests.push(...loads);
@@ -110,24 +131,47 @@ async function sample(camera,l){
     peakResident=Math.max(peakResident,totals([...held.values()]).rgba);
    }
   }
-  return {...totals(requests),burst,peakResident,largestBatch,windBurst,windLoads:requests.filter(url=>windUrls.has(url)).map(url=>url.split('/').at(-1))};
+  const wind=requests.filter(url=>windUrls.has(url));
+  return {durationMs:now-start,...totals(requests),burst,peakResident,largestBatch,windBurst,windBytes:totals(wind).rgba,windLoads:wind.map(url=>url.split('/').at(-1))};
  }
  await sampleAt(...approach[0]);
  assert(!loads.some(url=>windUrls.has(url)),'Frontier art loaded before woodland approach');
  if(l===before){
-  const previousEntry=await pass(approach);
+  const baseline=await pass(trip);
   stream.dispose();
-  return previousEntry;
+  return baseline;
  }
- const entry=await pass(approach),cold=await pass(loop),repeat=await pass(loop);
+ const cold=await pass(trip),repeat=await pass(trip);
+ // The complete walk exceeds retention time. Check hot re-entry separately
+ // by walking far enough to unload each end of the trail from the live view.
+ async function reenter(route,parts){
+  const [x,y]=route[0],away=Object.values(sources(l,x,y,camera));
+  await pass(route);
+  const here=Object.values(sources(l,...route.at(-1),camera));
+  for(const name of parts){
+   const url=[...windUrls].find(url=>url.endsWith('/'+name+'.webp'));
+   assert(here.includes(url)&&!away.includes(url),name+' must leave the live query during the excursion');
+  }
+  // Stand clear for two seconds, longer than the ordinary 1.5s grace.
+  const hot=await pass([...reverse(route),...Array(8).fill(route[0]),...route]);
+  assert.equal(hot.windLoads.length,0,'Nearby loop must reuse new artwork at '+parts.join(', '));
+  return hot;
+ }
+ await pass([...approach.slice(0,-1),pumpRun[0]]);
+ const hotPump=await reenter(pumpRun,['pump','rotor']);
+ await pass(main.slice(main.indexOf(pumpRun.at(-1)),main.indexOf(benchRun[0])+1));
+ const hotSummit=await reenter(benchRun,['bench','bell']);
  stream.dispose();
- return {entry,cold,repeat};
+ return {cold,repeat,hotPump,hotSummit};
 }
 for(const camera of [landscape,portrait]){
- const previousEntry=await sample(camera,before),result=await sample(camera,layout);
- console.log(JSON.stringify({camera,previousEntry,...result}));
- assert(Math.max(result.entry.windBurst,result.cold.windBurst)<4*MiB,'Avoid batching half the new artwork allowance');
- assert(result.repeat.windLoads.length===0,'Nearby loop must reuse new artwork');
- assert.deepEqual(new Set([...result.entry.windLoads,...result.cold.windLoads]),new Set([...windUrls].map(url=>url.split('/').at(-1))));
+ const baseline=await sample(camera,before),result=await sample(camera,layout);
+ console.log(JSON.stringify({camera,baseline,...result}));
+ for(const run of [result.cold,result.repeat]){
+  assert(run.windBurst<4*MiB,'Avoid batching half the new artwork allowance');
+  assert(run.burst<=baseline.burst,'No increase over the existing woodland scenery burst');
+ }
+ assert(result.repeat.windBytes<=result.cold.windBytes,'Repeat trip stays within the cold decode total');
+ assert.deepEqual(new Set(result.cold.windLoads),new Set([...windUrls].map(url=>url.split('/').at(-1))));
 }
 console.log('PASS unchanged placement requests at startup, Stillwater, outposts, Yard and East Relay');

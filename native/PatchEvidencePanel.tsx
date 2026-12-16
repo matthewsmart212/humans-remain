@@ -1,4 +1,5 @@
-import {WindStory} from '../src/WindStory';
+import {QuestBook} from '../src/QuestBook';
+import {useQuestReading} from '../src/use-quest-reading';
 import React from 'react';
 import {Image,ImageBackground,Pressable,ScrollView,StyleSheet,Text,View} from 'react-native';
 import type {World} from '../src/survival-engine';
@@ -14,7 +15,8 @@ type Props={world:World;width:number;height:number;safe:MenuInsets;onClose:()=>v
 
 export function PatchEvidencePanel({world,onClose,...frame}:Props){
  const clue=patchEvidence(world);
- if('wind' in clue)return <WindStory world={world} mode={clue.wind} onClose={onClose} safe={frame.safe}/>;
+ useQuestReading(world,!('wind' in clue));
+ if('wind' in clue)return <QuestBook world={world} leaf={clue.wind} onClose={onClose} safe={frame.safe}/>;
  const lead=fieldNoteDestination(world);
  const art=world.patchQuest?.relayLogRead?require('../public/survival/reclamation-depot-v5/signal-house.webp'):world.patchQuest?.haulerInspected?plate:dispatch;
  return <StationMenu {...frame} compact presentation="letter" world={world} title={clue.title} image={art} closeLabel="Close inspection" onClose={onClose}

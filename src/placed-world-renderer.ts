@@ -64,7 +64,7 @@ import {drawFieldKitTarget,getFieldKitTarget} from './field-kit-target';
 import {gateDrawables} from './camp-gate-renderer';
 import {drawTree} from './tree-chopping';
 import {drawTreeShade,treeShadeFrames} from './tree-shade';
-import {WIND_PASS_GROUND_BOUNDS,WORLD_GROUND_OVERLAP} from './world-ground';
+import {WIND_PASS_GROUND_BOUNDS,WIND_RIDGE_GROUND_BOUNDS,WORLD_GROUND_OVERLAP,YARD_GROUND_BOUNDS} from './world-ground';
 import {worldBounds} from './world-bounds';
 import {drawCampContact,drawCampGroundContact,hasCampGroundContact} from './camp-contact-renderer';
 import {drawPuddle} from './puddle-renderer';
@@ -382,19 +382,25 @@ export function editorCamera(width:number,height:number,w:World,view:EditorView,
  // Clamp the ordinary camera first. Menu framing may reveal the map's faded
  // edge behind the panel so the player is still visible at world boundaries.
  if(view.follow){const b=worldBounds(w);x=vw>b.width?b.left+(b.width-vw)/2:Math.max(b.left,Math.min(b.right-vw,x));y=vh>b.height?b.top+(b.height-vh)/2:Math.max(b.top,Math.min(b.bottom-vh,y))}
- // Follow the pass's own outline once north of the old edge. Ease the
- // shoulder in over the last few strides to avoid a camera jump at the fork.
- if(followPlay&&w.layout?.windPassVersion&&w.player.y< -5900&&w.player.x<1000){
-  const pass=WIND_PASS_GROUND_BOUNDS,s=EAST_TERRAIN_SCALE;
-  const left=(pass.x-HOME_TERRAIN.border)*s,top=(pass.y-HOME_TERRAIN.border)*s;
-  const right=left+pass.width*s,join=top+(pass.height-WORLD_GROUND_OVERLAP)*s;
-  if(vw<right-left){
-   const weight=Math.max(0,Math.min(1,(join-w.player.y+360)/480));
-   const side=Math.max(0,Math.min(1,1+Math.min(w.player.x-left,right-w.player.x)/240));
-   const pinned=Math.min(right-vw,Math.max(left,x));
-   const shift=Math.max(90-vw/2,Math.min(vw/2-90,pinned-x));
-   x+=shift*weight*weight*(3-2*weight)*side;
-   y=Math.max(top,y);
+ // Keep the Yard's old northern limit. In Wind Pass, ease the camera in as
+ // the shoulder narrows and let it look north only inside the ridge opening.
+ if(followPlay&&!w.scene&&w.layout?.windPassVersion&&w.player.y< -5900){
+  const pass=WIND_PASS_GROUND_BOUNDS,ridge=WIND_RIDGE_GROUND_BOUNDS,s=EAST_TERRAIN_SCALE;
+  if(w.player.x>1000)y=Math.max(y,(YARD_GROUND_BOUNDS.y-HOME_TERRAIN.border)*s);
+  else{
+   const left=(pass.x-HOME_TERRAIN.border)*s,top=(pass.y-HOME_TERRAIN.border)*s;
+   const right=left+pass.width*s,join=top+(pass.height-WORLD_GROUND_OVERLAP)*s;
+   const ease=(v:number)=>v<=0?0:v>=1?1:v*v*(3-2*v);
+   const narrow=left+ridge.width*s;
+   const shoulder=ease((w.player.x-narrow+400)/400)*ease(1+(w.player.y-top)/320);
+   const turn=ease((top-y+900)/900)*(1-shoulder);
+   const edge=right+(narrow-right)*turn;
+   const pinned=vw>edge-left?(left+edge-vw)/2:Math.min(edge-vw,Math.max(left,x));
+   const margin=Math.min(90,vw/4);
+   const shift=Math.max(margin-vw/2,Math.min(vw/2-margin,pinned-x));
+   const side=ease(1+Math.min(w.player.x-left,right-w.player.x)/240);
+   x+=shift*ease((join-w.player.y+360)/480)*side;
+   if(y<top)y+=(top-y)*shoulder;
   }
  }
  const pan=stationMenuPan(w,lw,lh,{x,y,scale:scale/pixelRatio},followPlay,now);

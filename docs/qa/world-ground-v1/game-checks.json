@@ -1,18 +1,19 @@
 {
   "result": "pass",
-  "terrainSquares": 283,
+  "terrainSquares": 297,
   "districtAreas": 7,
   "sourceBounds": {
     "x": -7200,
-    "y": -9912.5,
+    "y": -13625,
     "width": 23712.5,
-    "height": 23712.5
+    "height": 27425
   },
-  "walkingSteps": 15923,
-  "walkedAdjacentTileSeams": 282,
+  "walkingSteps": 16623,
+  "walkedAdjacentTileSeams": 296,
   "coverageSamples": 10000,
   "campPlacements": 1368,
   "checks": [
+    "colour masks cover every tile including linear sampling gutters",
     "physical crossings through every original and new tile including the junction",
     "same world, player, inventory, weather and night state; no scene fades",
     "saved-camp exit and return without changing draft",

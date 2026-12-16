@@ -1,3 +1,4 @@
+import {questReading} from './quest-reading';
 import {stepYardResponse} from './yard-response';
 import {linkPatchYard,prepareHallGuardian} from './restoration-guardian';
 import {depotAccessReady} from './depot-access';
@@ -132,7 +133,8 @@ export class SceneTravel{
   this.changed(next);
  }
  tick(seconds:number,enabled=true){
-  if(this.disposed)return;
+  // Indoor scenes also advance the outdoor siege and cooking below.
+  if(this.disposed||questReading.has(this.current))return;
   const dt=Math.min(.1,Math.max(0,seconds));this.cooldown=Math.max(0,this.cooldown-dt);
   if(this.phase==='loading')return;
   if(this.phase==='out'){

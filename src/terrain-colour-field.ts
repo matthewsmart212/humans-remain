@@ -1,5 +1,5 @@
 import {yardAsh,trailDistance} from './yard-approach';
-import {WORLD_GROUND_BOUNDS} from './world-ground';
+import {WORLD_GROUND_BOUNDS,ORIGINAL_GROUND_BOUNDS,YARD_GROUND_BOUNDS,WIND_PASS_GROUND_BOUNDS,WIND_RIDGE_GROUND_BOUNDS} from './world-ground';
 import {windPassWear} from './wind-pass-ground';
 import {EAST_TERRAIN_SCALE} from './east-approach';
 import {HOME_TERRAIN} from './terrain-art';
@@ -42,13 +42,21 @@ let field:Uint8Array|undefined;
 export function terrainColourPixels(){
  if(field)return field;
  const size=TERRAIN_COLOUR_FIELD_SIZE,b=WORLD_GROUND_BOUNDS,pixels=new Uint8Array(size*size*4);
- for(let row=0;row<size;row++)for(let col=0;col<size;col++){
-  const values=terrainColourAt(b.x+(col+.5)*b.width/size,b.y+(row+.5)*b.height/size),at=(row*size+col)*4;
-  // Store ash in the unused alpha channel, reserving at least half the
-  // range for the premultiplied ground masks. No extra texture sampler.
-  const alpha=Math.round(255-127*values[3]);
-  pixels[at]=Math.round(values[0]*alpha);pixels[at+1]=Math.round(values[1]*alpha);
-  pixels[at+2]=Math.round(values[2]*alpha);pixels[at+3]=alpha;
+ // The taller map leaves wide empty corners. Skip their noise calculations
+ // at startup, retaining a two-texel gutter around each painted rectangle
+ // for linear filtering. Overlaps use the same world-space sample.
+ for(const ground of [ORIGINAL_GROUND_BOUNDS,YARD_GROUND_BOUNDS,WIND_PASS_GROUND_BOUNDS,WIND_RIDGE_GROUND_BOUNDS]){
+  const x=(ground.x-b.x)*size/b.width,y=(ground.y-b.y)*size/b.height;
+  const left=Math.max(0,Math.floor(x)-2),top=Math.max(0,Math.floor(y)-2);
+  const right=Math.min(size,Math.ceil(x+ground.width*size/b.width)+2),bottom=Math.min(size,Math.ceil(y+ground.height*size/b.height)+2);
+  for(let row=top;row<bottom;row++)for(let col=left;col<right;col++){
+   const values=terrainColourAt(b.x+(col+.5)*b.width/size,b.y+(row+.5)*b.height/size),at=(row*size+col)*4;
+   // Store ash in the unused alpha channel, reserving at least half the
+   // range for the premultiplied ground masks. No extra texture sampler.
+   const alpha=Math.round(255-127*values[3]);
+   pixels[at]=Math.round(values[0]*alpha);pixels[at+1]=Math.round(values[1]*alpha);
+   pixels[at+2]=Math.round(values[2]*alpha);pixels[at+3]=alpha;
+  }
  }
  return field=pixels;
 }

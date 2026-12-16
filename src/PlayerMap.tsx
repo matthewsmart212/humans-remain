@@ -10,10 +10,8 @@ import {playerMapLabels} from './player-map-labels';
 import {PLAYER_MAP_NIGHT,playerMapNightAmount,playerMapInk} from './player-map-lighting';
 import {clearWaypoint,currentWaypoint,placeWaypoint,WaypointTap,WAYPOINT_PIN} from './waypoint';
 import {patchMapLead,samePatchMapLead,type PatchMapLead} from './patch-map';
-import {PatchFieldJournal} from './PatchFieldJournal';
 import {patchJournalStage,patchLeadTitle} from './patch-journal';
-import {WindStory} from './WindStory';
-import {storyTitle} from './wind-story-data';
+import {QuestBook} from './QuestBook';
 import './player-map.css';
 import './wind-atlas.css';
 import {stationCSSColors} from './station-css-colors';
@@ -43,7 +41,7 @@ export default function PlayerMap({world,open,onClose,continuous}:Props){
   {open&&<PlayerMapContent open={open} world={world} onClose={onClose} continuous={continuous} onRead={button=>{book.current=button;setReading(true)}}/>}
  </div>
  {open&&reading&&<div className="wind-atlas-reader" onKeyDown={e=>e.stopPropagation()} onKeyUp={e=>e.stopPropagation()}>
-  <WindStory world={world.current} mode="journal" onClose={closeBook}/>
+  <QuestBook world={world.current} onClose={closeBook}/>
  </div>}
  </>;
 }
@@ -176,11 +174,10 @@ function PlayerMapContent({world,onClose,continuous,onRead}:Props&{onRead:(butto
   <button type="button" className="player-map-close player-map-place" aria-label={placingWaypoint?'Cancel waypoint placement':'Place waypoint'} aria-pressed={placingWaypoint} title="Place waypoint" onPointerDown={e=>e.stopPropagation()} onClick={()=>{waypointTap.current.cancel();setPlacingWaypoint(v=>!v)}}><MapPinPlus size={23}/></button>
   {position.waypoint&&<button type="button" className="player-map-close player-map-clear" aria-label="Remove waypoint" title="Remove waypoint" onPointerDown={e=>e.stopPropagation()} onClick={removeDestination}><Trash2 size={20}/></button>}
   {position.raid&&<div className="player-map-raid" role="status">{position.raid}</div>}
-  {patch&&<PatchFieldJournal world={position.world}/>}
-  {!position.scene&&!placingWaypoint&&position.world.progression?.windPass&&
-   <button type="button" className="wind-atlas-tab" data-stacked={!!(patch||lead)} aria-haspopup="dialog" aria-label={`Read ${storyTitle}, Wind Pass`} onClick={e=>{waypointTap.current.cancel();onRead(e.currentTarget)}}>
+  {!placingWaypoint&&(patch||!position.scene&&position.world.progression?.windPass)&&
+   <button type="button" className="wind-atlas-tab" data-stacked={!!lead} aria-haspopup="dialog" aria-label="Open quest journal" onClick={e=>{waypointTap.current.cancel();onRead(e.currentTarget)}}>
     <img src="/survival/patch-ui-v1/journal-book.png" alt="" draggable={false}/>
-    <span><small>Wind Pass</small><span>{storyTitle}</span></span>
+    <span>Quest journal</span>
    </button>}
   {lead&&<button type="button" className="player-map-lead" onClick={showLead} aria-label={`Show ${lead.label} on the map`}>
    <Crosshair size={20} aria-hidden="true"/><span><small>{patchLeadTitle(position.world)}</small><strong>Locate {lead.label}</strong></span>

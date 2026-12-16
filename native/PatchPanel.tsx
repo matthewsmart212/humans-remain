@@ -1,4 +1,5 @@
 import {patchLetterPostscript,patchLetterDirections} from '../src/patch-letter';
+import {useQuestReading} from '../src/use-quest-reading';
 import React,{useCallback,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {BackHandler,Image,ImageBackground,Platform,Pressable,ScrollView,StyleSheet,Text,View} from 'react-native';
 import type {World} from '../src/survival-engine';
@@ -29,6 +30,7 @@ export function PatchNoteIcon(){
 
 /** The entire illustrated sheet scrolls; the real note remains selectable. */
 export function PatchNotePanel({world,onClose,onChange,...frame}:Props){
+ useQuestReading(world);
  const [side,setSide]=useState<'letter'|'sketch'|'gate'>('letter');
  const reverse=side!=='letter',memory=side==='gate';
  const paperWidth=patchPanelLayout(frame.width,frame.height,frame.safe).panel.width;

@@ -35,7 +35,7 @@ function render(name,duration,score){
    add(at+offset,.25,t=>.4*Math.sin(turn*hz*t)*Math.min(1,t*800)*Math.exp(-t*36));
   }
  }
- score({note,rustle,latch,add,random});
+ score({note,rustle,latch,add,random,mix});
  // Early reflections and a soft tail, with peak headroom for other game sounds.
  const delay=Math.round(.127*rate);
  let peak=0;
@@ -80,4 +80,34 @@ render('harness',2.26,({latch,rustle,note})=>{
  rustle(0,.25,.25);latch(.15,483);
  note(.28,196,.31);note(.36,392,.25,true);note(.59,493.88,.21,true);
  note(.81,587.33,.24,true);note(1.06,392,.24);note(1.11,784,.21,true);
+});
+// The school bell answers the register’s final G. A rope creak leads the
+// clapper by 60 ms. Pairs of slightly mistuned bronze modes beat as they
+// fade, leaving the low hum audible after the brighter rim has died away.
+render('bell',3.2,({add,rustle,random,mix})=>{
+ rustle(0,.09,.43);
+ rustle(.056,.025,2.95);
+ add(.06,.16,t=>.76*Math.sin(turn*122*t)*Math.min(1,1800*t)*Math.exp(-41*t));
+ // Frequency, amplitude, decay per second, and split in Hz.
+ for(const [hz,level,decay,split] of [
+  [195.2,.43,1.05,.62],[392,.76,1.34,.86],[466.8,.49,1.7,1.5],
+  [586.1,.24,2.4,.76],[784,.84,1.95,1.04],[1041,.23,3.7,1.36],
+  [1179,.35,3.25,3.16],[1336,.22,4.2,2.42],[1576,.23,4.1,4.12],
+  [1981,.19,7.8,2.57],[2536,.28,9.6,3.8],[2960,.24,10.4,6.21],
+  [3309,.2,13,8.91],[4129,.12,16.6,5.57],[5291,.07,25,7.12],
+ ]){
+  const phase=random()*turn;
+  add(.06,3.14,t=>{
+   const angle=turn*hz*t+phase;
+   const attack=1-Math.exp(-t*(85+.66*hz));
+   return level*attack*Math.exp(-decay*t)*(Math.sin(angle)+.44*Math.sin(angle+turn*split*t));
+  });
+ }
+ // Diffuse reflections between the rock faces soften the clapper.
+ for(let i=0;i<12;i++){
+  const lag=Math.round((.041+random()*.57)*rate);
+  const gain=.092*Math.exp(-lag/rate*3);
+  for(let j=lag;j<mix.length;j++)mix[j]+=gain*mix[j-lag];
+ }
+ for(let i=0;i<mix.length;i++)mix[i]=Math.tanh(mix[i]*.41);
 });

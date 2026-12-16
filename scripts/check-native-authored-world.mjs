@@ -38,7 +38,7 @@ try{
  // Compare every field against the same authored projection used for web Play.
  const expected=m.prepareAuthoredWorld(structuredClone(snapshot.layout));
  assert.deepEqual(saved.layout,expected);
- assert.equal(saved.layout.windPassVersion,1);
+ assert.equal(saved.layout.windPassVersion,2);
  assert(saved.layout.items.some(p=>p.id==='wind-pump'));
  assert.equal(m.prepareAuthoredWorld(saved.layout),saved.layout,'Approved upgrades are idempotent');
  assert.equal(requests,0,'Native startup has no dependency on editor APIs');
@@ -63,7 +63,7 @@ try{
   const width=1024,height=720;
   view.zoom=.7;
   fs.mkdirSync(folder,{recursive:true});
-  for(const [name,x,y] of [['pump',-2510,-7750],['fold',-1060,-6850]]){
+  for(const [name,x,y] of [['pump',-2510,-7750],['fold',-2950,-10495],['spring',-2160,-11775],['bell',-2770,-12905]]){
    const scene=m.createCampPlaySession(saved.layout,{x,y},'survival');
    scene.survivorRole='survivor';
    const camera=m.editorCamera(width,height,scene,view,2);

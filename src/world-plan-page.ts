@@ -1,8 +1,8 @@
 import {RIVER_SOURCE} from './river-layout';
-import {WORLD_PLAN_BOUNDS,WORLD_PLAN_DISTRICTS,WORLD_PLAN_BATCHES,districtStatusLabel,type PlanRect} from './world-master-plan';
+import {WORLD_PLAN_FRAME,WORLD_PLAN_DISTRICTS,WORLD_PLAN_BATCHES,districtStatusLabel,type PlanRect} from './world-master-plan';
 const get=<T extends Element>(id:string)=>document.getElementById(id) as unknown as T;
 const map=get<SVGSVGElement>('world-map');
-const unit=WORLD_PLAN_BOUNDS.width/1000;
+const {unit}=WORLD_PLAN_FRAME;
 let view={x:0,y:0,size:1000},selected='camp';
 const clamp=(n:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,n));
 function setView(x:number,y:number,size:number){
@@ -13,7 +13,7 @@ function setView(x:number,y:number,size:number){
 }
 function frame(rect:PlanRect,pad=1000){
  const w=(rect.width+2*pad)/unit,h=(rect.height+2*pad)/unit,size=clamp(Math.max(w,h),240,1000);
- const cx=(rect.x+rect.width/2-WORLD_PLAN_BOUNDS.x)/unit,cy=(rect.y+rect.height/2-WORLD_PLAN_BOUNDS.y)/unit;
+ const cx=(rect.x+rect.width/2-WORLD_PLAN_FRAME.x)/unit,cy=(rect.y+rect.height/2-WORLD_PLAN_FRAME.y)/unit;
  setView(cx-size/2,cy-size/2,size);
 }
 const extent=(points:readonly (readonly [number,number])[])=>{const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);return{x:Math.min(...xs),y:Math.min(...ys),width:Math.max(...xs)-Math.min(...xs),height:Math.max(...ys)-Math.min(...ys)}};

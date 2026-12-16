@@ -1,7 +1,7 @@
 import {EAST_RELAY_ID} from './east-relay';
 import {depotEnabled} from './depot-layout';
 import {depotLength,depotPoint,yardPoint} from './depot-space';
-import {ORIGINAL_GROUND_BOUNDS,YARD_GROUND_BOUNDS,WIND_PASS_GROUND_BOUNDS} from './world-ground';
+import {ORIGINAL_GROUND_BOUNDS,YARD_GROUND_BOUNDS,WIND_PASS_GROUND_BOUNDS,WIND_RIDGE_GROUND_BOUNDS} from './world-ground';
 import {windPassTrail} from './wind-pass-ground';
 import {yardTrail} from './yard-approach';
 import {robotYardRails} from './robot-yard-track';
@@ -22,6 +22,7 @@ import {ASSET_CONNECTIONS,imagePoint} from './world-scenes';
 import {TREE_ART} from './tree-chopping';
 import {mapBuildingArt,mapWallsArt,type MapArtKind,type MapIllustration} from './player-map-art';
 import {CAMP_MAP_WALL_PATHS,isCampMapWall,circularCampMapWallPaths} from './player-map-camp-wall';
+import {pixels as paperSize} from '../public/maps/world-illustrated.json';
 import type {Direction,Vec,World} from './survival-engine';
 
 /** Illustrated cartography registered to the actual water masks and road data.
@@ -33,7 +34,7 @@ export type PlayerMapScene={id:string;name:string;bounds:WorldBounds;images:Play
 /** `parts` joined is `path`; `bounds` holds [left,top,right,bottom] for each
  * part so a region can be drawn from only the subpaths that reach it. */
 export type PlayerMapPath={id:string;path:string;fill:string;stroke?:string;strokeWidth?:number;parts?:readonly string[];bounds?:readonly number[]};
-export type PlayerMapLandmark={id:string;kind:'camp'|'well'|'bunker'|'mine'|'vehicle'|'fishing'|'depot'|'headquarters'|'storage'|'building'|'windmill'|'tent';label:string;x:number;y:number;caption?:Vec};
+export type PlayerMapLandmark={id:string;kind:'camp'|'well'|'bunker'|'mine'|'vehicle'|'fishing'|'depot'|'headquarters'|'storage'|'building'|'windmill'|'tent';label:string;x:number;y:number;caption?:Vec;minScale?:number};
 // Centred 24-unit pen strokes for both the SVG and Skia atlas overlays.
 export const WIND_MARKS={
  windmill:'M-5 11L-2 1H2L5 11M-4 7H4M-7 11H7M0 -5L-2 -11H2L0 -5L6 -7V-3L0 -5L2 1H-2L0 -5L-6 -3V-7Z',
@@ -56,12 +57,19 @@ function atlasRect(r:{x:number;y:number;width:number;height:number}){
  return {...depotPoint(r.x,r.y),width:depotLength(r.width),height:depotLength(r.height)};
 }
 const home=atlasRect(ORIGINAL_GROUND_BOUNDS),wing=atlasRect(YARD_GROUND_BOUNDS),pass=atlasRect(WIND_PASS_GROUND_BOUNDS);
+const ridge=atlasRect(WIND_RIDGE_GROUND_BOUNDS);
 function atlasPaper():PlayerMapImage[]{
  const base={id:'world-terrain',url:PLAYER_MAP_TERRAIN_URL,...home};
  const side=home.x+(wing.x>home.x?home.width:-home.width),north=home.y-home.height;
+ // Beyond the shoulder, a longer reflection would copy the western river
+ // and a bridge onto the ridge. Fold the blank edge back at the shoulder,
+ // meeting the same row of paper pixels. Bleed outside the footprint clip.
+ const x=ridge.x-100,width=ridge.width+200;
+ const paper:PlayerMapImage={...base,id:'ridge-paper',x,width,y:ridge.y,height:pass.y-ridge.y,
+  crop:[(x-home.x)*paperSize.width/home.width,0,width*paperSize.width/home.width,(home.y-pass.y)*paperSize.height/home.height]};
  return [base,{...base,id:'yard-paper-north',y:north,flipY:true},
   {...base,id:'yard-paper-side',x:side,flipX:true},
-  {...base,id:'yard-paper-corner',x:side,y:north,flipX:true,flipY:true}];
+  {...base,id:'yard-paper-corner',x:side,y:north,flipX:true,flipY:true},paper];
 }
 function atlasOutline(){
  // Trace the union once so the inside corner has no overlapping border lines.
@@ -69,7 +77,9 @@ function atlasOutline(){
  const [far,near]=east?[home.x,home.x+home.width]:[home.x+home.width,home.x];
  const [inner,outer]=east?[wing.x,wing.x+wing.width]:[wing.x+wing.width,wing.x];
  const [west,eastEdge]=east?[pass.x,pass.x+pass.width]:[pass.x+pass.width,pass.x];
- return [{x:far,y:home.y},{x:west,y:home.y},{x:west,y:pass.y},{x:eastEdge,y:pass.y},{x:eastEdge,y:home.y},
+ const shoulder=east?ridge.x+ridge.width:ridge.x;
+ return [{x:far,y:home.y},{x:west,y:home.y},{x:west,y:ridge.y},{x:shoulder,y:ridge.y},
+  {x:shoulder,y:pass.y},{x:eastEdge,y:pass.y},{x:eastEdge,y:home.y},
   {x:inner,y:home.y},{x:inner,y:wing.y},{x:outer,y:wing.y},
   {x:outer,y:wing.y+wing.height},{x:near,y:wing.y+wing.height},
   {x:near,y:home.y+home.height},{x:far,y:home.y+home.height}];
@@ -240,6 +250,10 @@ export function playerMapFeatures(layout?:WorldLayout,scene?:World['scene']):Pla
  };
  const paths:PlayerMapPath[]=(Object.keys(batches) as (keyof typeof batches)[]).filter(id=>batches[id].parts.length).map(id=>({id,path:batches[id].parts.join(''),parts:batches[id].parts,bounds:batches[id].bounds,...styles[id]}));
  if(outdoors){
+  // The tent can now be seen before camp building detail. Use the real
+  // spacing even after editor moves, leaving room for both glyphs and type.
+  const pump=landmarks.find(m=>m.kind==='windmill'),tent=landmarks.find(m=>m.kind==='tent');
+  if(pump&&tent)tent.minScale=1/Math.max(Math.abs(tent.x-pump.x)/96,Math.abs(tent.y-pump.y)/52,1);
   const trail=batch();
   addShape(trail,windPassTrail.map(([x,y])=>({x,y})),false);
   const line={...trail,path:trail.parts[0],fill:'transparent'};

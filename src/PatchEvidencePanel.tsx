@@ -1,4 +1,5 @@
-import {WindStory} from './WindStory';
+import {QuestBook} from './QuestBook';
+import {useQuestReading} from './use-quest-reading';
 import React from 'react';
 import type {World} from './survival-engine';
 import {fieldNoteDestination,markFieldNote} from './patch-field-notes';
@@ -8,7 +9,8 @@ import './patch-panel.css';
 
 export function PatchEvidencePanel({world,onClose}:{world:World;onClose:()=>void}){
  const clue=patchEvidence(world);
- if('wind' in clue)return <WindStory world={world} mode={clue.wind} onClose={onClose}/>;
+ useQuestReading(world,!('wind' in clue));
+ if('wind' in clue)return <QuestBook world={world} leaf={clue.wind} onClose={onClose}/>;
  const lead=fieldNoteDestination(world);
  return <StationMenu compact presentation="letter" className="patch-note-menu" world={world} title={clue.title}
   image={clue.art} closeLabel="Close inspection" onClose={onClose}

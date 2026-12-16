@@ -2,11 +2,22 @@
 import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import {createRequire} from 'node:module';import {build} from 'esbuild';
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'world-ground-check-'));
 try{
- await build({stdin:{contents:"export * from './src/world-assets';export * from './src/world-scenes';export {inSceneArea} from './src/scene-collision';export * from './src/east-approach';export * from './src/outdoor-terrain';export * from './src/outdoor-streaming';export * from './src/world-bounds';export * from './src/world-layout';export * from './src/imported-art';export * from './src/studio-play';export * from './src/scene-travel';export * from './src/weather-model';export * from './src/world-master-plan';export {createWorld,worldBlocked,movePlayer,STEP} from './src/survival-engine';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'model.cjs')});
+ await build({stdin:{contents:"export * from './src/world-assets';export * from './src/world-scenes';export {inSceneArea} from './src/scene-collision';export * from './src/east-approach';export * from './src/outdoor-terrain';export * from './src/terrain-colour-field';export * from './src/outdoor-streaming';export * from './src/world-bounds';export * from './src/world-layout';export * from './src/imported-art';export * from './src/studio-play';export * from './src/scene-travel';export * from './src/weather-model';export * from './src/world-master-plan';export {createWorld,worldBlocked,movePlayer,STEP} from './src/survival-engine';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'model.cjs')});
  const m=createRequire(import.meta.url)(path.join(temp,'model.cjs')),saved=JSON.parse(fs.readFileSync('docs/qa/camp-moss-no-gates-v1/layout-after.json')),art=JSON.parse(fs.readFileSync('docs/qa/camp-moss-no-gates-v1/source-artwork.json'));m.installImportedArt(art.records);
  const s=m.EAST_TERRAIN_SCALE,p=(x,y)=>({x:(x-600)*s,y:(y-600)*s}),ready=new Set(m.OUTDOOR_TILES.map(t=>t.key));let steps=0;
  assert.deepEqual(m.OUTDOOR_SOURCE_BOUNDS,m.WORLD_PLAN_BOUNDS);
- assert.equal(m.OUTDOOR_TILES.length,256+27+6);
+ assert.equal(m.OUTDOOR_TILES.length,256+27+6+8);
+ // Even at the outermost painted edges, no linear sample may reach one
+ // of the empty atlas corners omitted by the colour-field startup pass.
+ const bounds=m.OUTDOOR_SOURCE_BOUNDS,size=m.TERRAIN_COLOUR_FIELD_SIZE,pixels=m.terrainColourPixels();
+ assert.equal(pixels.byteLength,4*1024*1024);
+ for(const tile of m.OUTDOOR_SOURCE_TILES){
+  const x=(tile.x-bounds.x)*size/bounds.width,y=(tile.y-bounds.y)*size/bounds.height;
+  const right=Math.min(size,Math.ceil(x+tile.width*size/bounds.width)+1),bottom=Math.min(size,Math.ceil(y+tile.height*size/bounds.height)+1);
+  for(let row=Math.max(0,Math.floor(y)-1);row<bottom;row++)for(let col=Math.max(0,Math.floor(x)-1);col<right;col++){
+   if(pixels[(row*size+col)*4+3]<128)assert.fail('Missing terrain colour sample on '+tile.key);
+  }
+ }
  // A viewport touching an edge must paint the same tiles, in the same order.
  // Along the northern row the base painting cannot mask a missing tile.
  const sparse=new Set(m.OUTDOOR_TILES.filter((_,i)=>i%3===0).map(t=>t.key));
@@ -65,7 +76,11 @@ try{
   for(let col=left;col<=18;col++)spur.push(atTile(row,row%2?col:18-col+left));
  }
  spur.push(atTile(2,15));
- const pass=[atTile(-2,3),atTile(-2,4),atTile(-2,5),atTile(-1,5),atTile(-1,4),atTile(-1,3),atTile(0,3)];
+ const pass=[
+  atTile(-6,3),atTile(-6,4),atTile(-5,4),atTile(-5,3),
+  atTile(-4,3),atTile(-4,4),atTile(-3,4),atTile(-3,3),
+  atTile(-2,3),atTile(-2,4),atTile(-2,5),atTile(-1,5),atTile(-1,4),atTile(-1,3),atTile(0,3),
+ ];
  const seams=[originalTour,spur,pass].flatMap(run=>run.slice(1).map((b,i)=>[run[i],b]));
  for(const [a,b] of seams){
   const horizontal=a.y===b.y;
@@ -99,7 +114,7 @@ try{
  let coverageSamples=0;
  for(let y=-6100;y<=13700;y+=200)for(let x=-7100;x<=12700;x+=200){const q=p(x,y);assert(m.campContains(undefined,q.x,q.y,19));coverageSamples++}
  for(const d of m.WORLD_PLAN_DISTRICTS)for(const at of [d.centre,...d.outline]){const q=p(...at);assert(m.campContains(undefined,q.x,q.y,19))}
- for(const at of [[-7210,0],[12810,0],[2000,-6210],[0,-8685],[0,13810]]){const q=p(...at);assert(m.worldBlocked(world,q.x,q.y,19),'Outer edge must block')}
+ for(const at of [[-7210,0],[12810,0],[2000,-6210],[0,-8685],[0,13810],[-3500,-11500],[-800,-11500],[-2300,-13650]]){const q=p(...at);assert(m.worldBlocked(world,q.x,q.y,19),'Outer edge must block')}
  const point=p(-6500,-5500),tile=m.OUTDOOR_TILES.find(t=>point.x>t.x&&point.x<t.x+t.width&&point.y>t.y&&point.y<t.y+t.height);
  world.outdoorReady=new Set();assert(m.worldBlocked(world,point.x,point.y,19));world.outdoorReady.add(tile.key);assert(!m.worldBlocked(world,point.x,point.y,19));
  for(const t of m.OUTDOOR_TILES){if(t.westKey)assert.equal(m.terrainPaintRegion(t,()=>false).fadeLeft,0);if(t.northBlendKey)assert.equal(m.terrainPaintRegion(t,()=>false).fadeTop,0)}
@@ -107,5 +122,5 @@ try{
  let fail=true;const releases=[],stream=new m.OutdoorTerrainStream(async()=>{if(fail)throw Error('offline')},keys=>releases.push(...keys)),view=q=>({x:q.x-400,y:q.y-200,width:800,height:400});
  stream.update(view(point),point);await stream.settled();assert(stream.error);fail=false;stream.retry();await stream.settled();assert(!stream.error);assert(stream.ready.has(tile.key));
  const far=p(12000,13000);stream.update(view(far),far);await stream.settled();assert(!stream.ready.has(tile.key));assert(releases.includes(tile.key));stream.dispose();
- const result={result:'pass',terrainSquares:m.OUTDOOR_TILES.length,districtAreas:m.WORLD_PLAN_DISTRICTS.length,sourceBounds:m.OUTDOOR_SOURCE_BOUNDS,walkingSteps:steps,walkedAdjacentTileSeams:seams.length,coverageSamples,campPlacements:saved.draft.items.length,checks:['physical crossings through every original and new tile including the junction','same world, player, inventory, weather and night state; no scene fades','saved-camp exit and return without changing draft','all seven district centres and outlines covered','missing downloads and world edges block safely','retry, prefetch and distant image release','custom terrain bounds preserved'],limitations:'Saved camp fixture tested, not a new live database read; no physical iPhone test.'};fs.mkdirSync('docs/qa/world-ground-v1',{recursive:true});fs.writeFileSync('docs/qa/world-ground-v1/game-checks.json',JSON.stringify(result,null,2)+'\n');console.log(JSON.stringify(result));
+ const result={result:'pass',terrainSquares:m.OUTDOOR_TILES.length,districtAreas:m.WORLD_PLAN_DISTRICTS.length,sourceBounds:m.OUTDOOR_SOURCE_BOUNDS,walkingSteps:steps,walkedAdjacentTileSeams:seams.length,coverageSamples,campPlacements:saved.draft.items.length,checks:['colour masks cover every tile including linear sampling gutters','physical crossings through every original and new tile including the junction','same world, player, inventory, weather and night state; no scene fades','saved-camp exit and return without changing draft','all seven district centres and outlines covered','missing downloads and world edges block safely','retry, prefetch and distant image release','custom terrain bounds preserved'],limitations:'Saved camp fixture tested, not a new live database read; no physical iPhone test.'};fs.mkdirSync('docs/qa/world-ground-v1',{recursive:true});fs.writeFileSync('docs/qa/world-ground-v1/game-checks.json',JSON.stringify(result,null,2)+'\n');console.log(JSON.stringify(result));
 }finally{fs.rmSync(temp,{recursive:true,force:true})}

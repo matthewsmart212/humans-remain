@@ -29,5 +29,10 @@ export const windAssets=[
  part('tent','Rescue bivouac',590,426,428,[[.23,.6],[.83,.61],[.96,.93],[.07,.96]]),
  part('bench','Harness bench',324,232,186,[[.08,.68],[.92,.68],[.92,.99],[.08,.99]]),
  part('spring','Stone cistern',416,329,239,[[.03,.6],[.2,.43],[.8,.43],[.97,.6],[.93,.84],[.72,.98],[.22,.94],[.07,.82]]),
+ // Separate stone footings so the player can walk beneath the bell.
+ {...part('bell','School bell',384,384,420,[]),solid:true,
+  collision:{lineWidth:.008,paths:[.173,.824].map(x=>({closed:true,points:[
+    [x-.075,.782],[x+.075,.782],[x+.106,.98],[x-.106,.98]
+  ] as CollisionPoint[]}))}},
  part('post','Rescue pennant',256,335,149,[],.24),
 ];

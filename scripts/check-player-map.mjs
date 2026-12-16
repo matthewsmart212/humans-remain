@@ -7,7 +7,7 @@ import {build} from 'esbuild';
 const require=createRequire(import.meta.url),temp=fs.mkdtempSync(path.join(os.tmpdir(),'player-map-check-'));
 const near=(actual,expected,message)=>assert(Math.abs(actual-expected)<1e-7,`${message}: ${actual} != ${expected}`);
 try{
- await build({stdin:{contents:"export * from './src/player-map';export * from './src/player-map-labels';export * from './src/player-map-art';export * from './src/player-map-camp-wall';export * from './src/world-layout';export * from './src/factory-map';export * from './src/survival-engine';export * from './src/world-scenes';export * from './src/imported-art';export * from './src/authored-world';export * from './src/world-assets';export {yardPoint} from './src/depot-space';export {YARD_GROUND_BOUNDS,WORLD_GROUND_BOUNDS} from './src/world-ground';export {OUTDOOR_FOOTPRINT,OUTDOOR_TILES,outdoorTerrainReadyAt,terrainPaintRegion} from './src/outdoor-terrain';export * from './src/wind-pass-ground';export {placeWaypoint} from './src/waypoint';export {robotYardRails} from './src/robot-yard-track';export {YARD_SHELL_WALL_RUNS} from './src/yard-shell-collision';export {nativeMapLabel} from './native/map-presentation';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'model.cjs'),logLevel:'error'});
+ await build({stdin:{contents:"export * from './src/player-map';export * from './src/player-map-labels';export * from './src/player-map-art';export * from './src/player-map-camp-wall';export * from './src/world-layout';export * from './src/factory-map';export * from './src/survival-engine';export * from './src/world-scenes';export * from './src/imported-art';export * from './src/authored-world';export * from './src/world-assets';export {yardPoint} from './src/depot-space';export {YARD_GROUND_BOUNDS,WORLD_GROUND_BOUNDS} from './src/world-ground';export {OUTDOOR_FOOTPRINT,OUTDOOR_TILES,outdoorTerrainReadyAt,terrainPaintRegion} from './src/outdoor-terrain';export * from './src/wind-pass-ground';export {placeWaypoint} from './src/waypoint';export {robotYardRails} from './src/robot-yard-track';export {YARD_SHELL_WALL_RUNS} from './src/yard-shell-collision';export {nativeMapLabel} from './native/map-presentation';export {editorCamera} from './src/placed-world-renderer';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'model.cjs'),logLevel:'error'});
  const m=require(path.join(temp,'model.cjs')),saved=JSON.parse(fs.readFileSync('native/assets/world-snapshot.json','utf8'));
  m.installImportedArt(saved.records);const layout=m.prepareAuthoredWorld(saved.layout),world=m.createWorld(layout),scene=m.playerMapScene(world);
  const scale=2400*Math.SQRT2/3600;
@@ -19,13 +19,20 @@ try{
  near(scene.bounds.width,source.width*scale,'Full outdoor width');near(scene.bounds.height,source.height*scale,'Full outdoor height');
  near(base.x,(original.x-600)*scale,'Registered paper west');near(base.y,(original.y-600)*scale,'Registered paper north');
  near(base.width,original.width*scale,'Registered paper width');near(base.height,original.height*scale,'Registered paper height');
- assert.equal(scene.images.length,4);
- for(const paper of scene.images.slice(1)){
+ assert.equal(scene.images.length,5);
+ for(const paper of scene.images.slice(1,4)){
   assert.equal(paper.url,base.url,'Extension reuses the engraved atlas texture');
   near(paper.x,base.x+(paper.flipX?base.width:0),'Paper joins along the eastern edge');
   near(paper.y,base.y-(paper.flipY?base.height:0),'Paper joins along the northern edge');
  }
- assert.equal(scene.footprint.length,1);assert.equal(scene.footprint[0].length,12,'Map traces only the joined playable areas');
+ const ridge=scene.images[4],pixelsOnPaper=JSON.parse(fs.readFileSync('public/maps/world-illustrated.json','utf8')).pixels;
+ assert.equal(ridge.url,base.url,'Ridge reuses the resident atlas texture');
+ near(ridge.y,scene.bounds.top,'Paper reaches the ridge summit');
+ near(ridge.crop[0]/pixelsOnPaper.width,(ridge.x-base.x)/base.width,'Ridge paper matches shoulder x');
+ near(ridge.crop[2]/pixelsOnPaper.width,ridge.width/base.width,'Ridge paper matches shoulder width');
+ near((ridge.crop[1]+ridge.crop[3])/pixelsOnPaper.height,(base.y-ridge.y-ridge.height)/base.height,'Ridge joins the reflected shoulder along one row');
+ assert(ridge.crop[1]>=0&&ridge.crop[1]+ridge.crop[3]<pixelsOnPaper.height*.13,'Never copy the western river crossing into the pass');
+ assert.equal(scene.footprint.length,1);assert.equal(scene.footprint[0].length,14,'Map traces only the joined playable areas');
  const samples=[[-7200,-6200],[0,0],[600,600],[2422.3919283440346,2268.9620145056724],[12800,13800],[spur.x,spur.y],[spur.x+spur.width,spur.y]];
  const pixels=(2048-64)/Math.max(source.width,source.height);
  for(const [x,y] of samples){
@@ -41,17 +48,19 @@ try{
    const a=ring[k],b=ring[(k+1)%ring.length];
    if((a.y>y)!==(b.y>y)&&x<a.x)inside=!inside;
   }
-  assert.equal(inside,m.OUTDOOR_FOOTPRINT.contains(x,y),'Atlas footprint matches the walkable spur and its two outside corners');
+  assert.equal(inside,m.OUTDOOR_FOOTPRINT.contains(x,y),'Atlas footprint matches the Yard, Wind Pass and the narrower northern ridge');
  }
 
- for(const [x,y] of [[-2750,-7660],[-1335,-7000],[-2440,-6400],[-2160,-6790]]){
+ for(const [x,y] of [[-2750,-7660],[-1335,-7000],[-2440,-6400],[-2160,-6790],[-2200,-9140],[-2950,-10540],[-2160,-11820],[-2770,-12720]]){
   assert(m.OUTDOOR_FOOTPRINT.contains(x,y,19)&&m.placeWaypoint({...world},{x,y}),'Waypoint at the new sites and approach');
  }
  for(const x of [-3900,-120])assert(!m.placeWaypoint({...world},{x,y:-7060}),'Waypoint cannot spill beyond either side of Wind Pass');
+ for(const [x,y] of [[-3900,-10540],[-1250,-10540],[-2770,-13450]])assert(!m.placeWaypoint({...world},{x,y}),'Waypoint cannot spill beyond the ridge');
  const phases=new Set(m.OUTDOOR_TILES.map(t=>t.texturePhase.join(',')));
  assert.equal(phases.size,m.OUTDOOR_TILES.length,'Terrain seeds remain distinct');
  const tileAt=(row,col)=>m.OUTDOOR_TILES.find(t=>t.key==='world-ground:v1:'+row+':'+col);
- for(const col of [3,4,5])for(const row of [-2,-1]){
+ for(const row of [-6,-5,-4,-3])assert.equal(tileAt(row,5),undefined,'Upper ridge narrows by one column');
+ for(const col of [3,4,5])for(const row of col===5?[-2,-1]:[-6,-5,-4,-3,-2,-1]){
   const t=tileAt(row,col),south=tileAt(row+1,col);
   assert.equal(t.image,south.image,'Pass reuses resident earth');
   near(t.y+t.height,south.y+south.fadeTop,'Fades meet the next painted tile');
@@ -68,6 +77,18 @@ try{
     const u=a+(x-a)*j/steps,v=b+(y-b)*j/steps;
     assert(!m.worldBlocked(world,u,v,19),'19-unit walking clearance along track at '+u+','+v);
    }
+  }
+ }
+ // The pass used to stop at the pump. Following the old camera cap would
+ // put the tank at the bottom of frame and lose the walker beyond it.
+ const walker={...world,player:{...world.player}};
+ for(const [width,height] of [[390,844],[844,390]])for(const zoom of [1,.7,.35])for(const [x,y] of [...m.windPassTrail,...m.returnTrail]){
+  Object.assign(walker.player,{x,y});
+  const camera=m.editorCamera(width,height,walker,{x,y,playing:true,zoom,follow:true,fullZoom:true},1,0,false);
+  const vw=width/camera.scale,vh=height/camera.scale;
+  assert(x>camera.x&&x<camera.x+vw&&y>camera.y&&y<camera.y+vh,'Walker stays inside the camera on both routes at '+x+','+y);
+  if(zoom===1&&y< -7000)for(const u of [camera.x+1,camera.x+vw-1])for(const v of [camera.y+1,camera.y+vh-1]){
+   assert(m.OUTDOOR_FOOTPRINT.contains(u,v),'Ordinary zoom follows the narrowing without exposing the void');
   }
  }
  const gate=m.yardPoint(716,1013);
@@ -139,6 +160,9 @@ try{
 
  const wind=features.landmarks.filter(p=>p.id.startsWith('wind-'));
  assert.deepEqual(wind.map(p=>p.label).sort(),['Lantern Fold','Wind Pass'],'Only the primary shelter and pump appear on the atlas');
+ const engraved=features.paths.find(p=>p.id==='wind-trail');
+ assert.equal(engraved.bounds[1],Math.min(...m.windPassTrail.map(([,y])=>y)),'Atlas trail reaches the end of the main walk');
+ assert(engraved.bounds[1]< -12500,'Atlas trail reaches the upper pass');
  for(const pin of wind){
   const p=layout.items.find(p=>p.id===pin.id);
   near(pin.x,p.x,'Wind site X');near(pin.y,p.y,'Wind site Y');
@@ -182,7 +206,7 @@ try{
  near(movedArt.x-wellArt.x,147,'Illustration follows edited well x');near(movedArt.y-wellArt.y,-92,'Illustration follows edited well y');
  const withoutCollision={...layout,items:layout.items.map(p=>({...p,solid:false,collision:undefined}))};
  const wallTiles=art.filter(p=>p.kind==='palisade');
- const expectedRails=['smallholding-fence-gate',...Array.from({length:17},(_,i)=>'smallholding-yard-rail-'+(i+1)),'west-bank-dispatch-post-rail','logging-road-cable-works-barrier',...['west','west-end','rear','rear-end','fold','fold-end','fold-front','fold-gap'].map(id=>'wind-rail-'+id)];
+ const expectedRails=['smallholding-fence-gate',...Array.from({length:17},(_,i)=>'smallholding-yard-rail-'+(i+1)),'west-bank-dispatch-post-rail','logging-road-cable-works-barrier',...['west','west-end','rear','rear-end','fold','fold-end','fold-front','fold-gap','head','head-return','lee','lee-end','lee-side','lee-break'].map(id=>'wind-rail-'+id)];
  assert.deepEqual(wallTiles.map(tile=>tile.id).sort(),expectedRails.map(id=>id+':fence:0').sort(),'Outside fences retain their individual placements and leave camp roads open');
  const curvedWalls=layout.items.filter(p=>m.ASSET_BY_ID.get(p.assetId)?.perimeterCurve?.length>1);
  const stoneBase=features.paths.find(p=>p.id==='circular-camp-stone-base');
@@ -232,7 +256,17 @@ try{
   }
  }
  const camp=features.landmarks.find(m=>m.kind==='camp');
- const overviewKinds=new Set(['camp','mine','vehicle','fishing','depot','windmill']);
+ const overviewKinds=new Set(['camp','mine','vehicle','fishing','depot','windmill','tent']);
+ const shelter=wind.find(mark=>mark.kind==='tent'),pump=wind.find(mark=>mark.kind==='windmill');
+ for(const [width,height] of [[390,844],[844,390],[320,568]])for(const zoom of [1,2,2.5,4]){
+  const view=m.playerMapView(scene.bounds,width,height,zoom,shelter);
+  const labels=m.playerMapLabels(features,view,width,height,zoom,shelter,true);
+  const tent=labels.find(label=>label.mark===shelter),mill=labels.find(label=>label.mark===pump);
+  const native=m.nativeMapLabel(shelter,view,width,height,c.radius*2);
+  assert.equal(native.opacity,tent?.opacity??0,'Wind shelter uses one visibility threshold on both clients');
+  if(zoom>=2.5)assert(tent?.box,'Lantern Fold is legible at regional zoom');
+  if(tent?.box&&mill)assert(tent.box.top+tent.box.height+14<mill.anchor.y,'The shelter caption clears the windmill');
+ }
  const campBuildings=features.landmarks.filter(mark=>!overviewKinds.has(mark.kind)&&Math.hypot(mark.x-c.x,mark.y-c.y)<c.radius);
  assert(campBuildings.length>=5,'The camp label fixture includes its buildings, well and bunker');
  for(const span of [120,260,280,300,600]){
