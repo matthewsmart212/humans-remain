@@ -20,18 +20,10 @@
       "name": "hunter-day",
       "role": "hunter",
       "light": "day",
-      "commit": "c118972c59f0c9a34cbe330b303357d88ee876f6",
-      "dirty": [
-        " M src/equipment-change.ts",
-        " M src/field-pose.ts",
-        " M src/field-renderer.ts",
-        " M src/forage-renderer.ts",
-        " M src/foraging.ts",
-        " M src/resource-impact-renderer.ts",
-        " M src/survival-engine.ts",
-        "?? src/field-work.ts"
-      ],
-      "bundleHash": "1ec849c30ab707f3acdcb552a22a518483f3c2986e2390627833beee9cb5e5b9",
+      "commit": "5767a781418dac3a5b5c780b542a91ea17183085",
+      "dirty": [],
+      "bundleHash": "301fb3231ffb0904891685eb869d2f494c6e92e426b9191f0cb73de0f6965493",
+      "artHash": "69cea9e9e2553f6494970070047cc5a1b940c5ca7b6469cdb228cf069aff840a",
       "clock": {
         "day": 1,
         "stage": "DAYLIGHT",
@@ -488,15 +480,7 @@
           "LAND THE PERCH"
         ]
       ],
-      "compared": true,
-      "replay": {
-        "commit": "2c01ec6f382216ccaa03aff975c071fa702934a6",
-        "dirty": [],
-        "bundleHash": "15e1973ab3f4609594f878cfe330ea73412f3241e3b61f35e841f10fdddd1659",
-        "identical": 22,
-        "stillCount": 22,
-        "identicalTrace": true
-      },
+      "compared": false,
       "stream": {
         "width": 652,
         "height": 430,
@@ -509,18 +493,10 @@
       "name": "medic-night",
       "role": "medic",
       "light": "night",
-      "commit": "c118972c59f0c9a34cbe330b303357d88ee876f6",
-      "dirty": [
-        " M src/equipment-change.ts",
-        " M src/field-pose.ts",
-        " M src/field-renderer.ts",
-        " M src/forage-renderer.ts",
-        " M src/foraging.ts",
-        " M src/resource-impact-renderer.ts",
-        " M src/survival-engine.ts",
-        "?? src/field-work.ts"
-      ],
-      "bundleHash": "1ec849c30ab707f3acdcb552a22a518483f3c2986e2390627833beee9cb5e5b9",
+      "commit": "5767a781418dac3a5b5c780b542a91ea17183085",
+      "dirty": [],
+      "bundleHash": "301fb3231ffb0904891685eb869d2f494c6e92e426b9191f0cb73de0f6965493",
+      "artHash": "69cea9e9e2553f6494970070047cc5a1b940c5ca7b6469cdb228cf069aff840a",
       "clock": {
         "day": 1,
         "stage": "NIGHT",
@@ -977,21 +953,13 @@
           "LAND THE PERCH"
         ]
       ],
-      "compared": true,
+      "compared": false,
       "stream": {
         "width": 652,
         "height": 430,
         "r_frame_rate": "20/1",
         "duration": "24.500000",
         "nb_frames": "490"
-      },
-      "replay": {
-        "commit": "2c01ec6f382216ccaa03aff975c071fa702934a6",
-        "dirty": [],
-        "bundleHash": "15e1973ab3f4609594f878cfe330ea73412f3241e3b61f35e841f10fdddd1659",
-        "identical": 22,
-        "stillCount": 22,
-        "identicalTrace": true
       }
     }
   ],
@@ -1000,8 +968,7 @@
       "role": "engineer",
       "partner": "hunter",
       "identicalTicks": 1401,
-      "bundleHash": "c93fdba46307a415e6e27faedad67db10970341d018ccd90e30c7257456be0b1",
-      "source": "712f46a37b162dcced944a5aefabad208698dd78",
+      "bundleHash": "301fb3231ffb0904891685eb869d2f494c6e92e426b9191f0cb73de0f6965493",
       "receipt": {
         "id": 10,
         "catch": {
@@ -1032,8 +999,7 @@
       "role": "survivor",
       "partner": "medic",
       "identicalTicks": 1469,
-      "bundleHash": "c93fdba46307a415e6e27faedad67db10970341d018ccd90e30c7257456be0b1",
-      "source": "712f46a37b162dcced944a5aefabad208698dd78",
+      "bundleHash": "301fb3231ffb0904891685eb869d2f494c6e92e426b9191f0cb73de0f6965493",
       "receipt": {
         "id": 10,
         "catch": {
@@ -1068,5 +1034,5 @@
     "duration": "12.200000",
     "nb_frames": "244"
   },
-  "sha256": "1d7f60cfb7dc326f8810a53d1a1a78d244597c2a91cde3e457f41f1dcda4d9b5"
+  "sha256": "4b60bcf3024f4893c47d54bacaafbd94bb4eeaf16b2771e428bbb6ac495fbb1a"
 }
