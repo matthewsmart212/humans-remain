@@ -19,7 +19,7 @@ type WorldDraw=(ctx:CanvasRenderingContext2D,atlas:Atlas,imgs:Record<string,HTML
 import type {SkImage} from '@shopify/react-native-skia';
 import {createArtworkLoader,fetchArtworkBytes,loadingDeadline,artworkFailureDetails,type ArtworkProgress,type ArtworkPriority} from './artwork-loading';
 import {createArtworkBitmapWorker,decodeWebArtwork} from './web-artwork-decoder';
-import {ASSET_BY_ID,sceneryLockedByDefault} from './world-assets';
+import {streamSceneryUrls as sceneryUrls} from './world-assets';
 import {spawnImages} from './play-spawns';
 import {createWebWorldSurface} from './web-world-surface';
 import {warmYardShaders} from './web-yard-shaders';
@@ -33,7 +33,6 @@ type WebArtwork={image:SkImage;bitmap?:ImageBitmap;published?:boolean;warmed?:bo
 
 // Limit texture-only decoding to known draw-only assets. Roofs and certain
 // actors need raster images for CPU silhouette sampling in rain and combat.
-const sceneryUrls=new Set([...sceneryLockedByDefault].map(id=>ASSET_BY_ID.get(id)?.image));
 const spriteUrls=new Set((['chicken','rabbit','doe','stag','boar','wolf','scrap-walker','skitter'] as const)
  .flatMap(kind=>Object.values(spawnImages(kind))));
 

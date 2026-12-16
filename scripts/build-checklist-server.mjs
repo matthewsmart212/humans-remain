@@ -4,6 +4,10 @@ import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {build} from 'esbuild';
 import {finalizePublishAssets,isTemporaryPublishPath} from './finalize-publish-assets.mjs';
+// Deploys run at the exact GitHub push SHA. Don't attribute an uncommitted
+// local preview or a source archive to an unrelated Git revision.
+const releaseCommit=process.env.GITHUB_SHA||'development';
+assert(releaseCommit==='development'||/^[0-9a-f]{40}$/.test(releaseCommit),'Invalid GitHub commit');
 // Only generated output is replaced. Game source and artwork remain untouched.
 fs.rmSync('dist',{recursive:true,force:true});
 execFileSync(process.execPath,['scripts/build-world-plan.mjs'],{stdio:'inherit'});
@@ -107,8 +111,13 @@ for(const active of ['/hq-art/camp-overlook.webp','/hq-art/camp-table.webp','/hq
 // and Worker use the same three files, with byte counts from this exact build.
 const openingMedia=JSON.parse(fs.readFileSync('src/opening-media-paths.json','utf8'));
 const openingMediaSizes=Object.fromEntries(Object.values(openingMedia).map(url=>[url,fs.statSync('dist/client'+url).size]));
+const clientHtml=fs.readFileSync('dist/client/index.html','utf8').replace('</head>',
+ `<meta name="humans-remain-commit" content="${releaseCommit}"></head>`);
+assert(clientHtml.includes('name="humans-remain-commit"'),'Missing client build identity');
+fs.writeFileSync('dist/client/index.html',clientHtml);
 await build({entryPoints:['server/checklist.ts'],outfile:'dist/server/index.js',bundle:true,platform:'neutral',format:'esm',target:'es2022',define:{
- __INDEX_HTML__:JSON.stringify(fs.readFileSync('dist/client/index.html','utf8')),
+ __INDEX_HTML__:JSON.stringify(clientHtml),
+ __RELEASE_COMMIT__:JSON.stringify(releaseCommit),
  __OPENING_MEDIA_SIZES__:JSON.stringify(openingMediaSizes)
 }});
 fs.mkdirSync('dist/.openai',{recursive:true});

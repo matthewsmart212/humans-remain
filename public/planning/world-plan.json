@@ -6,11 +6,11 @@
     "height": 23712.5
   },
   "originalCampSize": 4800,
-  "plannedAreaVsCamp": 19.2,
+  "plannedAreaVsCamp": 19.6,
   "groundStatus": "complete",
   "groundColour": "Warm woodland gives way to grey soil and dead trees near Reclamation Yard.",
-  "builtArea": 442832968.75,
-  "builtTextureCount": 283,
+  "builtArea": 452516406.25,
+  "builtTextureCount": 289,
   "uniqueGroundImages": 3,
   "builtRectangles": [
     {
@@ -56,6 +56,24 @@
       "height": 1437.5
     },
     {
+      "x": -3487.5,
+      "y": -8675,
+      "width": 1437.5,
+      "height": 1437.5
+    },
+    {
+      "x": -2250,
+      "y": -8675,
+      "width": 1437.5,
+      "height": 1437.5
+    },
+    {
+      "x": -1012.5,
+      "y": -8675,
+      "width": 1437.5,
+      "height": 1437.5
+    },
+    {
       "x": 8887.5,
       "y": -8675,
       "width": 1437.5,
@@ -88,6 +106,24 @@
     {
       "x": 15075,
       "y": -8675,
+      "width": 1437.5,
+      "height": 1437.5
+    },
+    {
+      "x": -3487.5,
+      "y": -7437.5,
+      "width": 1437.5,
+      "height": 1437.5
+    },
+    {
+      "x": -2250,
+      "y": -7437.5,
+      "width": 1437.5,
+      "height": 1437.5
+    },
+    {
+      "x": -1012.5,
+      "y": -7437.5,
       "width": 1437.5,
       "height": 1437.5
     },

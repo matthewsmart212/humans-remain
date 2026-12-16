@@ -15,10 +15,18 @@ import {renderPublicChecklist} from './public-checklist';
 import {handleWorldLayout,handlePublishedWorld} from './world-layout';
 import {editorIdentity,editAccessResponse,editorUnlockResponse,editorLockResponse,editorOwnerLoginResponse,type EditorIdentityEnv} from './edit-access';
 import {isLibraryAssetId} from '../src/asset-library-policy';
+import {WIND_PASS_VERSION} from '../src/wind-pass-version';
 type Statement={bind:(...values:unknown[])=>Statement;all:()=>Promise<{results:unknown[]}>;run:()=>Promise<unknown>};
 type Env=ArtEnv & EditorIdentityEnv & {DB:{prepare:(sql:string)=>Statement};ASSETS?:{fetch:(request:Request)=>Promise<Response>};GITHUB_WORLD_SYNC_TOKEN?:string};
 declare const __INDEX_HTML__:string;
 declare const __OPENING_MEDIA_SIZES__:Record<string,number>;
+declare const __RELEASE_COMMIT__:string;
+// Identify the shipped client upgrade separately from its input layout. Old
+// native builds can keep reading that layout with their original map bounds.
+const releaseHeaders={
+ 'X-Humans-Remain-Commit':typeof __RELEASE_COMMIT__==='string'?__RELEASE_COMMIT__:'development',
+ 'X-Wind-Pass-Version':String(WIND_PASS_VERSION),
+};
 const json=(data:unknown,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
 const db=(env:Env)=>{if(!env.DB)throw Error('Checklist storage unavailable');return env.DB};
 // Keep older open tabs working after superseded map exports leave the bundle.
@@ -99,15 +107,23 @@ export default {async fetch(request:Request,env:Env):Promise<Response>{
  if(url.pathname==='/api/editor-unlock')return editorUnlockResponse(request,env);
  if(url.pathname==='/api/editor-lock')return editorLockResponse(request);
  if(url.pathname==='/api/custom-assets'||url.pathname==='/api/asset-artwork'||url.pathname==='/api/asset-files'||url.pathname==='/api/world-terrain'||url.pathname.startsWith('/api/asset-files/'))return handleArtwork(request,env,canEdit);
- if(url.pathname==='/api/world-layout')return handleWorldLayout(request,env.DB,canEdit,env.GITHUB_WORLD_SYNC_TOKEN);
- if(url.pathname==='/api/published-world')return handlePublishedWorld(request,env.DB);
+ if(url.pathname==='/api/world-layout'||url.pathname==='/api/published-world'){
+  const published=url.pathname==='/api/published-world';
+  const response=published?await handlePublishedWorld(request,env.DB):
+   await handleWorldLayout(request,env.DB,canEdit,env.GITHUB_WORLD_SYNC_TOKEN);
+  if(response.ok&&(request.method==='GET'||request.method==='HEAD')){
+   for(const [name,value] of Object.entries(releaseHeaders))response.headers.set(name,value);
+   if(published)response.headers.set('Access-Control-Expose-Headers',Object.keys(releaseHeaders).join(', '));
+  }
+  return response;
+ }
  if(url.pathname==='/checklist.html'){
   if(!['GET','HEAD'].includes(request.method))return new Response('Read-only page',{status:405,headers:{Allow:'GET, HEAD'}});
   let rows:any[]=[],available=true;try{rows=(await db(env).prepare('SELECT id,art,implemented,tested,concept,export_complete,updated_at FROM base_checklist').all()).results as any[]}catch{available=false}
   return new Response(request.method==='HEAD'?null:renderPublicChecklist(url.origin,rows,available,await readArtwork(env.DB).catch(()=>[]),(await readCustomAssets(env.DB).catch(()=>[])).map(customCatalogueEntry)),{headers:{'Content-Type':'text/html;charset=utf-8','Cache-Control':'no-store'}});
  }
  if(url.pathname==='/mcp')return handleMcp(request,async()=>(await db(env).prepare('SELECT id,art,implemented,tested,concept,export_complete,updated_at FROM base_checklist').all()).results as any,()=>readArtwork(env.DB));
- if(url.pathname==='/'||url.pathname==='/index.html')return new Response(request.method==='HEAD'?null:__INDEX_HTML__,{headers:{'Content-Type':'text/html;charset=utf-8','Cache-Control':'no-store, max-age=0','Pragma':'no-cache','X-Content-Type-Options':'nosniff'}});
+ if(url.pathname==='/'||url.pathname==='/index.html')return new Response(request.method==='HEAD'?null:__INDEX_HTML__,{headers:{...releaseHeaders,'Content-Type':'text/html;charset=utf-8','Cache-Control':'no-store, max-age=0','Pragma':'no-cache','X-Content-Type-Options':'nosniff'}});
  if(env.ASSETS&&typeof __OPENING_MEDIA_SIZES__!=='undefined'&&Object.hasOwn(__OPENING_MEDIA_SIZES__,url.pathname)){
   return openingMediaResponse(request,await env.ASSETS.fetch(request),__OPENING_MEDIA_SIZES__[url.pathname]);
  }

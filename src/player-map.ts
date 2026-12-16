@@ -1,7 +1,8 @@
 import {EAST_RELAY_ID} from './east-relay';
 import {depotEnabled} from './depot-layout';
 import {depotLength,depotPoint,yardPoint} from './depot-space';
-import {ORIGINAL_GROUND_BOUNDS,YARD_GROUND_BOUNDS} from './world-ground';
+import {ORIGINAL_GROUND_BOUNDS,YARD_GROUND_BOUNDS,WIND_PASS_GROUND_BOUNDS} from './world-ground';
+import {windPassTrail} from './wind-pass-ground';
 import {yardTrail} from './yard-approach';
 import {robotYardRails} from './robot-yard-track';
 import {robotYardFixtures} from './robot-yard-fixtures';
@@ -32,7 +33,12 @@ export type PlayerMapScene={id:string;name:string;bounds:WorldBounds;images:Play
 /** `parts` joined is `path`; `bounds` holds [left,top,right,bottom] for each
  * part so a region can be drawn from only the subpaths that reach it. */
 export type PlayerMapPath={id:string;path:string;fill:string;stroke?:string;strokeWidth?:number;parts?:readonly string[];bounds?:readonly number[]};
-export type PlayerMapLandmark={id:string;kind:'camp'|'well'|'bunker'|'mine'|'vehicle'|'fishing'|'depot'|'headquarters'|'storage'|'building';label:string;x:number;y:number;caption?:Vec};
+export type PlayerMapLandmark={id:string;kind:'camp'|'well'|'bunker'|'mine'|'vehicle'|'fishing'|'depot'|'headquarters'|'storage'|'building'|'windmill'|'tent';label:string;x:number;y:number;caption?:Vec};
+// Centred 24-unit pen strokes for both the SVG and Skia atlas overlays.
+export const WIND_MARKS={
+ windmill:'M-5 11L-2 1H2L5 11M-4 7H4M-7 11H7M0 -5L-2 -11H2L0 -5L6 -7V-3L0 -5L2 1H-2L0 -5L-6 -3V-7Z',
+ tent:'M-11 8L-3 -7L4 8ZM-3 -7L5 -8L11 5L4 8M-7 8L-3 0L0 8M-3 -7V-11',
+};
 export type PlayerMapFeatures={paths:PlayerMapPath[];landmarks:PlayerMapLandmark[];illustrations:MapIllustration[]};
 export type PlayerMapView={x:number;y:number;width:number;height:number;scale:number};
 
@@ -49,7 +55,7 @@ const rectangle=(x:number,y:number,width:number,height:number):Vec[]=>[{x,y},{x:
 function atlasRect(r:{x:number;y:number;width:number;height:number}){
  return {...depotPoint(r.x,r.y),width:depotLength(r.width),height:depotLength(r.height)};
 }
-const home=atlasRect(ORIGINAL_GROUND_BOUNDS),wing=atlasRect(YARD_GROUND_BOUNDS);
+const home=atlasRect(ORIGINAL_GROUND_BOUNDS),wing=atlasRect(YARD_GROUND_BOUNDS),pass=atlasRect(WIND_PASS_GROUND_BOUNDS);
 function atlasPaper():PlayerMapImage[]{
  const base={id:'world-terrain',url:PLAYER_MAP_TERRAIN_URL,...home};
  const side=home.x+(wing.x>home.x?home.width:-home.width),north=home.y-home.height;
@@ -62,7 +68,9 @@ function atlasOutline(){
  const east=wing.x>home.x;
  const [far,near]=east?[home.x,home.x+home.width]:[home.x+home.width,home.x];
  const [inner,outer]=east?[wing.x,wing.x+wing.width]:[wing.x+wing.width,wing.x];
- return [{x:far,y:home.y},{x:inner,y:home.y},{x:inner,y:wing.y},{x:outer,y:wing.y},
+ const [west,eastEdge]=east?[pass.x,pass.x+pass.width]:[pass.x+pass.width,pass.x];
+ return [{x:far,y:home.y},{x:west,y:home.y},{x:west,y:pass.y},{x:eastEdge,y:pass.y},{x:eastEdge,y:home.y},
+  {x:inner,y:home.y},{x:inner,y:wing.y},{x:outer,y:wing.y},
   {x:outer,y:wing.y+wing.height},{x:near,y:wing.y+wing.height},
   {x:near,y:home.y+home.height},{x:far,y:home.y+home.height}];
 }
@@ -172,10 +180,17 @@ export function playerMapFeatures(layout?:WorldLayout,scene?:World['scene']):Pla
  const old=cache.get(layout);if(old)return old;
  const batches={woodland:batch(),foliage:batch(),treeShadows:batch(),trees:batch(),treeInk:batch(),rocks:batch(),rockInk:batch(),puddles:batch()};
  const landmarks:PlayerMapLandmark[]=[],walls:{p:Placement;a:WorldAsset}[]=[],buildings:MapIllustration[]=[];
+ const outdoors=!scene&&usesPaintedHomeTerrain(layout.terrainImage);
  const shelters=layout.items.filter(p=>ASSET_BY_ID.get(p.assetId)?.interior);
  for(const p of layout.items){
   const a=ASSET_BY_ID.get(p.assetId);if(!a||['animal','enemySpawn','scrap','fuel','pallets'].includes(p.role))continue;
-  const b=placementBounds(p),pin=landmark(p,a);
+  // One landmark per site. Supplies and the freshwater source stay hidden.
+  if(outdoors&&p.assetId===p.id&&(p.id==='wind-pump'||p.id==='wind-tent')){
+   const [x,y]=placementPoint(p,p.x,p.y),pump=p.id==='wind-pump';
+   landmarks.push({id:p.id,kind:pump?'windmill':'tent',label:pump?'Wind Pass':'Lantern Fold',x,y});
+   continue;
+  }
+  const b=placementBounds(p),pin=p.id==='wind-supply'?undefined:landmark(p,a);
   // Indoor contents belong to their building. A chest hidden beneath the
   // headquarters must not put a second icon or a caption across its roof.
   if(pin?.kind==='storage'&&shelters.some(building=>insideBuilding(building,p.x,p.y)))continue;
@@ -209,7 +224,7 @@ export function playerMapFeatures(layout?:WorldLayout,scene?:World['scene']):Pla
    addShape(batches.rocks,transformed(p,[{x:x-w,y},{x:x-w*.7,y:y-h*.7},{x:x-w*.14,y:y-h},{x:x+w*.55,y:y-h*.77},{x:x+w,y:y-h*.1},{x:x+w*.45,y:y+h*.2},{x:x-w*.5,y:y+h*.15}]));
    addShape(batches.rockInk,transformed(p,[{x:x-w*.14,y:y-h},{x:x+w*.13,y:y-h*.33},{x:x+w*.45,y:y+h*.2},{x:x+w,y:y-h*.1},{x:x+w*.55,y:y-h*.77}]));continue;}
   if(wall){walls.push({p,a});continue;}
-  if(!pin||pin.kind==='depot'||pin.kind==='mine'||pin.kind==='vehicle'||pin.kind==='fishing')continue;
+  if(!pin||pin.kind==='depot'||pin.kind==='mine'||pin.kind==='vehicle'||pin.kind==='fishing'||pin.kind==='windmill'||pin.kind==='tent')continue;
   const kind:MapArtKind=pin.kind==='building'?(/workshop/i.test(a.name)?'workshop':/treatment/i.test(a.name)?'medical-tent':'warehouse'):pin.kind;
   const art=mapBuildingArt(p,kind);
   buildings.push(art);
@@ -224,6 +239,13 @@ export function playerMapFeatures(layout?:WorldLayout,scene?:World['scene']):Pla
   puddles:{fill:'#5a9390',stroke:'#315e64',strokeWidth:3},
  };
  const paths:PlayerMapPath[]=(Object.keys(batches) as (keyof typeof batches)[]).filter(id=>batches[id].parts.length).map(id=>({id,path:batches[id].parts.join(''),parts:batches[id].parts,bounds:batches[id].bounds,...styles[id]}));
+ if(outdoors){
+  const trail=batch();
+  addShape(trail,windPassTrail.map(([x,y])=>({x,y})),false);
+  const line={...trail,path:trail.parts[0],fill:'transparent'};
+  paths.unshift({id:'wind-trail-edge',...line,stroke:'#5d4a3280',strokeWidth:43},
+   {id:'wind-trail',...line,stroke:'#d4b474',strokeWidth:24});
+ }
  if(!scene&&depotEnabled(layout)){
   paths.push(...yardMapInk());
   const paving=batch(),rails=batch(),yardsideBuildings=batch(),masonry=batch(),walks=batch(),steps=batch();

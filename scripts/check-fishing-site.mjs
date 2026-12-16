@@ -11,7 +11,7 @@ const nativeCache=new Map(),previousNativeStorage=globalThis.__fishingNativeStor
 globalThis.__fishingNativeStorage={getItem:async key=>nativeCache.get(key)??null,setItem:async(key,value)=>{nativeCache.set(key,value)}};
 try{
  const modules=['fishing-site-art','fishing-site-placement','fishing-site-geometry','fishing-site-metadata','fishing-site-renderer',
-  'railworks-placement','robot-yard-style-planting','east-relay','smallholding-yard','layout-limits','world-layout','world-assets','world-bounds','authored-world',
+  'railworks-placement','robot-yard-style-planting','east-relay','wind-pass','smallholding-yard','layout-limits','world-layout','world-assets','world-bounds','authored-world',
   'imported-art','river-collision','studio-play','survival-engine','outdoor-terrain',
   'player-map','player-map-labels','player-map-camp-wall','run-save','scene-travel'];
  const outfile=path.join(temp,'game.cjs');
@@ -207,7 +207,12 @@ try{
    const beforeRoute=offlineOwner.layout.items.length+approvedPatchSite.length;
    assert.deepEqual(loaded.layout.items.slice(0,beforeRoute),[...expectedPublishedCampItems(m,offlineOwner.layout),...approvedPatchSite],
     'Offline loading preserves every owner placement including its active pier');
-   const newItems=loaded.layout.items.slice(beforeRoute);
+   const prePass=m.placeEastRelay(m.plantYardWorldStyle(m.placeRailworks(offlineOwner.layout)));
+   const pass=m.placeWindPass(prePass).items.slice(prePass.items.length);
+   assert.equal(loaded.layout.windPassVersion,1);
+   assert(pass.some(p=>p.id==='wind-pump'));
+   assert.deepEqual(loaded.layout.items.slice(-pass.length),pass,'The frontier follows the relay without replacing owner items');
+   const newItems=loaded.layout.items.slice(beforeRoute,-pass.length);
    const yard=m.plantYardWorldStyle(m.placeRailworks(offlineOwner.layout));
    const relay=m.placeEastRelay(yard).items.slice(yard.items.length);
    assert.deepEqual(relay.map(p=>p.id),['east-line-relay',...Array.from({length:5},(_,i)=>'east-line-relay-verge-'+i)]);

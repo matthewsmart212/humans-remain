@@ -7,7 +7,7 @@ import {build} from 'esbuild';
 const require=createRequire(import.meta.url),temp=fs.mkdtempSync(path.join(os.tmpdir(),'player-map-check-'));
 const near=(actual,expected,message)=>assert(Math.abs(actual-expected)<1e-7,`${message}: ${actual} != ${expected}`);
 try{
- await build({stdin:{contents:"export * from './src/player-map';export * from './src/player-map-labels';export * from './src/player-map-art';export * from './src/player-map-camp-wall';export * from './src/world-layout';export * from './src/factory-map';export * from './src/survival-engine';export * from './src/world-scenes';export * from './src/imported-art';export * from './src/authored-world';export * from './src/world-assets';export {yardPoint} from './src/depot-space';export {YARD_GROUND_BOUNDS,WORLD_GROUND_BOUNDS} from './src/world-ground';export {OUTDOOR_FOOTPRINT} from './src/outdoor-terrain';export {placeWaypoint} from './src/waypoint';export {robotYardRails} from './src/robot-yard-track';export {YARD_SHELL_WALL_RUNS} from './src/yard-shell-collision';export {nativeMapLabel} from './native/map-presentation';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'model.cjs'),logLevel:'error'});
+ await build({stdin:{contents:"export * from './src/player-map';export * from './src/player-map-labels';export * from './src/player-map-art';export * from './src/player-map-camp-wall';export * from './src/world-layout';export * from './src/factory-map';export * from './src/survival-engine';export * from './src/world-scenes';export * from './src/imported-art';export * from './src/authored-world';export * from './src/world-assets';export {yardPoint} from './src/depot-space';export {YARD_GROUND_BOUNDS,WORLD_GROUND_BOUNDS} from './src/world-ground';export {OUTDOOR_FOOTPRINT,OUTDOOR_TILES,outdoorTerrainReadyAt,terrainPaintRegion} from './src/outdoor-terrain';export * from './src/wind-pass-ground';export {placeWaypoint} from './src/waypoint';export {robotYardRails} from './src/robot-yard-track';export {YARD_SHELL_WALL_RUNS} from './src/yard-shell-collision';export {nativeMapLabel} from './native/map-presentation';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'model.cjs'),logLevel:'error'});
  const m=require(path.join(temp,'model.cjs')),saved=JSON.parse(fs.readFileSync('native/assets/world-snapshot.json','utf8'));
  m.installImportedArt(saved.records);const layout=m.prepareAuthoredWorld(saved.layout),world=m.createWorld(layout),scene=m.playerMapScene(world);
  const scale=2400*Math.SQRT2/3600;
@@ -25,7 +25,7 @@ try{
   near(paper.x,base.x+(paper.flipX?base.width:0),'Paper joins along the eastern edge');
   near(paper.y,base.y-(paper.flipY?base.height:0),'Paper joins along the northern edge');
  }
- assert.equal(scene.footprint.length,1);assert.equal(scene.footprint[0].length,8,'Map traces only the joined playable areas');
+ assert.equal(scene.footprint.length,1);assert.equal(scene.footprint[0].length,12,'Map traces only the joined playable areas');
  const samples=[[-7200,-6200],[0,0],[600,600],[2422.3919283440346,2268.9620145056724],[12800,13800],[spur.x,spur.y],[spur.x+spur.width,spur.y]];
  const pixels=(2048-64)/Math.max(source.width,source.height);
  for(const [x,y] of samples){
@@ -42,6 +42,33 @@ try{
    if((a.y>y)!==(b.y>y)&&x<a.x)inside=!inside;
   }
   assert.equal(inside,m.OUTDOOR_FOOTPRINT.contains(x,y),'Atlas footprint matches the walkable spur and its two outside corners');
+ }
+
+ for(const [x,y] of [[-2750,-7660],[-1335,-7000],[-2440,-6400],[-2160,-6790]]){
+  assert(m.OUTDOOR_FOOTPRINT.contains(x,y,19)&&m.placeWaypoint({...world},{x,y}),'Waypoint at the new sites and approach');
+ }
+ for(const x of [-3900,-120])assert(!m.placeWaypoint({...world},{x,y:-7060}),'Waypoint cannot spill beyond either side of Wind Pass');
+ const phases=new Set(m.OUTDOOR_TILES.map(t=>t.texturePhase.join(',')));
+ assert.equal(phases.size,m.OUTDOOR_TILES.length,'Terrain seeds remain distinct');
+ const tileAt=(row,col)=>m.OUTDOOR_TILES.find(t=>t.key==='world-ground:v1:'+row+':'+col);
+ for(const col of [3,4,5])for(const row of [-2,-1]){
+  const t=tileAt(row,col),south=tileAt(row+1,col);
+  assert.equal(t.image,south.image,'Pass reuses resident earth');
+  near(t.y+t.height,south.y+south.fadeTop,'Fades meet the next painted tile');
+  assert.equal(t.fadeBottom,0);
+  assert.equal(m.terrainPaintRegion(south,()=>false).fadeTop,0,'Southern tile stays usable while the next tile loads');
+  const x=t.x+t.width/2,y=t.y+t.height/2;
+  assert(!m.outdoorTerrainReadyAt(new Set(),x,y),'No walk onto missing terrain');
+  assert(m.outdoorTerrainReadyAt(new Set([t.key]),x,y));
+ }
+ for(const track of [m.windPassTrail,m.foldTrail,m.returnTrail]){
+  for(let i=1;i<track.length;i++){
+   const [a,b]=track[i-1],[x,y]=track[i],steps=Math.ceil(Math.hypot(x-a,y-b)/6);
+   for(let j=0;j<=steps;j++){
+    const u=a+(x-a)*j/steps,v=b+(y-b)*j/steps;
+    assert(!m.worldBlocked(world,u,v,19),'19-unit walking clearance along track at '+u+','+v);
+   }
+  }
  }
  const gate=m.yardPoint(716,1013);
  near(gate.x,(original.x+original.width-600)*scale,'Yard starts at the original eastern boundary');
@@ -95,18 +122,28 @@ try{
   near(im.x+border/4800*im.width,0,'Custom inner playable origin remains world zero');
   near(im.x+(4800-border)/4800*im.width,m.MAP_WIDTH,'Custom inner playable far edge');
   const customFeatures=m.playerMapFeatures(customWorld.layout);
+  assert(!customFeatures.paths.some(p=>p.id.startsWith('wind-'))&&!customFeatures.landmarks.some(p=>p.id.startsWith('wind-')),'No pass on custom maps');
   assert(!customFeatures.paths.some(p=>p.id.startsWith('depot-')),'A custom map has no yard pavement or walls');
   assert(!customFeatures.landmarks.some(p=>p.kind==='depot'),'A custom map has no depot marker');
  }
  const before=JSON.stringify(layout),features=m.playerMapFeatures(layout);assert.equal(m.playerMapFeatures(layout),features,'Static geometry cached by actual layout identity');
  const terrainBatches=['woodland','foliage','treeShadows','trees','treeInk','rocks','rockInk','puddles'];
  const wallBatches=['circular-camp-stone-base','circular-camp-spiked-timber','circular-camp-timber-shade'];
- const expectedBatches=[...terrainBatches,...wallBatches,...Array.from({length:9},(_,i)=>'depot-wash-'+(6200-i*400)),'depot-trail-edge','depot-trail','depot-paving','depot-paths','depot-steps','depot-rail','depot-buildings','depot-walls'];
+ const expectedBatches=['wind-trail','wind-trail-edge',...terrainBatches,...wallBatches,...Array.from({length:9},(_,i)=>'depot-wash-'+(6200-i*400)),'depot-trail-edge','depot-trail','depot-paving','depot-paths','depot-steps','depot-rail','depot-buildings','depot-walls'];
  assert.deepEqual(features.paths.map(p=>p.id).sort(),expectedBatches.sort(),'One drawing batch for each installed atlas layer');
  for(const path of features.paths){
   assert(path.parts.length>0);
   assert.equal(path.path,path.parts.join(''),'Web draws the same paths the native tile renderer clips');
   assert.equal(path.bounds.length,path.parts.length*4,'Every subpath has its own clipping bounds');
+ }
+
+ const wind=features.landmarks.filter(p=>p.id.startsWith('wind-'));
+ assert.deepEqual(wind.map(p=>p.label).sort(),['Lantern Fold','Wind Pass'],'Only the primary shelter and pump appear on the atlas');
+ for(const pin of wind){
+  const p=layout.items.find(p=>p.id===pin.id);
+  near(pin.x,p.x,'Wind site X');near(pin.y,p.y,'Wind site Y');
+  const edited={...layout,items:layout.items.map(item=>item===p?{...item,x:p.x+99}:item)};
+  near(m.playerMapFeatures(edited).landmarks.find(mark=>mark.id===pin.id).x,pin.x+99,'Map follows editor moves');
  }
  const depot=features.landmarks.find(p=>p.id==='reclamation-depot');
  assert.deepEqual(depot,{id:'reclamation-depot',kind:'depot',label:'Reclamation Yard',...m.yardPoint(768,620)});
@@ -145,7 +182,7 @@ try{
  near(movedArt.x-wellArt.x,147,'Illustration follows edited well x');near(movedArt.y-wellArt.y,-92,'Illustration follows edited well y');
  const withoutCollision={...layout,items:layout.items.map(p=>({...p,solid:false,collision:undefined}))};
  const wallTiles=art.filter(p=>p.kind==='palisade');
- const expectedRails=['smallholding-fence-gate',...Array.from({length:17},(_,i)=>'smallholding-yard-rail-'+(i+1)),'west-bank-dispatch-post-rail','logging-road-cable-works-barrier'];
+ const expectedRails=['smallholding-fence-gate',...Array.from({length:17},(_,i)=>'smallholding-yard-rail-'+(i+1)),'west-bank-dispatch-post-rail','logging-road-cable-works-barrier',...['west','west-end','rear','rear-end','fold','fold-end','fold-front','fold-gap'].map(id=>'wind-rail-'+id)];
  assert.deepEqual(wallTiles.map(tile=>tile.id).sort(),expectedRails.map(id=>id+':fence:0').sort(),'Outside fences retain their individual placements and leave camp roads open');
  const curvedWalls=layout.items.filter(p=>m.ASSET_BY_ID.get(p.assetId)?.perimeterCurve?.length>1);
  const stoneBase=features.paths.find(p=>p.id==='circular-camp-stone-base');
@@ -195,7 +232,7 @@ try{
   }
  }
  const camp=features.landmarks.find(m=>m.kind==='camp');
- const overviewKinds=new Set(['camp','mine','vehicle','fishing','depot']);
+ const overviewKinds=new Set(['camp','mine','vehicle','fishing','depot','windmill']);
  const campBuildings=features.landmarks.filter(mark=>!overviewKinds.has(mark.kind)&&Math.hypot(mark.x-c.x,mark.y-c.y)<c.radius);
  assert(campBuildings.length>=5,'The camp label fixture includes its buildings, well and bunker');
  for(const span of [120,260,280,300,600]){
@@ -233,5 +270,5 @@ try{
  assert(fs.existsSync('public'+base.url),'Illustrated atlas is packaged with the app');
  const metadata=JSON.parse(fs.readFileSync('public/maps/world-illustrated.json','utf8'));for(const key of ['x','y','width','height'])near(base[key],metadata.worldBounds[key],'Illustrated image matches shared registration '+key);
  assert.equal(metadata.geography.riverSections,26);assert.equal(metadata.geography.sideFeatures,4);assert.equal(metadata.geography.bridges,4);assert(metadata.bytes>10000&&metadata.bytes<4e6,'Map remains one lightweight overview asset');
- console.log(JSON.stringify({result:'pass',checks:['real negative world bounds','camp/source pixel registration','eight movement headings','portrait/landscape/zoom/pan projection round trips','32px boundary marker inset at fit/default/max zoom','edge art/player alignment','interior local map','custom terrain borders and depot exclusion','live moved landmark','immutable batched geometry','yard terrace paving, wall openings and landmark registration','baked geographic registration','dedicated movable camp art','placed curved walls, independent fences and six legacy road openings','approved illustrated campfire','small portrait texture','fixed captions and native/web regional overview parity','single bounded illustration atlas'],placements:layout.items.length,geometryPaths:features.paths.length,landmarks:features.landmarks.map(p=>p.label)}));
+ console.log(JSON.stringify({result:'pass',checks:['Wind Pass footprint, approach, supply concealment, edited landmarks and waypoints','real negative world bounds','camp/source pixel registration','eight movement headings','portrait/landscape/zoom/pan projection round trips','32px boundary marker inset at fit/default/max zoom','edge art/player alignment','interior local map','custom terrain borders and depot exclusion','live moved landmark','immutable batched geometry','yard terrace paving, wall openings and landmark registration','baked geographic registration','dedicated movable camp art','placed curved walls, independent fences and six legacy road openings','approved illustrated campfire','small portrait texture','fixed captions and native/web regional overview parity','single bounded illustration atlas'],placements:layout.items.length,geometryPaths:features.paths.length,landmarks:features.landmarks.map(p=>p.label)}));
 }finally{fs.rmSync(temp,{recursive:true,force:true})}

@@ -1,0 +1,155 @@
+#!/usr/bin/env node
+// Run from the repo root. Optional argument: a pre-expansion published export.
+// Only decoded textures are simulated. The route planner chooses stick headings.
+// Survival, collisions, time, wildlife, HUD interactions and saves are real.
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {build} from 'esbuild';
+
+const source=JSON.parse(readFileSync(process.argv[2]??'native/assets/world-snapshot.json','utf8'));
+const modules=['authored-world','coop-protocol','field-kit','imported-art','loot-chest','outdoor-terrain','patch-evidence','run-save','scene-travel','studio-play','survival-engine','world-layout'];
+const bundle=await build({stdin:{contents:modules.map(id=>"export * from './src/"+id+"';").join('\n'),resolveDir:process.cwd()},write:false,bundle:true,platform:'node',format:'esm',logLevel:'error'});
+const game=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64'));
+game.installImportedArt(source.records);
+const prepared=game.prepareAuthoredWorld(source.layout);
+assert.equal(prepared.windPassVersion,1);
+const ready=new Set(game.OUTDOOR_TILES.map(t=>t.key));
+const travel=layout=>new game.SceneTravel(game.createCampPlaySession(layout,undefined,'survival'),{ready:()=>true,pin(){},prepare:async()=>{}});
+const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const coords=p=>[Math.round(p.x),Math.round(p.y)].join(',');
+
+async function rehearse(legacy){
+ let seed=1079;
+ Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+ const kit=new game.FieldKitController();
+ // Simulate a run saved with all previous upgrades but no Wind Pass.
+ const old={...prepared,windPassVersion:undefined,items:prepared.items.filter(p=>!p.id.startsWith('wind-'))};
+ let trip=travel(legacy?old:prepared),world=trip.current;
+ world.outdoorReady=ready;
+ console.log(legacy?'Pre-expansion save':'Fresh survival',coords(world.player),world.layout.items.length,'placements');
+ const blocked=p=>game.worldBlocked(world,p.x,p.y,19);
+ function step(input={x:0,y:0}){
+  game.stepCampPlaySession(world,input,false,false);
+  trip.tick(game.STEP);
+  assert(!trip.busy&&!trip.error,'Unexpected scene transition');
+  assert.notEqual(world.phase,'over',world.cause);
+  assert(!blocked(world.player),'Collision at '+coords(world.player));
+  // Phase 1 co-op is presence only. Check the same 100 ms pose cadence.
+  if(world.tick%6===0)assert(game.validCoopPose({...world.player,sceneId:'camp'}));
+ }
+ function walk(label,x,y){
+  const target={x,y},start=world.tick;
+  assert(!blocked(target),label+' target blocked at '+coords(target));
+  const route=game.pathTo(world.player,target,world,Infinity,28);
+  assert(route.length,label+' unreachable from '+coords(world.player));
+  for(const stop of [...route,target]){
+   let budget=120;
+   while(distance(world.player,stop)>5){
+    const p=world.player,d=distance(p,stop);
+    assert(--budget>0,label+' stuck at '+coords(p)+' toward '+coords(stop));
+    step({x:(stop.x-p.x)/d,y:(stop.y-p.y)/d});
+   }
+  }
+  step();
+  console.log(label,coords(world.player),world.tick-start,'frames',world.player.hp,'HP');
+ }
+ function press(key){
+  const {action}=kit.sample(world);
+  assert.equal(action.key,key,'At '+coords(world.player)+' expected '+key+', saw '+action.key);
+  assert(kit.press(world,action),key+' failed');
+  kit.release();
+ }
+ function loot(id,expected){
+  press('rare-chest:'+id);
+  for(let i=0;i<120&&!world.stationPanel;i++)step();
+  assert.equal(kit.sample(world).stationPanel,'rare-cache');
+  assert.equal(game.takeAllLootChestRewards(world),expected);
+  assert.equal(game.lootChestRemaining(world,id),0);
+  world.stationPanel=undefined;
+ }
+ async function resume(){
+  const saved=game.encodeRun(trip);
+  assert(saved);
+  const prior=world;
+  trip.dispose();
+  trip=travel(prepared);
+  await trip.restore(game.decodeRun(saved));
+  world=trip.current;
+  world.outdoorReady=ready;
+  assert.equal(distance(world.player,prior.player),0,'Resume moved player');
+  assert.equal(world.tick,prior.tick);
+  assert.deepEqual(world.bag,prior.bag);
+  assert.deepEqual(world.lootChests,prior.lootChests);
+  assert.deepEqual(world.progression.windPass,prior.progression.windPass);
+  assert.equal(world.layout.windPassVersion,1);
+  assert(!blocked(world.player));
+  console.log('Continue',coords(world.player),world.layout.items.length,'placements');
+ }
+ const placement=id=>world.layout.items.find(p=>p.id==='wind-'+id);
+ function visit(site,verb){
+  const p=placement(site);
+  walk(site,p.x,p.y+45);
+  press(p.id+':'+verb);
+  if(verb==='READ'){
+   step();
+   assert.equal(kit.sample(world).stationPanel,'patch-evidence');
+   assert.equal(game.patchEvidence(world).wind,site);
+   world.stationPanel=undefined;
+  }
+ }
+ const starter=game.campLootChest(world);
+ walk('Camp chest',starter.x,starter.y-95);
+ loot(starter.id,3);
+ walk('East of woodland camp',-1440,-3470);
+ walk('Birch screen',-1480,-4070);
+ if(legacy){
+  assert.equal(world.layout.windPassVersion,undefined);
+  await resume();
+  assert.equal(game.lootChestRemaining(world,starter.id),0);
+ }
+ walk('Pennant bend',-2130,-4470);
+ visit('cart','READ');
+ const bag=game.placedLootContainerId(placement('lunch'));
+ walk('School bag',placement('lunch').x,placement('lunch').y+45);
+ loot(bag,4);
+ walk('Old edge',-2440,-6400);
+ walk('Fork',-2160,-6790);
+ if(legacy){
+  visit('tent','READ');
+  visit('bench','CHECK');
+  visit('spring','CHECK');
+  assert(!world.progression.windPass.harness);
+  walk('Saddle',-1580,-7430);
+  visit('tank','CHECK');
+  assert(!world.progression.windPass.tank);
+ }
+ visit('pump','RELEASE');
+ assert(world.progression.windPass.pump);
+ const chest=game.placedLootContainerId(placement('supply'));
+ walk('Supply chest',placement('supply').x,placement('supply').y+55);
+ loot(chest,3);
+ await resume();
+ visit('tank','OPEN');
+ walk('East saddle',-1580,-7430);
+ if(!legacy)visit('tent','READ');
+ const water=world.thirst;
+ visit('spring','DRINK');
+ assert(world.thirst>water);
+ visit('bench','FIT');
+ assert.deepEqual(world.progression.windPass,{cart:true,tent:true,pump:true,tank:true,harness:true});
+ await resume();
+ visit('pump','CHECK');
+ walk('Supply revisit',placement('supply').x,placement('supply').y+55);
+ loot(chest,0);
+ walk('Return fork',-2160,-6790);
+ walk('School bag revisit',placement('lunch').x,placement('lunch').y+45);
+ loot(bag,0);
+ walk('Woodland camp return',-2100,-3850);
+ walk('Home',prepared.spawn.x,prepared.spawn.y);
+ await resume();
+ assert(world.progression.windPass.harness);
+ console.log('PASS',world.tick,'simulation steps',Math.round(world.hunger),'food',Math.round(world.thirst),'water');
+ trip.dispose();
+}
+await rehearse(false);
+await rehearse(true);

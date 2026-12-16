@@ -1,3 +1,4 @@
+import {windAssets,WIND_ROTOR,WIND_LAMP} from './wind-art';
 import {YARD_FIXTURE_ART,yardFixtureAtlasSize,yardFixtureAssets} from './railworks-yard-fixture-art';
 import {SURVEY_FOLIAGE_IMAGE,surveyPlants,surveyPlantByAsset,surveyAtlasSize} from './railworks-foliage';
 import {railworksSprite,railworksArtScale} from './railworks-terrain';
@@ -234,7 +235,10 @@ const catalogueIds=new Set(entries.map(e=>e.id));
 // Saved custom placements can still use the prior NE shapes, although the
 // editor catalogue offers only the corrected sixteen pieces.
 export const WORLD_ASSETS=assets.filter(a=>catalogueIds.has(a.id)||a.id.startsWith('railworks-')||circularWallArt.some(piece=>piece.id===a.id)).map(addCampGround);
-WORLD_ASSETS.push(ironMineDoor);
+WORLD_ASSETS.push(ironMineDoor,...windAssets);
+for(const a of windAssets)imageDimensions[a.image]=a.crop.slice(2);
+imageDimensions[WIND_LAMP]=[86,98];
+imageDimensions[WIND_ROTOR]=[534,550];
 imageDimensions[ironMineDoor.image]=ironMineDoor.crop.slice(2);
 for(const a of WORLD_ASSETS)if(a.ground)imageDimensions[a.ground.image]=a.ground.size;
 WORLD_ASSETS.push(smallholdingBed,smallholdingPath,...SMALLHOLDING_YARD_ASSETS);
@@ -245,6 +249,7 @@ imageDimensions[smallholdingBed.image]=smallholdingBed.crop.slice(2);
 WORLD_ASSETS.push(...SMALLHOLDING_FENCE_ASSETS);
 imageDimensions[FENCE_SHEET]=FENCE_SHEET_SIZE;
 export const ASSET_BY_ID=new Map(WORLD_ASSETS.map(a=>[a.id,a]));
+export const streamSceneryUrls=new Set([...sceneryLockedByDefault].map(id=>ASSET_BY_ID.get(id)?.image).concat(windAssets.map(a=>a.image),WIND_ROTOR,WIND_LAMP,WOODEN_LOOT_POSTER,WOODEN_LOOT_SHEET));
 // Keep old world snapshots readable without presenting a Tier 2 choice in the editor.
 const legacyGarden=ASSET_BY_ID.get('art_camp_garden_t1');
 if(legacyGarden)ASSET_BY_ID.set('art_camp_garden_t2',{...legacyGarden,id:'art_camp_garden_t2'});
@@ -259,6 +264,8 @@ export function requiredImages(assetIds:string[],terrain?:{url:string},options:{
   // cropped motion sheets and charcoal base are needed once optional animation warms.
   const frames=options.animationFrames===false||hearth?[a.frames?.[0],a.openFrames?.[0]]:[...(a.frames||[]),...(a.openFrames||[])];
   for(const url of [...restorationImages(id),a.image,a.roof,a.unlit,a.ground?.image,...(a.image===HQ_SOUTH_INTERIOR?HQ_FOUNDATION_DRESSING.map(d=>d.image):[]),a.gate?.leaf,a.gate?.post,a.gate?.states?.closed,a.gate?.states?.open,...frames])if(url)out[assetImageKey(url)]=url;
+  if(id==='wind-pump'||id==='wind-tent'||id==='wind-tank')out[assetImageKey(WIND_LAMP)]=WIND_LAMP;
+  if(id==='wind-pump')out[assetImageKey(WIND_ROTOR)]=WIND_ROTOR;
   if(id===ABANDONED_CAMP_ID)out[assetImageKey(CAMP_SCENERY)]=CAMP_SCENERY;
   if(id===ABANDONED_CAMP_ID||id===WOODEN_LOOT_ID)out[assetImageKey(WOODEN_LOOT_SHEET)]=WOODEN_LOOT_SHEET;
   if(hearth&&options.animationFrames!==false)Object.assign(out,HEARTH_ANIMATION_IMAGES);

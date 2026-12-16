@@ -1,5 +1,8 @@
 import {yardAsh,trailDistance} from './yard-approach';
 import {WORLD_GROUND_BOUNDS} from './world-ground';
+import {windPassWear} from './wind-pass-ground';
+import {EAST_TERRAIN_SCALE} from './east-approach';
+import {HOME_TERRAIN} from './terrain-art';
 
 /** The colour masks vary over hundreds of world units, independently of the
  * painted ground detail. Sample them once, then interpolate a small data
@@ -31,6 +34,8 @@ export function terrainColourAt(x:number,y:number){
  const trail=ash>0&&y>=-6310&&x>9100&&x<13200
   ?(1-smooth(55,170,trailDistance(x,y)+25*Math.sin(y*.032+x*.017)))*smooth(0,.44,ash):0;
  const dark=clamp((Math.hypot(x-2400,y-2400)-3240)/8760)*.8;
+ const wear=windPassWear((x-HOME_TERRAIN.border)*EAST_TERRAIN_SCALE,(y-HOME_TERRAIN.border)*EAST_TERRAIN_SCALE);
+ if(wear>0)return [Math.max(smooth(.44,.61,field),wear),brown*(1-wear),dark*(1-wear),wear*.36] as const;
  return [Math.max(smooth(.44,.61,field),trail),brown,dark*(1-trail*.95),ash] as const;
 }
 let field:Uint8Array|undefined;

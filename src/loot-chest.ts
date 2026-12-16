@@ -4,7 +4,8 @@ import mineFloor from './iron-mine-floor.json';
 import {hitCollider,type Collider} from './camp-collision';
 import {WOODEN_LOOT_LATCH,WOODEN_LOOT_OPEN_TICKS} from './wooden-loot-art';
 import {ABANDONED_CAMP_ID,ABANDONED_CAMP_LATCH} from './abandoned-camp-art';
-import {EVACUATION_VAN_ID,EVACUATION_BACKPACK_ID,EVACUATION_VAN_LATCH,EVACUATION_BACKPACK_LATCH,EVACUATION_VAN_PLACEMENT_ID,EVACUATION_BACKPACK_PLACEMENT_ID} from './evacuation-van-art';
+import {isLootBackpack} from './wind-art';
+import {EVACUATION_VAN_ID,EVACUATION_VAN_LATCH,EVACUATION_BACKPACK_LATCH,EVACUATION_VAN_PLACEMENT_ID,EVACUATION_BACKPACK_PLACEMENT_ID} from './evacuation-van-art';
 import {placedLootChestId} from './chest-animation';
 import {layoutViews} from './layout-views';
 import {placementArtPoint,type Placement} from './world-layout';
@@ -55,7 +56,7 @@ const staticSupplies=(id:string)=>vanCargo(id)||abandonedBackpack(id);
 /** Keep authored cache IDs stable, and give editor copies their own typed inventory. */
 export function placedLootContainerId(p:Pick<Placement,'id'|'assetId'>){
  if(p.assetId===EVACUATION_VAN_ID)return p.id===EVACUATION_VAN_PLACEMENT_ID?EVACUATION_VAN_CACHE_ID:VAN_CACHE_PREFIX+p.id;
- if(p.assetId===EVACUATION_BACKPACK_ID)return p.id===EVACUATION_BACKPACK_PLACEMENT_ID?EVACUATION_BACKPACK_CACHE_ID:BACKPACK_CACHE_PREFIX+p.id;
+ if(isLootBackpack(p.assetId))return p.id===EVACUATION_BACKPACK_PLACEMENT_ID?EVACUATION_BACKPACK_CACHE_ID:BACKPACK_CACHE_PREFIX+p.id;
  return placedLootChestId(p.id);
 }
 const EVACUATION_VAN_REWARDS=[
@@ -144,7 +145,7 @@ export function placedLootChestVisible(w:World,p:Placement){
 function accessibleLootChest(w:World,id?:string):ChestLatch|null{
  const camp=campLootChest(w);
  const latches=layoutViews(w.layout).lootCamps.map(p=>{
-  const [x,y]=p.assetId===EVACUATION_VAN_ID?EVACUATION_VAN_LATCH:p.assetId===EVACUATION_BACKPACK_ID?EVACUATION_BACKPACK_LATCH:p.assetId===ABANDONED_CAMP_ID?ABANDONED_CAMP_LATCH:WOODEN_LOOT_LATCH;
+  const [x,y]=p.assetId===EVACUATION_VAN_ID?EVACUATION_VAN_LATCH:isLootBackpack(p.assetId)?EVACUATION_BACKPACK_LATCH:p.assetId===ABANDONED_CAMP_ID?ABANDONED_CAMP_LATCH:WOODEN_LOOT_LATCH;
   return {id:placedLootContainerId(p),...placementArtPoint(p,x,y)};
  });
  // Spawn faces the back of the case. Keep both use points outside its solid

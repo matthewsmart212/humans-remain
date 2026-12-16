@@ -173,7 +173,10 @@ export function movePlayer(w:World,input:Vec,sprint=false){
  const speed=p.downedUntil?65:WALK_SPEED*load!.speed*(1+(SPRINT_SPEED-1)*(swinging||thrusting||swordThrusting?0:p.runBlend))*(swinging?axeMoveScale(w.axeSwing!,timeOf(w)):thrusting?.6:swordThrusting?.65:1);
  moveBody(w,p,dx*speed*STEP,dy*speed*STEP);
  const travelled=distance(p,before);p.moving=travelled>.001;p.sprinting=requested&&p.moving;
- if(p.sprinting&&needsActive(w))spendSprintStamina(w,STEP*load!.stamina,timeOf(w));
+ if(p.sprinting&&needsActive(w)){
+  const cost=w.progression?.windPass?.harness ? .8 : 1;
+  spendSprintStamina(w,STEP*load!.stamina*cost,timeOf(w));
+ }
  if(p.moving)advancePlayerGait(w,travelled);
  const target=p.moving&&!p.downedUntil?1:0;
  p.walkBlend=target+((p.walkBlend??0)-target)*Math.exp(-STEP*(target?24:28));
@@ -569,6 +572,14 @@ function hitEnemy(w:World,e:Enemy,damage:number,push:number,heavy=false,impact:'
  effect(w,'hit',e,w.combatTest?String(damage):'',{angle,interrupted,heavy,enemyKind:e.kind});
 }
 function removeDead(w:World){if(w.bruteGrab&&w.enemies.some(e=>e.id===w.bruteGrab!.enemyId&&e.hp<=0))releaseBruteGrab(w,'GRIP BROKEN');for(const e of w.enemies)if(e.hp<=0&&!e.bomber?.detonated){if(e.depot)recordDepotDefeat(w,e);w.kills++;effect(w,'kill',e,w.combatTest?'':'+1',{enemyKind:e.kind,...(e.depot==='yardkeeper'?{yardkeeper:true}:e.depot==='outer-west'?{guardRow:0}:e.depot==='outer-east'?{guardRow:1}:{}),direction:e.motion?.direction,angle:e.motion?.hitAngle});if(w.combatTest&&w.layout)w.loot.push({x:e.x,y:e.y,id:w.serial++,kind:'scrap',amount:e.kind==='iron-brute'?4+e.id%3:1+(e.id%3===0?1:0)});else if(!w.combatTest&&e.id%3===0)w.loot.push({x:e.x,y:e.y,id:w.serial++,kind:'scrap',amount:2})}w.enemies=w.enemies.filter(e=>e.hp>0)}
+/** Caller verifies a reachable supply of clean water. */
+export function drinkWater(w:World){
+ const t=timeOf(w);
+ if(t<w.drinkReady||w.thirst>=100)return false;
+ w.thirst=100;w.drinkReady=t+2;
+ startFieldWork(w,'drink');effect(w,'pickup',w.player,'WATER RESTORED');
+ return true;
+}
 export type BuildAction='fuel'|'repair'|'upgrade'|'barricade'|'shutter'|'crusher'|'search'|'pickup'|'torch'|'drink'|'cook'|'eat'|'deposit'|'stoke'|'collectFood';
 export function doAction(w:World,action:BuildAction,food?:FoodSpecies){if(w.bruteGrab)return false;const BASE=worldBase(w),SHUTTER=worldMachine(w,'shutter'),CRUSHER=worldMachine(w,'crusher'),SHUTTER_CONTROL=worldControl(w,'shutter'),CRUSHER_CONTROL=worldControl(w,'crusher'),SHUTTER_BODY={x:SHUTTER.x,y:SHUTTER.y,hw:59,hh:15};const t=timeOf(w);if(w.phase==='over'||w.player.downedUntil)return false;
  if(action==='pickup')return pickup(w);
@@ -580,10 +591,7 @@ export function doAction(w:World,action:BuildAction,food?:FoodSpecies){if(w.brut
  }
  if(action==='stoke'){if(!feedFire(w))return false;effect(w,'build',w.camp.hearth,'+90s FIRE');return true}
  if(action==='collectFood'){const n=collectFood(w);if(!n)return false;effect(w,'pickup',w.player,`${n} MEALS PACKED`);return true}
- if(action==='drink'){
-  if(campAction(w)!=='drink'||t<w.drinkReady)return false;
-  if(w.thirst>=100)return false;w.thirst=100;w.drinkReady=t+2;startFieldWork(w,'drink');effect(w,'pickup',w.player,'WATER RESTORED');return true;
- }
+ if(action==='drink')return campAction(w)==='drink'&&drinkWater(w);
  if(action==='eat'){const provision=!food&&heldProvision(w);if(provision)return consumeProvision(w,provision);const species=food??(w.player.equipped==='pikeMeal'?'pike':w.player.equipped==='carpMeal'?'carp':w.player.equipped==='fishMeal'?'fish':w.player.equipped==='venisonMeal'?'venison':w.player.equipped==='rabbitMeal'?'rabbit':'chicken');if(!eatMeal(w,species))return false;effect(w,'pickup',w.player,'MEAL EATEN');return true}
  if(action==='cook'){const raw=food??(nextRawFood(w)==='rawPike'?'pike':nextRawFood(w)==='rawCarp'?'carp':nextRawFood(w)==='rawFish'?'fish':nextRawFood(w)==='rawRabbit'?'rabbit':nextRawFood(w)==='rawVenison'?'venison':'chicken');if(!queueFood(w,raw))return false;effect(w,'build',w.camp.hearth,'FOOD QUEUED');return true}
  if(action==='torch'){if(!w.tools.torch)return false;w.torchOn=!w.torchOn;return true}

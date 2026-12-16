@@ -1,4 +1,5 @@
 import {relayLead,RELAY_CLUE,RELAY_LOG} from './east-relay';
+import {windJournalEntries} from './wind-pass-quest';
 import {yardkeeperDefeated} from './depot-raid-state';
 import {patchDriveLead,patchDriveSite,patchReturnLead,usesHallDrive} from './patch-drive-site';
 import type {World} from './survival-engine';
@@ -90,5 +91,9 @@ export function patchJournal(world:World):PatchJournal|undefined{
  if(relay||q.relayLogRead)entries.push({id:'relay',title:'A postscript from Patch',text:RELAY_CLUE});
  if(q.relayLogRead)entries.push({id:'log',title:RELAY_LOG.title,text:RELAY_LOG.text+' '+RELAY_LOG.annotation});
  if(q.relayRewardClaimed)entries.push({id:'torch',title:'The railway torch',text:'The combination worked. A brass tag on the handle reads “Stillwater School, last carriage.”'});
+ // Keep the newest Patch instruction on the opening page during the rescue.
+ // The register follows the railway log once the torch has been collected.
+ const pass=world.progression?.windPass;
+ if(pass)entries.splice(q.relayRewardClaimed?entries.length:-1,0,...windJournalEntries(pass));
  return {relay,title:relay||q.relayLogRead?RELAY_TITLE:PATCH_QUEST_TITLE,stage:patchStage(world),objective:patchObjective(world),entries,complete:q.suppliesDelivered&&q.nameIntroduced!==false};
 }

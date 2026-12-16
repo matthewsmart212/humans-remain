@@ -1,4 +1,5 @@
 import {relayLead,EAST_RELAY_ART} from './east-relay';
+import {windJournalArt} from './wind-pass-quest';
 import {yardkeeperDefeated} from './depot-raid-state';
 import {patchDriveLead,patchReturnLead} from './patch-drive-site';
 import {PATCH_PORTRAIT} from './patch-art';
@@ -14,6 +15,7 @@ export const FIELD_NOTE_ART={
  hauler:'/survival/patch-v5/hauler.webp',portrait:PATCH_PORTRAIT,
 } as const;
 export function fieldNoteArt(id:string){
+ if(id.startsWith('wind-')&&windJournalArt[id])return windJournalArt[id];
  switch(id){
   case 'relay':case 'log':case 'torch':return EAST_RELAY_ART;
   case 'note':return FIELD_NOTE_ART.note;

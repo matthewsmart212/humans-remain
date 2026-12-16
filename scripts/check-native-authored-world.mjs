@@ -8,8 +8,6 @@ const require=createRequire(import.meta.url),temp=fs.mkdtempSync(path.join(os.tm
 const originalFetch=globalThis.fetch,originalRAF=globalThis.requestAnimationFrame;
 const snapshot=JSON.parse(fs.readFileSync('native/assets/world-snapshot.json'));
 const cache=new Map();globalThis.__testStorage={getItem:async k=>cache.get(k)||null,setItem:async(k,v)=>cache.set(k,v)};
-const redirects=Object.assign({},...['lossless-artwork','retired-road','calm-river','river-features','river-quality'].map(n=>JSON.parse(fs.readFileSync(`server/${n}-redirects.json`))));
-const canonical=url=>{while(redirects[url])url=redirects[url];return url};
 const decoded=[];
 const nativeSkia=path.resolve('native/node_modules/@shopify/react-native-skia');
 const nativeRequire=createRequire(path.join(nativeSkia,'package.json'));
@@ -18,9 +16,9 @@ try{
   '@react-native-async-storage/async-storage':'module.exports=globalThis.__testStorage;',
   '@shopify/react-native-skia':'export const Skia=globalThis.__testSkia;',
   'react-native':'export const PixelRatio={get:()=>2};',
-  'expo-asset':`const asset=uri=>({uri,localUri:uri,downloadAsync:async()=>{}});export const Asset={fromModule:asset,fromURI:asset};`,
+  'expo-asset':`const asset=uri=>({uri,localUri:uri,downloadAsync:async()=>{}});export const Asset={fromModule:asset,fromURI:uri=>{throw Error("Missing native offline registration: "+uri)}};`,
  };
- await build({stdin:{contents:"export {hitAnimal,worldBlocked,lineClear} from './src/survival-engine';export {PREDATOR_RULES,predatorAnimalFrame} from './src/camp-predators';export {WOLF_ATTACKS} from './src/wolf-hunt';export {BOAR_ATTACKS} from './src/boar-hunt';export {OutdoorTerrainStream} from './src/outdoor-streaming';export {editorCamera} from './src/placed-world-renderer';export * from './native/game-world';export * from './native/game-renderer';export * from './native/bundled-art';export * from './src/studio-play';export * from './src/world-assets';export * from './src/authored-world';export * from './src/editor-image-sources';export * from './src/terrain-art';export * from './src/play-interaction';export {JsiSkApi} from "+JSON.stringify(path.join(nativeSkia,'lib/module/skia/web/JsiSkia.js'))+';',resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'model.cjs'),plugins:[{name:'native-test-adapters',setup(b){
+ await build({stdin:{contents:"export {playerMovementImagesForRole} from './src/gameplay-artwork';export {hitAnimal,worldBlocked,lineClear} from './src/survival-engine';export {PREDATOR_RULES,predatorAnimalFrame} from './src/camp-predators';export {WOLF_ATTACKS} from './src/wolf-hunt';export {BOAR_ATTACKS} from './src/boar-hunt';export {OutdoorTerrainStream} from './src/outdoor-streaming';export {editorCamera} from './src/placed-world-renderer';export * from './native/game-world';export * from './native/game-renderer';export * from './native/bundled-art';export * from './src/studio-play';export * from './src/world-assets';export * from './src/authored-world';export * from './src/editor-image-sources';export * from './src/terrain-art';export * from './src/play-interaction';export {JsiSkApi} from "+JSON.stringify(path.join(nativeSkia,'lib/module/skia/web/JsiSkia.js'))+';',resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'model.cjs'),plugins:[{name:'native-test-adapters',setup(b){
   b.onResolve({filter:/^(@react-native-async-storage\/async-storage|@shopify\/react-native-skia|react-native|expo-asset)$/},a=>({path:a.path,namespace:'native-test'}));
   b.onLoad({filter:/.*/,namespace:'native-test'},a=>({contents:aliases[a.path],loader:'js'}));
   b.onLoad({filter:/\.(webp|png|jpg|ttf)$/},a=>({contents:`module.exports=${JSON.stringify(a.path)};`,loader:'js'}));
@@ -35,17 +33,56 @@ try{
  globalThis.requestAnimationFrame=fn=>setImmediate(()=>fn(performance.now()));
  let requests=0;globalThis.fetch=async()=>{requests++;throw Error('Native launch must work offline')};
  cache.set('safety-last-authored-world-v2','invalid retired editor cache');
- const saved=m.loadGameWorld();assert.equal(saved.source,'Game world');assert.equal(saved.layout.items.length,snapshot.layout.items.length);assert.deepEqual(saved.layout,snapshot.layout);assert.equal(m.prepareAuthoredWorld(saved.layout),saved.layout,'Approved upgrades are idempotent');
+ const saved=m.loadGameWorld();assert.equal(saved.source,'Game world');
+ // The shipped snapshot predates several one-time upgrades, including the Yard.
+ // Compare every field against the same authored projection used for web Play.
+ const expected=m.prepareAuthoredWorld(structuredClone(snapshot.layout));
+ assert.deepEqual(saved.layout,expected);
+ assert.equal(saved.layout.windPassVersion,1);
+ assert(saved.layout.items.some(p=>p.id==='wind-pump'));
+ assert.equal(m.prepareAuthoredWorld(saved.layout),saved.layout,'Approved upgrades are idempotent');
  assert.equal(requests,0,'Native startup has no dependency on editor APIs');
  assert.throws(()=>m.validateSavedWorld({layout:{},records:[]},'invalid'));
  m.validateSavedWorld(snapshot,'included');
- const sources={...m.EDITOR_IMAGE_SOURCES,...m.editorTerrainDetail(saved.layout.terrainImage),...m.requiredImages(saved.layout.items.map(p=>p.assetId),saved.layout.terrainImage)};
+ const sources={...m.EDITOR_IMAGE_SOURCES,...m.playerMovementImagesForRole("survivor"),...m.editorTerrainDetail(saved.layout.terrainImage),...m.requiredImages(saved.layout.items.map(p=>p.assetId),saved.layout.terrainImage)};
  const bundled={...m.BUNDLED_ART,...m.BACKPACK_NATIVE_ART};
  for(const [url,file]of Object.entries(bundled)){assert(fs.existsSync(file),'Bundled artwork exists: '+file);assert(!/worker-motion|worker-diagonal|\/survivor\/|\/packaging\//.test(file),'No retired character/world art');assert(!url.includes('trees-v1/'))}
- for(const url of Object.values(sources))assert(bundled[url],'First launch artwork works offline: '+url);
+ // Native also registers gear, creatures and provisions outside BUNDLED_ART.
+ // Use the real renderer's module resolver and fail at Expo's network fallback.
  const before=JSON.stringify(saved.layout),world=m.createCampPlaySession(saved.layout);for(let i=0;i<60;i++)m.stepCampPlaySession(world,{x:0,y:0},false,false);
  assert.equal(JSON.stringify(saved.layout),before);assert.equal(world.editorPreview,true);assert.equal(world.combatTest,true);assert(Object.values(world.foliageMotions||{}).every(motion=>Number.isFinite(motion.x)&&Number.isFinite(motion.y)),'Roaming wildlife may brush nearby foliage');
  const view={...m.PLAY_VIEW},renderer=await m.createNativeRenderer(view);await renderer.warmImages(sources);
+ if(process.env.WIND_PASS_QA_ONLY){
+  const root='/survival/wind-pass-v1/',folder='.qa/native-wind';
+  const files=fs.readdirSync('public'+root).filter(name=>name.endsWith('.webp'));
+  for(const name of files){
+   const file=bundled[root+name];
+   assert(file&&decoded.includes(file),'Native boot decoded '+name+' through the production registry');
+  }
+  const terrain=new m.OutdoorTerrainStream(renderer.warmImages,renderer.releaseImages);
+  const width=1024,height=720;
+  view.zoom=.7;
+  fs.mkdirSync(folder,{recursive:true});
+  for(const [name,x,y] of [['pump',-2510,-7750],['fold',-1060,-6850]]){
+   const scene=m.createCampPlaySession(saved.layout,{x,y},'survival');
+   scene.survivorRole='survivor';
+   const camera=m.editorCamera(width,height,scene,view,2);
+   terrain.update({x:camera.x,y:camera.y,width:width/camera.scale,height:height/camera.scale},scene.player);
+   await terrain.settled();
+   scene.outdoorReady=terrain.ready;
+   assert(!terrain.error&&!m.worldBlocked(scene,x,y,19),'Playable native '+name+' viewpoint');
+   await renderer.prepareTerrain(scene,width,height);
+   const picture=renderer.draw(scene,width,height),surface=api.Surface.Make(width,height);
+   surface.getCanvas().drawPicture(picture);surface.flush();
+   const image=surface.makeImageSnapshot(),bytes=image.encodeToBytes();
+   assert(bytes.length>25000,'Native picture contains scenery');
+   fs.writeFileSync(path.join(folder,name+'.png'),bytes);
+   image.dispose();surface.dispose();picture.dispose();
+  }
+  assert.equal(requests,0);
+  terrain.dispose();renderer.dispose();
+  console.log(JSON.stringify({passed:true,renderer:'Native Skia through CanvasKit',files,folder,requests,physicalIPhoneTested:false}));
+ }else{
  // Actual production world rendering of the campfire loop in both orientations.
  const fireWorld=m.createCampPlaySession(saved.layout);fireWorld.enemies=[];fireWorld.animals=[];fireWorld.loot=[];fireWorld.noticeUntil=0;fireWorld.stationPanel='fire';
  Object.assign(fireWorld.player,{x:fireWorld.camp.hearth.x,y:fireWorld.camp.hearth.y+65,direction:'up'});
@@ -169,4 +206,5 @@ try{
  await new Promise(r=>setTimeout(r,30));renderer.dispose();renderer.dispose();
  const report={passed:true,placements:saved.layout.items.length,bundledImages:Object.keys(bundled).length,startupDecoded,portraitAndLandscapePictures:draws,heldFoodPictures,chickenPictures,rabbitPictures,deerPictures,stagAttackPictures,predatorPictures,predatorSpawns,zoomRange:[.7,1],checks:['packaged game world without editor APIs or cached drafts','matching approved migrations','bundled offline launch','isolated play snapshot','all chopping/animation states bundled','backpack and dropped-item artwork bundled offline','no retired player textures','production native renderer via CanvasKit software shim','held food in production native renderer','chickens in production native renderer','rabbits, held rabbit meal and both rabbit pickup sprites in production native renderer','doe and stag, held venison and both venison pickup sprites in production native renderer','animal health bars, dealt/received hit markers, and stag warning/charge/contact without a ground box in production native renderer','representative pair/solitary habitats, separate wolf bite/lunge and boar tusk/charge tells and actual contact poses on streamed terrain','both zoom limits in both orientations','safe repeated renderer disposal'],physicalIPhoneTested:false};
  fs.writeFileSync('docs/NATIVE-VERIFICATION.json',JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify(report,null,2));
+ }
 }finally{globalThis.fetch=originalFetch;globalThis.requestAnimationFrame=originalRAF;fs.rmSync(temp,{recursive:true,force:true});delete globalThis.__testStorage;delete globalThis.__testSkia}

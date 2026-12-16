@@ -17,6 +17,7 @@ export const RESTORE_FURNACE_COST:MaterialCost=CAMP_REPAIRS.furnace.cost;
 export const REPAIR_CAMP_COST:MaterialCost={pallets:2,stone:1};
 export const FORTIFY_COST:MaterialCost={pallets:5,stone:4,ironIngot:2};
 export type RunProgression={
+ windPass?:import('./wind-pass-quest').WindPassProgress;
  version:1|2;buildingHp?:Partial<Record<CampBuildingId,number>>;starterRepairHammer?:boolean;starterPickaxe?:boolean;restoredBuildings?:CampBuildingId[];campLevel?:CampLevel;blueprints?:HQBlueprintId[];briefed:boolean;repairPart?:boolean;furnaceRestored:boolean;metalCrafted:boolean;fortified:boolean;
  trackedObjective?:'shelter'|'metalworking'|'defences';ingotsSmelted?:number;craftedMetalPickaxe?:boolean;
  camp:Vec;hqHp:number;hqMax:number;defence:number;defenceMax:number;lastHit:number;

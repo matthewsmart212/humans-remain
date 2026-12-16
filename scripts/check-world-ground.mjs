@@ -6,7 +6,7 @@ try{
  const m=createRequire(import.meta.url)(path.join(temp,'model.cjs')),saved=JSON.parse(fs.readFileSync('docs/qa/camp-moss-no-gates-v1/layout-after.json')),art=JSON.parse(fs.readFileSync('docs/qa/camp-moss-no-gates-v1/source-artwork.json'));m.installImportedArt(art.records);
  const s=m.EAST_TERRAIN_SCALE,p=(x,y)=>({x:(x-600)*s,y:(y-600)*s}),ready=new Set(m.OUTDOOR_TILES.map(t=>t.key));let steps=0;
  assert.deepEqual(m.OUTDOOR_SOURCE_BOUNDS,m.WORLD_PLAN_BOUNDS);
- assert.equal(m.OUTDOOR_TILES.length,256+27);
+ assert.equal(m.OUTDOOR_TILES.length,256+27+6);
  // A viewport touching an edge must paint the same tiles, in the same order.
  // Along the northern row the base painting cannot mask a missing tile.
  const sparse=new Set(m.OUTDOOR_TILES.filter((_,i)=>i%3===0).map(t=>t.key));
@@ -65,7 +65,8 @@ try{
   for(let col=left;col<=18;col++)spur.push(atTile(row,row%2?col:18-col+left));
  }
  spur.push(atTile(2,15));
- const seams=[originalTour,spur].flatMap(run=>run.slice(1).map((b,i)=>[run[i],b]));
+ const pass=[atTile(-2,3),atTile(-2,4),atTile(-2,5),atTile(-1,5),atTile(-1,4),atTile(-1,3),atTile(0,3)];
+ const seams=[originalTour,spur,pass].flatMap(run=>run.slice(1).map((b,i)=>[run[i],b]));
  for(const [a,b] of seams){
   const horizontal=a.y===b.y;
   assert(horizontal?a.x<b.x+b.width&&b.x<a.x+a.width:a.x===b.x&&b.y<a.y+a.height);
@@ -98,7 +99,7 @@ try{
  let coverageSamples=0;
  for(let y=-6100;y<=13700;y+=200)for(let x=-7100;x<=12700;x+=200){const q=p(x,y);assert(m.campContains(undefined,q.x,q.y,19));coverageSamples++}
  for(const d of m.WORLD_PLAN_DISTRICTS)for(const at of [d.centre,...d.outline]){const q=p(...at);assert(m.campContains(undefined,q.x,q.y,19))}
- for(const at of [[-7210,0],[12810,0],[0,-6210],[0,13810]]){const q=p(...at);assert(m.worldBlocked(world,q.x,q.y,19),'Outer edge must block')}
+ for(const at of [[-7210,0],[12810,0],[2000,-6210],[0,-8685],[0,13810]]){const q=p(...at);assert(m.worldBlocked(world,q.x,q.y,19),'Outer edge must block')}
  const point=p(-6500,-5500),tile=m.OUTDOOR_TILES.find(t=>point.x>t.x&&point.x<t.x+t.width&&point.y>t.y&&point.y<t.y+t.height);
  world.outdoorReady=new Set();assert(m.worldBlocked(world,point.x,point.y,19));world.outdoorReady.add(tile.key);assert(!m.worldBlocked(world,point.x,point.y,19));
  for(const t of m.OUTDOOR_TILES){if(t.westKey)assert.equal(m.terrainPaintRegion(t,()=>false).fadeLeft,0);if(t.northBlendKey)assert.equal(m.terrainPaintRegion(t,()=>false).fadeTop,0)}

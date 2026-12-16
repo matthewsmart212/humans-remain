@@ -12,8 +12,10 @@ const paper=require('../public/survival/patch-v3/letter.webp');
 type Props={world:World;width:number;height:number;safe:MenuInsets;onClose:()=>void};
 
 export function PatchEvidencePanel({world,onClose,...frame}:Props){
- const clue=patchEvidence(world),lead=fieldNoteDestination(world);
- const art=world.patchQuest?.relayLogRead?require('../public/survival/reclamation-depot-v5/signal-house.webp'):world.patchQuest?.haulerInspected?plate:dispatch;
+ const clue=patchEvidence(world),lead='wind' in clue?undefined:fieldNoteDestination(world);
+ const art='wind' in clue
+  ?(clue.wind==='cart'?require('../public/survival/wind-pass-v1/cart.webp'):require('../public/survival/wind-pass-v1/tent.webp'))
+  :world.patchQuest?.relayLogRead?require('../public/survival/reclamation-depot-v5/signal-house.webp'):world.patchQuest?.haulerInspected?plate:dispatch;
  return <StationMenu {...frame} compact presentation="letter" world={world} title={clue.title} image={art} closeLabel="Close inspection" onClose={onClose}
   footerAction={<View style={s.actions}>
    {lead&&<Pressable accessibilityRole="button" style={s.button} onPress={()=>{markFieldNote(world);onClose()}}><Text style={s.ink}>Mark {lead.label.toLowerCase()}</Text></Pressable>}

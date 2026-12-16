@@ -3,7 +3,7 @@ import {campRaidNotice} from './camp-hud';
 import React,{useEffect,useLayoutEffect,useId,useMemo,useRef,useState,type RefObject,type CSSProperties} from 'react';
 import {Archive,Crosshair,DoorClosed,Droplets,Expand,BrickWall,Fish,House,Map as MapIcon,Minus,Pickaxe,Plus,Tent,Truck,Warehouse,X,MapPinPlus,Trash2} from 'lucide-react';
 import type {Direction,Vec,World} from './survival-engine';
-import {playerMapFeatures,playerMapHeading,playerMapScene,playerMapView,projectMapPoint,unprojectMapPoint} from './player-map';
+import {WIND_MARKS,playerMapFeatures,playerMapHeading,playerMapScene,playerMapView,projectMapPoint,unprojectMapPoint} from './player-map';
 import {loadPlayerMapImage,prefetchPlayerMapImages} from './player-map-images';
 import {PLAYER_MAP_ART_URL,PLAYER_MAP_MARKER,mapArtDisplayFactor} from './player-map-art';
 import {playerMapLabels} from './player-map-labels';
@@ -15,6 +15,12 @@ import {patchJournalStage,patchLeadTitle} from './patch-journal';
 import './player-map.css';
 import {stationCSSColors} from './station-css-colors';
 
+function windIcon(d:string){
+ return function WindIcon({size,strokeWidth}:{size:number;strokeWidth:number}){
+  return <svg width={size} height={size} viewBox="-12 -12 24 24" stroke="currentColor" fill="none" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round"><path d={d}/></svg>;
+ };
+}
+const Windmill=windIcon(WIND_MARKS.windmill),Fold=windIcon(WIND_MARKS.tent);
 type Props={world:RefObject<World>;open:boolean;onClose:()=>void;continuous?:{zoom:number;entry:number;opacity:number;focus:Vec}};
 type Position={world:World;layout:World['layout'];scene:World['scene'];x:number;y:number;direction:Direction;waypoint:World['waypoint'];lead?:PatchMapLead;raid?:string;night:number;fireLit:boolean};
 const readPosition=(world:World):Position=>({world,layout:world.layout,scene:world.scene,x:world.player.x,y:world.player.y,direction:world.player.direction,waypoint:world.waypoint,lead:patchMapLead(world),raid:campRaidNotice(world),night:playerMapNightAmount(world),fireLit:world.camp.hearth.fuel>0});
@@ -166,7 +172,7 @@ function PlayerMapContent({world,onClose,continuous}:Props&{titleId:string}){
    onKeyDown={e=>{if(placingWaypoint&&(e.key==='Enter'||e.key==='Escape')){e.preventDefault();e.stopPropagation();if(e.key==='Enter')setDestination({x:size.width/2,y:size.height/2});else setPlacingWaypoint(false);return}if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','+','=','-','0','f','F'].includes(e.key)){e.preventDefault();e.stopPropagation();if(e.key==='+'||e.key==='=')zoomBy(1.4);else if(e.key==='-')zoomBy(1/1.4);else if(e.key==='0')fit();else if(e.key.toLowerCase()==='f')locate();else{const center=centerOfView(),step=80/view.scale;setFollowing(false);setCamera(old=>({...old,focus:{x:center.x+(e.key==='ArrowRight'?step:e.key==='ArrowLeft'?-step:0),y:center.y+(e.key==='ArrowDown'?step:e.key==='ArrowUp'?-step:0)}}))}}}}>
    <canvas ref={canvas} aria-hidden="true"/>
    <div className="player-map-grid" aria-hidden="true"/>
-   {visibleLandmarks.map(({mark,anchor,box,illustrated,opacity})=>{const Icon={camp:Tent,well:Droplets,bunker:DoorClosed,mine:Pickaxe,vehicle:Truck,depot:BrickWall,fishing:Fish,headquarters:House,storage:Archive,building:Warehouse}[mark.kind];return <React.Fragment key={mark.id}>{!illustrated&&<div className={`player-map-landmark player-map-landmark-${mark.kind}`} style={{left:anchor.x,top:anchor.y}} title={mark.label}><span><Icon size={mark.kind==='camp'?23:19} strokeWidth={1.6}/></span></div>}{box&&<b className="player-map-caption" style={{left:box.left,top:box.top,width:box.width,opacity}}>{mark.label}</b>}</React.Fragment>})}
+   {visibleLandmarks.map(({mark,anchor,box,illustrated,opacity})=>{const Icon={camp:Tent,well:Droplets,bunker:DoorClosed,mine:Pickaxe,vehicle:Truck,depot:BrickWall,windmill:Windmill,tent:Fold,fishing:Fish,headquarters:House,storage:Archive,building:Warehouse}[mark.kind];return <React.Fragment key={mark.id}>{!illustrated&&<div className={`player-map-landmark player-map-landmark-${mark.kind}`} style={{left:anchor.x,top:anchor.y}} title={mark.label}><span><Icon size={mark.kind==='camp'||mark.kind==='windmill'?23:19} strokeWidth={1.6}/></span></div>}{box&&<b className="player-map-caption" style={{left:box.left,top:box.top,width:box.width,opacity}}>{mark.label}</b>}</React.Fragment>})}
    {lead&&leadPoint&&<div className="player-map-beacon" role="img" aria-label={lead.label} style={{left:leadPoint.x,top:leadPoint.y}}><i/><i/><i/></div>}
    {targetPoint&&<div className="player-map-waypoint" style={{left:targetPoint.x,top:targetPoint.y}} role="img" aria-label="Your waypoint"><svg viewBox="-20 -24 40 48" aria-hidden="true"><path d={WAYPOINT_PIN} fill="#173f40" stroke="#e2bf75" strokeWidth="2"/><circle cy={-6} r={4} fill="#f4e6c7"/></svg><b>WAYPOINT</b></div>}
    {within&&<div className="player-map-player" data-heading={currentHeading} style={{left:point.x,top:point.y,width:PLAYER_MAP_MARKER.size,height:PLAYER_MAP_MARKER.size}} role="img" aria-label={`Your location. Facing ${currentHeading}.`}><svg className="player-map-heading" viewBox="-34 -34 68 68" style={{transform:`rotate(${playerMapHeading(position.direction)}deg)`}} aria-hidden="true"><path d={PLAYER_MAP_MARKER.pointer} fill="#f7e9bd" stroke="#173c38" strokeWidth="1.5" strokeLinejoin="round"/></svg><img className="player-map-portrait" src={portraitUrl(position.world.survivorRole,'map')} width={PLAYER_MAP_MARKER.size} height={PLAYER_MAP_MARKER.size} alt="" draggable={false}/></div>}

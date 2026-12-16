@@ -1,3 +1,4 @@
+import {drawWindFixture} from './wind-renderer';
 import {drawFootfalls} from './footfall';
 import {fieldAnimationAvailable} from './field-pose';
 import {yardBounds,yardOverlaps} from './yard-shell-art';
@@ -62,6 +63,7 @@ import {drawFieldKitTarget,getFieldKitTarget} from './field-kit-target';
 import {gateDrawables} from './camp-gate-renderer';
 import {drawTree} from './tree-chopping';
 import {drawTreeShade,treeShadeFrames} from './tree-shade';
+import {WIND_PASS_GROUND_BOUNDS,WORLD_GROUND_OVERLAP} from './world-ground';
 import {worldBounds} from './world-bounds';
 import {drawCampContact,drawCampGroundContact,hasCampGroundContact} from './camp-contact-renderer';
 import {drawPuddle} from './puddle-renderer';
@@ -244,6 +246,7 @@ export function placedDrawables(ctx:CanvasRenderingContext2D,imgs:Record<string,
   const scenery=imgs[assetImageKey(CAMP_SCENERY)];
   const animate=viewport&&!w.scene&&!restoration&&!w.weather?.reducedMotion;
   const drawBase=()=>{
+   if(a.id.startsWith('wind-'))return drawWindFixture(ctx,w,p,b,im,imgs,animate?timeOf(w):0);
    if(landmark){
     ctx.drawImage(landmark.image,...landmark.crop,b.x,b.y,b.width,b.height);
     if(landmarkId!=='hall-stack')return;
@@ -378,6 +381,21 @@ export function editorCamera(width:number,height:number,w:World,view:EditorView,
  // Clamp the ordinary camera first. Menu framing may reveal the map's faded
  // edge behind the panel so the player is still visible at world boundaries.
  if(view.follow){const b=worldBounds(w);x=vw>b.width?b.left+(b.width-vw)/2:Math.max(b.left,Math.min(b.right-vw,x));y=vh>b.height?b.top+(b.height-vh)/2:Math.max(b.top,Math.min(b.bottom-vh,y))}
+ // Follow the pass's own outline once north of the old edge. Ease the
+ // shoulder in over the last few strides to avoid a camera jump at the fork.
+ if(followPlay&&w.layout?.windPassVersion&&w.player.y< -5900&&w.player.x<1000){
+  const pass=WIND_PASS_GROUND_BOUNDS,s=EAST_TERRAIN_SCALE;
+  const left=(pass.x-HOME_TERRAIN.border)*s,top=(pass.y-HOME_TERRAIN.border)*s;
+  const right=left+pass.width*s,join=top+(pass.height-WORLD_GROUND_OVERLAP)*s;
+  if(vw<right-left){
+   const weight=Math.max(0,Math.min(1,(join-w.player.y+360)/480));
+   const side=Math.max(0,Math.min(1,1+Math.min(w.player.x-left,right-w.player.x)/240));
+   const pinned=Math.min(right-vw,Math.max(left,x));
+   const shift=Math.max(90-vw/2,Math.min(vw/2-90,pinned-x));
+   x+=shift*weight*weight*(3-2*weight)*side;
+   y=Math.max(top,y);
+  }
+ }
  const pan=stationMenuPan(w,lw,lh,{x,y,scale:scale/pixelRatio},followPlay,now);
  const base={x:x+pan.x,y:y+pan.y,scale:scale/pixelRatio};
  const shot=followPlay&&meetingEnabled?patchMeetingCamera(w,base,lw,lh,now):{...base,meeting:0};

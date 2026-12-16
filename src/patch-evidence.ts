@@ -1,4 +1,5 @@
 import {eastRelaySite,RELAY_LOG} from './east-relay';
+import {windPassNote} from './wind-pass-quest';
 import {patchRouteSite} from './patch-placement';
 import {withinActionReach,type World} from './survival-engine';
 
@@ -18,11 +19,14 @@ const plate={
 } as const;
 
 export function patchEvidence(w:World){
+ const note=windPassNote(w);
+ if(note)return note;
  if(w.patchQuest?.relayLogRead)return RELAY_LOG;
  return w.patchQuest?.haulerInspected?plate:dispatch;
 }
 
 export function atPatchEvidence(w:World){
+ if(windPassNote(w))return true;
  const q=w.patchQuest;
  if(!w.scene&&q?.relayLogRead){
   const site=eastRelaySite(w.layout);

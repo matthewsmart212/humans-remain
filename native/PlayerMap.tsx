@@ -10,7 +10,7 @@ import {NativeMapAccessiblePlayer,NativeMapCampPicture,NativeMapFireGlow,NativeM
 import type {NativePinchRegistration} from './use-native-play-zoom';
 import type {NativeFrameWorkScheduler} from './frame-work-scheduler';
 import {Canvas,Circle,Group,Image as SkiaImage,LinearGradient,RadialGradient,Path,Picture,Rect,Skia,useImage,type SkImage} from '@shopify/react-native-skia';
-import {PLAYER_MAP_MAX_ZOOM,PLAYER_MAP_TERRAIN_URL,playerMapFeatures,playerMapHeading,playerMapScene,playerMapView,projectMapPoint,unprojectMapPoint,type PlayerMapFeatures,type PlayerMapImage,type PlayerMapLandmark,type PlayerMapView} from '../src/player-map';
+import {WIND_MARKS,PLAYER_MAP_MAX_ZOOM,PLAYER_MAP_TERRAIN_URL,playerMapFeatures,playerMapHeading,playerMapScene,playerMapView,projectMapPoint,unprojectMapPoint,type PlayerMapFeatures,type PlayerMapImage,type PlayerMapLandmark,type PlayerMapView} from '../src/player-map';
 import type {Direction,Vec,World} from '../src/survival-engine';
 import type {GamePerformanceRecorder} from '../src/performance-recording';
 import type {WorldBounds} from '../src/world-bounds';
@@ -33,6 +33,7 @@ const headingNames:Record<Direction,string>={up:'north','up-right':'north-east',
 const atlasFont='FieldKitBarlow';
 const compassRose='M0 -24L4 -4L24 0L4 4L0 24L-4 4L-24 0L-4 -4Z';
 const landmarkSymbols:Record<PlayerMapLandmark['kind'],string>={
+ ...WIND_MARKS,
  camp:'M-11 9L0 -10L11 9ZM-3 9L0 1L3 9M0 -10V-15L7 -12L0 -10',
  depot:'M-10 -8H10V8H-10ZM-10 -3H10M-10 3H10M-4 -8V-3M4 -8V-3M0 -3V3M-4 3V8M4 3V8',
  mine:'M-9 9L3 -3M-5 -10Q4 -10 10 5Q3 -3 -5 -10Z',

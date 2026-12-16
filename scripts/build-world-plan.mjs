@@ -7,7 +7,7 @@ import {createRequire} from 'node:module';
 import {build} from 'esbuild';
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'world-plan-build-'));
 try{
- await build({stdin:{contents:"export * from './src/world-master-plan';export {ORIGINAL_GROUND_BOUNDS,YARD_GROUND_BOUNDS} from './src/world-ground';export * from './src/world-plan-geometry';export * from './src/outdoor-terrain';export * from './src/terrain-art';export * from './src/river-art';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'plan.cjs')});
+ await build({stdin:{contents:"export * from './src/world-master-plan';export {ORIGINAL_GROUND_BOUNDS,YARD_GROUND_BOUNDS,WIND_PASS_GROUND_BOUNDS} from './src/world-ground';export * from './src/world-plan-geometry';export * from './src/outdoor-terrain';export * from './src/terrain-art';export * from './src/river-art';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'plan.cjs')});
  const p=createRequire(import.meta.url)(path.join(temp,'plan.cjs'));
  const errors=p.validateWorldPlan();if(errors.length)throw Error(errors.join('\n'));
  const bounds=p.WORLD_PLAN_BOUNDS,unit=bounds.width/1000;
@@ -38,7 +38,7 @@ try{
  <defs><radialGradient id="ground"><stop stop-color="#344c42"/><stop offset="1" stop-color="#152d2d"/></radialGradient><pattern id="quiet-hatch" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><path d="M0 0V12" stroke="#b5bd88" stroke-width="2" opacity=".26"/></pattern><pattern id="map-grid" width="100" height="100" patternUnits="userSpaceOnUse"><path d="M100 0H0V100" fill="none" stroke="#9eaea0" stroke-width="1" opacity=".08"/></pattern></defs>
  <rect width="1000" height="1000" fill="url(#ground)"/><rect width="1000" height="1000" fill="url(#map-grid)"/>
  <g class="districts">${districtShapes}</g>
- <g id="existing-ground"><rect ${rect(p.YARD_GROUND_BOUNDS)} fill="#49515a"/><image href="/planning/built-river-features-v4.webp" ${rect(p.ORIGINAL_GROUND_BOUNDS)} preserveAspectRatio="none"/></g>
+ <g id="existing-ground"><rect ${rect(p.WIND_PASS_GROUND_BOUNDS)} fill="#70643d"><title>Wind Pass and Lantern Fold</title></rect><rect ${rect(p.YARD_GROUND_BOUNDS)} fill="#49515a"/><image href="/planning/built-river-features-v4.webp" ${rect(p.ORIGINAL_GROUND_BOUNDS)} preserveAspectRatio="none"/></g>
  <g class="quiet-areas">${quiet}</g>
  <g id="planned-routes" class="planned-routes"><g class="waterways">${river}</g>${p.WORLD_PLAN_RAIL.map(r=>`<path class="rail-base" d="${line(r.points)}"/><path class="rail-ties" d="${line(r.points)}"/>`).join('')}</g>
  <g class="built-outline">${edges.map(e=>`<path d="${line(e)}"/>`).join('')}</g>
