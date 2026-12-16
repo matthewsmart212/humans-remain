@@ -18,24 +18,33 @@ import {EDITOR_ENTRY_IMAGES} from './editor-image-sources';
 type WorldDraw=(ctx:CanvasRenderingContext2D,atlas:Atlas,imgs:Record<string,HTMLImageElement>,world:World)=>void;
 import type {SkImage} from '@shopify/react-native-skia';
 import {createArtworkLoader,fetchArtworkBytes,loadingDeadline,artworkFailureDetails,type ArtworkProgress,type ArtworkPriority} from './artwork-loading';
-import {decodeWebArtwork} from './web-artwork-decoder';
+import {createArtworkBitmapWorker,decodeWebArtwork} from './web-artwork-decoder';
+import {ASSET_BY_ID,sceneryLockedByDefault} from './world-assets';
+import {spawnImages} from './play-spawns';
 import {createWebWorldSurface} from './web-world-surface';
+import {warmYardShaders} from './web-yard-shaders';
 import type {TerrainView} from './outdoor-terrain';
 import {CAMP_CHUNK_IMAGES} from './terrain-stream-art';
 import type {GamePerformanceRecorder,PerformancePhase} from './performance-recording';
 import {observeBrowserPerformance} from './browser-performance';
 import {GameplayArtwork,gameplayImageSources,nearbyPlacedArtwork,PLAYER_MOVEMENT_IMAGES} from './gameplay-artwork';
 type LoadOptions={sources?:Record<string,string>;streamRivers?:boolean;signal?:AbortSignal;diagnostics?:GamePerformanceRecorder;onProgress?:(stage:string,progress?:ArtworkProgress)=>void};
-type WebArtwork={image:SkImage;bitmap?:ImageBitmap;published?:boolean;warmed?:boolean};
+type WebArtwork={image:SkImage;bitmap?:ImageBitmap;published?:boolean;warmed?:boolean;direct?:boolean};
+
+// Limit texture-only decoding to known draw-only assets. Roofs and certain
+// actors need raster images for CPU silhouette sampling in rain and combat.
+const sceneryUrls=new Set([...sceneryLockedByDefault].map(id=>ASSET_BY_ID.get(id)?.image));
+const spriteUrls=new Set((['chicken','rabbit','doe','stag','boar','wolf','scrap-walker','skitter'] as const)
+ .flatMap(kind=>Object.values(spawnImages(kind))));
 
 // A lazy texture keeps its full decoded ImageBitmap for future uploads. On
 // mobile, put streamed tiles directly on the renderer's shared WebGL context
 // during their warm-up frame, then drop the browser's copy. Published aliases
 // must keep their original image. The lazy path also covers unsupported GPUs.
 function uploadMobileTile(kit:CanvasKit,surface:Surface,art:WebArtwork){
- if(!art.bitmap||art.published)return;
+ if(!art.direct||!art.bitmap||art.published)return;
  let texture;
- try{texture=surface.makeImageFromTextureSource(art.bitmap,undefined,false)}catch{return}
+ try{texture=surface.makeImageFromTextureSource(art.bitmap,undefined,true)}catch{return}
  if(!texture)return;
  art.image.dispose();
  art.image=new JsiSkImage(kit,texture);
@@ -66,6 +75,7 @@ export async function createWebWorld(canvas:HTMLCanvasElement,showcase:WorldDraw
  const diagnostics=options.diagnostics,keyByUrl=new Map<string,string>(),loading=new Map<string,{stage:string;since:number}>();
  const rememberSources=(sources:Record<string,string>)=>{for(const [key,url]of Object.entries(sources))if(!keyByUrl.has(url))keyByUrl.set(url,key)};
  const terrainUrls=new Set([...Object.values(RIVER_DETAIL_IMAGES),...Object.values(CAMP_CHUNK_IMAGES),...Object.values(depotImageSources)]);
+ const bitmapWorker=createArtworkBitmapWorker();
  const loader=createArtworkLoader<WebArtwork>(async(url,signal)=>{
   const key=(keyByUrl.get(url)||'unmapped-artwork').slice(0,96),started=performance.now(),session=diagnostics?.session;
   loading.set(key,{stage:'download',since:started});
@@ -74,12 +84,20 @@ export async function createWebWorld(canvas:HTMLCanvasElement,showcase:WorldDraw
   const bytes=await fetchArtworkBytes(url,signal),decodeStart=performance.now();
   if(diagnostics?.recording)diagnostics.trace(started,'download',decodeStart-started,{key,encodedBytes:bytes.byteLength},session);
   loading.set(key,{stage:'decode',since:decodeStart});
+  const direct=terrainUrls.has(url),useBitmap=canvas.dataset.skiaBackend==='webgl'&&
+   (direct||sceneryUrls.has(url)||spriteUrls.has(url));
   const decoded=await decodeWebArtwork<SkImage>(bytes,signal,encoded=>{
    const data=skia.Data.fromBytes(encoded);
    try{const image=skia.Image.MakeImageFromEncoded(data);if(!image)throw Error('An artwork image could not be opened. Please retry.');return image}finally{data.dispose()}
-  },terrainUrls.has(url)&&canvas.dataset.skiaBackend==='webgl'?bitmap=>new JsiSkImage(kit,kit.MakeLazyImageFromTextureSource(bitmap,undefined,false)):undefined);
+  },useBitmap?bitmap=>{
+   const lazy=kit.MakeLazyImageFromTextureSource(bitmap,undefined,true);
+   if(!lazy)throw Error('Image texture unavailable');
+   return new JsiSkImage(kit,lazy);
+  }:undefined,bitmapWorker);
   if(diagnostics?.recording)diagnostics.trace(decodeStart,'decode',performance.now()-decodeStart,{key,mode:decoded.mode,fallback:decoded.fallback||'none',width:decoded.image.width(),height:decoded.image.height()},session);
-  return decoded;
+  // Don't pin all wildlife and combat sheets in GPU memory. Their lazy
+  // textures can be evicted by Skia without having to decode the WebP again.
+  return {...decoded,direct:direct&&!!decoded.bitmap};
   }catch(error){
    if(!signal.aborted)console.warn('[Artwork] Failed:',key,loading.get(key)?.stage||'unknown',artworkFailureDetails(error));
    if(diagnostics?.recording)diagnostics.trace(started,'artwork-failed',performance.now()-started,{key,stage:loading.get(key)?.stage||'unknown',aborted:signal.aborted,...artworkFailureDetails(error)},session);
@@ -106,12 +124,12 @@ export async function createWebWorld(canvas:HTMLCanvasElement,showcase:WorldDraw
   syncResidentFallbacks();
  };
  const loadImages:typeof loader.load=async(sources,progress,priority)=>{rememberSources(sources);await loader.load(sources,p=>{publishImages(sources);progress?.(p)},priority);publishImages(sources)};
- const cancel=()=>loader.dispose();options.signal?.addEventListener('abort',cancel,{once:true});if(options.signal?.aborted)cancel();
- try{await loadImages({... (options.sources??EDITOR_ENTRY_IMAGES),...extraImages},progress=>options.onProgress?.('Loading your camp artwork…',progress));adapter=createSkiaAdapter(skia,diagnostics,dialogueFont)}catch(e){loader.dispose();options.signal?.removeEventListener('abort',cancel);dialogueFont?.dispose();font.dispose();face.dispose();throw e}
+ const cancel=()=>{loader.dispose();bitmapWorker.dispose()};options.signal?.addEventListener('abort',cancel,{once:true});if(options.signal?.aborted)cancel();
+ try{await loadImages({... (options.sources??EDITOR_ENTRY_IMAGES),...extraImages},progress=>options.onProgress?.('Loading your camp artwork…',progress));adapter=createSkiaAdapter(skia,diagnostics,dialogueFont)}catch(e){cancel();options.signal?.removeEventListener('abort',cancel);dialogueFont?.dispose();font.dispose();face.dispose();throw e}
  const {SkiaContext,warmLighting,disposeLighting}=adapter;
  const drawingSurface=createWebWorldSurface(kit,canvas);
  let surface:JsiSkSurface|undefined,rawSurface:unknown;
- let disposed=false;
+ let disposed=false,yardShadersWarmed=false;
  const warming=new Map<string,{resolve:()=>void;reject:(error:Error)=>void}[]>(),urgentWarm=new Set<string>();
  const warmSince=new Map<string,number>(),preparationPaint=skia.Paint();
  const warmImages=async(sources:Record<string,string>,priority:ArtworkPriority='foreground')=>{
@@ -146,7 +164,14 @@ export async function createWebWorld(canvas:HTMLCanvasElement,showcase:WorldDraw
   // Build takes back the visible placements and loads the rest of the layout.
   // A late Play completion must not evict artwork the editor has just loaded.
   releaseImages(playing?keys:keys.filter(key=>!streamPlacement(key)));
- },pinned,drawingSurface.mobile?1500:8000);
+ },pinned,drawingSurface.mobile?1500:8000,drawingSurface.mobile?{
+  maxBytes:16*1024*1024,keepMs:20000,
+  bytes:key=>{
+   if(!streamPlacement(key)||!sceneryUrls.has(key.slice('placed:'.length)))return;
+   const image=imgs[key];
+   return image?image.width()*image.height()*4:undefined;
+  },
+ }:undefined);
  const updateGameplay=(w:World,active:boolean,prepare=false)=>{
   if(active&&!playing&&drawingSurface.mobile)gameplay.adopt(Object.keys(imgs).filter(streamPlacement));
   playing=active;
@@ -160,6 +185,20 @@ export async function createWebWorld(canvas:HTMLCanvasElement,showcase:WorldDraw
   releaseImages,
   prepareGameplay:(w:World)=>updateGameplay(w,true,true),
   async prepareTerrain(w:World){
+   // Compile the clipped Hall effects once while the opaque Play screen
+   // covers the canvas. Redraw the world before handing back to the browser.
+   if(!yardShadersWarmed&&surface&&canvas.dataset.skiaBackend==='webgl'){
+    // Prefer a browser texture with room for the source crops. Smaller
+    // terrain tiles still exercise the clipped lights and moving machinery.
+    let sample=imgs.fieldUpper;
+    for(const art of Object.values(loader.images)){
+     if(!art.warmed||!(art.bitmap||art.direct))continue;
+     const size=Math.min(art.image.width(),art.image.height());
+     if(size>=512)sample=art.image;
+     if(size>=1024)break;
+    }
+    yardShadersWarmed=warmYardShaders(surface,SkiaContext,font,sample,w);
+   }
    this.draw(w);
    await Promise.all([streams.settled(true),depotArt.prepareVisible()]);
   },
@@ -211,6 +250,6 @@ export async function createWebWorld(canvas:HTMLCanvasElement,showcase:WorldDraw
     }else{for(const waiter of warming.get(warmKey)||[])waiter.reject(Error('Map artwork is unavailable'));warming.delete(warmKey);warmSince.delete(warmKey)}
    }
   },
-  dispose(){if(disposed)return;disposed=true;stopObserving?.();depotGround.clear();gameplay.dispose();depotArt.dispose();streams.dispose();for(const waiters of warming.values())for(const waiter of waiters)waiter.reject(Error('Renderer closed'));warming.clear();urgentWarm.clear();warmSince.clear();options.signal?.removeEventListener('abort',cancel);loader.dispose();for(const key of Object.keys(imgs))delete imgs[key];preparationPaint.dispose();disposeLighting();dialogueFont?.dispose();font.dispose();face.dispose();drawingSurface.dispose();surface=undefined;rawSurface=undefined}
+  dispose(){if(disposed)return;disposed=true;stopObserving?.();depotGround.clear();gameplay.dispose();depotArt.dispose();streams.dispose();for(const waiters of warming.values())for(const waiter of waiters)waiter.reject(Error('Renderer closed'));warming.clear();urgentWarm.clear();warmSince.clear();options.signal?.removeEventListener('abort',cancel);cancel();for(const key of Object.keys(imgs))delete imgs[key];preparationPaint.dispose();disposeLighting();dialogueFont?.dispose();font.dispose();face.dispose();drawingSurface.dispose();surface=undefined;rawSurface=undefined}
  };
 }

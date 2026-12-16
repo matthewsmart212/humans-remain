@@ -11,6 +11,7 @@ import {drawBenchChips,drawResidentDetails,machinistStroke,residentRestPose} fro
 import walkerAtlas from '../public/survival/scrap-walker-v3/v4-atlas.json';
 import type {Direction} from './survival-engine';
 import type {YardResident} from './yard-residents';
+import {headingRow,residentWalker,residentSkitter} from './yard-resident-sheets';
 import {yardOverlaps,type YardBox} from './yard-shell-art';
 
 const artwork={
@@ -18,12 +19,9 @@ const artwork={
  // yard can't evict a combat Brute's sheet. Both aliases share one decode.
  'iron-brute':{key:'yardResidentBrute',url:BRUTE_IMAGE_SOURCES[bruteView('down').key],
   cell:BRUTE_CELL,sourceCell:BRUTE_CELL,anchor:BRUTE_ANCHOR,display:BRUTE_CELL,stride:BRUTE_STRIDE,view:bruteView},
- 'scrap-walker':{key:'yardResidentWalker',url:'/survival/reclamation-robot-yard/residents-scrap-walker-v3.webp',
-  cell:256,sourceCell:WALKER_CELL,anchor:WALKER_ANCHOR,display:WALKER_DISPLAY,stride:WALKER_STRIDE,view:walkerView},
- skitter:{key:'yardResidentSkitter',url:'/survival/reclamation-robot-yard/residents-skitter-v1.webp',
-  cell:192,sourceCell:SKITTER_CELL,anchor:SKITTER_ANCHOR,display:SKITTER_DISPLAY,stride:SKITTER_STRIDE,view:skitterView},
+ 'scrap-walker':{...residentWalker,sourceCell:WALKER_CELL,anchor:WALKER_ANCHOR,display:WALKER_DISPLAY,stride:WALKER_STRIDE,view:walkerView},
+ skitter:{...residentSkitter,sourceCell:SKITTER_CELL,anchor:SKITTER_ANCHOR,display:SKITTER_DISPLAY,stride:SKITTER_STRIDE,view:skitterView},
 };
-const headingRow:Record<Direction,number>={down:0,'down-left':1,'down-right':1,left:2,right:2,'up-left':3,'up-right':3,up:4};
 export const yardResidentCarryKey='yardResidentCarry';
 export const yardResidentCarryUrl='/survival/reclamation-robot-yard/residents-walker-carry.webp';
 const benchSheet=walkerAttackView('up').key;

@@ -8,6 +8,7 @@ import {visiblePlacements} from './layout-views';
 import type {TerrainView} from './outdoor-terrain';
 import {wavePlan} from './camp-siege';
 import {spawnImages,type SpawnKind} from './play-spawns';
+import {WALKER_IMAGE_SOURCES} from './walker-sprites';
 import {FIELD_MOTION_IMAGES} from './field-art';
 import {FIELD_GEAR_IMAGES} from './field-gear';
 import {STONE_IMAGE} from './pickaxes';
@@ -72,6 +73,26 @@ export function activeBruteImages(w:World):Record<string,string>{
 }
 
 const equipment:Record<string,string>={...carriedTools,stone:STONE_IMAGE};
+const patrolBase=Object.fromEntries(Object.entries(WALKER_IMAGE_SOURCES).filter(([key])=>key.startsWith('walker3-')));
+const patrolWalk=Object.fromEntries(Object.entries(WALKER_IMAGE_SOURCES).filter(([key])=>key.startsWith('walker4-walk-')));
+
+// Off-duty robots have their own compact resident art. Warm the combat
+// fallback, walk and strike pages in stages on approach. This keeps all 15
+// pages from loading outside the gate, then loading again after the tunnel.
+function warmYardPatrol(w:World,out:Record<string,string>){
+ if(w.scene||!w.yardResidents)return;
+ let nearest=Infinity;
+ for(const r of w.yardResidents){
+  if((r.id!=='signal-patrol'&&r.id!=='salvage-fitter')||r.disabledRound===w.round||r.responding)continue;
+  nearest=Math.min(nearest,Math.hypot(r.x-w.player.x,r.y-w.player.y));
+ }
+ if(nearest<250)Object.assign(out,WALKER_IMAGE_SOURCES);
+ else{
+  if(nearest<700)Object.assign(out,patrolBase);
+  if(nearest<480)Object.assign(out,patrolWalk);
+ }
+}
+
 /** Prefetch the field layers for carried tools and nearby creatures. */
 export function gameplayImageSources(w:World):Record<string,string>{
  const out:Record<string,string>=w.layout&&!w.scene?{...LOOT_CHEST_IMAGES}:{},gear=new Set(Object.entries(w.gear?.bag??{}).filter(([,count])=>!!count).map(([id])=>id));
@@ -94,11 +115,10 @@ export function gameplayImageSources(w:World):Record<string,string>{
  const kinds=new Set<SpawnKind>();
  // Load the approaching wave before it spawns, never every future night.
  if(w.progression&&!w.scene&&w.phase!=='over')for(const kind of wavePlan(w.round))kinds.add(kind as SpawnKind);
- // Warm the patrol before it can switch from its work animation to a chase.
- if(!w.scene&&w.yardResidents?.some(r=>r.id==='signal-patrol'&&r.disabledRound!==w.round&&
-  Math.hypot(r.x-w.player.x,r.y-w.player.y)<1500))kinds.add('scrap-walker');
  for(const e of w.enemies)if(e.kind)kinds.add(e.kind as SpawnKind);
  for(const effect of w.effects)if(effect.enemyKind)kinds.add(effect.enemyKind as SpawnKind);
+ // Active alarms, raid waves and hit effects always request every heading.
+ if(!kinds.has('scrap-walker'))warmYardPatrol(w,out);
  for(const a of w.animals){
   if(Math.hypot(a.x-w.player.x,a.y-w.player.y)>2200)continue;
   const kind=a.chicken?'chicken':a.rabbit?'rabbit':a.deer?.kind??a.predator?.kind;
@@ -121,6 +141,10 @@ export function nearbyPlacedArtwork(w:World,animationFrames=false,view?:TerrainV
  return requiredImages(ids,layout.terrainImage,{animationFrames});
 }
 
+// Optional second chance for recently seen scenery. The normal grace period
+// and live view always take precedence over this offscreen byte allowance.
+type RecentArtwork={maxBytes:number;keepMs:number;bytes:(key:string)=>number|undefined};
+
 /** Retire unused families; late loads never resurrect abandoned artwork. */
 export class GameplayArtwork{
  private wanted:Record<string,string>={};
@@ -129,7 +153,7 @@ export class GameplayArtwork{
  private pending=new Map<string,Promise<void>>();
  private failedUntil=new Map<string,number>();
  private closed=false;
- constructor(private load:(sources:Record<string,string>)=>Promise<void>,private release:(keys:string[])=>void,private pinned:ReadonlySet<string>=new Set(),private graceMs=8000){}
+ constructor(private load:(sources:Record<string,string>)=>Promise<void>,private release:(keys:string[])=>void,private pinned:ReadonlySet<string>=new Set(),private graceMs=8000,private recent?:RecentArtwork){}
  /** Transfer already displayed scenery to the stream without queuing a second warm-up. */
  adopt(keys:string[]){
   if(this.closed)return;
@@ -139,11 +163,23 @@ export class GameplayArtwork{
   if(this.closed)return Promise.resolve();
   this.wanted={};
   for(const key of Object.keys(sources))if(!this.pinned.has(key))this.wanted[key]=sources[key];
-  const retired:string[]=[];
+  const retired:string[]=[],candidates:{key:string;age:number;bytes:number}[]=[];
   for(const key of this.resident){
-   if(key in this.wanted||now-(this.touched.get(key)??0)<this.graceMs)continue;
-   this.resident.delete(key);this.touched.delete(key);retired.push(key);
+   if(key in this.wanted)continue;
+   const age=now-(this.touched.get(key)??0);
+   if(age<this.graceMs)continue;
+   const bytes=this.recent&&age<this.recent.keepMs?this.recent.bytes(key):undefined;
+   if(bytes&&bytes>0)candidates.push({key,age,bytes});
+   else retired.push(key);
   }
+  if(this.recent&&candidates.length){
+   let remaining=this.recent.maxBytes;
+   for(const item of candidates.sort((a,b)=>a.age-b.age)){
+    if(item.bytes<=remaining)remaining-=item.bytes;
+    else retired.push(item.key);
+   }
+  }
+  for(const key of retired){this.resident.delete(key);this.touched.delete(key)}
   if(retired.length)this.release(retired);
   const jobs:Promise<void>[]=[];
   for(const key of Object.keys(this.wanted)){

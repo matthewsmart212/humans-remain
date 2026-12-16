@@ -4,7 +4,7 @@ import {PATCH_SCENERY_IMAGE} from './patch-art';
 import {hallMachinery} from './hall-art';
 import {RESTORATION_HALL_ID,robotYardEntrances,robotYardRooms} from './robot-yard-rooms';
 import {depotHatches,SHAFT_ID} from './depot-hatches';
-import type {World} from './survival-engine';
+import type {Vec,World} from './survival-engine';
 import {yardGate} from './robot-yard-gate';
 import {residentImageSources,visibleResidentImages} from './yard-resident-art';
 import type {YardResident} from './yard-residents';
@@ -54,15 +54,16 @@ const machineDetail=(view:FoliageViewport)=>(view.scale??1)*yardUnit>=.35;
 const works=robotYardFixtures.filter(f=>['dispatch-office','calibration-annex','ore-foundry','ingot-incline','loading-jib','flywheel-press','rail-wagon'].includes(f.id));
 const receiver={...yardPoint(1575,1010),width:175*yardUnit,height:185*yardUnit};
 
-// A resumed interior can have no exterior textures, and a long visit retires
-// the outdoor stream. While approaching an exit, warm the same low-detail
-// terrace the player will see on arrival. The indoor camera still owns actors.
-function nearbyLanding({scene,player}:Pick<World,'scene'|'player'>){
+// A resumed interior may have no exterior textures. In the Hall, the central
+// workbench is within 1,000 units of the door. Crossing its aisle shouldn't
+// repeatedly rewarm the outdoor terrace. Start on the last approach, then
+// keep the landing until the player is well clear of the entrance.
+function nearbyLanding({scene,player}:Pick<World,'scene'|'player'>,previous?:Vec){
  if(!scene)return;
- const close=(p:{x:number;y:number})=>Math.hypot(player.x-p.x,player.y-p.y)<1000;
- if(scene.id===SHAFT_ID)return depotHatches.find(h=>close(h.below))?.surface;
+ const distance=(p:Vec)=>Math.hypot(player.x-p.x,player.y-p.y);
+ if(scene.id===SHAFT_ID)return depotHatches.find(h=>distance(h.below)<1000)?.surface;
  const door=robotYardEntrances.find(p=>'sceneId' in p.destination&&p.destination.sceneId===scene.id);
- if(door&&close(scene.spawns.door))return door.returnSpawn;
+ if(door&&distance(scene.spawns.door)<(previous===door.returnSpawn?1200:600))return door.returnSpawn;
 }
 
 export function createDepotArtStream(warm:(images:Record<string,string>,priority:ArtworkPriority)=>Promise<void>,release:(keys:string[])=>void,unusedFallbacks?:ReadonlySet<string>){
@@ -70,9 +71,11 @@ export function createDepotArtStream(warm:(images:Record<string,string>,priority
  const details=new GameplayArtwork(sources=>warm(sources,'background'),release,new Set(),1800);
  let base:Record<string,string>={},nearby:Record<string,string>={};
  let lastVisible=false,lastCrewSize=0,lastView:FoliageViewport|undefined,lastRefresh=-Infinity;
+ let lastLanding:Vec|undefined;
  return {
   request(visible:boolean,view?:FoliageViewport,residents:readonly YardResident[]=[],inside?:Pick<World,'scene'|'player'>){
-   const residentView=view,landing=inside&&nearbyLanding(inside);
+   const residentView=view,landing=inside&&nearbyLanding(inside,lastLanding);
+   lastLanding=landing;
    if(landing){
     visible=true;
     view={x:landing.x-600,y:landing.y-350,width:1200,height:700,scale:1/yardUnit};

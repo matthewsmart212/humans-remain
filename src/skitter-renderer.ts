@@ -6,6 +6,7 @@ import {skitterRay} from './skitter-ai';
 import {crawlPose,drawSkitterGait,placeCrawlerShell} from './crawler-gait';
 import {crawlerImpact,crawlerWreck} from './crawler-impact';
 import {drawActorGroundShadow} from './actor-ground-shadow';
+import {drawResidentFrame,headingRow,residentSkitter} from './yard-resident-sheets';
 const TAU=Math.PI*2,clamp=(n:number)=>Math.max(0,Math.min(1,n)),k=SKITTER_DISPLAY/SKITTER_CELL;
 // Reuse preview casts between display frames. Actual firing always casts afresh.
 const rays=new WeakMap<Enemy,{world:World;tick:number;angle:number;direction:Direction;locked:boolean;ray:ReturnType<typeof skitterRay>}>();
@@ -45,12 +46,17 @@ export function skitterDrawables(ctx:CanvasRenderingContext2D,imgs:Record<string
  const t=timeOf(w),reduced=!!w.weather?.reducedMotion;
  const out=w.enemies.filter(e=>e.kind==='skitter'&&e.hp>0).map(e=>({y:e.y,draw:()=>{
   const direction=e.motion?.direction??'down',frame=skitterFrame(e,t),sheet=imgs[skitterView(direction).key];
-  if(!sheet)return;
+  const fallback=!sheet&&e.yardPatrol&&imgs[residentSkitter.key];
+  if(!sheet&&!fallback)return;
   ctx.save();ctx.globalAlpha*=clamp((t-(e.spawnedAt??-1))/.2);
   drawActorGroundShadow(ctx,e.x,e.y-7,41,10);
   const pose=placeSkitter(ctx,e,t,reduced,direction,frame,false);
   if(e.flashUntil>t)ctx.filter='brightness(2)';
-  if(pose)drawSkitterGait(ctx,sheet,0,0,SKITTER_CELL,direction,e.walkDistance,pose);
+  if(fallback){
+   const {cell}=residentSkitter;
+   if(pose)drawSkitterGait(ctx,fallback,0,headingRow[direction]*cell,cell,direction,e.walkDistance,pose);
+   else drawResidentFrame(ctx,fallback,cell,direction,frame,SKITTER_CELL);
+  }else if(pose)drawSkitterGait(ctx,sheet,0,0,SKITTER_CELL,direction,e.walkDistance,pose);
   else paintedFrame(ctx,sheet,frame);
   ctx.restore();
   if(e.hp<e.maxHp){

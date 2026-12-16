@@ -3,6 +3,7 @@ import {filings,scuff} from './mechanical-effects';
 import {canPose,drawPose,ease,onPose,type Pose} from './mechanical-pose';
 import type {Direction,Enemy} from './survival-engine';
 import {WALKER_ANCHOR,WALKER_CELL,WALKER_DISPLAY,walkerEyes,walkerView,type WalkerPose} from './walker-sprites';
+import {drawResidentFrame,residentWalker} from './yard-resident-sheets';
 
 const turn=Math.PI*2,clamp=(n:number)=>Math.max(0,Math.min(1,n));
 type Images=Record<string,HTMLImageElement>;
@@ -55,7 +56,9 @@ export function walkerJoints(ctx:CanvasRenderingContext2D,pose:WalkerPose,e:Enem
 }
 
 export function drawWalker(ctx:CanvasRenderingContext2D,imgs:Images,pose:WalkerPose,e:Enemy,t:number,reduced:boolean,mask=false){
- const sheet=imgs[pose.key];if(!sheet)return;
+ const sheet=imgs[pose.key];
+ const fallback=!sheet&&e.yardPatrol&&imgs[residentWalker.key];
+ if(!sheet&&!fallback)return;
  if(!mask)drawActorGroundShadow(ctx,0,-2,52,10);
  if(!mask&&!reduced&&pose.mode==='walk'){
   const {landing}=footwork(pose);
@@ -68,7 +71,8 @@ export function drawWalker(ctx:CanvasRenderingContext2D,imgs:Images,pose:WalkerP
  const joint=walkerJoints(ctx,pose,e,t,reduced);
  const k=WALKER_DISPLAY/pose.cell;
  ctx.save();ctx.scale(pose.mirror?-k:k,k);ctx.translate(-pose.anchor[0],-pose.anchor[1]);
- drawPose(ctx,sheet,(pose.frame%pose.cols)*pose.cell,Math.floor(pose.frame/pose.cols)*pose.cell,pose.cell,joint);
+ if(fallback)drawResidentFrame(ctx,fallback,residentWalker.cell,e.motion?.direction??(e.faceRight?'down-right':'down-left'),pose.frame,pose.cell);
+ else drawPose(ctx,sheet,(pose.frame%pose.cols)*pose.cell,Math.floor(pose.frame/pose.cols)*pose.cell,pose.cell,joint);
  ctx.restore();
 }
 

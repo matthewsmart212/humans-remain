@@ -22,6 +22,20 @@ try{
   assert.equal(near[key],url,'Approaching the watchtower prepares its patrol');
   assert(!(key in distant),'Distant patrols must not block the opening night');
  }
+ const walkers=Object.keys(m.spawnImages('scrap-walker'));
+ const requested=(context)=>{
+  const sources=m.gameplayImageSources({...w,...context});
+  return walkers.filter(key=>key in sources);
+ };
+ for(const id of ['signal-patrol','salvage-fitter']){
+  const approach=(x,other={})=>requested({yardResidents:[{...patrol,id,x,...other}]});
+  assert.deepEqual(approach(800),[],'Passing the gate does not load patrol combat sheets');
+  assert.deepEqual(approach(620),walkers.filter(k=>k.startsWith('walker3-')),'Every fallback direction is ready first');
+  assert.deepEqual(approach(400),walkers.filter(k=>!k.startsWith('walker4-attack-')),'Walk cycles warm ahead of attacks');
+  assert.deepEqual(approach(200),walkers,'The first attack has all directions');
+  assert.deepEqual(approach(120,{disabledRound:w.round}),[],'A defeated patrol does not cause a reload');
+  assert.deepEqual(requested({enemies:[{kind:'scrap-walker',yardPatrol:id,x:1400,y:0}]}),walkers,'An active alarm overrides the distance bands');
+ }
  w.round=first;
  const task=stream.update(m.gameplayImageSources(w)).then(()=>prepared=true);
  await Promise.resolve();assert.equal(prepared,false,'Play must wait for its current wave artwork');release();await task;

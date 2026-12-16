@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {mock} from 'node:test';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -157,6 +158,33 @@ try{
  await roomStream.prepareVisible();
  assert(roomLoads.depotSurfaceHatch,'Ladder exit prepares the matching surface hatch');
  roomStream.dispose();
+ // A lap around both Hall galleries crosses the old warm radius repeatedly.
+ let now=0,landings=0;
+ const clock=mock.method(performance,'now',()=>now),landingKeys=new Set();
+ const terrace=m.createDepotArtStream(async sources=>{
+  if(sources.robotYardOverview)landings++;
+  for(const key of Object.keys(sources))landingKeys.add(key);
+ },keys=>{for(const key of keys)landingKeys.delete(key)});
+ try{
+  const visit=async distance=>{
+   now+=9000; // Advance beyond the ordinary eviction grace.
+   const {x,y}=hall.spawns.door;
+   terrace.request(false,roomView,[],{scene:hall,player:{x,y:y-distance}});
+   await terrace.prepareVisible();
+  };
+  await visit(0);
+  assert(landingKeys.has('robotYardOverview'));
+  await visit(1500);
+  assert.equal(landingKeys.size,0,'A long visit releases exterior assets');
+  for(const distance of [830,1300,980,710])await visit(distance);
+  assert.equal(landings,1,'Crossing the workbench aisle does not rewarm the exterior');
+  await visit(480);
+  assert.equal(landings,2,'The final approach prepares the terrace');
+  await visit(1100);
+  assert(landingKeys.has('robotYardOverview'),'Turning back briefly keeps the prepared landing');
+  await visit(100);
+  assert.equal(landings,2,'The same landing stays warm through departure');
+ }finally{terrace.dispose();clock.mock.restore()}
  const nativeBundle=fs.readFileSync('native/bundled-art.ts','utf8');
  // The Yard aliases use the exact Walker pages already present on iOS.
  // These are bound by the combat module, independently of the world export.

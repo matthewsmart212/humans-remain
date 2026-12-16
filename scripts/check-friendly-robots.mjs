@@ -10,7 +10,7 @@ import {build} from 'esbuild';
 const temp=mkdtempSync(join(tmpdir(),'friendly-robots-'));
 try{
  const outfile=join(temp,'actors.cjs');
- const modules=['patch-animation','mechanical-pose','walker-sprites','yard-resident-art','yard-resident-motion'];
+ const modules=['patch-animation','mechanical-pose','walker-sprites','yard-resident-art','yard-resident-motion','combat-renderer','skitter-sprites'];
  const contents=modules.map(id=>"export * from './src/"+id+"';").join('\n');
  await build({stdin:{contents,resolveDir:process.cwd()},platform:'node',bundle:true,format:'cjs',outfile});
  const g=createRequire(import.meta.url)(outfile);
@@ -89,5 +89,29 @@ try{
    assert.equal(paint(moving,.1,false,compact).images[0][0],compact.yardResidentWalker);
   }
  }
- console.log('Friendly robots passed. Eight headings, stationary sockets and feet, alternating guards, work-only scans, 32 tool poses, culling and reduced motion.');
+ // On alarm the combat controller takes over the same visible body,
+ // sometimes before even one full directional sheet has finished decoding.
+ for(const [i,direction] of directions.entries())for(const actor of [patrol,scan]){
+  const row=[0,1,2,3,4,3,2,1][i],cell=actor===patrol?256:192;
+  const images=g.visibleResidentImages([actor],view),page=Object.values(images)[0];
+  const full=actor===patrol?g.WALKER_IMAGE_SOURCES:g.SKITTER_IMAGE_SOURCES;
+  const enemy={...actor,id:1,yardPatrol:actor.id,hp:1,maxHp:1,flashUntil:0,moving:false,
+   motion:{direction,angle:0,phase:'windup',since:0,hitAt:0}};
+  const world={tick:1,enemies:[enemy],effects:[]};
+  const draws=[];
+  const ctx=new Proxy({
+   globalAlpha:1,drawImage:(...args)=>draws.push(args),
+   drawTexturedMesh:(source,mesh)=>draws.push([source,mesh.uv]),
+  },{get:(obj,key)=>obj[key]??(()=>{})});
+  const body=art=>{g.combatDrawables(ctx,art,world)[0].draw();return draws.pop()};
+  assert.deepEqual(body(images),[page,4*cell,row*cell,cell,cell,0,0,384,384],'The compact sheet supplies the same wind-up pose');
+  enemy.motion.phase='stagger';
+  assert.equal(body(images)[1],0,'Stagger falls back to a valid resident cell');
+  enemy.motion.phase='chase';enemy.moving=true;
+  const [art,source]=body(images);
+  assert.equal(art,page);
+  if(actor===scan)assert(source.every(p=>p.y>=row*cell&&p.y<(row+1)*cell),'Crawl samples stay in the correct row');
+  assert(Object.values(full).includes(body({...images,...full})[0]),'A ready combat page always wins');
+ }
+ console.log('Friendly robots passed. Eight headings, stationary sockets and feet, alternating guards, work-only scans, 32 tool poses, culling, reduced motion and alarm handover.');
 }finally{rmSync(temp,{recursive:true,force:true})}
