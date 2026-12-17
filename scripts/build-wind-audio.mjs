@@ -75,16 +75,57 @@ render('water',1.94,({latch,rustle,add,random})=>{
   add(at,.14,t=>Math.sin(turn*hz*t*(1+4*t))*Math.min(1,900*t)*Math.exp(-43*t)*level);
  }
 });
-// Buckle fastens, followed by a brief open cadence.
-render('harness',2.26,({latch,rustle,note})=>{
- rustle(0,.25,.25);latch(.15,483);
- note(.28,196,.31);note(.36,392,.25,true);note(.59,493.88,.21,true);
- note(.81,587.33,.24,true);note(1.06,392,.24);note(1.11,784,.21,true);
+// Thin enamel against the spout, then the rising resonance of the air
+// pocket as the cup fills. Two drops fall from the rim on the way out.
+render('cup',1.52,({add,rustle,random})=>{
+ for(const [at,gain] of [[0,1],[.085,.44]]){
+  rustle(at,.016,.7*gain);
+  for(const [hz,amp,decay] of [[782,.33,13],[1410,.23,18],[2143,.18,14],[3610,.16,31]]){
+   add(at,.54,t=>gain*amp*(1-Math.exp(-t*1300))*Math.exp(-t*decay)*Math.sin(turn*hz*t));
+  }
+ }
+ let low=0,phase=0;
+ add(.12,.94,t=>{
+  const fill=t/.94;
+  low+=.33*(2*random()-1-low);
+  phase+=turn*(370+385*fill**1.7+38*low)/rate;
+  return Math.min(1,t*18,(.94-t)*9)*(.16*low+.062*Math.sin(phase)*(1+2*low));
+ });
+ for(let i=0;i<65;i++){
+  const at=i<63?.13+.81*random():i===63?1.02:1.18;
+  const hz=(.8+.55*random())*(565+775*at*at),gain=i<63?.026+.078*random():.155;
+  add(at,.15,t=>gain*Math.min(1,t*730)*Math.exp(-48*t)*Math.sin(turn*hz*t*(1+3.4*t)));
+ }
+});
+// A strap pulled through a metal adjuster. A few nearly periodic teeth
+// chatter under increasing load. The large pin seats with a double knock.
+render('harness',3.16,({latch,rustle,note,add,random})=>{
+ let grain=0,drag=0,phase=0;
+ add(0,.52,t=>{
+  const pull=Math.sin(Math.PI*t/.52);
+  grain=.73*grain+.27*(2*random()-1);
+  drag=.956*drag+.044*grain;
+  phase+=turn*(146+73*pull+12*Math.sin(33*t)+102*drag)/rate;
+  return pull*pull*(.41*(grain-drag)+.52*drag+.046*Math.sin(phase)+
+   .027*Math.sin(2*phase+.67)*Math.sin(113*t));
+ });
+ for(const at of [.284,.368,.433,.479,.512]){
+  rustle(at,.018,.42);
+  const hz=1200+random()*340;
+  add(at,.065,t=>.13*(Math.sin(turn*hz*t)+.6*Math.sin(turn*hz*t*1.82))*
+   (1-Math.exp(-1800*t))*Math.exp(-80*t));
+ }
+ latch(.624,536);
+ add(.69,.33,t=>.53*Math.sin(turn*(157-98*t)*t)*(1-Math.exp(-500*t))*Math.exp(-21*t));
+ // An open D and A resolve on the school bell's G.
+ note(.81,146.83,.21);note(.84,587.33,.20,true);
+ note(1.16,220,.18);note(1.19,440,.22,true);
+ note(1.58,196,.32);note(1.61,392,.19);note(1.65,784,.21,true);
 });
 // The school bell answers the register’s final G. A rope creak leads the
 // clapper by 60 ms. Pairs of slightly mistuned bronze modes beat as they
 // fade, leaving the low hum audible after the brighter rim has died away.
-render('bell',3.2,({add,rustle,random,mix})=>{
+function schoolBell({add,rustle,random,mix}){
  rustle(0,.09,.43);
  rustle(.056,.025,2.95);
  add(.06,.16,t=>.76*Math.sin(turn*122*t)*Math.min(1,1800*t)*Math.exp(-41*t));
@@ -110,4 +151,52 @@ render('bell',3.2,({add,rustle,random,mix})=>{
   for(let j=lag;j<mix.length;j++)mix[j]+=gain*mix[j-lag];
  }
  for(let i=0;i<mix.length;i++)mix[i]=Math.tanh(mix[i]*.41);
+}
+
+render('bell',3.2,schoolBell);
+
+// One continuous sound keeps the gap between the call and the two answering
+// taps sample-accurate, even when painting a new chunk stalls a frame.
+render('answer',6.5,score=>{
+ schoolBell(score);
+ const {add,mix,random}=score;
+ // Wind crossing the saddle. Diffuse air low in the mix, then a thinner
+ // gust through the timber while the close bell dies away.
+ let fast=0,slow=0;
+ add(.49,5.3,t=>{
+  const n=2*random()-1;
+  fast+=.21*(n-fast);slow+=.043*(n-slow);
+  const gust=Math.sin(Math.PI*t/5.3)**2*(.77+.20*Math.sin(2.33*t)+.13*Math.sin(6.8*t));
+  return .185*gust*(fast-slow);
+ });
+ // Smaller bell on the opposite ridge. Both hits excite the same detuned
+ // modes. The second clapper strike is a little firmer against the rim.
+ const start=Math.round(2.9*rate);
+ const far=new Float64Array(mix.length-start);
+ for(const [offset,gain] of [[0,.92],[.75,1.06]]){
+  for(const [freq,amp,decay,split] of [
+   [292,.49,1.60,.9],[587.33,1,1.78,1.26],[699.6,.41,2.18,2.1],
+   [878,.26,2.72,1.37],[1174,.85,2.98,2.13],[1564,.24,4.01,3.16],
+   [1762,.38,5.35,4.26],[2365,.17,7.55,4.06],[2974,.13,11.6,7.4],
+  ]){
+   const phase=turn*random();
+   const level=.134*gain*amp*(freq>1100?gain:1);
+   for(let i=0,j=Math.round(offset*rate);j<far.length;i++,j++){
+    const t=i/rate,a=turn*t*freq+phase;
+    far[j]+=level*(1-Math.exp(-t*148))*Math.exp(-decay*t)*
+     (Math.sin(a)+.35*Math.sin(a+turn*t*split));
+   }
+  }
+ }
+ // Tight initial reflections open into a darker, longer alpine tail.
+ for(let i=0;i<44;i++){
+  const lag=Math.round((.033+1.1*random()**2)*rate);
+  const gain=.088*Math.exp(-2.55*lag/rate);
+  let reflected=0;
+  for(let j=lag;j<far.length;j++){
+   reflected+=.275*(far[j-lag]-reflected);
+   far[j]+=reflected*gain;
+  }
+ }
+ for(let i=0;i<far.length;i++)mix[start+i]+=far[i];
 });

@@ -1,3 +1,4 @@
+import {windTrees} from './wind-art';
 import {recordResourceImpact} from './resource-impacts';
 import {SURVEY_FOLIAGE_IMAGE,surveyAtlasSize,surveyPlants} from './railworks-foliage';
 import {placementContact} from './placement-contact';
@@ -13,6 +14,7 @@ import {getFieldKitTarget} from './field-kit-target';
 type TreeArt=(typeof treeArt)[number]&{damageRect?:number[]};
 export const TREE_ART=new Map<string,TreeArt>(treeArt.map(t=>[t.id,t]));
 export type TreeChopState={hp:number;hitAt:number;direction:number;felledAt?:number};
+for(const tree of windTrees)TREE_ART.set(tree.id,tree);
 for(const plant of surveyPlants){
  if(!plant.tree||!plant.notch||!plant.stump||!plant.damageRect)continue;
  const frame={crop:plant.crop,anchor:plant.anchor};

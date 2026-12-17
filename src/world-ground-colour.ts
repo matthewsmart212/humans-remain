@@ -12,7 +12,7 @@ half4 blendEarthShoulder(half4 paint) {
 }
 `;
 
-export const WORLD_GROUND_COLOUR_SHADER=`
+const groundSamples=`
 uniform shader terrain;
 uniform shader clearEarth;
 uniform shader colourField;
@@ -22,7 +22,8 @@ half4 main(float2 xy){
  float3 field=masks.rgb/max(.5,masks.a);
  float ash=clamp((1.0-masks.a)*(255.0/127.0),0.0,1.0);
  float3 bare=float3(clearEarth.eval(xy).rgb);
- bare*=mix(float3(1.0),float3(0.82,0.86,0.94),field.b);
+ bare*=mix(float3(1.0),float3(0.82,0.86,0.94),field.b);`;
+const lowland=`
  float3 original=mix(float3(ground.rgb),bare,field.r);
  // Shade distant woodland while retaining the colours of the painted materials.
  float3 colour=original*mix(float3(1.0),float3(0.84,0.88,0.92),field.g);
@@ -34,7 +35,45 @@ half4 main(float2 xy){
  colour=mix(colour,slate,ash*(.92-.12*ash*(1.0-field.r)));
  // The route wears through the litter. Keep the painted grain underneath.
  float worn=ash*(1.0-smoothstep(.02,.75,field.b));
- colour=mix(colour,colour*1.23+float3(.039,.036,.031),worn);
+ colour=mix(colour,colour*1.23+float3(.039,.036,.031),worn);`;
+const finishGround=`
  return half4(clamp(colour,0.0,1.0),ground.a);
 }
 `;
+export const WORLD_GROUND_COLOUR_SHADER=groundSamples+lowland+finishGround;
+
+// On the pass alone, expose blue slate through the needles. Snow collects
+// in the lee of each shelf, broken at walking scale by the painted grain.
+// Keep the third sampler and all three painted textures shared with camp.
+const mountainRock=groundSamples+`
+ float wear=clamp(ash/.36,0.0,1.0);
+ float3 paint=mix(float3(ground.rgb),bare,field.r);
+ float grain=dot(paint,float3(.34,.53,.13))-.28;
+ float light=field.b-.5;
+ float3 rock=float3(.224,.275,.326)+grain;
+ rock+=light*float3(.216,.187,.155);
+ // Some traces of the rust and ochre of the lowland remain until the tank.
+ float frost=smoothstep(7550.0,10280.0,-xy.y);
+ rock=mix(rock,paint,(1.0-frost)*.245+.112);
+ float grit=dot(ground.rgb,half3(.35,.53,.12))-.28;
+ float3 track=paint*float3(.65,.68,.79)+float3(.158,.147,.14)+(grain*.57+grit*.38+light*.084);
+ rock=mix(rock,track,smoothstep(.06,.86,wear+grit*.57+light*.1));
+`;
+
+// The lower row blends out of the woods, the higher rows collect snow.
+// Both give bare rock in the shared strip (-7578..-7390). Specialising
+// here keeps Skia's software path from running both grades on every pixel.
+export const WIND_APPROACH_GROUND_COLOUR_SHADER=mountainRock+lowland+`
+ float shelter=550.0*smoothstep(-2020.0,-1100.0,xy.x);
+ float rise=smoothstep(6440.0+shelter,7375.0,-xy.y);
+ colour=mix(colour,rock,rise);
+`+finishGround;
+
+export const WIND_GROUND_COLOUR_SHADER=mountainRock+`
+ float depth=field.g+grain*.85+grit*.38;
+ float3 ice=float3(.48,.594,.704)+(grain*.89+light*.12);
+ float3 snow=float3(.823,.848,.858)+grain*.49+light*float3(.268,.218,.149);
+ float3 drift=mix(ice,snow,smoothstep(.465,.69,depth));
+ float bank=smoothstep(.445,.54,depth)*smoothstep(8050.0,8880.0,-xy.y);
+ float3 colour=mix(rock,drift,bank);
+`+finishGround;

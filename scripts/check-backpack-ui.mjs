@@ -13,7 +13,7 @@ const expand=n=>n==null||typeof n==='boolean'?null:Array.isArray(n)?n.flat(9).ma
 function all(n){return n==null?[]:Array.isArray(n)?n.flatMap(all):typeof n!=='object'?[]:[n,...all(n.props?.children)]}
 function text(n){return n==null?'':Array.isArray(n)?n.map(text).join(''):typeof n==='object'?text(n.props?.children):String(n)}
 try{
- await build({stdin:{contents:"export {default as WebBag} from './src/FieldKitBag';export {default as NativeBag} from './native/FieldKitBag';export {default as WebQuick} from './src/QuickBar';export {default as NativeQuick} from './native/QuickBar';export * from './src/backpack';export * from './src/field-kit';export * from './src/survival-engine';export * from './src/food-items';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'ui.cjs'),loader:{'.css':'empty'},plugins:[{name:'platform-stubs',setup(b){b.onResolve({filter:/^(react(?:\/jsx-runtime)?|react-native)$/},a=>({path:a.path,namespace:'test-platform'}));b.onLoad({filter:/.*/,namespace:'test-platform'},a=>({contents:aliases[a.path],loader:'js'}));b.onLoad({filter:/\.(png|webp|ttf)$/},a=>({contents:`module.exports=${JSON.stringify(a.path)}`,loader:'js'}));}}]});
+ await build({stdin:{contents:"export {default as WebBag} from './src/FieldKitBag';export {default as NativeBag} from './native/FieldKitBag';export {default as WebQuick} from './src/QuickBar';export {default as NativeQuick} from './native/QuickBar';export * from './src/backpack';export * from './src/field-kit';export * from './src/survival-engine';export * from './src/food-items';export {createCampPlaySession} from './src/studio-play';export {emptyLayout} from './src/world-layout';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'ui.cjs'),loader:{'.css':'empty'},plugins:[{name:'platform-stubs',setup(b){b.onResolve({filter:/^(react(?:\/jsx-runtime)?|react-native)$/},a=>({path:a.path,namespace:'test-platform'}));b.onLoad({filter:/.*/,namespace:'test-platform'},a=>({contents:aliases[a.path],loader:'js'}));b.onLoad({filter:/\.(png|webp|ttf)$/},a=>({contents:`module.exports=${JSON.stringify(a.path)}`,loader:'js'}));}}]});
  const m=require(path.join(temp,'ui.cjs')),world=m.createWorld();world.loot=[];world.enemies=[];world.animals=[];world.player.x=1500;world.player.y=1500;world.bag={rawMeat:1,rawRabbit:0,rawVenison:0,pallets:0,scrap:0,fuel:0};world.cooked=0;for(const id of Object.keys(world.gear.bag))world.gear.bag[id]=0;
  const sample=()=>new m.FieldKitController().sample(world),buttons=n=>all(n).filter(n=>n.type==='button'||n.type==='pressable'),findButton=(n,label)=>buttons(n).find(n=>text(n)===label||n.props['aria-label']===label||n.props.accessibilityLabel===label);
  const reports=[];
@@ -28,5 +28,25 @@ try{
   reports.push(`${platform}: owned items only; final drop/eat selection fallback; exact meal benefits; dynamic quick bar`);
  }
  for(const [id,expectedFood,expectedHealth] of [['rabbitMeal',25,6],['venisonMeal',50,12]]){const s={...sample(),cookedRabbit:1,cookedVenison:1},item=m.backpackItems(s).find(i=>i.id===id);assert.equal(item.food,expectedFood);assert.equal(item.health,expectedHealth)}
+ const fitted=m.createCampPlaySession(m.emptyLayout(),undefined,'survival');
+ fitted.progression.windPass={pump:true,tank:true,harness:true};
+ fitted.gear.bag.axe=1;
+ assert(m.useBackpackItem(fitted,'axe'));
+ const hud=new m.FieldKitController();
+ for(const platform of ['web','native']){
+  state=[];
+  const draw=()=>{cursor=0;return expand(m[platform==='web'?'WebBag':'NativeBag']({open:true,stats:hud.sample(fitted),width:390,safe:{top:0,bottom:0,left:0,right:0},onClose:()=>{}}))};
+  let tree=draw();
+  const worn=findButton(tree,'Rescue harness, 1, worn');
+  assert(worn&&text(worn).includes('WORN'));
+  assert(text(tree).includes('2.0 / 32 kg'));
+  (worn.props.onClick??worn.props.onPress)();
+  tree=draw();
+  assert.match(text(tree),/Carry capacity · \+8 kg/);
+  assert.match(text(tree),/20% less stamina to sprint/);
+  assert.match(text(tree),/Up to 24 kg/);
+  assert(!findButton(tree,'Drop')&&!findButton(tree,'Equip')&&!findButton(tree,'Stow axe'));
+  assert.equal(fitted.player.equipped,'axe');
+ }
  const report={passed:true,checks:reports,browserTested:false,physicalDeviceTested:false};fs.mkdirSync('docs/qa/backpack-v2',{recursive:true});fs.writeFileSync('docs/qa/backpack-v2/checks.json',JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify(report,null,2));
 }finally{fs.rmSync(temp,{recursive:true,force:true});delete globalThis.__bagReact;delete globalThis.__bagViewport}

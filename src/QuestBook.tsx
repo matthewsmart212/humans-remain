@@ -4,7 +4,7 @@ import type {World} from './survival-engine';
 import type {MenuInsets} from './station-menu-layout';
 import {boundBook,patchPlate,windPlate} from './wind-plates';
 import {storyTitle,windRecords,type WindLeaf} from './wind-story-data';
-import {isWindQuestStart} from './wind-pass-quest';
+import {isWindQuestStart,windPassNote} from './wind-pass-quest';
 import {questLedger,markQuest,questMarked,type JournalPage,type Quest} from './quest-ledger';
 import {useQuestReading} from './use-quest-reading';
 import {currentWaypoint} from './waypoint';
@@ -16,7 +16,8 @@ const serif=Platform.select({web:'Georgia, "Times New Roman", serif',ios:'Georgi
 const sans=web?'Barlow, sans-serif':undefined;
 type Frame={world:World;safe?:MenuInsets};
 type Props=Frame&{leaf?:WindLeaf;onClose:()=>void};
-const photo=(entry:JournalPage)=>entry.plate?windPlate(entry.plate):patchPlate(entry.id);
+const photo=(entry:JournalPage)=>entry.id==='cup'?boundBook.cup:
+ entry.plate==='bench'?boundBook.harness:entry.plate?windPlate(entry.plate):patchPlate(entry.id);
 
 function Pins(){
  return <View pointerEvents="none" style={StyleSheet.absoluteFill}>
@@ -76,7 +77,7 @@ export function QuestBook({world,leaf,safe=zero,onClose}:Props){
  const [,refresh]=useState(0);
  const quests=questLedger(world);
  if(leaf)quests.sort((a,b)=>Number(b.id==='wind')-Number(a.id==='wind'));
- const note=selected==='find'&&leaf?windRecords[leaf]:undefined;
+ const note=selected==='find'&&leaf?(windPassNote(world)??windRecords[leaf]):undefined;
  const quest=quests.find(q=>q.id===selected);
  const page=quest?.entries[index];
  const total=quest?.entries.length??0;
@@ -94,7 +95,7 @@ export function QuestBook({world,leaf,safe=zero,onClose}:Props){
  const clock=(night?'Night ':'Day ')+world.round;
  const marked=quest&&questMarked(world,quest);
  const picture=note?windPlate(note.wind):page&&photo(page);
- const showPhoto=!!note||!!page?.plate;
+ const showPhoto=!!note||!!page?.plate&&page.plate!=='bench';
  const summary=note?(isWindQuestStart(world)?'New quest':note.provenance):page?.title;
  const body=small?18:21;
  return <View ref={root} testID="quest-book" accessibilityViewIsModal accessibilityLabel={title} style={[s.shade,!web&&{paddingLeft:safe.left,paddingRight:safe.right,paddingTop:safe.top,paddingBottom:safe.bottom}]}>

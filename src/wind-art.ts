@@ -3,6 +3,7 @@ import type {WorldAsset} from './world-assets';
 import type {CollisionPoint} from './asset-collision';
 
 export const isLootBackpack=(id:string)=>id===EVACUATION_BACKPACK_ID||id==='wind-satchel';
+export const WIND_HARNESS='/survival/equipment/rescue-harness-v1.webp';
 const url=(part:string)=>'/survival/wind-pass-v1/'+part+'.webp';
 export const WIND_ROTOR=url('rotor'),WIND_LAMP=url('lamp');
 
@@ -13,7 +14,32 @@ function part(id:string,name:string,w:number,h:number,width:number,points:Collis
   width,height:width*h/w,role:'prop',body:[],solid:!!points.length,allowTransparency:true,
   collision:{paths:points.length?[{closed:true,points}]:[],lineWidth:.008}};
 }
+// Different crags share a talus skirt. Their high faces can cover a walker
+// on the far side, but only the rock at ground level closes the path.
+function crag(id:string,name:string,w:number,h:number,width:number,height:number){
+ return {...part(id,name,w,h,width,[[.12,.8],[.61,.75],[.89,.81],[.93,.92],[.64,.98],[.23,.98],[.06,.93]]),
+  height,sortPoint:[.5,.94] as [number,number]};
+}
+// Pack the cut and the existing Scots pine stump directly below each
+// crown. Chopping and regrowth never need a second texture request.
+const spruce=part('spruce','Snow-laden spruce',286,344,312,[[.41,.928],[.56,.92],[.63,.985],[.36,.985]]);
+const fir=part('fir','Wind-bent fir',258,349,245,[[.39,.912],[.53,.9],[.57,.974],[.35,.985]],.45);
+function timber(a:WorldAsset,x:number,y:number,hp:number){
+ const h=a.crop[3],base=a.anchor;
+ return {id:a.id,name:a.name,image:a.image,worldWidth:a.width,hp,cutHeight:69,
+  size:[a.crop[2],h+98],damageRect:[x,y,29,30],frames:[
+   {crop:a.crop,anchor:base},
+   {crop:[138,h+3,29,30],anchor:[base[0]-x,base[1]-y]},
+   {crop:[0,h+3,132,94],anchor:[63,69]},
+  ]};
+}
+export const windTrees=[timber(spruce,146,261,120),timber(fir,111,277,90)];
 export const windAssets=[
+ crag('tooth','Granite teeth',318,729,468,706),
+ crag('rampart','Striated ridge',374,722,574,740),
+ crag('scarp','Snow shelf',360,669,535,685),
+ spruce,fir,
+ {...part('steps','Old pass steps',289,309,207,[]),height:131,groundDetail:true},
  {...part('pipe','Exposed water main',495,97,352,[]),groundDetail:true},
  {...part('slab','Pump flagstones',650,153,526,[]),groundDetail:true},
  part('cairn','Ridge cairn',190,163,109,[]),

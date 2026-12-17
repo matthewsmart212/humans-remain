@@ -1,3 +1,4 @@
+import {packCapacity} from './expedition-inventory';
 import React,{useLayoutEffect,useRef,useState} from 'react';
 import type {World} from './survival-engine';
 import {stationMenuLayout,presentStationMenu,type MenuInsets} from './station-menu-layout';
@@ -72,7 +73,7 @@ export default function StationMenu({world,title,label=title,subtitle,image,embl
    (event.shiftKey ? last : first)?.focus();
   }
  };
- const pack = menuPackReadout(weight, loadLabel, kind === 'backpack');
+ const pack = menuPackReadout(weight, loadLabel, kind === 'backpack', packCapacity(world));
  return <div ref={layer} style={stationCSSColors} className={`station-menu-layer${presentation==='station'?'':` patch-story-layer patch-story-layer--${presentation}`}`} onPointerDown={e=>{pointerStartedHere.current=true;e.stopPropagation()}}
   onPointerCancel={()=>{pointerStartedHere.current=false}}
   onClickCapture={e=>{

@@ -1,4 +1,4 @@
-import {PACK_CAPACITY, PACK_COMFORT} from './expedition-inventory';
+import {PACK_CAPACITY, packComfort} from './expedition-inventory';
 import type {BagFilter, BagItem} from './backpack';
 import type {smithyView} from './smithy-view';
 
@@ -22,12 +22,12 @@ export function smithyAction(recipe:NonNullable<ReturnType<typeof smithyView>>['
 }
 
 /** Outside the backpack, capacity only matters when running low on space. */
-export function menuPackReadout(weight: number | undefined, loadLabel: string | undefined, backpack: boolean) {
+export function menuPackReadout(weight: number | undefined, loadLabel: string | undefined, backpack: boolean, capacity: number = PACK_CAPACITY) {
  if (weight === undefined) return;
  const creative = loadLabel === 'Creative';
- const heavy = !creative && weight > PACK_COMFORT;
+ const heavy = !creative && weight > packComfort(capacity);
  if (!backpack && !heavy) return;
- const amount = creative ? `${weight.toFixed(1)} kg` : `${weight.toFixed(1)} / ${PACK_CAPACITY} kg`;
- const status = creative ? 'Creative' : weight >= PACK_CAPACITY ? 'Pack full' : heavy ? 'Heavy pack' : '';
+ const amount = creative ? `${weight.toFixed(1)} kg` : `${weight.toFixed(1)} / ${capacity} kg`;
+ const status = creative ? 'Creative' : weight >= capacity ? 'Pack full' : heavy ? 'Heavy pack' : '';
  return {amount, status};
 }

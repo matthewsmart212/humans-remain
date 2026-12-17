@@ -2,7 +2,7 @@ import {EAST_RELAY_ID} from './east-relay';
 import {depotEnabled} from './depot-layout';
 import {depotLength,depotPoint,yardPoint} from './depot-space';
 import {ORIGINAL_GROUND_BOUNDS,YARD_GROUND_BOUNDS,WIND_PASS_GROUND_BOUNDS,WIND_RIDGE_GROUND_BOUNDS} from './world-ground';
-import {windPassTrail} from './wind-pass-ground';
+import {returnTrail,windPassTrail} from './wind-pass-ground';
 import {yardTrail} from './yard-approach';
 import {robotYardRails} from './robot-yard-track';
 import {robotYardFixtures} from './robot-yard-fixtures';
@@ -179,6 +179,96 @@ function yardMapInk():PlayerMapPath[]{
  return paths;
 }
 
+/** Watercolour over the valley, then two engraved ridgelines. The folded
+ * paper north of the pass needs no extra texture. Keep the fixed geography
+ * between layout edits; the grove symbols and pins still follow placements. */
+let windInk:PlayerMapPath[]|undefined;
+function windMapInk():PlayerMapPath[]{
+ if(windInk)return windInk;
+ const paths:PlayerMapPath[]=[];
+ const layer=(name:string,b:Batch,fill:string,stroke?:string,strokeWidth?:number)=>{
+  paths.push({id:'wind-'+name,...b,path:b.parts.join(''),fill,stroke,strokeWidth});
+ };
+ // Successive washes follow the high shoulders; the warm garden extends
+ // further uphill than either of the bare walls. The scene clips the edges.
+ for(const [i,colour] of ['#425d651f','#415c6b24','#50718224','#65839324','#a4b6ad26','#dde4d22a'].entries()){
+  const wash=batch(),rim:Vec[]=[];
+  for(let x=-3900;x<0;x+=100){
+   const saddle=Math.abs(x+2480),garden=530*Math.exp(-(((x+1030)/535)**2));
+   const y=-6080-i*1050-Math.min(450,saddle*.38)-garden+115*Math.sin(x*.006+i)+50*Math.sin(x*.015-i*2);
+   rim.push({x,y:Math.round(y)});
+  }
+  addShape(wash,[{x:rim[0].x,y:ridge.y},...rim,{x:rim[rim.length-1].x,y:ridge.y}]);
+  layer('wash-'+i,wash,colour);
+ }
+ const shade=batch(),lit=batch(),lee=batch(),ice=batch(),hatch=batch(),ink=batch(),scree=batch();
+ // Each profile has a broken skyline and asymmetric buttresses. Keep the
+ // bright face west, even where the crest leans into the pass.
+ function fell(x:number,y:number,w:number,h:number,bend:number,spur:-1|0|1){
+  const pt=(u:number,v:number)=>({x:Math.round(x+w*u+h*bend*v),y:Math.round(y+h*v)});
+  const top=pt(0,0),left=pt(-1,.94),right=pt(1,.89);
+  const west=spur===-1
+   ?[left,pt(-.84,.51),pt(-.73,.45),pt(-.57,.17),pt(-.42,.39),pt(-.21,.26),pt(-.12,.09),top]
+   :[left,pt(-.73,.72),pt(-.49,.39),pt(-.38,.36),pt(-.2,.1),pt(-.14,.16),top];
+  const east=spur===1
+   ?[top,pt(.13,.03),pt(.29,.29),pt(.39,.33),pt(.47,.45),pt(.68,.23),pt(.78,.46),pt(.84,.49),right]
+   :[top,pt(.27,.31),pt(.41,.38),pt(.48,.54),pt(.66,.57),pt(.72,.69),right];
+  const fold=[pt(-.1,.83),pt(.03,.64),pt(-.09,.66),pt(.07,.39),pt(0,.31),pt(.02,.2)];
+  const base=[pt(.67,.81),pt(.78,.88),pt(.5,.81),pt(.6,.94),pt(.26,.84),pt(.34,.93)];
+  addShape(shade,[pt(-1.19,.98),pt(-.43,.35),pt(.74,.58),pt(1.22,.97),pt(.62,.93),pt(.21,1.08),pt(.17,.97),pt(-.86,1.04),pt(-.6,.95)]);
+  addShape(lit,[...west,...east.slice(1),...base,fold[0],pt(-.43,.99),pt(-.27,.83),pt(-.76,.91),pt(-.71,.84)]);
+  const leeRim=spur===1?[...east.slice(0,5),pt(.56,.54),pt(.69,.64),pt(.62,.42),...east.slice(5)]:east;
+  addShape(lee,[...leeRim,...base,...fold]);
+  if(spur===-1)addShape(lee,[west[3],west[4],pt(-.65,.67),pt(-.56,.47)]);
+  if(y< -9600)addShape(ice,[...west.slice(-3),east[1],pt(.11,.25),pt(.03,.2),pt(-.03,.4),pt(-.1,.26),pt(-.34,.46),pt(-.22,.27),pt(-.38,.36)]);
+  addShape(ink,[...west,...east.slice(1)],false);
+  addShape(ink,[pt(-.23,.38),pt(-.32,.58),pt(-.41,.6),pt(-.71,.84)],false);
+  addShape(hatch,[pt(.1,.41),pt(.21,.53),pt(.28,.73),pt(.48,.84)],false);
+  addShape(hatch,[pt(.1,.26),pt(.34,.52),pt(.42,.71)],false);
+  addShape(hatch,[pt(.11,.6),pt(.13,.74),pt(.26,.84)],false);
+  addShape(hatch,[pt(-.21,.54),pt(-.36,.74),pt(-.56,.84)],false);
+  addShape(scree,[pt(-1.21,1.13),pt(-.68,1.05),pt(-.52,1.08),pt(-.24,.99),pt(.47,1.03)],false);
+  addShape(scree,[pt(.01,1.12),pt(.81,.98),pt(1.13,1.01)],false);
+ }
+ // West rim, bell saddle, eastern rim and the short spur above the orchard.
+ fell(-3495,-13212,390,550,.05,1);
+ fell(-3550,-12160,343,424,.13,0);
+ fell(-3100,-11730,330,494,-.12,-1);
+ fell(-3650,-11320,301,435,.08,0);
+ fell(-3580,-10270,285,584,.23,1);
+ fell(-3410,-9510,367,412,.35,-1);
+ fell(-3610,-8625,315,495,.18,0);
+ fell(-3330,-7315,389,455,-.31,-1);
+ fell(-3570,-6800,309,312,.24,0);
+ fell(-1992,-13274,627,585,-.09,-1);
+ fell(-1490,-12387,247,407,.07,-1);
+ fell(-1512,-11392,215,558,.15,0);
+ fell(-1470,-10178,276,565,-.04,-1);
+ fell(-1442,-9525,196,502,.02,0);
+ fell(-1046,-8642,415,486,-.06,1);
+ fell(-504,-8366,281,524,.09,0);
+ layer('talus',shade,'#26384345');
+ layer('sun',lit,'#c6c3a8cd');
+ layer('lee',lee,'#516465d9');
+ layer('snow',ice,'#f4ecd2');
+ layer('scree',scree,'transparent','#34454b93',6);
+ layer('hatch',hatch,'transparent','#334748',6);
+ layer('crest',ink,'transparent','#334548',9);
+
+ const ledge=batch(),trail=batch();
+ for(let i=1;i<returnTrail.length;i++){
+  const [a,b]=returnTrail[i-1],dx=returnTrail[i][0]-a,dy=returnTrail[i][1]-b;
+  const count=Math.ceil(Math.hypot(dx,dy)/133);
+  for(let j=0;j<count;j++)addShape(ledge,[j,j+.53].map(t=>({x:a+t*dx/count,y:b+t*dy/count})),false);
+ }
+ layer('ledge',ledge,'transparent','#e7d8b69c',16);
+ addShape(trail,windPassTrail.map(([x,y])=>({x,y})),false);
+ layer('trail-edge',trail,'transparent','#503e2cce',48);
+ layer('trail',trail,'transparent','#f2d399',27);
+ windInk=paths;
+ return windInk;
+}
+
 const outdoorFeatures=new WeakMap<WorldLayout,PlayerMapFeatures>();
 const interiorFeatures=new WeakMap<WorldLayout,PlayerMapFeatures>();
 const emptyFeatures:PlayerMapFeatures={paths:[],landmarks:[],illustrations:[]};
@@ -250,15 +340,11 @@ export function playerMapFeatures(layout?:WorldLayout,scene?:World['scene']):Pla
  };
  const paths:PlayerMapPath[]=(Object.keys(batches) as (keyof typeof batches)[]).filter(id=>batches[id].parts.length).map(id=>({id,path:batches[id].parts.join(''),parts:batches[id].parts,bounds:batches[id].bounds,...styles[id]}));
  if(outdoors){
-  // The tent can now be seen before camp building detail. Use the real
+  // A 48px caption offset plus the portrait's 22px radius. Use the real
   // spacing even after editor moves, leaving room for both glyphs and type.
   const pump=landmarks.find(m=>m.kind==='windmill'),tent=landmarks.find(m=>m.kind==='tent');
-  if(pump&&tent)tent.minScale=1/Math.max(Math.abs(tent.x-pump.x)/96,Math.abs(tent.y-pump.y)/52,1);
-  const trail=batch();
-  addShape(trail,windPassTrail.map(([x,y])=>({x,y})),false);
-  const line={...trail,path:trail.parts[0],fill:'transparent'};
-  paths.unshift({id:'wind-trail-edge',...line,stroke:'#5d4a3280',strokeWidth:43},
-   {id:'wind-trail',...line,stroke:'#d4b474',strokeWidth:24});
+  if(pump&&tent)tent.minScale=1/Math.max(Math.abs(tent.x-pump.x)/96,Math.abs(tent.y-pump.y)/70,1);
+  paths.push(...windMapInk());
  }
  if(!scene&&depotEnabled(layout)){
   paths.push(...yardMapInk());

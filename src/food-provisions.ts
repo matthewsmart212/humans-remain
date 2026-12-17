@@ -1,6 +1,6 @@
 import {startBite} from './field-meal';
 import {PROVISIONS,isProvision,type ProvisionId} from './food-provisions-data';
-import {expeditionKit,itemCount,takeInventory,setItemCount,packWeight,PACK_CAPACITY,ITEM_RULES} from './expedition-inventory';
+import {expeditionKit,itemCount,takeInventory,setItemCount,packWeight,packCapacity,ITEM_RULES} from './expedition-inventory';
 import {SURVIVAL_BALANCE,startHealthRecovery} from './survival-needs';
 import {campAction,timeOf,type World} from './survival-engine';
 export {PROVISION_IDS,PROVISIONS,isProvision,type ProvisionId,type ProvisionCounts,type ProvisionDefinition} from './food-provisions-data';
@@ -33,7 +33,7 @@ export function heldProvision(w:World):ProvisionId|null{const held=w.player.equi
 
 export const HUNTERS_MEAL_INGREDIENTS={cookedVenison:1,berries:2} as const;
 export function huntersMealCount(w:World){return Math.min(itemCount(w,'cookedVenison'),Math.floor(itemCount(w,'berries')/2))}
-export function canPackHuntersMeal(w:World){return packWeight(w)-ITEM_RULES.cookedVenison.weight-2*PROVISIONS.berries.weight+PROVISIONS.huntersMeal.weight<=PACK_CAPACITY+1e-7}
+export function canPackHuntersMeal(w:World){return packWeight(w)-ITEM_RULES.cookedVenison.weight-2*PROVISIONS.berries.weight+PROVISIONS.huntersMeal.weight<=packCapacity(w)+1e-7}
 export function canPrepareHuntersMeal(w:World){
  if(!canHandleFood(w)||campAction(w)!=='cook'||huntersMealCount(w)<1)return false;
  return canPackHuntersMeal(w);

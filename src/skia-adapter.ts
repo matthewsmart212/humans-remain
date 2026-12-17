@@ -15,9 +15,10 @@ import type {WeatherState} from './weather-model';
 import {createNightLighting} from './night-lighting-skia';
 import type {CampLight,LightViewport} from './lighting-model';
 import {terrainColourPixels,TERRAIN_COLOUR_FIELD_SIZE} from './terrain-colour-field';
-import {WORLD_GROUND_BOUNDS,WORLD_GROUND_TEXTURE_SPAN} from './world-ground';
+import {WORLD_GROUND_BOUNDS,WORLD_GROUND_TEXTURE_SPAN,WORLD_GROUND_OVERLAP,ORIGINAL_GROUND_BOUNDS} from './world-ground';
+import {HOME_TERRAIN} from './terrain-art';
 import type {TerrainView} from './outdoor-terrain';
-import {WORLD_GROUND_COLOUR_SHADER} from './world-ground-colour';
+import {WORLD_GROUND_COLOUR_SHADER,WIND_GROUND_COLOUR_SHADER,WIND_APPROACH_GROUND_COLOUR_SHADER} from './world-ground-colour';
 import {WORLD_ROAD_SECTION_SHADER,ROAD_SECTION_GRADES} from './world-road-materials';
 import type {WorldRoad} from './world-roads';
 import {ROAD_PILOT_SHADER} from './world-road-pilot';
@@ -45,6 +46,18 @@ export function createSkiaAdapter(Skia:Pick<typeof SkiaApi,'Paint'|'Shader'|'Col
 const lighting=open('Night lighting',()=>createNightLighting(Skia)),weather=open('Weather',()=>createWeatherRenderer(Skia)),silhouettes=open('Silhouettes',()=>createArtworkSilhouettes(Skia,diagnostics)),lightning=open('Lightning',()=>createGroundLightningRenderer(Skia));
 const chestLight=createLootChestLight(Skia),scanLight=createPatchScanLight(Skia);
 let scanRelief:ReturnType<typeof Skia.RuntimeEffect.Make>;
+// Compile each climate only on first approach. Camp and yard keep the
+// original terrain effect and allocate no mountain effects.
+const mountainEffects=new Map<string,NonNullable<ReturnType<typeof Skia.RuntimeEffect.Make>>>();
+function mountainEffect(top:number){
+ const source=top< -8050?WIND_GROUND_COLOUR_SHADER:WIND_APPROACH_GROUND_COLOUR_SHADER;
+ const cached=mountainEffects.get(source);
+ if(cached)return cached;
+ const effect=Skia.RuntimeEffect.Make(source);
+ if(!effect)throw Error('The mountain ground shader could not compile.');
+ mountainEffects.set(source,effect);
+ return effect;
+}
 const groundColour=(()=>{const effect=Skia.RuntimeEffect.Make(WORLD_GROUND_COLOUR_SHADER);if(!effect)throw Error('The terrain colour shader could not compile.');return effect})();
 const roadSection=(()=>{const effect=Skia.RuntimeEffect.Make(WORLD_ROAD_SECTION_SHADER);if(!effect)throw Error('The road section shader could not compile.');return effect})();
 const roadPilot=(()=>{const effect=Skia.RuntimeEffect.Make(ROAD_PILOT_SHADER);if(!effect)throw Error('The road pilot shader could not compile.');return effect})();
@@ -456,6 +469,7 @@ class SkiaContext extends DrawingState{
  drawTerrainTile(image:SkImage,t:TerrainView&{fadeTop:number;fadeBottom:number;fadeRight:number;fadeLeft:number;paintTop:number;paintLeft?:number;paintWidth:number;paintHeight:number;texturePhase?:readonly [number,number];maskBounds?:TerrainView;groundMaterials?:{brown:SkImage;clear:SkImage;scale:number}}){
   const dependencies=t.groundMaterials?[image,t.groundMaterials.brown,t.groundMaterials.clear]:[image];
   const {groundMaterials,...geometry}=t;
+  const mountain=!!groundMaterials&&t.x<0&&t.y<(ORIGINAL_GROUND_BOUNDS.y-HOME_TERRAIN.border)*groundMaterials.scale;
   const bounds={x:t.x+(t.paintLeft||0),y:t.y+t.paintTop,width:t.paintWidth,height:t.paintHeight};
   const draw=(rect:TerrainView,source:TerrainView,mode=TileMode.Clamp)=>{
    const paint=cachedPaint('ground',dependencies,[geometry,groundMaterials?.scale,source,mode],keep=>{
@@ -469,17 +483,29 @@ class SkiaContext extends DrawingState{
      const brownMask=keep(Skia.Shader.MakeRadialGradient({x:1800*s,y:1800*s},12000*s,[0,0,.8].map(a=>new Float32Array([1,1,1,a])),[0,.27,1],TileMode.Clamp));
      const woodland=keep(Skia.Shader.MakeBlend(BlendMode.DstIn,sample(brown),brownMask));
      const terrain=keep(Skia.Shader.MakeBlend(BlendMode.SrcOver,shader,woodland));
-     shader=keep(groundColour.makeShaderWithChildren([],[terrain,sample(clear),colourSampler(s)]));
+     const effect=mountain?mountainEffect(t.y):groundColour;
+     shader=keep(effect.makeShaderWithChildren([],[terrain,sample(clear),colourSampler(s)]));
     }
     const fade=(x:number,y:number,ex:number,ey:number)=>{
      const mask=keep(Skia.Shader.MakeLinearGradient({x,y},{x:ex,y:ey},[new Float32Array([1,1,1,0]),new Float32Array([1,1,1,1])],[0,1],TileMode.Clamp));
      shader=keep(Skia.Shader.MakeBlend(BlendMode.DstIn,shader,mask));
     };
     const b=t.maskBounds||t;
-    if(t.fadeTop)fade(b.x,b.y,b.x,b.y+t.fadeTop);
+    // Resolve the snow against the dark exterior *before* cross-fading
+    // neighbouring tiles. Stacking two translucent outer fades otherwise
+    // leaves a bright rectangular step at the summit and ridge edges.
+    const overlap=mountain?WORLD_GROUND_OVERLAP*groundMaterials.scale:0;
+    const rimTop=t.fadeTop>0&&t.fadeTop<overlap,rimLeft=t.fadeLeft>0&&t.fadeLeft<overlap;
+    if(t.fadeTop&&(!mountain||rimTop))fade(b.x,b.y,b.x,b.y+t.fadeTop);
+    if(rimLeft)fade(b.x,b.y,b.x+t.fadeLeft,b.y);
     if(t.fadeBottom)fade(b.x,b.y+b.height,b.x,b.y+b.height-t.fadeBottom);
     if(t.fadeRight)fade(b.x+b.width,b.y,b.x+b.width-t.fadeRight,b.y);
-    if(t.fadeLeft)fade(b.x,b.y,b.x+t.fadeLeft,b.y);
+    if(rimTop||rimLeft||(mountain&&t.fadeRight)){
+     const outside=keep(Skia.Shader.MakeColor(Skia.Color(HOME_TERRAIN.outsideColor)));
+     shader=keep(Skia.Shader.MakeBlend(BlendMode.SrcOver,outside,shader));
+    }
+    if(mountain&&t.fadeTop&&!rimTop)fade(b.x,b.y,b.x,b.y+t.fadeTop);
+    if(t.fadeLeft&&!rimLeft)fade(b.x,b.y,b.x+t.fadeLeft,b.y);
     const result=keep(Skia.Paint());result.setAntiAlias(false);result.setShader(shader);
     return result;
    });
@@ -609,5 +635,5 @@ class SkiaContext extends DrawingState{
  }
 }
 
-return {SkiaContext,NativeLayer,releaseImage,shaderFieldBytes:()=>fieldSize*fieldSize*4+[...flowFields.values()].reduce((sum,f)=>sum+f.bytes,0),warmLighting:lighting.warm,disposeLighting:()=>{for(const path of polygonPaths.values())path.dispose();polygonPaths.clear();for(const path of compoundPolygonPaths.values())path.dispose();compoundPolygonPaths.clear();waterPaint?.dispose();waterPaint=undefined;for(const key of waterfallSamplerCache.keys())dropWaterfallSampler(key);for(const key of riverSamplerCache.keys())dropRiverSampler(key);for(const key of terrainCache.keys())drop(key);for(const entry of flowFields.values())for(const resource of [...entry.resources].reverse())resource.dispose();flowFields.clear();waterfallEffect.dispose();waterfallSectionEffect.dispose();lighting.dispose();weather.dispose();lightning.dispose();chestLight.dispose();scanLight.dispose();scanRelief?.dispose();for(const shader of colourSamplers.values())shader.dispose();colourSamplers.clear();colourImage.dispose();groundColour.dispose();rockEffect.dispose();roadSection.dispose();roadPilot.dispose();riverEffect.dispose();fishingPierEffect.dispose();for(const m of staticSpriteMeshes.values())m.dispose();staticSpriteMeshes.clear();for(const m of depotMeshes.values())m.dispose();depotMeshes.clear();for(const meshes of roadMeshes.values())for(const mesh of meshes)mesh?.dispose();roadMeshes.clear();for(const {paint,dash}of solidPaints.values()){paint.dispose();dash?.dispose()}solidPaints.clear();for(const {paint,shader,dash}of gradientPaints.values()){paint.dispose();shader.dispose();dash?.dispose()}gradientPaints.clear();for(const paint of spritePaints.splice(0))paint?.dispose();for(const resource of spriteResources.splice(0))resource.dispose();clearPaint?.dispose();clearPaint=undefined}};
+return {SkiaContext,NativeLayer,releaseImage,shaderFieldBytes:()=>fieldSize*fieldSize*4+[...flowFields.values()].reduce((sum,f)=>sum+f.bytes,0),warmLighting:lighting.warm,disposeLighting:()=>{for(const path of polygonPaths.values())path.dispose();polygonPaths.clear();for(const path of compoundPolygonPaths.values())path.dispose();compoundPolygonPaths.clear();waterPaint?.dispose();waterPaint=undefined;for(const key of waterfallSamplerCache.keys())dropWaterfallSampler(key);for(const key of riverSamplerCache.keys())dropRiverSampler(key);for(const key of terrainCache.keys())drop(key);for(const entry of flowFields.values())for(const resource of [...entry.resources].reverse())resource.dispose();flowFields.clear();waterfallEffect.dispose();waterfallSectionEffect.dispose();lighting.dispose();weather.dispose();lightning.dispose();chestLight.dispose();scanLight.dispose();scanRelief?.dispose();for(const shader of colourSamplers.values())shader.dispose();colourSamplers.clear();colourImage.dispose();groundColour.dispose();for(const effect of mountainEffects.values())effect.dispose();mountainEffects.clear();rockEffect.dispose();roadSection.dispose();roadPilot.dispose();riverEffect.dispose();fishingPierEffect.dispose();for(const m of staticSpriteMeshes.values())m.dispose();staticSpriteMeshes.clear();for(const m of depotMeshes.values())m.dispose();depotMeshes.clear();for(const meshes of roadMeshes.values())for(const mesh of meshes)mesh?.dispose();roadMeshes.clear();for(const {paint,dash}of solidPaints.values()){paint.dispose();dash?.dispose()}solidPaints.clear();for(const {paint,shader,dash}of gradientPaints.values()){paint.dispose();shader.dispose();dash?.dispose()}gradientPaints.clear();for(const paint of spritePaints.splice(0))paint?.dispose();for(const resource of spriteResources.splice(0))resource.dispose();clearPaint?.dispose();clearPaint=undefined}};
 }

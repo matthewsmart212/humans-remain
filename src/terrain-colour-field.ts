@@ -7,8 +7,11 @@ import {HOME_TERRAIN} from './terrain-art';
 /** The colour masks vary over hundreds of world units, independently of the
  * painted ground detail. Sample them once, then interpolate a small data
  * texture instead of evaluating noise and trigonometry for every screen pixel.
- * RGB stores clear-soil mix, regional brown mix, and distance darkening. */
+ * RGB stores clear-soil mix, regional brown mix and distance darkening.
+ * On the exposed pass, G and B instead hold drift depth and slope light. */
 export const TERRAIN_COLOUR_FIELD_SIZE=1024;
+const margin=2*WORLD_GROUND_BOUNDS.width/TERRAIN_COLOUR_FIELD_SIZE;
+const passLeft=WIND_PASS_GROUND_BOUNDS.x-margin,passRight=WIND_PASS_GROUND_BOUNDS.x+WIND_PASS_GROUND_BOUNDS.width+margin;
 const clamp=(n:number)=>Math.max(0,Math.min(1,n));
 const smooth=(a:number,b:number,n:number)=>{const t=clamp((n-a)/(b-a));return t*t*(3-2*t)};
 const fract=(n:number)=>n-Math.floor(n);
@@ -22,7 +25,44 @@ function noise(x:number,y:number){
  const ix=Math.floor(x),iy=Math.floor(y),fx=fract(x),fy=fract(y),u=fx*fx*(3-2*fx),v=fy*fy*(3-2*fy);
  return (hash(ix,iy)*(1-u)+hash(ix+1,iy)*u)*(1-v)+(hash(ix,iy+1)*(1-u)+hash(ix+1,iy+1)*u)*v;
 }
+// Wind cuts across the face of the pass. Long soft banks follow the folds
+// of the hillside, interrupted by small fans of exposed scree.
+function windSlope(x:number,y:number,wear:number){
+ const spur=noise(x/370+4,y/340+7)-.5;
+ const fold=noise(x/169+spur,y/136)-.5;
+ const u=x+135*spur+63*fold,v=y+.22*x+195*spur+85*fold;
+ const ribs=noise(u/286,v/83)-.5;
+ const chip=noise(u/73,v/46)-.5;
+ // Backlight each break of slope, with the steep face falling into shadow.
+ const lift=noise(u/286,(v+26)/83)-noise(u/286,(v-26)/83);
+ const crest=clamp(.5+1.4*lift+.69*ribs+.74*chip);
+ const altitude=smooth(6740,13970,-y);
+ let drift=.02+.812*altitude+.48*spur+.44*fold+.68*ribs+.39*chip-.78*wear;
+ // The wind fills both exposed saddles. Leave enough powder across each
+ // turn for several boot strikes before the ruts emerge on the far side.
+ if(y< -10400){
+  const across=y+.26*x+64*fold+30*chip;
+  const saddle=Math.min(Math.abs(across+11563)/262+Math.abs(x+2610)/550,
+   Math.abs(across+12948)/270+Math.abs(x+2800)/650);
+  const driftLine=1-smooth(.06,1,saddle);
+  drift=Math.max(drift,(.73+.2*chip+.14*ribs)*driftLine);
+ }
+ return [Math.max(wear,clamp(.44+.7*fold+.5*spur-.45*ribs+.94*chip)),clamp(drift),crest,wear*.36] as const;
+}
+
+/** Coarse world-space snow for footsteps, before fine painted flecks. */
+export function windSnowCover(x:number,y:number){
+ if(y> -8050||x>0||x< -3900||y< -13450)return 0;
+ const drift=windSlope(x,y,windPassWear(x,y))[1];
+ return smooth(.39,.61,drift)*smooth(8050,8880,-y);
+}
 export function terrainColourAt(x:number,y:number){
+ const wx=(x-HOME_TERRAIN.border)*EAST_TERRAIN_SCALE,wy=(y-HOME_TERRAIN.border)*EAST_TERRAIN_SCALE;
+ const wear=windPassWear(wx,wy);
+ // Above the old map, reuse the existing G/B slots for snow and relief.
+ // Keep the first overlap unmodified for the seam with the original woods.
+ const alpine=wy< -6440&&x>passLeft&&x<passRight?smooth(6440,7620,-wy):0;
+ if(alpine===1)return windSlope(wx,wy,wear);
  const qx=x+560*Math.sin(y*.00072)+220*Math.sin((x+y)*.0011),qy=y+480*Math.sin(x*.00061)+180*Math.sin((y-x)*.0013);
  const meadow=region(qx,qy,1600,11400,8300,6500),lowland=region(qx,qy,-4400,5300,4700,7600),village=region(qx,qy,3900,-2400,5000,5100);
  const woodland=region(qx,qy,-4600,-2600,7500,6000),industry=region(qx,qy,10100,-1700,6100,7200),scrapyard=region(qx,qy,9300,8600,5700,6000);
@@ -34,7 +74,11 @@ export function terrainColourAt(x:number,y:number){
  const trail=ash>0&&y>=-6310&&x>9100&&x<13200
   ?(1-smooth(55,170,trailDistance(x,y)+25*Math.sin(y*.032+x*.017)))*smooth(0,.44,ash):0;
  const dark=clamp((Math.hypot(x-2400,y-2400)-3240)/8760)*.8;
- const wear=windPassWear((x-HOME_TERRAIN.border)*EAST_TERRAIN_SCALE,(y-HOME_TERRAIN.border)*EAST_TERRAIN_SCALE);
+ if(alpine>0){
+  const [clear,drift,crest]=windSlope(wx,wy,wear);
+  return [Math.max(smooth(.44,.61,field),wear)*(1-alpine)+clear*alpine,
+   brown*(1-wear)*(1-alpine)+drift*alpine,dark*(1-wear)*(1-alpine)+crest*alpine,wear*.36] as const;
+ }
  if(wear>0)return [Math.max(smooth(.44,.61,field),wear),brown*(1-wear),dark*(1-wear),wear*.36] as const;
  return [Math.max(smooth(.44,.61,field),trail),brown,dark*(1-trail*.95),ash] as const;
 }

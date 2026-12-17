@@ -91,6 +91,33 @@ try{
  assert(agreed.texels>=24&&Math.abs(agreed.tiles-agreed.direct)/agreed.texels<1,`Ordinary edge texels are equally accurate (mean error ${(agreed.tiles/agreed.texels).toFixed(2)} against ${(agreed.direct/agreed.texels).toFixed(2)})`);
  const stats=tiles.stats();tiles.dispose();
 
+ // Once the shared overview exists, zooming into camp must not schedule a
+ // selection or raster job for a distant ridge layer. Moving back north
+ // must still draw the complete engraving and its anti-aliased edges.
+ const regional=m.createMapTiles(Skia,features.paths,area);
+ const detail=viewAt(1390,1200,384,320,.6);
+ regional.want(detail,2,128);
+ while(!regional.stats().ready)regional.step(0,true,128);
+ let campUnits=0;
+ while(regional.pending()){
+  const {kind}=regional.nextWork();
+  assert(!kind.includes(':wind-'),'Camp detail skips distant mountain layers');
+  regional.runWork(128);assert(++campUnits<10000);
+ }
+ const summit=viewAt(-3780,-13360,1024,760,base*32);
+ regional.want(summit,1,128);
+ const jobs=new Set();
+ while(regional.pending()){
+  jobs.add(regional.nextWork().kind);
+  regional.runWork(128);
+ }
+ assert(jobs.has('raster:wind-crest')&&jobs.has('raster:wind-ledge'),'The upper pass requests its own relief and return trail');
+ const crest=compose(regional,summit,1,1024,760,false);
+ const proof=pixels(1024,760,canvas=>{canvas.scale(summit.scale,summit.scale);canvas.translate(-summit.x,-summit.y);drawParsed(canvas)});
+ const ridgeDiff=compare(crest,proof);
+ assert(ridgeDiff.mean<1.5,'Tile rendering keeps the summit ink registered to its original vectors');
+ regional.dispose();
+
  // 2. Tiles meet without seams or double blending at arbitrary zooms, offsets
  // and with fallbacks: a uniform translucent layer must stay uniform.
  const sheet=[{id:'sheet',fill:'#80406080',path:`M${area.left} ${area.top}L${area.right} ${area.top}L${area.right} ${area.bottom}L${area.left} ${area.bottom}Z`,parts:[`M${area.left} ${area.top}L${area.right} ${area.top}L${area.right} ${area.bottom}L${area.left} ${area.bottom}Z`],bounds:[area.left,area.top,area.right,area.bottom]}];

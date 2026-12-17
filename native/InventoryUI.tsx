@@ -1,3 +1,4 @@
+import {PACK_CAPACITY,packComfort} from '../src/expedition-inventory';
 import {stationPalette as palette} from '../src/station-palette';
 import React,{useState} from 'react';
 import {View,Text,Image,Pressable,ScrollView,StyleSheet} from 'react-native';
@@ -8,37 +9,39 @@ export {ItemArt};
 export function InventoryHeader({title,eyebrow,kind,onClose,compact=false,image,closeLabel}:{image?:number;closeLabel?:string;title:string;eyebrow:string;kind:'chest'|'backpack';onClose:()=>void;compact?:boolean}){
  return <View style={[s.header,compact&&{paddingBottom:6,gap:7}]}><Image source={image??art[kind]} resizeMode="contain" style={[s.emblem,compact&&{width:38,height:38}]}/><View style={{flex:1}}><Text style={[s.eyebrow,compact&&{fontSize:7,letterSpacing:.5}]}>{eyebrow}</Text><Text style={[s.title,compact&&{fontSize:26}]}>{title}</Text></View><Pressable accessibilityRole="button" accessibilityLabel={closeLabel??`Close ${kind}`} onPress={onClose} style={s.close}><Image source={art.close} style={{width:18,height:18}}/></Pressable></View>;
 }
-export function InventoryCapacity({weight,label}:{weight:number;label:string}){
- return <View style={s.capacity}><Image source={art.backpack} style={{width:26,height:30}}/><View style={{flex:1}}><View style={{flexDirection:'row',justifyContent:'space-between'}}><Text style={s.small}>Carry weight</Text><Text style={s.weight}>{weight.toFixed(1)} <Text style={s.small}>/ 24 kg</Text></Text></View><View style={s.meter} accessibilityRole="progressbar" accessibilityLabel="Backpack weight. Movement slows above 18 kilograms." accessibilityValue={{min:0,max:24,now:weight}}><View style={{height:4,width:`${Math.min(100,weight/24*100)}%`,backgroundColor:weight>18?'#d6a369':'#b7c58c'}}/><View style={{position:'absolute',left:'75%',height:4,width:1,backgroundColor:palette.brass}}/></View></View><Text style={[s.loadLabel,weight>18&&{color:palette.danger}]}>{label}</Text></View>;
+export function InventoryCapacity({weight,label,capacity=PACK_CAPACITY}:{weight:number;label:string;capacity?:number}){
+ const comfort=packComfort(capacity);
+ return <View style={s.capacity}><Image source={art.backpack} style={{width:26,height:30}}/><View style={{flex:1}}><View style={{flexDirection:'row',justifyContent:'space-between'}}><Text style={s.small}>Carry weight</Text><Text style={s.weight}>{weight.toFixed(1)} <Text style={s.small}>/ {capacity} kg</Text></Text></View><View style={s.meter} accessibilityRole="progressbar" accessibilityLabel={`Backpack weight. Movement slows above ${comfort} kilograms.`} accessibilityValue={{min:0,max:capacity,now:weight}}><View style={{height:4,width:`${Math.min(100,weight/capacity*100)}%`,backgroundColor:weight>comfort?'#d6a369':'#b7c58c'}}/><View style={{position:'absolute',left:'75%',height:4,width:1,backgroundColor:palette.brass}}/></View></View><Text style={[s.loadLabel,weight>comfort&&{color:palette.danger}]}>{label}</Text></View>;
 }
 export function InventoryGrid({items,selected,equipped,onSelect,showCounts=false,columns=2}:{items:BagItem[];selected?:BagItemId;equipped?:string;onSelect:(id:BagItemId)=>void;showCounts?:boolean;columns?:2|3}){
  const rows=Array.from({length:Math.ceil(items.length/columns)},(_,i)=>items.slice(i*columns,i*columns+columns));
- return <View style={{gap:8}}>{rows.map((row,index)=><View key={index} style={s.row}>{Array.from({length:columns},(_,column)=>{const i=row[column];return i?<Pressable key={i.id} accessibilityRole="button" accessibilityLabel={`${i.name}, ${i.count}${equipped===i.id?', equipped':''}`} accessibilityState={{selected:i.id===selected}} onPress={()=>onSelect(i.id)} style={[s.slot,i.id===selected&&s.slotOn]}><ItemArt id={i.id} size={40}/><Text style={s.slotName}>{i.name}</Text>{equipped===i.id&&<Text style={s.equipped}>IN HAND</Text>}{(showCounts||i.count>1)&&<Text style={s.count}>×{i.count}</Text>}</Pressable>:<View key={column} style={{flex:1}}/>})}</View>)}</View>;
+ return <View style={{gap:8}}>{rows.map((row,index)=><View key={index} style={s.row}>{Array.from({length:columns},(_,column)=>{const i=row[column];return i?<Pressable key={i.id} accessibilityRole="button" accessibilityLabel={`${i.name}, ${i.count}${i.worn?', worn':equipped===i.id?', equipped':''}`} accessibilityState={{selected:i.id===selected}} onPress={()=>onSelect(i.id)} style={[s.slot,i.id===selected&&s.slotOn]}><ItemArt id={i.id} size={40}/><Text style={s.slotName}>{i.name}</Text>{i.worn?<Text style={[s.equipped,{fontSize:9}]}>WORN</Text>:equipped===i.id&&<Text style={s.equipped}>IN HAND</Text>}{(showCounts||i.count>1)&&<Text style={s.count}>×{i.count}</Text>}</Pressable>:<View key={column} style={{flex:1}}/>})}</View>)}</View>;
 }
 export function InventoryDetail({item,wide,maxHeight=340,children,showInfo=true,compact=false}:{item:BagItem;wide:boolean;maxHeight?:number;children?:React.ReactNode;showInfo?:boolean;compact?:boolean}){
  const [more,setMore]=useState(false);
  const {benefits,benefitLabel,keyFact,otherFacts} = backpackDetail(item);
+ const size=item.worn?(wide||maxHeight>=200?72:42):36;
  const facts = <View style={s.facts}>{otherFacts.map(([name,value])=><View key={name} style={s.fact}>
-  <Text style={s.factLabel}>{name}</Text><Text style={s.factValue}>{value}</Text>
+  <Text style={s.factLabel}>{name}</Text><Text style={[s.factValue,item.worn&&{fontSize:15}]}>{value}</Text>
  </View>)}</View>;
  return <View style={[s.detail, wide ? {flex:1} : {maxHeight,flexShrink:1}]}>
   <ScrollView style={{flexShrink:1}} contentContainerStyle={{padding:compact?8:12,paddingBottom:0}}>
    <View style={s.itemHeading}>
-    <View style={s.itemArt}><ItemArt id={item.id} size={36}/></View>
+    <View style={[s.itemArt,{width:size,height:size}]}><ItemArt id={item.id} size={size}/></View>
     <View style={{flex:1}}><Text style={s.itemTitle}>{item.name}</Text>
-     {keyFact&&<Text style={s.small}>{keyFact.join(' · ')}</Text>}
+     {keyFact&&<Text style={[s.small,item.worn&&{fontSize:14}]}>{keyFact.join(' · ')}</Text>}
     </View>
    </View>
-   {!!benefitLabel&&<Text style={s.eyebrow}>{benefitLabel}</Text>}
+   {!!benefitLabel&&<Text style={item.worn?{fontSize:15,fontWeight:'600',color:palette.brass,marginVertical:6}:s.eyebrow}>{benefitLabel}</Text>}
    {benefits.length>0&&<View style={s.benefits}>{benefits.map(b=><View key={b.label} style={s.benefit}>
     <Image source={art[b.icon]} style={s.benefitIcon}/><Text style={s.gain}>+{b.amount}</Text><Text style={s.small}>{b.label}</Text>
    </View>)}</View>}
-   {showInfo&&<Pressable accessibilityRole="button" accessibilityLabel="Item details" accessibilityState={{expanded:more}}
+   {!item.worn&&showInfo&&<Pressable accessibilityRole="button" accessibilityLabel="Item details" accessibilityState={{expanded:more}}
     onPress={()=>setMore(!more)} style={{minHeight:44,justifyContent:'center'}}>
     <Text style={s.hint}>{more?'Hide details':'Item details'}</Text>
    </Pressable>}
-   {(!showInfo||more)&&facts}
-   {showInfo&&more&&<><Text style={s.description}>{item.description}</Text><Text style={s.hint}>{item.hint}</Text></>}
+   {(item.worn||!showInfo||more)&&facts}
+   {showInfo&&(item.worn||more)&&<><Text style={[s.description,item.worn&&{fontSize:14,lineHeight:19,marginVertical:6,color:palette.text}]}>{item.description}</Text><Text style={s.hint}>{item.hint}</Text></>}
   </ScrollView>
   <View style={{padding:compact?8:12,paddingTop:compact?6:0,flexShrink:0}}>{children}</View>
  </View>;

@@ -11,7 +11,7 @@ import {layoutViews} from './layout-views';
 import {placementArtPoint,type Placement} from './world-layout';
 import {PROVISIONS} from './food-provisions-data';
 import {IRONWORKS_MATERIALS} from './ironworks-data';
-import {PACK_CAPACITY,packWeight,canCarryCount,addInventory} from './expedition-inventory';
+import {packCapacity,packWeight,canCarryCount,addInventory} from './expedition-inventory';
 import {GEAR,gear,isGear} from './player-gear';
 
 /** A test cache above the campfire. Rewards remain INSIDE, never spawn as ground loot. */
@@ -209,7 +209,7 @@ export function canCarryLootChestReward(w:World,kind:LootChestRewardKind,request
  if(kind==='torch')return count>=1&&(w.lootChestId??LOOT_CHEST_ID)===LOOT_CHEST_ID&&
   w.patchQuest?.relayLogRead&&!w.patchQuest.relayRewardClaimed?1:0;
  if(!isGear(kind))return canCarryCount(w,kind,count);
- return Math.max(0,w.creativeMode?count:Math.min(count,Math.floor((PACK_CAPACITY-packWeight(w)+1e-7)/GEAR[kind].weight)));
+ return Math.max(0,w.creativeMode?count:Math.min(count,Math.floor((packCapacity(w)-packWeight(w)+1e-7)/GEAR[kind].weight)));
 }
 export function takeLootChestReward(w:World,kind:LootChestRewardKind,requested=Number.MAX_SAFE_INTEGER){
  const state=w.lootChests?.[w.lootChestId??LOOT_CHEST_ID];

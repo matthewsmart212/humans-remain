@@ -7,7 +7,7 @@ import {fishingPiers,fishingPierDeckContains,fishingPierPoint,fishingPierGeometr
 import {fishingFishPosition,fishingFishSchool,fishingAmbientFishWeight} from './fishing-water-life';
 import {FISHING_REEDS_ID} from './fishing-site-art';
 import {gear,hasGear,GEAR} from './player-gear';
-import {packWeight,PACK_CAPACITY} from './expedition-inventory';
+import {packWeight,packCapacity} from './expedition-inventory';
 import {canKeepFishingCatch,keepFishingCatch,fishingCatchRewardLabel,fishingCatchRewardWeight,fishingPortions} from './fishing-rewards';
 import {FISHING_SPECIES,fishingSpecies,fishingHash,fishingRandom} from './fishing-catalog';
 import type {FishingProgress,FishingSession,FishingHud,FishingRenderState,FishingVisualFish,FishingSpecies,FishingFeedingSpot,FishingEvent,FishingEventType,FishingAftermath,FishingFightBehavior,FishingCatch,FishingCatchReceipt} from './fishing-types';
@@ -424,7 +424,7 @@ export function claimFishingTackle(w:World,pierId:string):boolean{
  const p=fishingProgress(w),target=fishingTackleTargets(w).find(t=>t.id===pierId);
  if(p.claimed||!target||length(w.player,target)>70)return false;
  const inventory=gear(w),owned=(inventory.bag.fishingRod??0)+(inventory.chest.fishingRod??0)>0;
- if(!owned&&!w.creativeMode&&packWeight(w)+GEAR.fishingRod.weight>PACK_CAPACITY+1e-8){notice(w,'Make 0.8 kg of room for the fishing rod');return false}
+ if(!owned&&!w.creativeMode&&packWeight(w)+GEAR.fishingRod.weight>packCapacity(w)+1e-8){notice(w,'Make 0.8 kg of room for the fishing rod');return false}
  if(!owned)inventory.bag.fishingRod=1;
  p.claimed=true;p.bait=FISHING_BAIT_LIMIT;
  if(inventory.bag.fishingRod)setEquippedItem(w,'fishingRod');

@@ -41,7 +41,10 @@ try{
  // The smallholding upgrade moves the untouched watering can off the painted bucket.
  const expected=snapshot.layout.items.map(p=>p.id==='smallholding-watering-can'&&p.x===7142.5&&p.y===7615.8?{...p,x:7217.9,y:7669.1}:p);
  assert.deepEqual(layout.items.slice(0,expected.length),expected,'The approved watering-can correction is the only edit to existing scenery');
- const furnace=layout.items.find(p=>p.assetId===m.FURNACE_ID),nodes=layout.items.filter(p=>p.assetId===m.IRON_BOULDER_ID);assert(furnace);assert.equal(nodes.length,10);const removed={...layout,items:layout.items.filter(p=>p.id!==furnace.id)};assert.equal(m.prepareAuthoredWorld(removed),removed,'Owner removals stay removed');
+ const furnace=layout.items.find(p=>p.assetId===m.FURNACE_ID),nodes=layout.items.filter(p=>p.assetId===m.IRON_BOULDER_ID);assert(furnace);
+ assert.equal(nodes.filter(p=>p.id.startsWith('ironworks-v1-vein-')).length,10,'Original camp deposits');
+ assert.equal(nodes.filter(p=>p.id.startsWith('wind-grove-')).length,8,'Wind Pass deposits');
+ const removed={...layout,items:layout.items.filter(p=>p.id!==furnace.id)};assert.equal(m.prepareAuthoredWorld(removed),removed,'Owner removals stay removed');
  for(const p of [furnace,...nodes]){const w=m.createWorld(layout);let reachable=false;for(let i=0;i<32;i++){const a=i*Math.PI/16;Object.assign(w.player,{x:p.x+Math.cos(a)*98,y:p.y+Math.sin(a)*98});if(m.worldBlocked(w,w.player.x,w.player.y,19))continue;if(p.assetId===m.FURNACE_ID?m.nearbyFurnace(w)?.placement.id===p.id:m.nearbyMineableRock(w)?.placement.id===p.id){reachable=true;break}}assert(reachable,p.id)}
  const scrapWorld=m.createWorld(layout);scrapWorld.loot=[];const piles=m.seedScrapSalvage(scrapWorld,123);assert(piles>=50&&piles<=64);assert(scrapWorld.loot.every(l=>l.amount>=2&&l.amount<=4));
  for(const url of Object.values(m.IRONWORKS_IMAGES))assert(fs.existsSync('public'+url),url);

@@ -20,7 +20,9 @@ function nextStop(q:WindPassProgress):[WindSite,string]|undefined{
  if(!q.pump)return ['pump','Release the wind pump’s brake.'];
  if(!q.tank)return ['tank','Open the red valve on the hilltop tank.'];
  if(!q.tent)return ['tent','Read the register at Lantern Fold.'];
- if(!q.harness)return ['bench','Find the harness beyond the spring.'];
+ if(!q.harness&&!q.cup)return ['spring','Fill Kit’s cup at the hot spring.'];
+ if(!q.harness&&!q.answered)return ['bell','Thaw the school bell and ring once.'];
+ if(!q.harness)return ['bench','Fit the harness at the bench below the bell.'];
  if(!q.cart)return ['cart','Check the school cart on the lower trail.'];
 }
 
@@ -28,19 +30,21 @@ function school(w:World,q:WindPassProgress):Quest{
  const entries:JournalPage[]=[];
  const {cart,tent}=windRecords;
  if(q.cart)entries.push({id:'cart',plate:'cart',title:'The roll call',text:w.patchQuest?.relayLogRead?
-  'The empty wagon fooled the Yard. The teacher counted eighteen children in the boats, but only seventeen here. Kit went for water.':cart.text+' '+cart.annotation});
+  'The empty wagon fooled the Yard. Eighteen children escaped East Relay. Then Kit heard her father’s bell and ran back into the storm.':cart.text+' '+cart.annotation});
  if(q.pump)entries.push({id:'pump',plate:'pump',title:'The keeper’s log',
-  text:q.tank?'“Water for the next boat. Whoever gets the spring running can take my harness. I left it by the school bell.”':
-  '“I set the brake for the storm. We laid this pipe by lantern light the night the school boats came in.”'});
- if(q.tent)entries.push({id:'tent',plate:'tent',title:tent.title,text:'Kit ran ahead to fill the cups. '+tent.text+' '+tent.annotation});
- if(q.harness)entries.push({id:'bench',plate:'bench',title:'Rescue harness',text:'Sprinting costs 20% less stamina, even with a full pack. The spring at Lantern Fold stays clean.'});
+  text:q.tank?'“Hot water all the way to Lantern Fold. Told my Kit to listen for the wire singing. As long as we can hear each other, I can get her across.”':
+  '“Braked the pump before the gale tore the sails off. The pipes froze before we got everyone across. My little girl’s still on that side.”'});
+ if(q.tent)entries.push({id:'tent',plate:'tent',title:tent.title,text:tent.text+' '+tent.annotation});
+ if(q.cup&&!q.answered)entries.push({id:'cup',title:'Chipped enamel',text:'K scratched into the red paint. The cup still holds water. A little of that heat should free the clapper.'});
+ if(q.answered)entries.push({id:'answer',plate:'answer',title:'Across the white',text:'I rang once. Two clear notes came back. A light on the far ridge, a little yellow coat beside it. Then the wire began to sing.'});
+ if(q.harness)entries.push({id:'bench',plate:'bench',title:'Rescue harness',text:'Inside the buckle, two sets of holes. One for a grown man. One punched by hand, just big enough for a child.\n\nCarry 32 kg. Sprinting costs 20% less stamina.'});
  const stop=nextStop(q),p=stop&&!w.scene&&w.layout&&windFixture(w.layout,stop[0]);
  let destination:Vec|undefined;
  if(p){
   const [x,y]=placementPoint(p,p.x,p.y+45*p.scale);
   if(Math.hypot(w.player.x-x,w.player.y-y)>WAYPOINT_ARRIVAL_RADIUS)destination={x,y};
  }
- return {id:'wind',title:storyTitle,complete:!stop,goal:stop?.[1]??'Clean water · Sprint cost −20%',entries,destination};
+ return {id:'wind',title:storyTitle,complete:!stop,goal:stop?.[1]??'32 kg pack · Sprint cost −20%',entries,destination};
 }
 
 // Rebuild from the existing expedition flags on open. A rescued companion,

@@ -57,6 +57,25 @@ export const vergeGrades=palettes.flatMap((palette,band)=>Array.from({length:ban
   ...channel(red,0,.008),...channel(green,1,.022),...channel(blue,2,.049),0,0,0,1,0,
  ]};
 }));
+// Glacier shade. Increase blue in the shadows, leaving a little lichen
+// and amber in direct light. A finite set keeps animated foliage and
+// intact rock shaders on the same Skia paint cache as their still forms.
+const alpineStart=vergeGrades.length;
+for(let i=1;i<=12;i++){
+ const t=i/12,grey=.71*t;
+ const row=(k:number,gain:number,lift:number)=>{
+  const f=1+t*(gain-1);
+  return [.27,.61,.12].map((v,j)=>f*(v*grey+(k===j?1-grey:0))).concat(0,t*lift);
+ };
+ vergeGrades.push({filter:`saturate(${1-grey}) brightness(${1-.092*t})`,
+  matrix:[...row(0,.725,.009),...row(1,.944,.041),...row(2,1.18,.098),0,0,0,1,0]});
+}
+export function alpineVergeGrade(x:number,y:number,rock:boolean){
+ if(y> -5370||x< -4120||x> -310)return;
+ const patch=Math.sin(x*.007+y*.004)+.72*Math.sin(y*.013-x*.004);
+ const height=smooth((-y-5200+patch*365)/5050);
+ return vergeGrades[alpineStart-1+Math.max(1,Math.round(height*(rock?9:11)+patch*.65))];
+}
 export const vergeGradeIndex=new Map(vergeGrades.map((grade,i)=>[grade.filter,i]));
 
 type Root={assetId:string};

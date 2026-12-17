@@ -8,14 +8,15 @@ import {createRequire} from 'node:module';
 import {build} from 'esbuild';
 const require=createRequire(import.meta.url),temp=fs.mkdtempSync(path.join(os.tmpdir(),'shader-fields-'));
 try{
- await build({stdin:{contents:"export * from './src/terrain-colour-field';export * from './src/river-flow-field';export * from './src/river-layout';export * from './src/world-ground';export {WORLD_GROUND_COLOUR_SHADER as beforeGround} from './scripts/fixtures/procedural-ground-colour';export {WORLD_GROUND_COLOUR_SHADER as afterGround} from './src/world-ground-colour';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'model.cjs')});
+ await build({stdin:{contents:"export * from './src/terrain-colour-field';export * from './src/river-flow-field';export * from './src/river-layout';export * from './src/world-ground';export * from './src/wind-pass-ground';export {EAST_TERRAIN_SCALE} from './src/east-approach';export {WORLD_GROUND_COLOUR_SHADER as beforeGround} from './scripts/fixtures/procedural-ground-colour';export {WORLD_GROUND_COLOUR_SHADER as afterGround,WIND_GROUND_COLOUR_SHADER,WIND_APPROACH_GROUND_COLOUR_SHADER} from './src/world-ground-colour';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'cjs',outfile:path.join(temp,'model.cjs')});
  const m=require(path.join(temp,'model.cjs')),kit=await require('canvaskit-wasm')({locateFile:f=>path.join(path.dirname(require.resolve('canvaskit-wasm')),f)});
  const resources=[],keep=r=>{assert(r);resources.push(r);return r};
  const image=(bytes,w,h)=>keep(kit.MakeImage({width:w,height:h,colorType:kit.ColorType.RGBA_8888,alphaType:kit.AlphaType.Premul,colorSpace:kit.ColorSpace.SRGB},bytes,w*4));
  const sampler=(im,matrix)=>keep(im.makeShaderOptions(kit.TileMode.Clamp,kit.TileMode.Clamp,kit.FilterMode.Linear,kit.MipmapMode.None,matrix));
  const warm=sampler(image(new Uint8Array([115,76,38,255]),1,1)),clear=sampler(image(new Uint8Array([186,117,62,255]),1,1)),bounds=m.WORLD_GROUND_BOUNDS,size=m.TERRAIN_COLOUR_FIELD_SIZE;
  const pixels=m.terrainColourPixels();assert.equal(pixels,m.terrainColourPixels(),'Field generation is reused');
- const field=sampler(image(pixels,size,size),[bounds.width/size,0,bounds.x-600,0,bounds.height/size,bounds.y-600,0,0,1]);
+ const fieldImage=image(pixels,size,size);
+ const field=sampler(fieldImage,[bounds.width/size,0,bounds.x-600,0,bounds.height/size,bounds.y-600,0,0,1]);
  const before=keep(kit.RuntimeEffect.Make(m.beforeGround)),after=keep(kit.RuntimeEffect.Make(m.afterGround));
  const shaders=[keep(before.makeShaderWithChildren([1],[warm,clear])),keep(after.makeShaderWithChildren([],[warm,clear,field]))];
  const surface=keep(kit.MakeSurface(256,256)),reports=[];
@@ -42,6 +43,35 @@ try{
  assert.equal(m.terrainColourAt(12800,-6200)[3],1);
  const levels=[-2370,-3500,-4480,-5100,-6200].map((y,i)=>m.terrainColourAt([9550,10360,12200,12780,12800][i],y)[3]);
  assert(levels.every((v,i)=>i===0||v>=levels[i-1])&&levels[2]>0&&levels[2]<1,'Colour changes progressively along the route');
+ // Northern coverage is registered in world units. Probe the same field
+ // and scale as the renderer, with fixed soil colours to isolate shading.
+ const scale=m.EAST_TERRAIN_SCALE;
+ const worldField=sampler(fieldImage,[scale*bounds.width/size,0,scale*(bounds.x-600),0,scale*bounds.height/size,scale*(bounds.y-600),0,0,1]);
+ const soil=rgb=>sampler(image(new Uint8Array([...rgb,255]),1,1));
+ const materials=[soil([89,67,37]),soil([96,69,48]),worldField];
+ const north=keep(kit.RuntimeEffect.Make(m.WIND_GROUND_COLOUR_SHADER));
+ const lower=keep(kit.RuntimeEffect.Make(m.WIND_APPROACH_GROUND_COLOUR_SHADER));
+ const approach=keep(lower.makeShaderWithChildren([],materials));
+ const mountain=keep(north.makeShaderWithChildren([],materials)),warmSide=keep(after.makeShaderWithChildren([],materials));
+ const windowAt=(x,y,width,height)=>({x:x+600-width/2,y:y+600-height/2,width,height});
+ const seam=windowAt(-2480,-6315,1700,180);
+ assert.deepEqual(render(approach,seam),render(warmSide,seam),'Pass and woodland agree in their entire overlap');
+ const shoulder=windowAt(-2010,-7484,3640,182);
+ assert.deepEqual(render(mountain,shoulder),render(approach,shoulder),'Both climate shaders agree across the rocky shoulder');
+ const climb=[-7600,-9150,-10540,-11820,-12900].map(y=>{
+  const b=windowAt(-2550,y,2050,690),scene=render(mountain,b);
+  assert.deepEqual(render(mountain,b,true),scene,'Replaying the climb preserves ground registration');
+  const coverage=scene.filter((v,i)=>i%4===2&&v>134).length/(scene.length/4);
+  return {y,coverage};
+ });
+ assert(climb[0].coverage===0&&climb.at(-1).coverage>.56&&climb.every(({coverage},i)=>!i||coverage>climb[i-1].coverage),
+  'Broken banks grow from pump to summit: '+JSON.stringify(climb));
+ for(const trail of [m.windPassTrail,m.returnTrail]){
+  const high=trail.filter(([,y])=>y< -10400);
+  assert(high.filter(([x,y])=>m.windSnowCover(x,y)<.25).length>high.length*.7,'Trail and return remain mostly exposed');
+ }
+ assert(m.windSnowCover(-2615,-10845)>.7&&m.windSnowCover(-2800,-12220)>.7,'Bootprints can cross both saddles');
+ assert.equal(m.windSnowCover(13200,-9560),0,'The yard has no snow');
  let flowBytes=0;
  for(const [index,batch]of m.RIVER_BATCHES.entries()){
   const points=m.RIVER_SIDE_FEATURES.find(f=>f.batch===index)?.points,field=m.riverFlowPixels(batch,points);
@@ -50,5 +80,5 @@ try{
  }
  assert(flowBytes<=18*1024*1024,'All river fields have a fixed mobile memory budget');
  for(const r of resources.reverse())r.delete();
- console.log(JSON.stringify({passed:true,ground:reports,groundFieldBytes:pixels.byteLength,riverFieldBytes:flowBytes,physicalDeviceTested:false},null,2));
+ console.log(JSON.stringify({passed:true,ground:reports,climb,groundFieldBytes:pixels.byteLength,riverFieldBytes:flowBytes,physicalDeviceTested:false},null,2));
 }finally{fs.rmSync(temp,{recursive:true,force:true})}

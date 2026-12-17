@@ -150,7 +150,8 @@ try{
  const before=JSON.stringify(layout),features=m.playerMapFeatures(layout);assert.equal(m.playerMapFeatures(layout),features,'Static geometry cached by actual layout identity');
  const terrainBatches=['woodland','foliage','treeShadows','trees','treeInk','rocks','rockInk','puddles'];
  const wallBatches=['circular-camp-stone-base','circular-camp-spiked-timber','circular-camp-timber-shade'];
- const expectedBatches=['wind-trail','wind-trail-edge',...terrainBatches,...wallBatches,...Array.from({length:9},(_,i)=>'depot-wash-'+(6200-i*400)),'depot-trail-edge','depot-trail','depot-paving','depot-paths','depot-steps','depot-rail','depot-buildings','depot-walls'];
+ const windBatches=[...Array.from({length:6},(_,i)=>'wind-wash-'+i),'wind-talus','wind-sun','wind-lee','wind-snow','wind-scree','wind-hatch','wind-crest','wind-ledge','wind-trail-edge','wind-trail'];
+ const expectedBatches=[...windBatches,...terrainBatches,...wallBatches,...Array.from({length:9},(_,i)=>'depot-wash-'+(6200-i*400)),'depot-trail-edge','depot-trail','depot-paving','depot-paths','depot-steps','depot-rail','depot-buildings','depot-walls'];
  assert.deepEqual(features.paths.map(p=>p.id).sort(),expectedBatches.sort(),'One drawing batch for each installed atlas layer');
  for(const path of features.paths){
   assert(path.parts.length>0);
@@ -160,6 +161,24 @@ try{
 
  const wind=features.landmarks.filter(p=>p.id.startsWith('wind-'));
  assert.deepEqual(wind.map(p=>p.label).sort(),['Lantern Fold','Wind Pass'],'Only the primary shelter and pump appear on the atlas');
+ const relief=features.paths.filter(p=>p.id.startsWith('wind-'));
+ assert.deepEqual(relief.map(p=>p.id),windBatches,'Both trails sit above the alpine relief');
+ assert(relief.reduce((sum,p)=>sum+p.path.length,0)<32000,'Batched relief fits in 32k of SVG path data');
+ const faces=relief.find(p=>p.id==='wind-sun'),ledge=relief.find(p=>p.id==='wind-ledge');
+ assert(faces.parts.length>=2&&faces.bounds.every(Number.isFinite));
+ assert(ledge.strokeWidth<relief.at(-1).strokeWidth&&ledge.parts.length>m.returnTrail.length,'Return track is broken and finer than the main route');
+ for(let i=0;i<faces.bounds.length;i+=4){
+  const [left,top,right,bottom]=faces.bounds.slice(i,i+4);
+  assert(top>=scene.bounds.top&&bottom<base.y,'Peaks stay north of the original forest');
+  for(const route of [m.windPassTrail,m.returnTrail])for(let j=1;j<route.length;j++){
+   const [a,b]=route[j-1],dx=route[j][0]-a,dy=route[j][1]-b;
+   const steps=Math.ceil(Math.hypot(dx,dy)/32);
+   for(let k=0;k<=steps;k++){
+    const x=a+dx*k/steps,y=b+dy*k/steps;
+    assert(Math.hypot(Math.max(left-x,x-right,0),Math.max(top-y,y-bottom,0))>64,'The mountains leave both walks clear');
+   }
+  }
+ }
  const engraved=features.paths.find(p=>p.id==='wind-trail');
  assert.equal(engraved.bounds[1],Math.min(...m.windPassTrail.map(([,y])=>y)),'Atlas trail reaches the end of the main walk');
  assert(engraved.bounds[1]< -12500,'Atlas trail reaches the upper pass');
@@ -265,7 +284,11 @@ try{
   const native=m.nativeMapLabel(shelter,view,width,height,c.radius*2);
   assert.equal(native.opacity,tent?.opacity??0,'Wind shelter uses one visibility threshold on both clients');
   if(zoom>=2.5)assert(tent?.box,'Lantern Fold is legible at regional zoom');
-  if(tent?.box&&mill)assert(tent.box.top+tent.box.height+14<mill.anchor.y,'The shelter caption clears the windmill');
+  for(const site of [tent,mill])if(site?.box){
+   assert(site.box.top+site.box.height<=site.anchor.y-33,'Site names clear the portrait and north arrow on approach');
+   near(m.nativeMapLabel(site.mark,view,width,height,c.radius*2).top,site.box.top,'Native and Web use the same pass captions');
+  }
+  if(tent&&mill?.box)assert(mill.box.top>=tent.anchor.y+22-1e-7,'The windmill caption clears the shelter');
  }
  const campBuildings=features.landmarks.filter(mark=>!overviewKinds.has(mark.kind)&&Math.hypot(mark.x-c.x,mark.y-c.y)<c.radius);
  assert(campBuildings.length>=5,'The camp label fixture includes its buildings, well and bunker');

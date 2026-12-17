@@ -1,3 +1,4 @@
+import {packCapacity} from '../src/expedition-inventory';
 import React, {useEffect, useRef, useState} from 'react';
 import {BackHandler, Image, Pressable, StyleSheet, Text, View, type ImageSourcePropType} from 'react-native';
 import {menuPackReadout} from '../src/station-menu-model';
@@ -46,7 +47,7 @@ export default function StationMenu({
  const layout = story ? patchPanelLayout(width, height, safe) : stationMenuLayout(width, height, safe);
  const panel = layout.panel;
  const tight = compact && layout.compact;
- const pack = menuPackReadout(weight, loadLabel, kind === 'backpack');
+ const pack = menuPackReadout(weight, loadLabel, kind === 'backpack', packCapacity(world));
 
  useEffect(() => {
   const subscription = BackHandler.addEventListener('hardwareBackPress', () => {

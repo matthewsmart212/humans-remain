@@ -26,7 +26,7 @@ type Box={l:number;t:number;r:number;b:number};
 type Range={i0:number;i1:number;j0:number;j1:number};
 /** `boxes` holds each subpath's ink bounds; small subpaths are indexed by the
  * cell holding their centre. A subpath is parsed the first time it is drawn. */
-type Batch={item:PlayerMapPath;parts:readonly string[];boxes:Float64Array;cells:Map<number,number[]>;large:number[];paths:(SkPath|null|undefined)[];fill?:Float32Array;stroke?:Float32Array;strokeWidth:number};
+type Batch={item:PlayerMapPath;parts:readonly string[];box:Box;boxes:Float64Array;cells:Map<number,number[]>;large:number[];paths:(SkPath|null|undefined)[];fill?:Float32Array;stroke?:Float32Array;strokeWidth:number};
 type Tile={key:number;level:number;i:number;j:number;image:SkImage|null;used:number};
 type Job={tile:Tile;surface:SkSurface;canvas:SkCanvas;region:Box;batch:number;list?:number[];next:number;added:number;started:number;drawn:number};
 export type MapTileDraw={level:number;i:number;j:number;src:Rect;dst:Rect};
@@ -39,17 +39,25 @@ export function createMapTiles(Skia:Api,paths:readonly PlayerMapPath[],area:Worl
   const strokeWidth=item.stroke&&item.strokeWidth?item.strokeWidth:0,cells=new Map<number,number[]>(),large:number[]=[];
   const bounds=item.parts&&item.bounds?.length===item.parts.length*4?item.bounds:undefined,parts=bounds?item.parts!:[item.path];
   // Miter joins reach twice the stroke width at Skia's default limit of 4.
-  const margin=strokeWidth*2+.01,boxes=new Float64Array(parts.length*4);
+  const margin=strokeWidth*2+.01,boxes=new Float64Array(parts.length*4),box={l:Infinity,t:Infinity,r:-Infinity,b:-Infinity};
   for(let k=0;k<parts.length;k++){
    const l=bounds?bounds[k*4]-margin:-Infinity,t=bounds?bounds[k*4+1]-margin:-Infinity,r=bounds?bounds[k*4+2]+margin:Infinity,b=bounds?bounds[k*4+3]+margin:Infinity;
    boxes[k*4]=l;boxes[k*4+1]=t;boxes[k*4+2]=r;boxes[k*4+3]=b;
    if(!(l<=r&&t<=b))continue;
+   box.l=Math.min(box.l,l);box.t=Math.min(box.t,t);box.r=Math.max(box.r,r);box.b=Math.max(box.b,b);
    if(r-l>CELL||b-t>CELL){large.push(k);continue}
    const key=cellOf((t+b)/2,area.top,rows)*cols+cellOf((l+r)/2,area.left,cols),list=cells.get(key);
    if(list)list.push(k);else cells.set(key,[k]);
   }
-  return{item,parts,boxes,cells,large,paths:new Array<SkPath|null|undefined>(parts.length),fill:item.fill!=='transparent'?Skia.Color(item.fill):undefined,stroke:strokeWidth?Skia.Color(item.stroke!):undefined,strokeWidth};
+  return{item,parts,box,boxes,cells,large,paths:new Array<SkPath|null|undefined>(parts.length),fill:item.fill!=='transparent'?Skia.Color(item.fill):undefined,stroke:strokeWidth?Skia.Color(item.stroke!):undefined,strokeWidth};
  });
+ // Skip entire regions before requesting scheduler time. The envelope includes
+ // exactly the stroke allowance used for the individual parts below.
+ const touches=(a:Box,b:Box)=>a.l<=b.r&&a.r>=b.l&&a.t<=b.b&&a.b>=b.t;
+ const nextBatch=(index:number,area:Box)=>{
+  while(index<batches.length&&!touches(batches[index].box,area))index++;
+  return index;
+ };
  /** A batch's subpaths whose ink can reach a region, in their original order.
   * A small subpath's centre lies within a cell of any region it reaches. */
  const select=(batch:Batch,region:Box)=>{
@@ -122,7 +130,8 @@ export function createMapTiles(Skia:Api,paths:readonly PlayerMapPath[],area:Worl
   const canvas=surface.getCanvas(),d=density(tile.level),s=span(tile.level);
   canvas.clear(clear);canvas.translate(PAD,PAD);canvas.scale(d,d);canvas.translate(-(area.left+tile.i*s),-(area.top+tile.j*s));
   builder?.reset();
-  return{tile,surface,canvas,region:region(tile.level,tile.i,tile.j),batch:0,next:0,added:0,started:performance.now(),drawn:0};
+  const box=region(tile.level,tile.i,tile.j);
+  return{tile,surface,canvas,region:box,batch:nextBatch(0,box),next:0,added:0,started:performance.now(),drawn:0};
  };
  /** Selection, bounded append, indivisible raster and image snapshot each get
   * their own admission/cost sample. The raster retains the original complete
@@ -130,7 +139,12 @@ export function createMapTiles(Skia:Api,paths:readonly PlayerMapPath[],area:Worl
  const advance=(work:Job)=>{
   if(work.batch<batches.length){
    const batch=batches[work.batch];
-   if(!work.list){work.list=select(batch,work.region);return false}
+   if(!work.list){
+    const list=select(batch,work.region);
+    if(list.length)work.list=list;
+    else work.batch=nextBatch(work.batch+1,work.region);
+    return false;
+   }
    const list=work.list;
    if(work.next<list.length){
     const shapes=builder??=Skia.PathBuilder.Make();
@@ -141,7 +155,7 @@ export function createMapTiles(Skia:Api,paths:readonly PlayerMapPath[],area:Worl
     }
     return false;
    }
-   work.batch++;work.list=undefined;work.next=0;
+   work.batch=nextBatch(work.batch+1,work.region);work.list=undefined;work.next=0;
    if(!work.added)return false;
    work.added=0;
    // One path per batch keeps translucent overlaps blended once, as before.
@@ -287,7 +301,7 @@ export function createMapTiles(Skia:Api,paths:readonly PlayerMapPath[],area:Worl
    }finally{recorder.dispose()}
   },
   /** Each batch's subpath indices drawn into one tile. */
-  selection:(level:number,i:number,j:number)=>{const box=region(level,i,j);return batches.map(batch=>select(batch,box))},
+  selection:(level:number,i:number,j:number)=>{const box=region(level,i,j);return batches.map(batch=>touches(batch.box,box)?select(batch,box):[])},
   stats:()=>({tiles:tiles.size,ready:[...tiles.values()].filter(t=>t.image).length,revision,requestBuilds,cancelledJobs,allocationFailures}),
   dispose(){
    disposed=true;listeners.clear();job?.surface.dispose();job=undefined;

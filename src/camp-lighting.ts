@@ -97,7 +97,7 @@ export function drawCampLighting(ctx:CanvasRenderingContext2D,world:World,view:L
  // Camp and factory are far apart. Do not make the low-resolution cached
  // mask span dead miles just to light the other end of the map.
  const relay=!world.scene&&world.layout?.eastRelayVersion?relayLights(world.layout,view):[];
- if(!world.scene&&world.layout?.windPassVersion)relay.push(...windLights(world.layout,view));
+ if(!world.scene&&world.layout?.windPassVersion)relay.push(...windLights(world.layout,view,world));
  const lights=works||relay.length?visibleCampLights(ordinary,view).concat(relay):ordinary;
  // Ordinary camps retain one world-space lightmap across the entire camera
  // journey. Only unusually dense maps need a smaller visible-light budget.

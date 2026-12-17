@@ -22,8 +22,10 @@ export function playerMapLabels(features:PlayerMapFeatures,view:PlayerMapView,wi
   const factor=illustration?mapArtDisplayFactor(illustration,view.scale):1;
   const artHeight=illustration?(Math.abs(Math.sin(illustration.rotation))*illustration.width+Math.abs(Math.cos(illustration.rotation))*illustration.height)*view.scale*factor:24;
   const labelWidth=mark.label.length*7+8,labelHeight=15;
-  // Headquarters always names the roof from above; every other caption stays below.
-  const top=mark.kind==='headquarters'?anchor.y-artHeight/2-labelHeight-5:anchor.y+(mark.kind==='camp'?Math.max(28,artHeight/2+4):artHeight/2+4);
+  // Both pass sites are approached from the south. Write their names above
+  // the portrait and its 31px north arrow, even when standing at the door.
+  const pass=mark.kind==='tent'||mark.kind==='windmill';
+  const top=pass?anchor.y-33-labelHeight:mark.kind==='headquarters'?anchor.y-artHeight/2-labelHeight-5:anchor.y+(mark.kind==='camp'?Math.max(28,artHeight/2+4):artHeight/2+4);
   const fixed={left:anchor.x-labelWidth/2,top,width:labelWidth,height:labelHeight};
   const inside=fixed.left>=8&&fixed.top>=8&&fixed.left+fixed.width<=width-8&&fixed.top+fixed.height<=height-8;
   const controls={left:width-76,top:0,width:76,height:184};

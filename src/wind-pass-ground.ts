@@ -74,13 +74,13 @@ export function windPassWear(x:number,y:number){
  if(y< -6400){
   const path=Math.min(foldDistance(u,v),returnDistance(u,v));
   const apron=Math.min(
-   Math.hypot((u+2700)/655,(v+7540)/436),
+   Math.hypot((u+2700)/532,(v+7540)/365),
    Math.hypot((u+1210)/479,(v+6930)/271),
    Math.hypot((u+921)/315,(v+6940)/365),
-   Math.hypot((u+2200)/484,(v+9075)/380),
-   Math.hypot((u+2950)/612,(v+10520)/403),
-   Math.hypot((u+2150)/389,(v+11770)/372),
-   Math.hypot((u+2770)/503,(v+12742)/444),
+   Math.hypot((u+2200)/393,(v+9075)/328),
+   Math.hypot((u+2950)/503,(v+10520)/338),
+   Math.hypot((u+2150)/321,(v+11770)/282),
+   Math.hypot((u+2770)/389,(v+12738)/322),
   );
   wear=Math.max(wear,Math.min(1,(87-path)/62)*(.44+.38*grit),Math.min(.84,(1-apron)*2.4)+.14*grit);
  }

@@ -9,6 +9,7 @@ import {IRONWORKS_NATIVE_ART} from './ironworks-art';
 
 const itemImages:Record<BagItemId|QuickItem,number>={
  ...FOOD_NATIVE_ART,
+ rescueHarness:require('../public/survival/equipment/rescue-harness-v1.webp'),
  scanner:require('../public/survival/patch-v6/scenery.webp'),
  fishingRod:require('../public/survival/fishing-gameplay-v1/rod.webp'),
  fishRaw:require('../public/survival/fishing-gameplay-v1/raw-perch.webp'),

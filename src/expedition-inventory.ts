@@ -4,6 +4,11 @@ import {gearWeight} from './player-gear';
 import {PROVISION_IDS,PROVISIONS,isProvision,emptyProvisionCounts,type ProvisionId,type ProvisionCounts} from './food-provisions-data';
 import type {Resource,World} from './survival-engine';
 export const PACK_CAPACITY=24,PACK_COMFORT=18;
+export const HARNESS_BONUS_KG=8;
+export const HARNESS_CAPACITY=PACK_CAPACITY+HARNESS_BONUS_KG;
+// Ownership lives in progression, shared across scenes and restored for older saves.
+export const packCapacity=(w:Pick<World,'progression'>)=>w.progression?.windPass?.harness?HARNESS_CAPACITY:PACK_CAPACITY;
+export const packComfort=(capacity:number)=>capacity*(PACK_COMFORT/PACK_CAPACITY);
 /** Virtual building supplies for Creative Mode; the real inventory stays untouched. */
 export const CREATIVE_RESOURCE_COUNT=9999;
 export const CREATIVE_RESOURCES=['pallets','stone','scrap','ironOre','ironIngot','fuel'] as const;
@@ -40,8 +45,12 @@ export function setItemCount(w:World,kind:InventoryKind,count:number){
  if(!n&&((isProvision(kind)&&w.player.equipped===kind)||(kind==='cookedMeat'&&w.player.equipped==='meal')||(kind==='cookedRabbit'&&w.player.equipped==='rabbitMeal')||(kind==='cookedVenison'&&w.player.equipped==='venisonMeal')||(kind==='cookedFish'&&w.player.equipped==='fishMeal')||(kind==='cookedCarp'&&w.player.equipped==='carpMeal')||(kind==='cookedPike'&&w.player.equipped==='pikeMeal')))setEquippedItem(w,null);
 }
 export function packWeight(w:World){return gearWeight(w)+INVENTORY_KINDS.reduce((sum,k)=>sum+realItemCount(w,k)*ITEM_RULES[k].weight,0)}
-export function packLoad(w:World){const weight=packWeight(w),burden=w.creativeMode?0:Math.max(0,Math.min(1,(weight-PACK_COMFORT)/(PACK_CAPACITY-PACK_COMFORT)));return{weight,capacity:PACK_CAPACITY,burden,speed:1-burden*.12,stamina:1+burden*.3,label:w.creativeMode?'Creative':weight>PACK_CAPACITY+.001?'Overloaded':burden>0?'Heavy':'Comfortable'}}
-export function canCarryCount(w:World,kind:InventoryKind,requested:number){return Math.max(0,w.creativeMode?Math.floor(requested):Math.min(Math.floor(requested),Math.floor((PACK_CAPACITY-packWeight(w)+1e-7)/ITEM_RULES[kind].weight)))}
+export function packLoad(w:World){
+ const weight=packWeight(w),capacity=packCapacity(w),comfort=packComfort(capacity);
+ const burden=w.creativeMode?0:Math.max(0,Math.min(1,(weight-comfort)/(capacity-comfort)));
+ return{weight,capacity,burden,speed:1-burden*.12,stamina:1+burden*.3,label:w.creativeMode?'Creative':weight>capacity+.001?'Overloaded':burden>0?'Heavy':'Comfortable'};
+}
+export function canCarryCount(w:World,kind:InventoryKind,requested:number){return Math.max(0,w.creativeMode?Math.floor(requested):Math.min(Math.floor(requested),Math.floor((packCapacity(w)-packWeight(w)+1e-7)/ITEM_RULES[kind].weight)))}
 export function addInventory(w:World,kind:InventoryKind,requested:number){const count=canCarryCount(w,kind,requested);if(count)setItemCount(w,kind,realItemCount(w,kind)+count);return count}
 export type InventoryReward={kind:InventoryKind;count:number};
 /** Reserve the complete reward before changing any stack. Creative quantities stay virtual. */
@@ -55,7 +64,7 @@ function inventoryBatch(w:World,rewards:readonly InventoryReward[]){
   counts.set(reward.kind,count);
  }
  const weight=[...counts].reduce((sum,[kind,count])=>sum+ITEM_RULES[kind].weight*count,0);
- if(!w.creativeMode&&packWeight(w)+weight>PACK_CAPACITY+1e-7)return;
+ if(!w.creativeMode&&packWeight(w)+weight>packCapacity(w)+1e-7)return;
  return counts;
 }
 export function canAddInventoryBatch(w:World,rewards:readonly InventoryReward[]){return!!inventoryBatch(w,rewards)}

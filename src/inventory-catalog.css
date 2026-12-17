@@ -80,3 +80,36 @@
 }
 .backpack-menu .bag-benefit-label { display: block; margin-top: 6px; }
 .backpack-menu .supply-more > summary { min-height: 36px; align-content: center; }
+
+/* Worn gear stays on the survivor. Use the space normally reserved for
+   actions to show its permanent bonuses without a second tap. */
+.backpack-menu .supply-slot[data-worn] > small {
+ color: var(--station-ink);
+ background: var(--station-brass);
+ font-size: 9px;
+ padding: 3px;
+}
+.backpack-menu .supply-detail[data-worn] .supply-item-art {
+ width: clamp(42px, 100% - 145px, 72px);
+ height: auto;
+ aspect-ratio: 1;
+}
+.backpack-menu .supply-detail[data-worn] .supply-item-art img { width: 100%; height: 100%; }
+.backpack-menu .supply-detail[data-worn] .bag-key-fact { font-size: 14px; }
+.backpack-menu .supply-detail[data-worn] .bag-benefit-label {
+ color: var(--station-brass);
+ font-size: 15px;
+ font-weight: 600;
+ margin: 6px 0;
+}
+.backpack-menu .supply-detail[data-worn] .supply-facts dd { font-size: 15px; }
+.backpack-menu .worn-note, .backpack-menu .worn-hint {
+ color: var(--station-text);
+ font: 400 14px/1.35 Barlow,sans-serif;
+ margin: 8px 0 0;
+}
+.backpack-menu .worn-hint { color: var(--station-muted); font-size: 13px; }
+@container(max-width:300px) {
+ .backpack-menu .supply-detail[data-worn] .supply-item-art { width: 42px; }
+ .backpack-menu .supply-detail[data-worn] .bag-benefit-label { margin: 3px 0; }
+}

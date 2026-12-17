@@ -1,3 +1,4 @@
+import {ridgePlacements} from './wind-ridge';
 import {windGroves} from './wind-groves';
 import {MAX_LAYOUT_ITEMS} from './layout-limits';
 import {usesPaintedHomeTerrain} from './terrain-art';
@@ -103,6 +104,14 @@ function untouched(p:Placement,old:Placement){
 export function placeWindPass(layout:WorldLayout):WorldLayout{
  if(layout.windPassVersion===WIND_PASS_VERSION||!usesPaintedHomeTerrain(layout.terrainImage)||
     !layout.eastRelayVersion)return layout;
+ const previous=layout.windPassVersion===2?layout:placeWaterLine(layout);
+ if(previous.windPassVersion!==2)return layout;
+ const items=ridgePlacements(previous);
+ if(items.length>MAX_LAYOUT_ITEMS)return layout;
+ return {...previous,windPassVersion:WIND_PASS_VERSION,items};
+}
+
+function placeWaterLine(layout:WorldLayout):WorldLayout{
  const site=siteItems();
  const ids=new Set(layout.items.map(p=>p.id));
  let items:Placement[];
@@ -123,5 +132,5 @@ export function placeWindPass(layout:WorldLayout):WorldLayout{
  if(site.some(p=>p.solid&&Math.hypot(p.x-layout.spawn.x,p.y-layout.spawn.y)<245))return layout;
  items.push(...windGroves({...layout,items},true));
  if(items.length>MAX_LAYOUT_ITEMS)return layout;
- return {...layout,windPassVersion:WIND_PASS_VERSION,items};
+ return {...layout,windPassVersion:2,items};
 }

@@ -1,6 +1,6 @@
 import type {WindCaption} from './wind-trail';
-import {windRecords as notes} from './wind-story-data';
-import {ringWindBell} from './wind-bell';
+import {closingRoll,windRecords as notes} from './wind-story-data';
+import {answerAge,LINE_SECONDS,ringWindBell} from './wind-bell';
 import {turnWindMechanism} from './wind-moment';
 import {startFieldWork} from './field-work';
 import type {PlayInteraction} from './play-interaction';
@@ -8,13 +8,14 @@ import {drinkWater,timeOf,withinActionReach,type Vec,type World} from './surviva
 import {placementPoint,type WorldLayout} from './world-layout';
 
 // Personal expedition progress. No moving barriers or changes to shared geometry.
-export type WindPassProgress={cart?:true;tent?:true;pump?:true;tank?:true;harness?:true};
+export type WindPassProgress={cart?:true;tent?:true;pump?:true;tank?:true;cup?:true;answered?:true;harness?:true};
 export function validWindPass(value:unknown){
  if(value===undefined)return true;
  if(!value||typeof value!=='object'||Array.isArray(value))return false;
  const q=value as WindPassProgress;
- return Object.entries(q).every(([key,v])=>['cart','tent','pump','tank','harness'].includes(key)&&v===true)
-  &&(!q.tank||!!q.pump)&&(!q.harness||!!q.tank);
+ return Object.entries(q).every(([key,v])=>['cart','tent','pump','tank','cup','answered','harness'].includes(key)&&v===true)
+  &&(!q.tank||!!q.pump)&&(!q.harness||!!q.tank)
+  &&(!q.cup||!!q.tank)&&(!q.answered||!!q.cup||!!q.harness);
 }
 
 const sites=['cart','pump','tank','tent','spring','bench','bell'] as const;
@@ -79,7 +80,7 @@ function toward(w:World,site:Site,name:string){
 // observers can read it without consuming or replaying each other's events.
 const feedback=new WeakMap<World,{at:number;caption:WindCaption}>();
 export const windFeedback=(w:World)=>feedback.get(w);
-function report(w:World,text:string,kind:'result'|'reward'='result'){
+function report(w:World,text:string,kind:WindCaption['kind']='result'){
  feedback.set(w,{at:w.tick,caption:{kind,text}});
  return true;
 }
@@ -94,17 +95,19 @@ export function isWindQuestStart(w:World):boolean{
 export function windPassNote(w:World){
  if(w.stationPanel!=='patch-evidence')return;
  const q=w.progression?.windPass;
- if(q?.cart&&near(w,'cart'))return notes.cart;
+ if(q?.cart&&near(w,'cart'))return q.tent&&q.answered&&q.harness?closingRoll:notes.cart;
  if(q?.tent&&near(w,'tent'))return notes.tent;
 }
 
 const water='Clean water at Lantern Fold';
-const fitted='Harness fitted · Sprint cost −20%';
+const fitted='+8 kg carry  ·  −20% sprint cost';
 
 function prompt(w:World,site:Site){
  const q=w.progression?.windPass;
  switch(site){
-  case 'bell':return {title:'School bell',verb:'RING',hint:'Ring once'};
+  case 'bell':
+   if(!q?.cup&&!q?.harness)return {title:'Frozen bell',verb:'CHECK',hint:'Needs hot water · '+toward(w,'spring','Spring')};
+   return {title:'School bell',verb:'RING',hint:q.answered?'Ring again':'Thaw the bell · Ring once'};
   case 'cart':case 'tent':
    return {title:notes[site].provenance,verb:'READ',hint:notes[site].title};
   case 'pump':
@@ -113,9 +116,13 @@ function prompt(w:World,site:Site){
    return {title:'Header tank',verb:q?.pump&&!q.tank?'OPEN':'CHECK',hint:q?.tank?water:q?.pump?'Turn the red valve':'Tank empty · '+toward(w,'pump','Pump')};
   case 'spring':
    if(!q?.tank)return {title:'Dry spring',verb:'CHECK',hint:'Spring dry · '+(q?.pump?toward(w,'tank','Valve'):toward(w,'pump','Pump'))};
+   if(!q.cup&&!q.harness)return {title:'Kit’s red cup',verb:'FILL',hint:'Hot water for the bell'};
    return {title:'Lantern spring',verb:'DRINK',hint:w.thirst>99?'Fully hydrated':timeOf(w)<w.drinkReady?'Drink again shortly':'Restore water'};
   case 'bench':
-   return {title:'Rescue harness',verb:q?.tank&&!q.harness?'FIT':'CHECK',hint:q?.harness?fitted:q?.tank?'Rinse and fit the harness':'Buckle jammed · '+(q?.pump?toward(w,'tank','Valve'):toward(w,'pump','Pump'))};
+   if(q?.harness)return {title:'Rescue harness',verb:'CHECK',hint:fitted};
+   if(q?.answered&&answerAge(w)>=LINE_SECONDS)return {title:'Rescue harness',verb:'FIT',hint:'Buckle in · +8 kg carry'};
+   return {title:'Rescue line',verb:'CHECK',hint:q?.answered?'The harness is coming down':q?.cup?
+    toward(w,'bell','Ring the bell'):!q?.tank?(q?.pump?toward(w,'tank','Valve'):toward(w,'pump','Pump')):toward(w,'spring','Fill a cup')};
  }
 }
 
@@ -124,14 +131,15 @@ function use(w:World,site:Site,verb:string){
  if(!run||w.phase==='over'||w.player.hp<=0||w.player.downedUntil||w.bruteGrab||w.stationPanel||!near(w,site))return false;
  const current=prompt(w,site);
  if(current.verb!==verb)return false;
+ if(verb==='CHECK')return report(w,current.hint);
+ if(verb==='DRINK')return !!run.windPass?.tank&&w.thirst<=99&&drinkWater(w);
+ const q=run.windPass??={};
  if(site==='bell'){
-  if(!ringWindBell(w))return false;
+  if(!ringWindBell(w,!q.answered))return false;
+  if(!q.answered){q.answered=true;w.repairCheckpoint=true}
   turnWindMechanism(w,site,windFixture(w.layout!,site)!);
   return true;
  }
- if(verb==='CHECK')return report(w,current.hint);
- if(site==='spring')return !!run.windPass?.tank&&w.thirst<=99&&drinkWater(w);
- const q=run.windPass??={};
  if(site==='cart'||site==='tent'){
   if(!q.cart&&!q.tent&&!q.pump)firstReads.add(w);
   else firstReads.delete(w);
@@ -150,8 +158,15 @@ function use(w:World,site:Site,verb:string){
   q.tank=true;
   return report(w,water,'reward');
  }
+ if(site==='spring'){
+  q.cup=true;
+  return report(w,'Cup filled · '+toward(w,'bell','Bell'));
+ }
  q.harness=true;
- return report(w,fitted,'reward');
+ w.player.stamina=100;
+ if(w.survival)w.survival.exhausted=false;
+ turnWindMechanism(w,'bench',windFixture(w.layout!,site)!);
+ return report(w,fitted,'gear');
 }
 
 export function windPassInteraction(w:World):PlayInteraction|undefined{

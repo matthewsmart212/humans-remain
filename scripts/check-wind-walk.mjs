@@ -7,7 +7,7 @@ import {readFileSync} from 'node:fs';
 import {build} from 'esbuild';
 
 const source=JSON.parse(readFileSync(process.argv[2]??'native/assets/world-snapshot.json','utf8'));
-const modules=['authored-world','coop-protocol','field-kit','imported-art','loot-chest','outdoor-terrain','patch-evidence','run-save','scene-travel','studio-play','survival-engine','world-layout','wind-bell','wind-pass-version','wind-pass-ground'];
+const modules=['authored-world','coop-protocol','expedition-inventory','field-kit','imported-art','loot-chest','outdoor-terrain','patch-evidence','run-save','scene-travel','studio-play','survival-engine','world-layout','wind-bell','wind-pass-version','wind-pass-ground'];
 const bundle=await build({stdin:{contents:modules.map(id=>"export * from './src/"+id+"';").join('\n'),resolveDir:process.cwd()},write:false,bundle:true,platform:'node',format:'esm',logLevel:'error'});
 const game=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64'));
 game.installImportedArt(source.records);
@@ -27,12 +27,13 @@ async function rehearse(legacy){
  let trip=travel(legacy?old:prepared),world=trip.current;
  world.outdoorReady=ready;
  console.log(legacy?'Pre-expansion save':'Fresh survival',coords(world.player),world.layout.items.length,'placements');
- let thought,readCount=0;
+ const thoughts=new Set();
+ let readCount=0;
  function observe(){
   const view=kit.sample(world);
   if(view.wind?.kind==='thought'){
-   if(!thought)thought=view.wind;
-   assert.equal(view.wind,thought,'Do not narrate every landmark');
+   thoughts.add(view.wind);
+   assert(thoughts.size<=(world.progression.windPass?.answered?2:1),'Do not narrate every landmark');
   }
   assert(!view.wind||!(view.notice||view.guidance||view.campThreat||view.stationPanel));
   return view;
@@ -154,6 +155,9 @@ async function rehearse(legacy){
   visit('tent','READ');
   mainTo('bench');
   visit('bench','CHECK');
+  visit('bell','CHECK');
+  assert.equal(game.windBellStrike(world),undefined,'The frozen bell is silent');
+  assert(!world.progression.windPass.answered);
   mainTo('spring');
   visit('spring','CHECK');
   assert(!world.progression.windPass.harness);
@@ -175,17 +179,37 @@ async function rehearse(legacy){
   visit('tent','READ');
  }
  mainTo('spring');
+ visit('spring','FILL');
+ assert(world.progression.windPass.cup);
+ if(legacy)await resume();
  const water=world.thirst;
  visit('spring','DRINK');
  assert(world.thirst>water);
  mainTo('bench');
- visit('bench','FIT');
+ visit('bench','CHECK');
+ assert.equal(game.packCapacity(world),24);
+ assert.equal(thoughts.size,1,'An arrival thought introduces the trail');
  visit('bell','RING');
+ assert(world.progression.windPass.answered);
+ // The delivery runs in world time. A player heading straight back to the
+ // bench must be able to watch it arrive before fitting the harness.
+ const rang=world.tick;
+ const bench=placement('bench');
+ walk('Back to bench',bench.x,bench.y+45*bench.scale);
+ assert(!observe().rescueHarness);
+ assert.equal(observe().action.key,'wind-bench:CHECK','Wait for the carrier to arrive');
+ const remaining=Math.ceil(game.LINE_SECONDS/game.STEP)-(world.tick-rang);
+ for(let i=0;i<remaining;i++)step();
+ visit('bench','FIT');
+ assert(observe().rescueHarness);
+ assert.equal(game.packCapacity(world),32);
  assert.equal(readCount,2);
- assert(thought,'An arrival thought introduces the trail');
- assert.deepEqual(world.progression.windPass,{cart:true,tent:true,pump:true,tank:true,harness:true});
+ assert.equal(thoughts.size,2,'Hunter acknowledges the answering signal');
+ assert.deepEqual(world.progression.windPass,{cart:true,tent:true,pump:true,tank:true,cup:true,answered:true,harness:true});
  await resume();
  assert.equal(game.windBellStrike(world),undefined);
+ visit('bench','CHECK');
+ assert.equal(game.packCapacity(world),32,'Harness retained after resuming');
  if(legacy)mainTo('pump');
  else follow('Outer path south',outer,{x:outer[0][0],y:outer[0][1]});
  visit('pump','CHECK');

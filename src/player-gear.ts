@@ -2,7 +2,7 @@ import {setEquippedItem} from './equipment-change';
 import {timeOf,type World} from './survival-engine';
 import {atHeadquartersStorage,nearbyChest} from './station-access';
 import {placementBounds,placementPoint} from './world-layout';
-import {packWeight,PACK_CAPACITY} from './expedition-inventory';
+import {packWeight,packCapacity} from './expedition-inventory';
 import {PICKAXE_GEAR,isPickaxe,type PickaxeKind} from './pickaxes';
 import {FISHING_ART} from './fishing-art';
 export type AxeKind='woodenAxe'|'axe';
@@ -44,7 +44,7 @@ export function transferGear(w:World,id:GearKind,take:boolean,quantity=1){
  if(!atHeadquartersChest(w)||w.phase==='over'||w.player.hp<=0||w.player.downedUntil||w.axeSwing||w.spearThrust||w.swordThrust||w.bowShot||w.dodge)return false;
  const g=gear(w),from=take?g.chest:g.bag,to=take?g.bag:g.chest;
  const amount=id==='arrows'?quantity:1;
- if(!Number.isSafeInteger(amount)||amount<1||(from[id]??0)<amount||take&&packWeight(w)+GEAR[id].weight*amount>PACK_CAPACITY+1e-8)return false;
+ if(!Number.isSafeInteger(amount)||amount<1||(from[id]??0)<amount||take&&packWeight(w)+GEAR[id].weight*amount>packCapacity(w)+1e-8)return false;
  from[id]=(from[id]??0)-amount;to[id]=(to[id]??0)+amount;
  if(!take&&w.player.equipped===id&&!from[id])setEquippedItem(w,null);
  return true;

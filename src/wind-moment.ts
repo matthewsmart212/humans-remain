@@ -1,10 +1,11 @@
+import {answerAge} from './wind-bell';
 import {worldBounds} from './world-bounds';
 import type {World} from './survival-engine';
 import type {Placement} from './world-layout';
 
 // Key by a shared session object, since the renderer interpolates shallow
 // copies of World. No timer, camera or dialogue is serialized into saves.
-type Turn={site:'pump'|'tank'|'bell';at:number;fixture:Placement};
+type Turn={site:'pump'|'tank'|'bell'|'bench';at:number;fixture:Placement};
 const turns=new WeakMap<World['fire'],Turn>();
 export function turnWindMechanism(w:World,site:Turn['site'],fixture:Placement){
  turns.set(w.fire,{site,at:w.tick,fixture});
@@ -16,10 +17,23 @@ const smooth=(x:number)=>{const t=Math.max(0,Math.min(x,1));return t*t*(3-2*t)};
 // back into the normal chase camera. Input, elapsed time and terrain remain live.
 export function windReveal(w:World,base:{x:number;y:number;scale:number},width:number,height:number){
  const shot=turns.get(w.fire);
- if(!shot||shot.site==='tank'||w.weather?.reducedMotion||w.scene||w.stationPanel)return base;
+ if(!shot||shot.site==='bench'||shot.site==='tank'||w.weather?.reducedMotion||w.scene||w.stationPanel)return base;
  const age=(w.tick-shot.at)/60;
  const p=shot.fixture;
  if(shot.site==='bell'){
+  if(answerAge(w)<6.5&&age>=0&&!p.rotation&&!p.flipY){
+   // Show the far light, then follow the snatch block down to the bench.
+   // Keep controls live, and ease out early if the player walks away.
+   const reach=Math.hypot(w.player.x-p.x,w.player.y-p.y);
+   const t=smooth(age/1.25)*smooth((6.5-age)/1.45)*smooth((540-reach)/225);
+   const target=Math.min(base.scale,height/(810*p.scale),width/(1270*p.scale));
+   const scale=base.scale*(target/base.scale)**t;
+   const follow=smooth((age-3.6)/1.45);
+   const cx=base.x+width/2/base.scale;
+   const midX=p.x+(193-106*follow)*p.scale;
+   return {scale,x:cx+(midX-cx)*t-width/2/scale,
+    y:Math.max(worldBounds(w).top,base.y+(p.y-32*p.scale-height/2/scale-base.y)*t)};
+  }
   // Lift the roof clear of the frame as the bell swings. At atlas-like
   // zoom levels keep the existing north clamp and the hunter in view.
   if(age<0||age>=2.5||p.rotation||p.flipY)return base;

@@ -16,7 +16,7 @@ const {outputFiles}=await build({stdin:{contents:modules.map(id=>"export * from 
 const game=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].text).toString('base64'));
 game.installImportedArt(source.records);
 const layout=game.prepareAuthoredWorld(source.layout);
-assert.equal(layout.windPassVersion,2);
+assert.equal(layout.windPassVersion,3);
 const before={...layout,windPassVersion:undefined,items:layout.items.filter(p=>!p.id.startsWith('wind-'))};
 const world=game.createCampPlaySession(layout,undefined,'survival');
 const main=game.windPassTrail,outer=game.returnTrail,garden=game.foldTrail;
@@ -33,7 +33,14 @@ for(const [x,y] of [...garden,...main,...outer,[-960,-6655],[-912,-7000],[-1160,
   assert(x>=c.x&&x<c.x+980/c.scale&&y>=c.y&&y<c.y+565/c.scale);
  }
 }
-const windUrls=new Set([...game.windAssets.map(a=>a.image),game.WIND_ROTOR,game.WIND_LAMP]);
+const harness=game.WIND_HARNESS;
+const ridgeUrls=new Set(['tooth','rampart','scarp','spruce','fir','steps'].map(id=>'/survival/wind-pass-v1/'+id+'.webp'));
+ridgeUrls.add(harness);
+const windUrls=new Set([...game.windAssets.map(a=>a.image),game.WIND_ROTOR,game.WIND_LAMP,harness]);
+const summitIds=new Set(['wind-bench','wind-bell']);
+for(const id of summitIds)assert.equal(game.requiredImages([id])[game.assetImageKey(harness)],harness,id+' streams the harness');
+assert(!Object.values(game.requiredImages(layout.items.map(p=>p.assetId).filter(id=>!summitIds.has(id)))).includes(harness),
+ 'Only the bench and bell request the harness in the world');
 const recentUrls=game.streamSceneryUrls;
 for(const url of windUrls)assert(recentUrls.has(url),url+' gets off-thread decode and reuse');
 const redirects=Object.assign({},...readdirSync('server').filter(n=>n.endsWith('-redirects.json')).map(n=>read('server/'+n)));
@@ -55,11 +62,13 @@ function totals(urls){
 }
 const all=l=>Object.values(game.requiredImages(l.items.map(p=>p.assetId),l.terrainImage));
 const oldUrls=new Set(all(before)),added=[...new Set(all(layout))].filter(url=>!oldUrls.has(url));
+for(const url of ridgeUrls)assert(windUrls.has(url)&&added.includes(url),url+' must be placed and registered');
 await Promise.all([...new Set([...added,...windUrls])].map(measure));
-const newArt=totals([...windUrls]);
+const original=totals([...windUrls].filter(url=>!ridgeUrls.has(url))),ridge=totals([...ridgeUrls]);
 const MiB=1024*1024;
-assert(newArt.encoded<MiB&&newArt.rgba<8*MiB,'New images must fit half the recent-scenery byte allowance');
-console.log('Added to full layout including native warm set',totals(added),'of which new art',newArt);
+assert(original.encoded<MiB&&original.rgba<8*MiB,'Original Wind Pass art must fit half the recent-scenery byte allowance');
+assert(ridge.encoded<640*1024&&ridge.rgba<4.5*MiB,'Alpine set and harness exceed the additional texture budget');
+console.log('Added to full layout including native warm set',totals(added),'original Wind Pass',original,'alpine and harness',ridge);
 assert.deepEqual(game.editorEntryArtwork(layout,1650),game.editorEntryArtwork(before,1650),'No extra mobile startup images');
 assert.deepEqual(game.nearbyPlacedArtwork(world),game.nearbyPlacedArtwork({...world,layout:before}),'No extra Play prefetch at spawn');
 for(const set of [game.EDITOR_ENTRY_IMAGES,game.EDITOR_IMAGE_SOURCES,game.PLAYER_MOVEMENT_IMAGES,game.gameplayImageSources(world)]){
@@ -119,7 +128,7 @@ async function sample(camera,l){
  }
  async function pass(points){
   const requests=[],start=now;
-  let burst=0,windBurst=0,peakResident=0,largestBatch=[];
+  let burst=0,windBurst=0,peakResident=0,largestBatch=[],largestWindBatch=[];
   for(let i=1;i<points.length;i++){
    const [x,y]=points[i-1],[u,v]=points[i],samples=Math.max(1,Math.ceil(Math.hypot(u-x,v-y)/(285*.25)));
    for(let j=1;j<=samples;j++){
@@ -127,12 +136,13 @@ async function sample(camera,l){
     requests.push(...loads);
     const bytes=totals(loads).rgba;
     if(bytes>burst){burst=bytes;largestBatch=loads.map(url=>url.split('/').at(-1))}
-    windBurst=Math.max(windBurst,totals(loads.filter(url=>windUrls.has(url))).rgba);
+    const parts=loads.filter(url=>windUrls.has(url)),windSize=totals(parts).rgba;
+    if(windSize>windBurst){windBurst=windSize;largestWindBatch=parts.map(url=>url.split('/').at(-1))}
     peakResident=Math.max(peakResident,totals([...held.values()]).rgba);
    }
   }
   const wind=requests.filter(url=>windUrls.has(url));
-  return {durationMs:now-start,...totals(requests),burst,peakResident,largestBatch,windBurst,windBytes:totals(wind).rgba,windLoads:wind.map(url=>url.split('/').at(-1))};
+  return {durationMs:now-start,...totals(requests),burst,peakResident,largestBatch,windBurst,largestWindBatch,windBytes:totals(wind).rgba,windLoads:wind.map(url=>url.split('/').at(-1))};
  }
  await sampleAt(...approach[0]);
  assert(!loads.some(url=>windUrls.has(url)),'Frontier art loaded before woodland approach');
@@ -160,7 +170,7 @@ async function sample(camera,l){
  await pass([...approach.slice(0,-1),pumpRun[0]]);
  const hotPump=await reenter(pumpRun,['pump','rotor']);
  await pass(main.slice(main.indexOf(pumpRun.at(-1)),main.indexOf(benchRun[0])+1));
- const hotSummit=await reenter(benchRun,['bench','bell']);
+ const hotSummit=await reenter(benchRun,['bench','bell','rescue-harness-v1']);
  stream.dispose();
  return {cold,repeat,hotPump,hotSummit};
 }
@@ -168,7 +178,7 @@ for(const camera of [landscape,portrait]){
  const baseline=await sample(camera,before),result=await sample(camera,layout);
  console.log(JSON.stringify({camera,baseline,...result}));
  for(const run of [result.cold,result.repeat]){
-  assert(run.windBurst<4*MiB,'Avoid batching half the new artwork allowance');
+  assert(run.windBurst<4*MiB,'Keep the Wind Pass burst below 4 MiB for '+run.largestWindBatch.join(', '));
   assert(run.burst<=baseline.burst,'No increase over the existing woodland scenery burst');
  }
  assert(result.repeat.windBytes<=result.cold.windBytes,'Repeat trip stays within the cold decode total');

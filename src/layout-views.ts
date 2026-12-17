@@ -6,7 +6,7 @@ import {invalidateFishingSiteGeometry} from './fishing-site-geometry';
 import {ASSET_BY_ID} from './world-assets';
 import {placementBounds,placementPoint,type Placement,type WorldLayout} from './world-layout';
 import type {FoliageViewport} from './foliage-renderer';
-type Bound={p:Placement;r:number;order:number;foliage:boolean};
+type Bound={p:Placement;r:number;order:number;foliage:boolean;bottom?:number};
 type Query={x:number;y:number;width:number;height:number;placements:Placement[];ground:Placement[]};
 type Index={all:Placement[];plain:Placement[];ground:Placement[];shelters:Placement[];stepOn:Placement[];chests:Placement[];lootCamps:Placement[];gates:Placement[];cells:Map<string,Bound[]>;queries:Query[]};
 let cache=new WeakMap<WorldLayout,Index>();
@@ -20,9 +20,15 @@ export function layoutViews(layout?:WorldLayout):Index{
   if(a.id===ABANDONED_CAMP_ID||a.id===WOODEN_LOOT_ID||a.id===EVACUATION_VAN_ID||isLootBackpack(a.id))index.lootCamps.push(p);else if(a.openFrames?.length)index.chests.push(p);
   if(!a.foliage)index.plain.push(p);
   const b=placementBounds(p),rects=[b];
+  // Include the overhead cable even when the bench is just off camera.
+  const cable=p.id==='wind-bench'&&p.assetId===p.id;
+  if(cable)rects.push({x:p.x,y:p.y-500*p.scale,width:626*p.scale,height:500*p.scale});
   if(a.ground){const [x,y,w,h]=a.ground.rect;rects.push({x:b.x+x*b.width,y:b.y+y*b.height,width:w*b.width,height:h*b.height})}
   if(a.roofRect){const [x,y,w,h]=a.roofRect;rects.push({x:b.x+x/a.crop[2]*b.width,y:b.y+y/a.crop[3]*b.height,width:w/a.crop[2]*b.width,height:h/a.crop[3]*b.height})}
-  const r=Math.max(...rects.flatMap(rect=>[[rect.x,rect.y],[rect.x+rect.width,rect.y],[rect.x,rect.y+rect.height],[rect.x+rect.width,rect.y+rect.height]].map(([x,y])=>{const [wx,wy]=placementPoint(p,x,y);return Math.hypot(wx-p.x,wy-p.y)})))*1.2+40,entry={p,r,order,foliage:!!a.foliage};
+  const r=Math.max(...rects.flatMap(rect=>[[rect.x,rect.y],[rect.x+rect.width,rect.y],[rect.x,rect.y+rect.height],[rect.x+rect.width,rect.y+rect.height]].map(([x,y])=>{const [wx,wy]=placementPoint(p,x,y);return Math.hypot(wx-p.x,wy-p.y)})))*1.2+40,entry:Bound={p,r,order,foliage:!!a.foliage};
+  // The wire reaches uphill only. Keep its generous rotation radius from
+  // pulling the bench into the prefetch window down at Lantern Fold.
+  if(cable&&!p.rotation&&!p.flipY)entry.bottom=b.y+b.height+40;
   for(let x=Math.floor((p.x-r)/256);x<=Math.floor((p.x+r)/256);x++)for(let y=Math.floor((p.y-r)/256);y<=Math.floor((p.y+r)/256);y++){const k=x+','+y,cell=index.cells.get(k)||[];cell.push(entry);index.cells.set(k,cell)}
  }
  cache.set(layout,index);return index;
@@ -36,7 +42,7 @@ function queryPlacements(layout:WorldLayout,view:FoliageViewport){
  for(let x=Math.floor(view.x/256);x<=Math.floor((view.x+view.width)/256);x++)for(let y=Math.floor(view.y/256);y<=Math.floor((view.y+view.height)/256);y++)for(const entry of index.cells.get(x+','+y)||[]){
   const {p,r,foliage}=entry;
   if(seen.has(p))continue;seen.add(p);
-  if(p.x+r>=view.x&&p.x-r<=view.x+view.width&&p.y+r>=view.y&&p.y-r<=view.y+view.height){if(foliage)plants.push(p);else plain.push(entry);if(ASSET_BY_ID.get(p.assetId)?.ground)ground.push(entry);}
+  if(p.x+r>=view.x&&p.x-r<=view.x+view.width&&(entry.bottom??p.y+r)>=view.y&&p.y-r<=view.y+view.height){if(foliage)plants.push(p);else plain.push(entry);if(ASSET_BY_ID.get(p.assetId)?.ground)ground.push(entry);}
  }
  // Preserve the old equal-depth placement order without scanning every distant
  // tree, rock and building each time the renderer or axe asks for local items.

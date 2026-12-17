@@ -1,7 +1,8 @@
+import {answerAge} from './wind-bell';
 import type {World} from './survival-engine';
 import {windFeedback,nearbyWindSite,type WindSite} from './wind-pass-quest';
 
-export type WindCaption={kind:'thought'|'result'|'reward';text:string};
+export type WindCaption={kind:'thought'|'result'|'reward'|'gear';text:string};
 
 function firstThought(site:Exclude<WindSite,'bell'>){
  if(site==='cart')return 'A schoolbag. Where are the children?';
@@ -13,6 +14,7 @@ function firstThought(site:Exclude<WindSite,'bell'>){
 // target never replaces the line. A warning or a reader clears it immediately.
 export class WindTrail{
  private introduced=false;
+ private heard=false;
  private last?:ReturnType<typeof windFeedback>;
  private showing?:WindCaption;
  private until=0;
@@ -34,10 +36,18 @@ export class WindTrail{
    }
   }
   if(changed&&result&&!occupied&&this.showing?.text!==result.caption.text){
-   const until=result.at+(result.caption.kind==='reward'?330:240);
+   const until=result.at+(result.caption.kind==='gear'?390:result.caption.kind==='reward'?330:240);
    if(w.tick<until){
     this.showing=result.caption;
     this.until=until;
+   }
+  }
+  const age=answerAge(w);
+  if(!this.heard&&age>=4.1&&age<5.1){
+   this.heard=true;
+   if(!occupied&&!this.showing){
+    this.showing={kind:'thought',text:'Two. They’re still up there.'};
+    this.until=w.tick+224;
    }
   }
   return this.showing;

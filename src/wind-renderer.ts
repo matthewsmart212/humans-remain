@@ -1,10 +1,12 @@
-import {windBellStrike} from './wind-bell';
+import {drawTree} from './tree-chopping';
+import {answerLamp,drawRescueLine} from './wind-line';
+import {answerAge,windBellStrike} from './wind-bell';
 import {drawActorGroundShadow} from './actor-ground-shadow';
 import type {LightViewport,CampLight} from './lighting-model';
 import type {World} from './survival-engine';
-import {WIND_ROTOR,WIND_LAMP} from './wind-art';
+import {WIND_ROTOR,WIND_LAMP,WIND_HARNESS} from './wind-art';
 import {assetImageKey} from './world-assets';
-import {placementArtPoint,type Placement,type WorldLayout} from './world-layout';
+import {placementPoint,placementArtPoint,type Placement,type WorldLayout} from './world-layout';
 
 // Match the lamp mounts in normalized sprite coordinates, including editor transforms.
 const mounts:Record<string,[number,number,number]>={
@@ -12,14 +14,24 @@ const mounts:Record<string,[number,number,number]>={
  'wind-bell':[.124,.545,485], 'wind-tent':[.277,.57,380], 'wind-tank':[.174,.475,335],
 };
 const posts=new WeakMap<WorldLayout,Placement[]>();
-export function windLights(layout:WorldLayout,view:LightViewport):CampLight[]{
+export function windLights(layout:WorldLayout,view:LightViewport,w?:World):CampLight[]{
  let lamps=posts.get(layout);
  if(!lamps){
-  lamps=layout.items.filter(p=>Object.hasOwn(mounts,p.assetId));
+  lamps=layout.items.filter(p=>p.id==='wind-bench'&&p.assetId==='wind-bench'||Object.hasOwn(mounts,p.assetId));
   posts.set(layout,lamps);
  }
  const out:CampLight[]=[];
  for(const p of lamps){
+  if(p.assetId==='wind-bench'){
+   // Enable the far pool once, then leave it steady so the two answering
+   // flashes can animate on top without rebuilding the night mask.
+   if(!w?.progression?.windPass?.answered||answerAge(w)<answerLamp.at)continue;
+   const [x,y]=placementPoint(p,p.x+answerLamp.x*p.scale,p.y+answerLamp.y*p.scale);
+   const radius=345*p.scale;
+   if(x+radius>=view.x&&y+radius>=view.y&&x-radius<=view.x+view.width&&y-radius<=view.y+view.height)
+    out.push({x,y,radius,strength:1});
+   continue;
+  }
   const [u,v,r]=mounts[p.assetId];
   const radius=r*p.scale;
   if(p.x+radius*2<view.x||p.y+radius<view.y||p.x-radius*2>view.x+view.width||p.y-radius*3>view.y+view.height)continue;
@@ -82,18 +94,51 @@ function drawSchoolBell(ctx:CanvasRenderingContext2D,w:World,b:Box,im:HTMLImageE
 export function drawWindFixture(ctx:CanvasRenderingContext2D,w:World,p:Placement,b:Box,im:HTMLImageElement,
  imgs:Record<string,HTMLImageElement>,time:number){
  const id=p.assetId,post=id==='wind-post',pump=id==='wind-pump';
- if(id==='wind-bell')return drawSchoolBell(ctx,w,b,im);
- if(id==='wind-slab'||id==='wind-pipe'){
+ if(id==='wind-bell'){
+  drawSchoolBell(ctx,w,b,im);
+  const age=answerAge(w),q=w.progression?.windPass;
+  const frozen=!q?.answered&&!q?.harness;
+  if(frozen||age<.68&&!w.weather?.reducedMotion){
+   ctx.save();ctx.translate(b.x+.495*b.width,b.y+.535*b.height);ctx.scale(p.scale,p.scale);
+   const t=frozen?0:age/.68;
+   ctx.globalAlpha*=1-t;
+   for(let i=-3;i<4;i++){
+    const x=i*12*(1+t*.62),y=10-Math.abs(i)*1.5+t*t*(45+7*(i+3));
+    ctx.beginPath();ctx.moveTo(x-9,y-4);ctx.lineTo(x-6,y+4);ctx.lineTo(x-1,y+16+11*Math.cos(3*i));ctx.lineTo(x+8,y-7);
+    ctx.closePath();ctx.fillStyle='#9bdbf0cc';ctx.fill();
+    ctx.lineWidth=1.8;ctx.strokeStyle='#e6f9ff';ctx.stroke();
+   }
+   ctx.restore();
+  }
+  return;
+ }
+ if(id==='wind-steps'||id==='wind-slab'||id==='wind-pipe'){
   ctx.drawImage(im,b.x,b.y,b.width,b.height);
+  return;
+ }
+ const mountain=id==='wind-rampart'||id==='wind-tooth'||id==='wind-scarp';
+ if(mountain||id==='wind-spruce'||id==='wind-fir'){
+  const width=b.width;
+  ctx.save();
+  if(mountain){
+   ctx.save();ctx.globalAlpha*=.48;
+   drawActorGroundShadow(ctx,p.x,p.y-width*.062,width*.51,width*.105);
+   ctx.restore();
+  }
+  if(w.player.y<p.y-18&&Math.abs(w.player.x-p.x)<width*.45&&w.player.y>b.y+15)ctx.globalAlpha*=.38;
+  if(mountain)ctx.drawImage(im,b.x,b.y,b.width,b.height);
+  else drawTree(ctx,im,w,p);
+  ctx.restore();
   return;
  }
  const width=b.width*(pump ? .61 : post ? .48 : 1);
  const progress=w.progression?.windPass;
  drawActorGroundShadow(ctx,p.x,p.y-width*.05,width*.62,width*.16);
  ctx.drawImage(im,b.x,b.y,b.width,b.height);
- if(id==='wind-bench')enamelCup(ctx,b,.135,.57,b.width/186,!!progress?.tank);
+ if(id==='wind-bench'&&p.id===id)drawRescueLine(ctx,w,p.x,p.y,p.scale,imgs[assetImageKey(WIND_HARNESS)]);
+ if(id==='wind-bench'&&(progress?.answered||progress?.harness))enamelCup(ctx,b,.135,.57,b.width/186,!!progress?.tank);
  if(id==='wind-spring'){
-  enamelCup(ctx,b,.20,.592,b.width/252,!!progress?.tank,true);
+  if(!progress?.cup)enamelCup(ctx,b,.20,.592,b.width/252,!!progress?.tank,true);
   enamelCup(ctx,b,.335,.639,b.width/239,!!progress?.tank);
  }
  ctx.save();
@@ -119,6 +164,12 @@ export function drawWindFixture(ctx:CanvasRenderingContext2D,w:World,p:Placement
   for(const [weight,color] of [[7,'#478e93cc'],[3,'#b7ecdddc']] as const){
    ctx.lineWidth=weight;ctx.strokeStyle=color;
    ctx.beginPath();ctx.moveTo(0,1);ctx.quadraticCurveTo(-3,8,-2,26);ctx.stroke();
+  }
+  for(let i=0;i<6;i++){
+   const f=(time*.37+i/6)%1;
+   ctx.strokeStyle='rgba(241,251,255,'+(.55*(1-f))+')';ctx.lineWidth=3.6;
+   const sx=i*15-36+Math.sin(f*5+i)*6,sy=32-100*f;
+   ctx.beginPath();ctx.moveTo(sx,sy);ctx.quadraticCurveTo(sx-13,sy-11,sx+3,sy-26);ctx.stroke();
   }
   for(let i=0;i<3;i++){
    const t=(time*1.5+i/3)%1;

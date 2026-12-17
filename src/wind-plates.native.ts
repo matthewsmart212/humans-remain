@@ -5,6 +5,7 @@ const plates:Record<WindPage,number>={
  cart:require('../public/survival/eighteenth-cup/cart.webp'),
  tent:require('../public/survival/eighteenth-cup/tent.webp'),
  pump:require('../public/survival/eighteenth-cup/pump.webp'),
+ answer:require('../public/survival/eighteenth-cup/answer.webp'),
  bench:require('../public/survival/eighteenth-cup/bench.webp'),
 };
 export const windPlate=(name:WindPage)=>plates[name];
@@ -18,6 +19,8 @@ export function patchPlate(id:string){
  return drawings[url]??BUNDLED_ART[url];
 }
 export const boundBook={
+ harness:require('../public/survival/equipment/rescue-harness-v1.webp'),
+ cup:require('../public/survival/wind-pass-v1/spring.webp'),
  cloth:require('../public/survival/patch-ui-v1/panel-texture.webp'),
  corner:require('../public/survival/patch-ui-v1/copper-corner.png'),
  icon:require('../public/survival/patch-ui-v1/journal-book.png'),

@@ -5,10 +5,10 @@ import assert from 'node:assert/strict';
 import {startSoloRoute} from './solo-route.mjs';
 
 const {m,camp,ctrl,travel,tap,wait,checkpoint,checkLayout}=await startSoloRoute({
- extraModules:['wind-story-data','wind-moment','quest-reading','wind-pass','wind-pass-quest','world-layout','patch-evidence','quest-ledger','coop-protocol','field-work','../native/run-save-store'],
+ extraModules:['survival-needs','expedition-inventory','backpack','wind-bell','wind-pass-version','wind-story-data','wind-moment','quest-reading','wind-pass','wind-pass-quest','wind-renderer','world-layout','patch-evidence','quest-ledger','coop-protocol','field-work','../native/run-save-store'],
 });
 const layout=camp.layout;
-assert.equal(layout.windPassVersion,2);
+assert.equal(layout.windPassVersion,m.WIND_PASS_VERSION);
 assert.equal(m.placeWindPass(layout),layout);
 const at=site=>layout.items.find(p=>p.id==='wind-'+site);
 const contact=(site,offset=45)=>{
@@ -42,7 +42,7 @@ assert.equal(restored.bag.pallets,3);
 assert.equal(restored.progression.windPass,undefined);
 assert.deepEqual(m.questLedger(restored),[]);
 assert.equal(restored.layout.items.length,layout.items.length);
-assert.equal(restored.layout.windPassVersion,2);
+assert.equal(restored.layout.windPassVersion,m.WIND_PASS_VERSION);
 assert.deepEqual([restored.player.x,restored.player.y],[camp.player.x,camp.player.y]);
 assert.deepEqual(restored.patchQuest,{...camp.patchQuest,running:false});
 
@@ -94,9 +94,9 @@ assert.deepEqual(camp.waypoint,pinned,'Reading never replaces a player pin');
 const fromProgress=progress=>({...camp,progression:{...camp.progression,windPass:progress}});
 const mechanical=school(fromProgress({pump:true,tank:true}));
 assert.deepEqual(ids(mechanical.entries),['pump']);
-assert.match(mechanical.entries[0].text,/harness/);
+assert.match(mechanical.entries[0].text,/wire/);
 assert.match(mechanical.goal,/register/);
-assert(!JSON.stringify(mechanical).includes('Kit'));
+assert(!JSON.stringify(mechanical).includes(m.windRecords.tent.annotation));
 const tentFirst=school(fromProgress({tent:true}));
 assert.deepEqual(ids(tentFirst.entries),['tent']);
 assert.match(tentFirst.goal,/brake/);
@@ -160,7 +160,7 @@ contact('tank');
 tap('wind-tank:OPEN');
 assert(state().tank);
 inPlay('reward',/Clean water at Lantern Fold/);
-assert.match(school(camp).goal,/harness/);
+assert.match(school(camp).goal,/cup/);
 assert(checkpoint('water').progression.windPass.tank);
 
 // Recreate a v1 save halfway through the trip, stopped at the old valve.
@@ -175,13 +175,49 @@ Object.assign(oldCamp.player,{x:-2280,y:-7755});
 oldCamp.patchQuest.noteRead=true;
 const resumed=reload(v1);
 assert.deepEqual(resumed.progression.windPass,state());
-assert.equal(resumed.layout.windPassVersion,2);
+assert.equal(resumed.layout.windPassVersion,m.WIND_PASS_VERSION);
 assert.deepEqual([resumed.player.x,resumed.player.y],[-2280,-7755]);
 assert(!m.worldBlocked(resumed,resumed.player.x,resumed.player.y,19));
 assert.deepEqual(ids(m.questLedger(resumed)),['patch','wind']);
 assert.equal(m.lootChestRemaining(resumed,m.placedLootContainerId(at('supply'))),0);
 for(const site of ['tank','tent','spring','bench','bell'])assert.deepEqual(m.windFixture(resumed.layout,site),at(site));
-assert.deepEqual(school(resumed).destination,{x:at('bench').x,y:at('bench').y+45});
+assert.deepEqual(school(resumed).destination,{x:at('spring').x,y:at('spring').y+45});
+
+// A prior owner keeps both benefits, even without any of the new story flags.
+// The answering signal is still available without making them repeat the trip.
+const prior=save();
+prior.worlds[0][1].layout.windPassVersion=2;
+prior.worlds[0][1].progression.windPass.harness=true;
+const owner=reload(prior);
+assert.equal(m.packCapacity(owner),32);
+assert(school(owner).complete);
+Object.assign(owner.player,{x:at('bell').x,y:at('bell').y+45});
+const signal=m.windPassInteraction(owner);
+assert.equal(signal.shortLabel,'RING');
+assert(signal.perform());
+assert(owner.progression.windPass.answered);
+assert.equal(m.packCapacity(owner),32);
+const oldTrip=new m.SceneTravel(owner,{pin(){},prepare:async()=>{},ready:()=>true});
+const oldReload=reload(JSON.parse(m.encodeRun(oldTrip)));
+assert(school(oldReload).complete&&oldReload.progression.windPass.answered);
+assert.equal(oldReload.layout.windPassVersion,m.WIND_PASS_VERSION);
+
+contact('bell');
+assert.equal(ctrl.sample(camp).action.key,'wind-bell:CHECK');
+contact('bench');
+assert.equal(ctrl.sample(camp).action.key,'wind-bench:CHECK');
+assert.equal(m.packCapacity(camp),24);
+contact('spring');
+const fill=ctrl.sample(camp).action;
+assert.equal(fill.key,'wind-spring:FILL');
+tap(fill.key);
+assert(state().cup&&!state().answered);
+assert(!fill.interaction.perform(),'No double fill');
+assert(!camp.stationPanel);
+const fullCup=checkpoint('cup');
+assert.deepEqual(fullCup.progression.windPass,state());
+assert.deepEqual(school(fullCup).destination,{x:at('bell').x,y:at('bell').y+45});
+
 
 contact('spring');
 camp.thirst=65;
@@ -196,22 +232,70 @@ tap('wind-spring:DRINK');
 assert.equal(camp.thirst,100);
 
 contact('bench');
+assert.equal(ctrl.sample(camp).action.key,'wind-bench:CHECK','The cup alone cannot unlock the harness');
+contact('bell');
+const ring=ctrl.sample(camp).action;
+tap('wind-bell:RING');
+assert.equal(m.windBellStrike(camp),camp.tick);
+assert(!ring.interaction.perform(),'One answer per ring');
+assert(state().answered&&!state().harness&&!camp.stationPanel);
+const lampView={x:at('bench').x+535,y:at('bench').y-465,width:20,height:20};
+const farLight=w=>m.windLights(w.layout,lampView,w).find(l=>l.x===lampView.x+10&&l.y===lampView.y+10);
+assert(!farLight(camp));
+assert(farLight({...camp,tick:camp.tick+180}));
+const answered=checkpoint('answered');
+assert(farLight(answered),'On reload the answering lantern stays lit');
+assert.deepEqual(answered.progression.windPass,state());
+assert.equal(m.windBellStrike(answered),undefined,'A reload never replays the bell');
+assert.match(school(answered).goal,/harness.*bench/);
+assert(!school(answered).destination,'The bench is already inside the waypoint arrival radius');
+assert.deepEqual(school({...answered,player:fullCup.player}).destination,{x:at('bench').x,y:at('bench').y+45});
+Object.assign(answered.player,{x:at('bench').x,y:at('bench').y+45});
+const delivered=m.windPassInteraction(answered);
+assert.equal(delivered.shortLabel,'FIT','Saving mid-delivery will not strand the harness');
+answered.player.stamina=0;
+answered.survival.exhausted=true;
+assert(delivered.perform());
+assert(m.canSprint(answered),'A weary survivor can sprint immediately after fitting');
+assert.equal(new m.FieldKitController().sample(answered).wind?.kind,'gear');
+assert.equal(m.packCapacity(answered),32);
+contact('bench');
+assert(m.LINE_SECONDS>=5,'Let both bells finish before delivery');
+wait(Math.ceil(m.LINE_SECONDS/m.STEP)-1);
+assert.notEqual(ctrl.sample(camp).action.key,'wind-bench:FIT','Wait for the sling to arrive');
+assert.equal(m.packCapacity(camp),24);
+wait(1);
+camp.player.stamina=36;
 const before=checkpoint('bench');
 const fit=ctrl.sample(camp).action;
 tap('wind-bench:FIT');
+assert.equal(camp.player.stamina,100);
+camp.player.stamina=81;
 assert(!fit.interaction.perform(),'No double claim');
-inPlay('reward',/20%/);
+assert.equal(camp.player.stamina,81);
+assert.equal(m.packCapacity(camp),32);
+const worn=m.backpackItems(ctrl.sample(camp)).filter(item=>item.id==='rescueHarness');
+assert.equal(worn.length,1);
+assert.equal(worn[0].facts[0][1],'+8 kg');
+inPlay('gear',/\+8 kg.*20%/);
 assert.equal(ctrl.sample(camp).action.label,'CHECK');
 assert.deepEqual(camp.waypoint,pinned);
 const after=checkpoint('harness');
-assert.deepEqual(after.progression.windPass,{cart:true,tent:true,pump:true,tank:true,harness:true});
+assert.deepEqual(after.progression.windPass,{cart:true,tent:true,pump:true,tank:true,cup:true,answered:true,harness:true});
 assert.equal(m.windPassInteraction(after).shortLabel,'CHECK');
+assert.equal(m.packCapacity(after),32);
+assert.equal(after.player.stamina,81,'Fitting restores stamina once');
 assert.equal(after.stationPanel,undefined);
+const coda={...after,player:{...after.player,x:at('cart').x,y:at('cart').y+45},stationPanel:'patch-evidence'};
+assert.match(m.windPassNote(coda).annotation,/Eighteen home/);
+assert.equal(m.windPassNote({...coda,progression:fullCup.progression}),m.windRecords.cart);
 const done=school(after);
 assert(done.complete&&!done.destination);
 assert.match(done.goal,/20%/);
-assert.deepEqual(ids(done.entries),['cart','pump','tent','bench']);
-assert.deepEqual(done.entries.map(e=>e.plate),ids(done.entries));
+assert.deepEqual(ids(done.entries),['cart','pump','tent','answer','bench']);
+assert.match(done.entries.at(-2).text,/Two/);
+assert.match(done.entries.at(-1).text,/32 kg/);
+assert.deepEqual(done.entries.flatMap(e=>e.plate?[e.plate]:[]),['cart','pump','tent','answer','bench']);
 assert.match(done.entries.at(-1).text,/20%/);
 assert.equal(m.patchJournal(after),undefined,'The rescued school register does not start the Patch quest');
 assert.deepEqual(ids(m.questLedger(after)),['wind']);
@@ -238,7 +322,7 @@ const spend=w=>{
 };
 assert(Math.abs(spend(after)/spend(before)-.8)<1e-6,'20% less actual sprint drain, loaded');
 const forged=save();
-for(const bad of [{tank:true},{harness:true},{pump:1},[],null]){
+for(const bad of [{tank:true},{harness:true},{cup:true},{pump:true,cup:true},{answered:true},{pump:true,tank:true,answered:true},{pump:1},[],null]){
  forged.worlds[0][1].progression.windPass=bad;
  assert.throws(()=>reload(forged),/Wind Pass/);
 }
@@ -246,6 +330,8 @@ const storage=new Map();
 const store=new m.NativeRunSaveStore({getItem:async k=>storage.get(k)??null,setItem:async (k,v)=>storage.set(k,v)});
 await store.save(store.prepare(travel));
 assert.equal(store.error,'');
-assert.deepEqual((await store.load()).worlds[0][1].progression.windPass,state());
+const restoredNative=(await store.load()).worlds[0][1];
+assert.deepEqual(restoredNative.progression.windPass,state());
+assert.equal(m.packCapacity(restoredNative),32);
 checkLayout();
-console.log('PASS Wind Pass fresh, legacy and v1 saves, quest ledger, collision, loot, water, harness, web + native save formats and co-op poses');
+console.log('PASS Wind Pass fresh and legacy v1/v2 saves, quest ledger, collision, loot, water, signal, delivery, harness, web + native save formats and co-op poses');

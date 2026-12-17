@@ -1,9 +1,11 @@
+import {drawBuckleFlash} from './wind-line';
 import {windReveal} from './wind-moment';
 import {drawWindFixture} from './wind-renderer';
+import {drawWindSnowTracks,drawWindSpindrift} from './wind-spindrift';
 import {drawFootfalls} from './footfall';
 import {fieldAnimationAvailable} from './field-pose';
 import {yardBounds,yardOverlaps} from './yard-shell-art';
-import {yardVergeGrade} from './yard-approach';
+import {alpineVergeGrade,yardVergeGrade} from './yard-approach';
 import {EAST_TERRAIN_SCALE} from './east-approach';
 import {HOME_TERRAIN} from './terrain-art';
 import {drawDepotHatches} from './depot-shaft';
@@ -347,8 +349,10 @@ export function placedDrawables(ctx:CanvasRenderingContext2D,imgs:Record<string,
   for(let i=first;i<out.length;i++){
    out[i].layer??=p.layer??0;
   }
-  const grade=!w.scene&&depotEnabled(w.layout)&&(rock||isFoliageAsset(a))
-   ?yardVergeGrade(p,p.x/EAST_TERRAIN_SCALE+HOME_TERRAIN.border,p.y/EAST_TERRAIN_SCALE+HOME_TERRAIN.border,!!rock):undefined;
+  const grade=!w.scene&&!a.id.startsWith('wind-')&&(rock||isFoliageAsset(a))
+   ?(w.layout?.windPassVersion&&p.y< -5370&&p.x< -310?alpineVergeGrade(p.x,p.y,!!rock):
+    depotEnabled(w.layout)?yardVergeGrade(p,p.x/EAST_TERRAIN_SCALE+HOME_TERRAIN.border,p.y/EAST_TERRAIN_SCALE+HOME_TERRAIN.border,!!rock):undefined)
+   :undefined;
   if(grade||p.rotation||p.flipX||p.flipY)for(let i=first;i<out.length;i++){
    const draw=out[i].draw;
    out[i].draw=()=>{
@@ -408,8 +412,8 @@ export function editorCamera(width:number,height:number,w:World,view:EditorView,
  const shot=followPlay&&meetingEnabled?patchMeetingCamera(w,w.layout?.windPassVersion?windReveal(w,base,lw,lh):base,lw,lh,now):{...base,meeting:0};
  return {...shot,scale:shot.scale*pixelRatio};
 }
-function drawGroundedWorker(ctx:CanvasRenderingContext2D,imgs:Record<string,HTMLImageElement>,w:World,atlas:Atlas){
- drawFootfalls(ctx,w);
+function drawGroundedWorker(ctx:CanvasRenderingContext2D,imgs:Record<string,HTMLImageElement>,w:World,atlas:Atlas,snowTracks=false){
+ if(!snowTracks)drawFootfalls(ctx,w);
  // Keep the footprint at the ground point, outside gait, held-sprite and outline transforms.
  const yard=!w.scene&&depotEnabled(w.layout)&&yardOverlaps({x:w.player.x,y:w.player.y,width:1,height:1},yardBounds,650);
  if(fieldAnimationAvailable(w,imgs)||w.survivorRole==='hunter'||yard)drawActorGroundShadow(ctx,w.player.x,w.player.y+2,26,7.5);
@@ -442,6 +446,7 @@ export function drawWorldEditor(ctx:CanvasRenderingContext2D,atlas:Atlas,imgs:Re
  const placed=placedDrawables(ctx,imgs,w,true,viewport,view.hideFoliage,campContacts,outline);
  if(campContacts)drawCampGroundContacts(ctx,campContacts,w,imgs.treeCanopyShade,view.hideFoliage);
  if(!view.hideFoliage)drawCampLeaves(ctx,w,viewport);
+ const snowTracks=drawWindSnowTracks(ctx,w);
  const pickupScale=c.scale/Math.min(2,(ctx as CanvasRenderingContext2D&{pixelRatio?:number}).pixelRatio||globalThis.devicePixelRatio||1);
  if(view.playing)drawLootChestGround(ctx,imgs,w,{x:c.x,y:c.y,width:ctx.canvas.width/c.scale,height:ctx.canvas.height/c.scale});
  drawPatchScenery(ctx,imgs.patchScenery,w,viewport,placed);
@@ -508,6 +513,8 @@ export function drawWorldEditor(ctx:CanvasRenderingContext2D,atlas:Atlas,imgs:Re
  if(!view.hideFoliage)drawCampFireflies(ctx,w,viewport);
  if(w.scene?.weather!=='sheltered'&&w.scene?.lighting!=='baked'&&w.weather){const weatherCtx=ctx as CanvasRenderingContext2D&{artworkSilhouette?:(image:HTMLImageElement,crop?:readonly number[])=>ShelterOutline;drawWeather?:(s:WeatherState,v:WeatherView,n:number,shelters:readonly (readonly [number,number][])[])=>void};weatherCtx.drawWeather?.(w.weather,{x:c.x,y:c.y,width:ctx.canvas.width/c.scale,height:ctx.canvas.height/c.scale,scale:c.scale,pixelRatio:Math.min(2,(ctx as CanvasRenderingContext2D&{pixelRatio?:number}).pixelRatio||globalThis.devicePixelRatio||1)},nightStrength(w),w.weather.rain&&weatherCtx.artworkSilhouette?weatherShelters(w,imgs,(im,crop)=>weatherCtx.artworkSilhouette!(im,crop)):[])}
  if(w.weather){const strike=groundLightning(w,{x:c.x,y:c.y,width:ctx.canvas.width/c.scale,height:ctx.canvas.height/c.scale});if(strike)(ctx as CanvasRenderingContext2D&{drawGroundLightning?:(strike:GroundStrike,age:number,reduced:boolean)=>void}).drawGroundLightning?.(strike,w.weather.strikeAge,w.weather.reducedMotion)}
+ if(view.playing&&!w.scene&&w.layout?.windPassVersion)drawBuckleFlash(ctx,w);
+ if(view.playing&&!view.hideFoliage)drawWindSpindrift(ctx,w,viewport,density,nightStrength(w));
  // Scanner light and evidence remain readable through scenery and weather.
  if(scan)drawPatchScanner(ctx,imgs.patchScenery,scan,viewport);
  if(view.playing&&w.fishingSession)drawFishingSignals(ctx,w,nightStrength(w));
