@@ -1,24 +1,32 @@
 // The full route test walks both trails. Here, test approach faces on
-// their flanks, including trees and fruit that pre-date the outcrops.
+// their flanks, including trees, fruit and boulders that pre-date the outcrops.
 import assert from 'node:assert/strict';
 import {startSoloRoute} from './solo-route.mjs';
 
-const {camp:w,m}=await startSoloRoute({extraModules:['foraging','tree-chopping','wind-art']});
+const {camp:w,m}=await startSoloRoute({extraModules:['foraging','rock-mining','tree-chopping','wind-art']});
 const alpine=new Set(m.windTrees.map(tree=>tree.id));
 const resources=w.layout.items.filter(p=>p.id.startsWith('wind-'));
 const clear=(a,b)=>m.lineClear(a,b,w);
 const blocked=()=>m.worldBlocked(w,w.player.x,w.player.y,19);
+const rocks=new Set();
+function hasFace(p,radius,contact){
+ for(let r=24;r<=radius;r+=16)for(let i=0;i<32;i++){
+  const angle=Math.PI*i/16;
+  w.player.x=p.x+Math.cos(angle)*r;
+  w.player.y=p.y+Math.sin(angle)*r;
+  if(!blocked()&&contact(angle+Math.PI))return true;
+ }
+ return false;
+}
 let timber=0,fruit=0,fell=0;
 for(const p of resources){
  if(p.assetId.includes('forage_')){
-  let picked=false;
-  for(let r=24;r<=170&&!picked;r+=16)for(let i=0;i<32&&!picked;i++){
-   w.player.x=p.x+Math.cos(Math.PI*i/16)*r;
-   w.player.y=p.y+Math.sin(Math.PI*i/16)*r;
-   picked=!blocked()&&m.nearbyForageTargets(w).some(t=>t.placement===p);
-  }
-  assert(picked,'No gathering face on '+p.id);
+  assert(hasFace(p,170,()=>m.nearbyForageTargets(w).some(t=>t.placement===p)),'No gathering face on '+p.id);
   fruit++;
+ }
+ if(m.MINEABLE_ROCKS.has(p.assetId)){
+  assert(hasFace(p,264,angle=>m.nearbyMineableRock(w,angle)?.placement===p),'No mining face on '+p.id);
+  rocks.add(p.id);
  }
  if(!m.TREE_ART.has(p.assetId))continue;
  const root=m.treeRoot(p);
@@ -49,5 +57,6 @@ for(const p of resources){
  assert(reached,'No axe contact on '+p.id);
  timber++;
 }
-assert(fruit>=24&&timber>=120&&fell>=40);
-console.log('PASS',{timber,fruit,fell});
+assert(fruit>=24&&timber>=120&&fell>=40&&rocks.size>=35);
+assert(rocks.has('wind-grove-3626-10770'),'Missing moss boulder behind the bivouac');
+console.log('PASS',{timber,fruit,fell,rocks:rocks.size});

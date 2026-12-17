@@ -45,7 +45,7 @@ const conifers:readonly RidgePin[]=[
  ['fir',-3194,-12700,.81],['fir',-2037,-12690,1.15,true],
 ];
 // Flights follow the rake of the hill, with level landings at the turns.
-const flights=[
+export const flights=[
  [-2358,-5734,.74,-15],[-2446,-6392,.88,21],[-2475,-7856,.86,-12],
  [-2881,-8394,1,3],[-2842,-9570,.89,-21],[-2867,-9822,.76,13],
  [-2609,-10688,.9,-3],[-2451,-11015,.86,29],[-2367,-11836,.88,-15],

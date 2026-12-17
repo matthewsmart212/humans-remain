@@ -209,7 +209,7 @@ try{
     'Offline loading preserves every owner placement including its active pier');
    const prePass=m.placeEastRelay(m.plantYardWorldStyle(m.placeRailworks(offlineOwner.layout)));
    const pass=m.placeWindPass(prePass).items.slice(prePass.items.length);
-   assert.equal(loaded.layout.windPassVersion,3);
+   assert.equal(loaded.layout.windPassVersion,4);
    assert(pass.some(p=>p.id==='wind-pump'));
    assert.deepEqual(loaded.layout.items.slice(-pass.length),pass,'The frontier follows the relay without replacing owner items');
    const newItems=loaded.layout.items.slice(beforeRoute,-pass.length);

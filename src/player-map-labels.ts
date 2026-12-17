@@ -26,7 +26,10 @@ export function playerMapLabels(features:PlayerMapFeatures,view:PlayerMapView,wi
   // the portrait and its 31px north arrow, even when standing at the door.
   const pass=mark.kind==='tent'||mark.kind==='windmill';
   const top=pass?anchor.y-33-labelHeight:mark.kind==='headquarters'?anchor.y-artHeight/2-labelHeight-5:anchor.y+(mark.kind==='camp'?Math.max(28,artHeight/2+4):artHeight/2+4);
-  const fixed={left:anchor.x-labelWidth/2,top,width:labelWidth,height:labelHeight};
+  // Centre the name on the narrow strip of map paper at walking zoom.
+  // The tent icon itself stays tied to the actual entrance.
+  const shift=mark.kind==='tent'?Math.max(0,Math.min(11,42-907*view.scale)):0;
+  const fixed={left:anchor.x-labelWidth/2+shift,top,width:labelWidth,height:labelHeight};
   const inside=fixed.left>=8&&fixed.top>=8&&fixed.left+fixed.width<=width-8&&fixed.top+fixed.height<=height-8;
   const controls={left:width-76,top:0,width:76,height:184};
   return[{mark,anchor,illustrated:artReady&&!!illustration,opacity:overview?1:detail,box:inside&&!overlaps(fixed,controls)?fixed:undefined}];

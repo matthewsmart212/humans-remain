@@ -42,6 +42,7 @@
 .player-map-landmark.is-near-player>span{opacity:.55}
 .player-map-landmark>b{position:absolute;top:26px;padding:1px 3px;color:#193d36;font:900 13px/1.1 'Barlow Condensed',Barlow,sans-serif;letter-spacing:.35px;text-transform:uppercase;white-space:nowrap}
 .player-map-caption{position:absolute;z-index:2;pointer-events:none;color:var(--map-ink,#193d36);text-shadow:0 1px 2px var(--map-caption-shadow,transparent);font:900 13px/15px 'Barlow Condensed',Barlow,sans-serif;letter-spacing:.35px;text-transform:uppercase;text-align:center;white-space:nowrap}
+.player-map-caption[data-pass]{text-shadow:0 0 2px rgba(245,230,182,calc(.86 - 2 * var(--map-night))),0 0 5px rgba(255,244,199,calc(.66 - 1.7 * var(--map-night))),0 1px 2px var(--map-caption-shadow)}
 .player-map-player{position:absolute;transform:translate(-50%,-50%);z-index:5;pointer-events:none;filter:drop-shadow(0 2px 2px #26371380)}
 .player-map-player .player-map-heading{display:block;position:absolute;width:68px;height:68px;left:-12px;top:-12px;transform-origin:center}
 .player-map-portrait{display:block;position:relative;object-fit:contain;border-radius:50%;background:#123b3c}

@@ -50,13 +50,13 @@ const mountainRock=groundSamples+`
  float3 paint=mix(float3(ground.rgb),bare,field.r);
  float grain=dot(paint,float3(.34,.53,.13))-.28;
  float light=field.b-.5;
- float3 rock=float3(.224,.275,.326)+grain;
- rock+=light*float3(.216,.187,.155);
+ float3 rock=float3(.247,.30,.354)+grain;
+ rock+=light*float3(.195,.179,.151);
  // Some traces of the rust and ochre of the lowland remain until the tank.
  float frost=smoothstep(7550.0,10280.0,-xy.y);
  rock=mix(rock,paint,(1.0-frost)*.245+.112);
  float grit=dot(ground.rgb,half3(.35,.53,.12))-.28;
- float3 track=paint*float3(.65,.68,.79)+float3(.158,.147,.14)+(grain*.57+grit*.38+light*.084);
+ float3 track=paint*float3(.5,.58,.74)+float3(.206,.197,.192)+(grain*.75+grit*.46+light*.19);
  rock=mix(rock,track,smoothstep(.06,.86,wear+grit*.57+light*.1));
 `;
 
@@ -70,10 +70,12 @@ export const WIND_APPROACH_GROUND_COLOUR_SHADER=mountainRock+lowland+`
 `+finishGround;
 
 export const WIND_GROUND_COLOUR_SHADER=mountainRock+`
- float depth=field.g+grain*.85+grit*.38;
- float3 ice=float3(.48,.594,.704)+(grain*.89+light*.12);
- float3 snow=float3(.823,.848,.858)+grain*.49+light*float3(.268,.218,.149);
- float3 drift=mix(ice,snow,smoothstep(.465,.69,depth));
- float bank=smoothstep(.445,.54,depth)*smoothstep(8050.0,8880.0,-xy.y);
+ float depth=field.g+grain*.69+grit*.46;
+ float3 ice=float3(.47,.57,.68)+(grain*.82+light*.133);
+ float3 snow=float3(.739,.781,.831)+grain*.61+light*float3(.393,.335,.24);
+ float3 drift=mix(ice,snow,smoothstep(.41,.72,depth));
+ // Start with compacted ice. A broad softer edge leaves some exposed
+ // gravel between the dark slate and the pale crest of a snow bank.
+ float bank=smoothstep(.26,.62,depth)*smoothstep(8050.0,8880.0,-xy.y);
  float3 colour=mix(rock,drift,bank);
 `+finishGround;

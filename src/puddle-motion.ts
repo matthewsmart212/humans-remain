@@ -2,6 +2,7 @@ import {FOOTFALL_LIFE,type Footfall} from './footfall';
 import {ASSET_BY_ID} from './world-assets';
 import {placementBounds,placementPoint,type Placement,type WorldLayout} from './world-layout';
 import type {World} from './survival-engine';
+import {liquidRain} from './wind-weather';
 
 export type PuddleRipple={placementId:string;x:number;y:number;age:number;power:number;side:number};
 export type PuddleMotion={layout?:WorldLayout;x:number;y:number;phase:number;trail?:Footfall[];wet?:string;effects:PuddleRipple[]};
@@ -56,7 +57,7 @@ export function stepPuddles(w:World,dt:number){
  }
  if(!w.weather?.reducedMotion&&(footfall||wet&&s.wet!==wet.id)){
   const run=Math.min(1,p.runBlend??(p.sprinting?1:0));
-  const water=!!wet||(w.weather?.rain??0)>.55;
+  const water=!!wet||liquidRain(w)>.55;
   const power=water?.57+.43*run:.34+.66*run;
   const trail=s.trail??=[];
   trail.push({x:fx,y:fy,dx:vx,dy:vy,side,age:0,wet:water,power});

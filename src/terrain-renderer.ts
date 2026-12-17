@@ -46,7 +46,7 @@ function rectCoveredBy(view:TerrainView,rects:readonly TerrainView[]){
 }
 
 /** Saved objects and custom terrain keep their original coordinate scale. */
-export function drawHomeTerrain(ctx:CanvasRenderingContext2D,imgs:Record<string,HTMLImageElement>,custom?:{url:string;width?:number;height?:number},border=0,view?:TerrainView,extraOpaque?:readonly TerrainView[]){
+export function drawHomeTerrain(ctx:CanvasRenderingContext2D,imgs:Record<string,HTMLImageElement>,custom?:{url:string;width?:number;height?:number},border=0,view?:TerrainView,extraOpaque?:readonly TerrainView[],valley=false){
  const painted=usesPaintedHomeTerrain(custom);
  // The interior of the camp painting and the opaque interior of the robot
  // base completely replace the outdoor ground. Do not shade the outdoor
@@ -65,7 +65,7 @@ export function drawHomeTerrain(ctx:CanvasRenderingContext2D,imgs:Record<string,
   visitOutdoorTiles(view,t=>{
    const image=imgs[t.key];if(!image)return;
    // Keep the ground registered while its secondary materials load.
-   const region={...terrainPaintRegion(t,key=>!!imgs[key]),groundMaterials:{brown:imgs.worldGroundBrown||image,clear:imgs.worldGroundClear||image,scale:EAST_TERRAIN_SCALE}};
+   const region={valley,...terrainPaintRegion(t,key=>!!imgs[key]),groundMaterials:{brown:imgs.worldGroundBrown||image,clear:imgs.worldGroundClear||image,scale:EAST_TERRAIN_SCALE}};
    const tileContext=ctx as CanvasRenderingContext2D&{drawTerrainTile?:(image:HTMLImageElement,tile:typeof region)=>void};
    if(tileContext.drawTerrainTile)tileContext.drawTerrainTile(image,region);
    else ctx.drawImage(image,t.x,t.y,t.width,t.height);

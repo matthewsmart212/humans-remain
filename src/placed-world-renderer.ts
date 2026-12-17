@@ -1,7 +1,9 @@
+import {drawWindValley,windFooting,windCover} from './wind-landscape';
 import {drawBuckleFlash} from './wind-line';
 import {windReveal} from './wind-moment';
 import {drawWindFixture} from './wind-renderer';
 import {drawWindSnowTracks,drawWindSpindrift} from './wind-spindrift';
+import {liquidRain} from './wind-weather';
 import {drawFootfalls} from './footfall';
 import {fieldAnimationAvailable} from './field-pose';
 import {yardBounds,yardOverlaps} from './yard-shell-art';
@@ -182,6 +184,10 @@ export function placedDrawables(ctx:CanvasRenderingContext2D,imgs:Record<string,
    for(const part of fishingPierForegroundDrawables(ctx,im,p))add(part);
    continue;
   }
+  if(a.id.startsWith('wind-')){
+   const support=windFooting(ctx,p,imgs);
+   if(support)add({layer:-7,y:p.y,draw:support},true);
+  }
   const rock=rockMaterials.get(a.id);
   if(contacts){
    const canopy=treeShadeFrames.get(a.image);
@@ -353,12 +359,15 @@ export function placedDrawables(ctx:CanvasRenderingContext2D,imgs:Record<string,
    ?(w.layout?.windPassVersion&&p.y< -5370&&p.x< -310?alpineVergeGrade(p.x,p.y,!!rock):
     depotEnabled(w.layout)?yardVergeGrade(p,p.x/EAST_TERRAIN_SCALE+HOME_TERRAIN.border,p.y/EAST_TERRAIN_SCALE+HOME_TERRAIN.border,!!rock):undefined)
    :undefined;
-  if(grade||p.rotation||p.flipX||p.flipY)for(let i=first;i<out.length;i++){
+  const opacity=!w.scene&&w.layout?.windPassVersion&&p.y< -4100&&p.id.startsWith('wind-')&&
+   (a.id==='wind-pump'||a.id==='wind-post'||a.id.startsWith('art_tree_')||a.id==='art_forage_apple_tree')?windCover(p,b,w.player):1;
+  if(grade||opacity<1||p.rotation||p.flipX||p.flipY)for(let i=first;i<out.length;i++){
    const draw=out[i].draw;
    out[i].draw=()=>{
     ctx.save();
     if(p.rotation||p.flipX||p.flipY)rotatePlacement(ctx,p);
     if(grade)ctx.filter=grade.filter;
+    if(opacity<1)ctx.globalAlpha*=opacity;
     draw();ctx.restore();
    };
   }
@@ -434,7 +443,10 @@ export function drawWorldEditor(ctx:CanvasRenderingContext2D,atlas:Atlas,imgs:Re
  const density=Math.min(2,(ctx as CanvasRenderingContext2D&{pixelRatio?:number}).pixelRatio||globalThis.devicePixelRatio||1);
  const c=editorCamera(ctx.canvas.width,ctx.canvas.height,w,view,density);
  const viewport={x:c.x,y:c.y,width:ctx.canvas.width/c.scale,height:ctx.canvas.height/c.scale,scale:c.scale};
- clearTerrainViewport(ctx);if(w.scene){ctx.fillStyle=w.scene.background;ctx.fillRect(0,0,ctx.canvas.width,ctx.canvas.height)}ctx.save();ctx.scale(c.scale,c.scale);ctx.translate(-c.x,-c.y);if(w.combatTest&&!w.weather?.reducedMotion){const t=timeOf(w),amount=Math.min(1,Math.max(0,(w.shakeUntil-t)/.12));if(amount)ctx.translate(Math.sin(t*139)*2*amount/c.scale,Math.cos(t*113)*1.5*amount/c.scale)}if(w.scene)drawSceneTerrain(ctx,imgs,w.scene,viewport);else drawHomeTerrain(ctx,imgs,w.layout?.terrainImage,w.layout?.terrainBorder,viewport,depotOpaqueAreas(imgs,w.layout));
+ clearTerrainViewport(ctx);if(w.scene){ctx.fillStyle=w.scene.background;ctx.fillRect(0,0,ctx.canvas.width,ctx.canvas.height)}ctx.save();ctx.scale(c.scale,c.scale);ctx.translate(-c.x,-c.y);if(w.combatTest&&!w.weather?.reducedMotion){const t=timeOf(w),amount=Math.min(1,Math.max(0,(w.shakeUntil-t)/.12));if(amount)ctx.translate(Math.sin(t*139)*2*amount/c.scale,Math.cos(t*113)*1.5*amount/c.scale)}if(w.scene)drawSceneTerrain(ctx,imgs,w.scene,viewport);else{
+  const valley=!!w.layout?.windPassVersion&&drawWindValley(ctx,imgs,viewport);
+  drawHomeTerrain(ctx,imgs,w.layout?.terrainImage,w.layout?.terrainBorder,viewport,depotOpaqueAreas(imgs,w.layout),valley);
+ }
  drawDepotGround(ctx,imgs,w,viewport);
  drawFishingSiteGround(ctx,imgs,w,viewport);
  drawPlacedGround(ctx,imgs,w.layout,view.hideFoliage,viewport);
@@ -511,7 +523,12 @@ export function drawWorldEditor(ctx:CanvasRenderingContext2D,atlas:Atlas,imgs:Re
  }
  drawCampLighting(ctx,w,viewport,imgs,scan);
  if(!view.hideFoliage)drawCampFireflies(ctx,w,viewport);
- if(w.scene?.weather!=='sheltered'&&w.scene?.lighting!=='baked'&&w.weather){const weatherCtx=ctx as CanvasRenderingContext2D&{artworkSilhouette?:(image:HTMLImageElement,crop?:readonly number[])=>ShelterOutline;drawWeather?:(s:WeatherState,v:WeatherView,n:number,shelters:readonly (readonly [number,number][])[])=>void};weatherCtx.drawWeather?.(w.weather,{x:c.x,y:c.y,width:ctx.canvas.width/c.scale,height:ctx.canvas.height/c.scale,scale:c.scale,pixelRatio:Math.min(2,(ctx as CanvasRenderingContext2D&{pixelRatio?:number}).pixelRatio||globalThis.devicePixelRatio||1)},nightStrength(w),w.weather.rain&&weatherCtx.artworkSilhouette?weatherShelters(w,imgs,(im,crop)=>weatherCtx.artworkSilhouette!(im,crop)):[])}
+ if(w.scene?.weather!=='sheltered'&&w.scene?.lighting!=='baked'&&w.weather){
+  const weatherCtx=ctx as CanvasRenderingContext2D&{artworkSilhouette?:(image:HTMLImageElement,crop?:readonly number[])=>ShelterOutline;drawWeather?:(s:WeatherState,v:WeatherView,n:number,shelters:readonly (readonly [number,number][])[])=>void};
+  const rain=view.playing?liquidRain(w):w.weather.rain;
+  weatherCtx.drawWeather?.(w.weather,{...viewport,pixelRatio:density,liquidRain:rain},nightStrength(w),
+   rain&&weatherCtx.artworkSilhouette?weatherShelters(w,imgs,(im,crop)=>weatherCtx.artworkSilhouette!(im,crop)):[]);
+ }
  if(w.weather){const strike=groundLightning(w,{x:c.x,y:c.y,width:ctx.canvas.width/c.scale,height:ctx.canvas.height/c.scale});if(strike)(ctx as CanvasRenderingContext2D&{drawGroundLightning?:(strike:GroundStrike,age:number,reduced:boolean)=>void}).drawGroundLightning?.(strike,w.weather.strikeAge,w.weather.reducedMotion)}
  if(view.playing&&!w.scene&&w.layout?.windPassVersion)drawBuckleFlash(ctx,w);
  if(view.playing&&!view.hideFoliage)drawWindSpindrift(ctx,w,viewport,density,nightStrength(w));

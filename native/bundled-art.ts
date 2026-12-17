@@ -124,6 +124,8 @@ export const BUNDLED_ART:Record<string,number>={
  "/survival/stillwater-fishing-v1/pier.webp":require("./../public/survival/stillwater-fishing-v1/pier.webp"),
  "/survival/stillwater-fishing-v1/reeds.webp":require("./../public/survival/stillwater-fishing-v1/reeds.webp"),
  "/survival/equipment/rescue-harness-v1.webp":require("./../public/survival/equipment/rescue-harness-v1.webp"),
+ "/survival/wind-pass-v1/accents.webp":require("./../public/survival/wind-pass-v1/accents.webp"),
+ "/survival/wind-pass-v1/gorge.webp":require("./../public/survival/wind-pass-v1/gorge.webp"),
  "/survival/wind-pass-v1/tooth.webp":require("./../public/survival/wind-pass-v1/tooth.webp"),
  "/survival/wind-pass-v1/rampart.webp":require("./../public/survival/wind-pass-v1/rampart.webp"),
  "/survival/wind-pass-v1/scarp.webp":require("./../public/survival/wind-pass-v1/scarp.webp"),

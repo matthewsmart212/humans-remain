@@ -16,7 +16,7 @@ const {outputFiles}=await build({stdin:{contents:modules.map(id=>"export * from 
 const game=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].text).toString('base64'));
 game.installImportedArt(source.records);
 const layout=game.prepareAuthoredWorld(source.layout);
-assert.equal(layout.windPassVersion,3);
+assert.equal(layout.windPassVersion,4);
 const before={...layout,windPassVersion:undefined,items:layout.items.filter(p=>!p.id.startsWith('wind-'))};
 const world=game.createCampPlaySession(layout,undefined,'survival');
 const main=game.windPassTrail,outer=game.returnTrail,garden=game.foldTrail;
@@ -36,7 +36,8 @@ for(const [x,y] of [...garden,...main,...outer,[-960,-6655],[-912,-7000],[-1160,
 const harness=game.WIND_HARNESS;
 const ridgeUrls=new Set(['tooth','rampart','scarp','spruce','fir','steps'].map(id=>'/survival/wind-pass-v1/'+id+'.webp'));
 ridgeUrls.add(harness);
-const windUrls=new Set([...game.windAssets.map(a=>a.image),game.WIND_ROTOR,game.WIND_LAMP,harness]);
+const additions=[game.WIND_GORGE,game.WIND_ACCENTS];
+const windUrls=new Set([...additions,...game.windAssets.map(a=>a.image),game.WIND_ROTOR,game.WIND_LAMP,harness]);
 const summitIds=new Set(['wind-bench','wind-bell']);
 for(const id of summitIds)assert.equal(game.requiredImages([id])[game.assetImageKey(harness)],harness,id+' streams the harness');
 assert(!Object.values(game.requiredImages(layout.items.map(p=>p.assetId).filter(id=>!summitIds.has(id)))).includes(harness),
@@ -64,8 +65,11 @@ const all=l=>Object.values(game.requiredImages(l.items.map(p=>p.assetId),l.terra
 const oldUrls=new Set(all(before)),added=[...new Set(all(layout))].filter(url=>!oldUrls.has(url));
 for(const url of ridgeUrls)assert(windUrls.has(url)&&added.includes(url),url+' must be placed and registered');
 await Promise.all([...new Set([...added,...windUrls])].map(measure));
-const original=totals([...windUrls].filter(url=>!ridgeUrls.has(url))),ridge=totals([...ridgeUrls]);
+const original=totals([...windUrls].filter(url=>!ridgeUrls.has(url)&&!additions.includes(url))),ridge=totals([...ridgeUrls]);
 const MiB=1024*1024;
+const finishes=totals(additions);
+assert(finishes.encoded<128*1024&&finishes.rgba<MiB,'Keep cliff backdrop and all four ground vignettes under 1 MiB decoded');
+console.log('V4 landscape',finishes);
 assert(original.encoded<MiB&&original.rgba<8*MiB,'Original Wind Pass art must fit half the recent-scenery byte allowance');
 assert(ridge.encoded<640*1024&&ridge.rgba<4.5*MiB,'Alpine set and harness exceed the additional texture budget');
 console.log('Added to full layout including native warm set',totals(added),'original Wind Pass',original,'alpine and harness',ridge);

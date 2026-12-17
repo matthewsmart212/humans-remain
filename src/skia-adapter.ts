@@ -466,7 +466,7 @@ class SkiaContext extends DrawingState{
   }
  }
  // Blend terrain contacts directly on the scene surface.
- drawTerrainTile(image:SkImage,t:TerrainView&{fadeTop:number;fadeBottom:number;fadeRight:number;fadeLeft:number;paintTop:number;paintLeft?:number;paintWidth:number;paintHeight:number;texturePhase?:readonly [number,number];maskBounds?:TerrainView;groundMaterials?:{brown:SkImage;clear:SkImage;scale:number}}){
+ drawTerrainTile(image:SkImage,t:TerrainView&{valley?:boolean;fadeTop:number;fadeBottom:number;fadeRight:number;fadeLeft:number;paintTop:number;paintLeft?:number;paintWidth:number;paintHeight:number;texturePhase?:readonly [number,number];maskBounds?:TerrainView;groundMaterials?:{brown:SkImage;clear:SkImage;scale:number}}){
   const dependencies=t.groundMaterials?[image,t.groundMaterials.brown,t.groundMaterials.clear]:[image];
   const {groundMaterials,...geometry}=t;
   const mountain=!!groundMaterials&&t.x<0&&t.y<(ORIGINAL_GROUND_BOUNDS.y-HOME_TERRAIN.border)*groundMaterials.scale;
@@ -500,7 +500,8 @@ class SkiaContext extends DrawingState{
     if(rimLeft)fade(b.x,b.y,b.x+t.fadeLeft,b.y);
     if(t.fadeBottom)fade(b.x,b.y+b.height,b.x,b.y+b.height-t.fadeBottom);
     if(t.fadeRight)fade(b.x+b.width,b.y,b.x+b.width-t.fadeRight,b.y);
-    if(rimTop||rimLeft||(mountain&&t.fadeRight)){
+    // The pass can also have an actual backdrop under the outer feather.
+    if(!t.valley&&(rimTop||rimLeft||(mountain&&t.fadeRight))){
      const outside=keep(Skia.Shader.MakeColor(Skia.Color(HOME_TERRAIN.outsideColor)));
      shader=keep(Skia.Shader.MakeBlend(BlendMode.SrcOver,outside,shader));
     }

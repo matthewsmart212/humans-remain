@@ -2,13 +2,10 @@ import {type World,timeOf} from './survival-engine';
 import type {LightViewport} from './lighting-model';
 import {type Footfall,FOOTFALL_LIFE} from './footfall';
 import {windSnowCover} from './terrain-colour-field';
+import {liquidRain,onWindRidge} from './wind-weather';
 
 type Ctx=CanvasRenderingContext2D&{strokeRounded?():void};
 const ease=(v:number)=>v<=0?0:v>=1?1:v*v*(3-2*v);
-function onRidge(w:World){
- const p=w.player;
- return p.y< -8300&&p.y> -13450&&p.x< -1160&&p.x> -3950&&w.layout?.windPassVersion&&!w.scene&&!w.weather?.reducedMotion;
-}
 
 // Use the simulation's boot contacts, including their original facing and side.
 // Hang on to the imprints a little longer than the spray, outside save / co-op
@@ -19,7 +16,7 @@ const life=3.4;
 
 /** Returns true if snow replaces the usual dirt kick on this step. */
 export function drawWindSnowTracks(ctx:Ctx,w:World){
- if(!onRidge(w)||!w.puddleMotion||w.phase==='over'||w.player.downedUntil||w.bruteGrab)return false;
+ if(!onWindRidge(w)||w.weather?.reducedMotion||!w.puddleMotion||w.phase==='over'||w.player.downedUntil||w.bruteGrab)return false;
  const motion=w.puddleMotion,t=timeOf(w);
  let steps=prints.get(motion);
  if(!steps&&!motion.trail?.length)return false;
@@ -31,7 +28,8 @@ export function drawWindSnowTracks(ctx:Ctx,w:World){
   steps.push({mark:m,at:t-m.age,cover:windSnowCover(m.x,m.y)});
  }
  const covered=(steps.at(-1)?.cover??0)>.33&&!motion.trail?.some(m=>m.wet);
- const alpha=ctx.globalAlpha*(1-(w.weather?.rain??0));
+ const rain=liquidRain(w);
+ const alpha=ctx.globalAlpha*(1-rain);
  if(!steps.length||alpha<.01)return false;
  ctx.save();
  // Two paths for the whole trail. A pale lip on the downhill side of
@@ -68,7 +66,7 @@ export function drawWindSnowTracks(ctx:Ctx,w:World){
   ctx.lineWidth=3.6;ctx.strokeStyle='#fcffff';ctx.globalAlpha=alpha*.8;ctx.stroke();
  }
  ctx.restore();
- return covered&&(w.weather?.rain??0)<.5;
+ return covered&&rain<.5;
 }
 
 type Flake={x:number;y:number;speed:number;fall:number;phase:number};
@@ -77,7 +75,7 @@ let snow:Flake[]|undefined;
 function seedSnow(){
  let seed=193;
  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
- return Array.from({length:184},()=>({
+ return Array.from({length:320},()=>({
   x:random()*tileWidth,y:random()*tileHeight,speed:65+random()*55,fall:39+random()*41,phase:random()*Math.PI*2,
  }));
 }
@@ -144,18 +142,23 @@ function plumes(ctx:Ctx,v:LightViewport,t:number,alpha:number){
 }
 
 export function drawWindSpindrift(ctx:Ctx,w:World,v:LightViewport&{scale:number},density:number,night:number){
- if(!onRidge(w))return;
+ if(!onWindRidge(w)||w.weather?.reducedMotion)return;
  const altitude=-w.player.y-8300;
  const height=.32*ease(altitude/1450)+.68*ease(altitude/4560);
- const weather=(1-(w.weather?.rain??0))*(1-.64*(w.weather?.fog??0));
+ const rain=liquidRain(w),snowfall=(w.weather?.rain??0)-rain;
+ const storm=snowfall*(.67+.33*(w.weather?.heavy??0));
+ const weather=(1-rain)*(1-.64*(w.weather?.fog??0));
  const detail=ease((v.scale/density-.16)/.18)*ease((3410-v.width)/760)*ease((1740-v.height)/430);
- const alpha=ctx.globalAlpha*weather*height*(1-.53*night)*detail;
+ const alpha=ctx.globalAlpha*weather*(height+(1-height)*storm)*(1-(.53-.11*storm)*night)*detail;
  if(alpha<.025)return;
  const t=timeOf(w);
  ctx.save();
  plumes(ctx,v,t,alpha*ease((altitude-900)/1800));
- flakes(ctx,v,t,alpha*.46,0,104,.76,2.1);
- flakes(ctx,v,t,alpha*.81,104,166,1.08,3.6);
- flakes(ctx,v,t,alpha*.56,166,184,1.72,5.4);
+ flakes(ctx,v,t,alpha*(.46+.16*storm),0,104,.76,2.1+.7*storm);
+ flakes(ctx,v,t,alpha*(.81+.13*storm),104,166,1.08,3.6+.6*storm);
+ flakes(ctx,v,t,alpha*(.56+.22*storm),166,184,1.72,5.4+1.6*storm);
+ // Storms add one closer curtain. Keep the clear-weather flakes in phase
+ // through sleet and back so the whole field never pops or changes speed.
+ if(storm)flakes(ctx,v,t,alpha*storm*.96,184,320,1.56,5.1);
  ctx.restore();
 }

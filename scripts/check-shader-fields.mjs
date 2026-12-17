@@ -62,7 +62,16 @@ try{
   const b=windowAt(-2550,y,2050,690),scene=render(mountain,b);
   assert.deepEqual(render(mountain,b,true),scene,'Replaying the climb preserves ground registration');
   const coverage=scene.filter((v,i)=>i%4===2&&v>134).length/(scene.length/4);
-  return {y,coverage};
+  // Flat input textures isolate the shape of the drifts. Allow exposed
+  // gravel, but reject widespread hard cutouts along the snow line.
+  let abrupt=0;
+  for(let row=1;row<256;row++)for(let col=1;col<256;col++){
+   const i=4*(row*256+col)+2;
+   if(Math.max(Math.abs(scene[i]-scene[i-4]),Math.abs(scene[i]-scene[i-256*4]))>35)abrupt++;
+  }
+  const sharpFraction=abrupt/(255*255);
+  assert(sharpFraction<.01,'Snow edges soften through ice and gravel at '+y);
+  return {y,coverage,sharpFraction};
  });
  assert(climb[0].coverage===0&&climb.at(-1).coverage>.56&&climb.every(({coverage},i)=>!i||coverage>climb[i-1].coverage),
   'Broken banks grow from pump to summit: '+JSON.stringify(climb));

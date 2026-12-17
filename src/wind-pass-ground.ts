@@ -3,7 +3,7 @@
 export const windPassTrail=[
  [-2060,-3610],[-2065,-3770],[-2140,-3990],[-2110,-4260],[-2130,-4470],
  [-2250,-4660],[-2490,-4840],[-2550,-5010],[-2510,-5190],[-2330,-5450],
- [-2300,-5670],[-2400,-5900],[-2490,-6150],[-2440,-6400],[-2310,-6610],
+ [-2165,-5670],[-2260,-5900],[-2490,-6150],[-2440,-6400],[-2310,-6610],
  [-2160,-6790],[-2210,-6970],[-2420,-7140],[-2640,-7270],[-2750,-7510],
  // Veer round the pump, then thread the gap between the two basalt shelves.
  [-2555,-7550],[-2450,-7755],[-2500,-7925],[-2750,-8100],[-2880,-8300],
@@ -73,6 +73,8 @@ export function windPassWear(x:number,y:number){
  let wear=Math.max(shoulder*(.72+.28*grit)*(1-.3*foot),Math.min(.82,(1-cart)*1.3));
  if(y< -6400){
   const path=Math.min(foldDistance(u,v),returnDistance(u,v));
+  // The wind scours the edge of each clearing along the line of the slope.
+  const bank=y< -8450 ? .17*Math.sin(.018*(y+.26*x))+.09*Math.sin(.039*y+.006*x):0;
   const apron=Math.min(
    Math.hypot((u+2700)/532,(v+7540)/365),
    Math.hypot((u+1210)/479,(v+6930)/271),
@@ -80,9 +82,9 @@ export function windPassWear(x:number,y:number){
    Math.hypot((u+2200)/393,(v+9075)/328),
    Math.hypot((u+2950)/503,(v+10520)/338),
    Math.hypot((u+2150)/321,(v+11770)/282),
-   Math.hypot((u+2770)/389,(v+12738)/322),
+   Math.hypot((u+2770)/308,(v+12738)/317),
   );
-  wear=Math.max(wear,Math.min(1,(87-path)/62)*(.44+.38*grit),Math.min(.84,(1-apron)*2.4)+.14*grit);
+  wear=Math.max(wear,Math.min(1,(87-path)/62)*(.44+.38*grit),Math.min(.81,(1-apron)*(2.04+bank*2.4))+.18*grit);
  }
  return wear;
 }

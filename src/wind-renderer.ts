@@ -1,3 +1,4 @@
+import {windCover,drawPipeBanks} from './wind-landscape';
 import {drawTree} from './tree-chopping';
 import {answerLamp,drawRescueLine} from './wind-line';
 import {answerAge,windBellStrike} from './wind-bell';
@@ -114,6 +115,7 @@ export function drawWindFixture(ctx:CanvasRenderingContext2D,w:World,p:Placement
  }
  if(id==='wind-steps'||id==='wind-slab'||id==='wind-pipe'){
   ctx.drawImage(im,b.x,b.y,b.width,b.height);
+  if(id==='wind-pipe')drawPipeBanks(ctx,p,imgs);
   return;
  }
  const mountain=id==='wind-rampart'||id==='wind-tooth'||id==='wind-scarp';
@@ -125,7 +127,7 @@ export function drawWindFixture(ctx:CanvasRenderingContext2D,w:World,p:Placement
    drawActorGroundShadow(ctx,p.x,p.y-width*.062,width*.51,width*.105);
    ctx.restore();
   }
-  if(w.player.y<p.y-18&&Math.abs(w.player.x-p.x)<width*.45&&w.player.y>b.y+15)ctx.globalAlpha*=.38;
+  ctx.globalAlpha*=windCover(p,b,w.player);
   if(mountain)ctx.drawImage(im,b.x,b.y,b.width,b.height);
   else drawTree(ctx,im,w,p);
   ctx.restore();
@@ -135,6 +137,18 @@ export function drawWindFixture(ctx:CanvasRenderingContext2D,w:World,p:Placement
  const progress=w.progression?.windPass;
  drawActorGroundShadow(ctx,p.x,p.y-width*.05,width*.62,width*.16);
  ctx.drawImage(im,b.x,b.y,b.width,b.height);
+ if(id==='wind-satchel'){
+  // A matching strip of the school scarf, knotted around the handle.
+  ctx.save();ctx.translate(b.x,b.y);ctx.scale(b.width/192,b.height/192);
+  ctx.beginPath();ctx.moveTo(115,10);ctx.lineTo(136,5);ctx.lineTo(145,27);
+  ctx.lineTo(166,39);ctx.lineTo(180,73);ctx.lineTo(161,65);ctx.lineTo(153,78);
+  ctx.lineTo(140,42);ctx.lineTo(119,32);ctx.closePath();
+  ctx.fillStyle='#a7281a';ctx.fill();ctx.strokeStyle='#461711';ctx.lineWidth=4;ctx.stroke();
+  ctx.fillStyle='#f45325';ctx.fillRect(120,11,14,9);
+  ctx.strokeStyle='#f0bc7c';ctx.lineWidth=5;ctx.beginPath();
+  ctx.moveTo(150,53);ctx.lineTo(168,46);ctx.moveTo(153,61);ctx.lineTo(171,54);ctx.stroke();
+  ctx.restore();
+ }
  if(id==='wind-bench'&&p.id===id)drawRescueLine(ctx,w,p.x,p.y,p.scale,imgs[assetImageKey(WIND_HARNESS)]);
  if(id==='wind-bench'&&(progress?.answered||progress?.harness))enamelCup(ctx,b,.135,.57,b.width/186,!!progress?.tank);
  if(id==='wind-spring'){

@@ -11,6 +11,7 @@ try{
  const model=path.join(temp,'model.cjs');
  await build({stdin:{contents:`
   export * from './src/wind-spindrift';
+  export {liquidRain} from './src/wind-weather';
   export {windSnowCover} from './src/terrain-colour-field';
   export {stepPuddles} from './src/puddle-motion';
   export {createSkiaAdapter} from './src/skia-adapter';
@@ -23,7 +24,7 @@ try{
  const width=844,height=390,surface=api.Surface.Make(width,height),canvas=surface.getCanvas();
  const ctx=new adapter.SkiaContext(canvas,width,height,font);
  const player={x:-2770,y:-12624,walkDistance:12,moving:false,hp:100};
- const weather={reducedMotion:false,rain:0,fog:0};
+ const weather={reducedMotion:false,rain:0,fog:0,flash:0,heavy:0,rainTravel:780,time:2};
  const w={layout:{windPassVersion:2,items:[]},tick:1500,player,weather};
  const view={x:-3670,y:-13040,width:1800,height:height*1800/width,scale:width/1800};
  const frame=(night=0,tracks=false)=>{
@@ -56,7 +57,30 @@ try{
  player.y=-7650;quiet();
  player.y=-12750;player.x=14300;quiet();
  player.x=-2770;weather.reducedMotion=true;quiet();weather.reducedMotion=false;
- weather.rain=1;quiet();weather.rain=0;
+ weather.rain=1;weather.heavy=1;
+ const storm=frame();
+ assert(light(storm)>light(day),'Heavy summit precipitation adds a closer curtain of snow');
+ assert.deepEqual(frame(),storm,'Snow pauses with the game');
+ const drops=()=>{
+  canvas.clear(api.Color('#000000'));
+  ctx.save();ctx.scale(view.scale,view.scale);ctx.translate(-view.x,-view.y);
+  ctx.drawWeather(weather,{...view,pixelRatio:1,liquidRain:m.liquidRain(w)},0,[]);
+  ctx.restore();surface.flush();
+  const image=surface.makeImageSnapshot(),data=image.readPixels();image.dispose();
+  return light(data);
+ };
+ assert.equal(drops(),0,'No rain streaks or rain rings on the summit');
+ weather.flash=.1;assert(drops()>0,'Snow does not suppress lightning');weather.flash=0;
+ weather.reducedMotion=true;quiet();weather.reducedMotion=false;
+ player.y=-9480;
+ assert.equal(m.liquidRain(w),.5);
+ const mixed=drops();
+ player.y=-7660;
+ assert(mixed>0&&mixed<drops(),'Mixed sleet at the header tank gives way to rain below');
+ player.y=-12750;player.x=14300;
+ assert.equal(m.liquidRain(w),1,'Other regions see ordinary rain');
+ player.x=-2770;w.scene={};assert.equal(m.liquidRain(w),1);delete w.scene;
+ weather.rain=0;weather.heavy=0;
  w.scene={};quiet();delete w.scene;
  delete w.layout.windPassVersion;quiet();w.layout.windPassVersion=2;
  quiet({...view,width:4320,height:2160});
@@ -88,6 +112,10 @@ try{
  assert.deepEqual(imprint,frame(0,true),'Drawing the same step twice cannot stamp another print');
  weather.reducedMotion=true;assert.equal(light(frame(0,true)),0);weather.reducedMotion=false;
  w.tick+=210;assert.equal(light(frame(0,true)),0,'Wind fills the bootprint');
+ weather.rain=1;
+ assert(contact(-2750,-7600).wet,'Rain leaves wet footfalls near the pump');
+ assert(!contact(-2800,-12220).wet,'A snowstorm preserves powder contacts');
+ assert(light(frame(0,true))>0,'Bootprints and kicked powder remain visible in snowstorms');
  ctx.dispose();surface.dispose();font.dispose();adapter.disposeLighting();
  console.log('PASS  Wind Pass flurries, altitude, night, weather, reduced motion and real gait prints in CanvasKit');
 }finally{fs.rmSync(temp,{recursive:true,force:true})}

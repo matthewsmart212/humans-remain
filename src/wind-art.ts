@@ -5,6 +5,7 @@ import type {CollisionPoint} from './asset-collision';
 export const isLootBackpack=(id:string)=>id===EVACUATION_BACKPACK_ID||id==='wind-satchel';
 export const WIND_HARNESS='/survival/equipment/rescue-harness-v1.webp';
 const url=(part:string)=>'/survival/wind-pass-v1/'+part+'.webp';
+export const WIND_ACCENTS=url('accents'),WIND_GORGE=url('gorge');
 export const WIND_ROTOR=url('rotor'),WIND_LAMP=url('lamp');
 
 // Normalized solid polygons follow the ground contact, never the canopy.

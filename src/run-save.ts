@@ -1,6 +1,6 @@
 import {placeEastRelay} from './east-relay';
 import {placeWindPass} from './wind-pass';
-import {WIND_PASS_VERSION} from './wind-pass-version';
+import {validWindPassVersion} from './wind-pass-version';
 import {validWindPass} from './wind-pass-quest';
 import {terraceCycle,terracePeriod,trainBlocked} from './terrace-cycle';
 import {scanReach} from './yard-scan';
@@ -43,7 +43,7 @@ import {resetHound} from './hound-ai';
 import {addApprovedCampGarden} from './camp-garden-placement';
 import {addWildPotatoes,addWildCarrots,addNorthwestTestCrops} from './potato-planting';
 import {GARDEN_PLACEMENT_ID} from './camp-garden-art';
-import {placementBodies,layoutBlocked} from './world-layout';
+import {placementBodies,layoutBlocked,type Placement} from './world-layout';
 import {placeSouthFacingHeadquarters} from './headquarters-south-placement';
 import {fitHeadquartersInterior,headquartersRefitReturnPoint} from './headquarters-interior';
 import {hitCollider} from './camp-collision';
@@ -175,20 +175,23 @@ export function migrateSavedCampPerimeter(w:World,route:{sceneId:string;spawn:Sa
  return true;
 }
 /** The approach crosses older playable ground. Leave every saved occupant
- * and landing exactly where it was. Only the newly added prop can yield. */
+ * and landing exactly where it was. New or moved scenery yields to them. */
 function migrateWindPass(w:World,landings:SavedPoint[]){
  const layout=w.layout!,next=placeWindPass(layout);
  if(next===layout)return;
  const q=w.patchQuest;
  const occupied=[...landings,layout.spawn,...w.loot,...w.animals,...w.enemies,
   ...(q?.servoInstalled?[q.position,...q.followTrail,...q.homeTrail]:[])];
+ const coversOccupant=(p:Placement)=>placementBodies(p).some(c=>occupied.some(a=>hitCollider(c,a.x,a.y,22)));
  const existing=new Map(layout.items.map(p=>[p.id,p]));
  const items=[];
  for(const p of next.items){
   const old=existing.get(p.id);
-  if(p.solid&&p.id.startsWith('wind-')&&(!old||old.x!==p.x||old.y!==p.y)&&
-     placementBodies(p).some(c=>occupied.some(a=>hitCollider(c,a.x,a.y,22)))){
-   if(p.id===p.assetId||p.id==='wind-supply')items.push({...p,solid:false}); // retain interactions
+  if(p.solid&&p.id.startsWith('wind-')&&(!old||old.x!==p.x||old.y!==p.y)&&coversOccupant(p)){
+   // A moved tree or boulder may already be partly harvested. Keep its
+   // original position and ID whenever that footprint is still free.
+   if(old&&p.id.startsWith('wind-grove-')&&!coversOccupant(old))items.push(old);
+   else if(p.id===p.assetId||p.id==='wind-supply')items.push({...p,solid:false}); // retain interactions
    continue;
   }
   items.push(p);
@@ -215,7 +218,7 @@ export function decodeRun(text:string):TravelSnapshot{
   if(w.layout.patchSiteVersion!==undefined&&w.layout.patchSiteVersion!==1)throw Error('The saved maintenance site version is unsupported.');
   if(!validPatchQuest(w.patchQuest))throw Error('The saved companion progress is incomplete.');
   if(!validWindPass(w.progression?.windPass))throw Error('The saved Wind Pass progress is incomplete.');
-  if(w.layout.windPassVersion!==undefined&&w.layout.windPassVersion!==1&&w.layout.windPassVersion!==2&&w.layout.windPassVersion!==WIND_PASS_VERSION)throw Error('The saved Wind Pass version is unsupported.');
+  if(!validWindPassVersion(w.layout.windPassVersion))throw Error('The saved Wind Pass version is unsupported.');
   if(!validDepotRaid(w.depotRaid)||!validDepotEnemies(w.enemies,w.depotRaid))throw Error('The saved depot encounter is incomplete.');
   if(['cookedFish','cookedCarp','cookedPike'].some(key=>{const value=w[key as 'cookedFish'|'cookedCarp'|'cookedPike'];return value!==undefined&&(!Number.isSafeInteger(value)||value<0)}))throw Error('The saved fish inventory is incomplete.');
   if(w.progression&&!validRestorationSave(w.progression))throw Error('The saved building repairs are incomplete.');

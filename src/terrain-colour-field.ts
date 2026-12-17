@@ -28,16 +28,21 @@ function noise(x:number,y:number){
 // Wind cuts across the face of the pass. Long soft banks follow the folds
 // of the hillside, interrupted by small fans of exposed scree.
 function windSlope(x:number,y:number,wear:number){
- const spur=noise(x/370+4,y/340+7)-.5;
- const fold=noise(x/169+spur,y/136)-.5;
- const u=x+135*spur+63*fold,v=y+.22*x+195*spur+85*fold;
- const ribs=noise(u/286,v/83)-.5;
- const chip=noise(u/73,v/46)-.5;
- // Backlight each break of slope, with the steep face falling into shadow.
- const lift=noise(u/286,(v+26)/83)-noise(u/286,(v-26)/83);
- const crest=clamp(.5+1.4*lift+.69*ribs+.74*chip);
- const altitude=smooth(6740,13970,-y);
- let drift=.02+.812*altitude+.48*spur+.44*fold+.68*ribs+.39*chip-.78*wear;
+ const spur=noise(x/405+4,y/339+7)-.5;
+ const fold=noise(x/271+spur,y/94)-.5;
+ const u=x+88*spur+35*fold,v=y+.257*x+111*spur+42*fold;
+ // Both the height and the downslope derivative come from one strip
+ // of rock. Preserve a long sun-facing shelf and the shadow beneath it.
+ const col=u/358,row=v/104,c=Math.floor(col),r=Math.floor(row);
+ const z=smooth(0,1,col-c),t=row-r;
+ const near=hash(c,r)*(1-z)+hash(c+1,r)*z;
+ const far=hash(c,r+1)*(1-z)+hash(c+1,r+1)*z;
+ const ribs=near+(far-near)*t*t*(3-2*t)-.5;
+ const lift=4*t*(1-t)*(far-near);
+ const chip=noise(u/143,v/39)-.5;
+ const crest=clamp(.52+1.13*lift+.29*ribs+.62*chip+.34*fold);
+ const altitude=smooth(6600,13900,-y);
+ let drift=.086+.745*altitude+.25*spur+.28*fold+.47*ribs+.35*chip-.78*wear;
  // The wind fills both exposed saddles. Leave enough powder across each
  // turn for several boot strikes before the ruts emerge on the far side.
  if(y< -10400){
@@ -54,7 +59,7 @@ function windSlope(x:number,y:number,wear:number){
 export function windSnowCover(x:number,y:number){
  if(y> -8050||x>0||x< -3900||y< -13450)return 0;
  const drift=windSlope(x,y,windPassWear(x,y))[1];
- return smooth(.39,.61,drift)*smooth(8050,8880,-y);
+ return smooth(.26,.62,drift)*smooth(8050,8880,-y);
 }
 export function terrainColourAt(x:number,y:number){
  const wx=(x-HOME_TERRAIN.border)*EAST_TERRAIN_SCALE,wy=(y-HOME_TERRAIN.border)*EAST_TERRAIN_SCALE;
@@ -79,7 +84,12 @@ export function terrainColourAt(x:number,y:number){
   return [Math.max(smooth(.44,.61,field),wear)*(1-alpine)+clear*alpine,
    brown*(1-wear)*(1-alpine)+drift*alpine,dark*(1-wear)*(1-alpine)+crest*alpine,wear*.36] as const;
  }
- if(wear>0)return [Math.max(smooth(.44,.61,field),wear),brown*(1-wear),dark*(1-wear),wear*.36] as const;
+ if(wear>0){
+  // Scuffed flint shows in the two cart ruts. Let the forest
+  // grade return both south of the cart and under the alpine overlap.
+  const ruts=smooth(3940,4990,-wy)*smooth(-6440,-5920,wy);
+  return [Math.max(smooth(.44,.61,field),wear),brown*(1-wear),dark*(1-wear),wear*(.36+.30*ruts*wear)] as const;
+ }
  return [Math.max(smooth(.44,.61,field),trail),brown,dark*(1-trail*.95),ash] as const;
 }
 let field:Uint8Array|undefined;

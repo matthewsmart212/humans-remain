@@ -31,8 +31,13 @@ export function windReveal(w:World,base:{x:number;y:number;scale:number},width:n
    const follow=smooth((age-3.6)/1.45);
    const cx=base.x+width/2/base.scale;
    const midX=p.x+(193-106*follow)*p.scale;
+   // Keep the far lantern below the clock. Only the original bell
+   // overlooks the ravine. A moved one retains the ordinary map clamp.
+   const peak=p.x===-2770&&p.y===-12950&&width>height;
+   const lift=peak?Math.min(206,height*.212/scale)*(1-follow):0;
+   const top=worldBounds(w).top-(peak?215:0);
    return {scale,x:cx+(midX-cx)*t-width/2/scale,
-    y:Math.max(worldBounds(w).top,base.y+(p.y-32*p.scale-height/2/scale-base.y)*t)};
+    y:Math.max(top,base.y+(p.y-32*p.scale-lift-height/2/scale-base.y)*t)};
   }
   // Lift the roof clear of the frame as the bell swings. At atlas-like
   // zoom levels keep the existing north clamp and the hunter in view.
