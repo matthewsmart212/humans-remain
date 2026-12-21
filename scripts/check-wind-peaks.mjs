@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {build} from 'esbuild';
 
-const modules=['authored-world','imported-art','world-assets','world-layout','wind-peaks','wind-landscape','puddle-motion','puddle-renderer'];
+const modules=['authored-world','imported-art','world-assets','world-layout','wind-peaks','wind-landscape','wind-art','wind-contacts','wind-range','puddle-motion','puddle-renderer'];
 const {outputFiles}=await build({stdin:{contents:modules.map(id=>"export * from './src/"+id+"';").join('\n'),resolveDir:process.cwd()},
  bundle:true,write:false,platform:'node',format:'esm',logLevel:'silent'});
 const g=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].text).toString('base64'));
@@ -53,3 +53,55 @@ for(const p of peaks){
  }
 }
 console.log('PASS',peaks.length,'crags, mirrored sight lines, spring contact, dry islands, clip winding and ripple lifetime');
+
+// Exercise the drawable geometry even without a GPU. A walkable rim
+// must reveal the floor under the local survivor, and keep unrelated
+// placements and other biomes free of the stock stair treatment.
+const imgs=Object.fromEntries(Object.values(g.requiredImages(layout.items.map(p=>p.assetId))).map(url=>[g.assetImageKey(url),url]));
+const seen=[],rotations=[],stack=[];
+const brush={
+ globalAlpha:1,
+ save(){stack.push(this.globalAlpha)},
+ restore(){assert(stack.length);this.globalAlpha=stack.pop()},
+ translate(){},scale(){},transform(){},rotate(r){rotations.push(r)},
+ createRadialGradient(){return {addColorStop(){}}},fillRect(){},
+ drawImage(url,...rect){seen.push({url,opacity:this.globalAlpha,rect})},
+ drawDepotShadow(url){seen.push({url,opacity:this.globalAlpha})},
+};
+function range(x,y){
+ seen.length=0;
+ g.drawWindRange(brush,imgs,{x:x-900,y:y-420,width:1800,height:840,scale:1},{x,y});
+ assert.equal(stack.length,0);
+ return seen.slice();
+}
+assert(!range(1717,1347).length,'No distant mountain draws at camp');
+assert(range(-2770,-12905).some(d=>d.url===g.WIND_DIVIDE),'View past the bell');
+assert(range(-3610,-9560).some(d=>d.opacity<.3),'Reveal the near western shelf');
+const rows=new Set(),steps=layout.items.filter(p=>p.assetId==='wind-steps'&&p.id.startsWith('wind-ridge-'));
+assert.equal(steps.length,12);
+for(const p of steps){
+ assert(!g.hasWindCut({...p,id:'editor-copy'},imgs));
+ assert(!g.drawWindCut(brush,p,{}),'Use original art until the sheet arrives');
+ assert(g.drawWindCut(brush,p,imgs));
+ const {url,rect}=seen.at(-1);
+ assert.equal(url,g.WIND_CUTS);
+ const [,sy,sw,sh,x,y,w,h]=rect;
+ assert.equal(sw,832);assert.equal(sh,172);
+ rows.add(sy);
+ assert(x<0&&y<0&&x+w>0&&y+h>0,'Steps cross their placement anchor');
+}
+assert.deepEqual([...rows].sort((a,b)=>a-b),[0,172,344]);
+const pump=layout.items.find(p=>p.id==='wind-pump');
+function shadow(phase,running){
+ seen.length=0;rotations.length=0;
+ const world={tick:1200,phase,weather:{fog:0,rain:0},progression:{windPass:{pump:running}}};
+ g.windContacts(brush,pump,imgs,g.placementBounds(pump),world,1.6)();
+ assert.equal(stack.length,0);
+ return seen.map(d=>d.url);
+}
+assert(shadow('day',true).includes(g.WIND_ROTOR));
+assert.deepEqual(rotations,[g.windRotorAngle(1.6)]);
+shadow('day',false);
+assert(!rotations.length);
+assert(!shadow('night',true).length);
+console.log('PASS mountain visibility, all twelve stair crossings and day/night sail contact');

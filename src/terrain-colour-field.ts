@@ -25,6 +25,37 @@ function noise(x:number,y:number){
  const ix=Math.floor(x),iy=Math.floor(y),fx=fract(x),fy=fract(y),u=fx*fx*(3-2*fx),v=fy*fy*(3-2*fy);
  return (hash(ix,iy)*(1-u)+hash(ix+1,iy)*u)*(1-v)+(hash(ix,iy+1)*(1-u)+hash(ix+1,iy+1)*u)*v;
 }
+// Each change of grade is a shelf in the mountain's exposed rock. Anchor
+// the light on its top lip, then run the cast shadow down across the path.
+// Each row gives the step foot in world x and y, half width and slope (dy/dx).
+const shelves=[
+ [-2240,-6990,660,-.17],[-2450,-7860,715,-.23],[-2880,-8390,720,.04],
+ [-2570,-8810,565,.27],[-2820,-9545,684,-.34],[-2874,-9750,570,.14],
+ [-2605,-10663,687,.01],[-2518,-10972,634,.37],[-2290,-11360,595,-.16],
+ [-2455,-11949,764,-.18],[-2890,-12231,617,-.35],[-2975,-12410,592,.07],
+ [-2482,-12777,639,-.26],
+ // Short ledges visible on the flanks of the eastern return.
+ [-1290,-7580,570,.26],[-1700,-9070,457,-.23],[-1470,-9908,608,.25],
+ [-1770,-10575,350,-.12],[-1550,-11835,484,.36],[-2110,-12344,412,.16],
+] as const;
+function stepLight(x:number,y:number,warp:number){
+ let value=0;
+ for(const shelf of shelves){
+  const dy=y-shelf[1];
+  // Even at maximum tilt and warp, the lip fades within this row range.
+  if(Math.abs(dy)>565)continue;
+  const dx=x-shelf[0],u=Math.abs(dx)/shelf[2];
+  if(u>=1)continue;
+  // A slight uphill bow helps the steps read as cuts into the slope.
+  const d=dy+48-dx*shelf[3]+warp+u*u*42;
+  const shoulder=1-smooth(.47,1,u);
+  const lit=1-smooth(0,75,Math.abs(d+64));
+  const shadow=1-smooth(0,132,Math.abs(d-27));
+  value+=shoulder*(.43*lit-.44*shadow);
+ }
+ return value;
+}
+
 // Wind cuts across the face of the pass. Long soft banks follow the folds
 // of the hillside, interrupted by small fans of exposed scree.
 function windSlope(x:number,y:number,wear:number){
@@ -41,11 +72,15 @@ function windSlope(x:number,y:number,wear:number){
  const lift=4*t*(1-t)*(far-near);
  const chip=noise(u/170,v/41)-.5;
  const altitude=smooth(6890,13800,-y);
- // The flanks fall into shade while open shelves catch the sun.
- const openSky=1-smooth(262,1100,Math.abs(x+2460+288*spur));
- const sun=smooth(-.35,.16,ribs+.6*spur+.34*fold+.16*chip);
- const crest=clamp(.15+.36*sun+.27*openSky+.51*lift+.47*chip+.08*fold+.05*wear);
- let drift=.129+.69*altitude+.15*spur+.20*fold+.32*ribs+.25*chip-.79*wear;
+ const ledge=stepLight(x,y,42*spur+44*fold+26*chip);
+ // The western ridge throws a long blue shadow. Snow gathers in the
+ // opposing wall's lee but thins where wind scours the steeper faces.
+ const west=1-smooth(-3510,-2760,u+95*spur-214*ribs);
+ const east=smooth(-2100,-1480,u+52*fold+124*spur-226*ribs)*smooth(8100,8820,-y);
+ const sky=.65-.48*west-.45*east;
+ const crest=clamp(sky+.21*ribs+.23*spur+.31*lift+.18*chip+.04*fold+ledge);
+ const powder=.077+.71*altitude+.20*spur+.22*fold+.25*ribs+.24*chip;
+ let drift=powder-(.64+.26*spur)*wear+.29*ledge+.16*east-.03*west;
  // The wind fills both exposed saddles. Leave enough powder across each
  // turn for several boot strikes before the ruts emerge on the far side.
  if(y< -10400){
@@ -55,7 +90,7 @@ function windSlope(x:number,y:number,wear:number){
   const driftLine=1-smooth(.06,1,saddle);
   drift=Math.max(drift,(.73+.2*chip+.14*ribs)*driftLine);
  }
- return [Math.max(wear,clamp(.46+.91*fold+.72*spur-.63*ribs+.71*chip)),clamp(drift),crest,wear*.36] as const;
+ return [Math.max(wear,clamp(.47+.85*fold+.79*spur-.63*ribs+.72*chip+.21*ledge)),clamp(drift),crest,wear*.36] as const;
 }
 
 /** Coarse world-space snow for footsteps, before fine painted flecks. */

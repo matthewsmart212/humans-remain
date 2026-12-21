@@ -1,3 +1,5 @@
+import {drawWindCut} from './wind-range';
+import {windRotorAngle} from './wind-contacts';
 import {windCrag} from './wind-peaks';
 import {windCover,drawPipeBanks} from './wind-landscape';
 import {drawTree} from './tree-chopping';
@@ -114,6 +116,7 @@ export function drawWindFixture(ctx:CanvasRenderingContext2D,w:World,p:Placement
   }
   return;
  }
+ if(id==='wind-steps'&&drawWindCut(ctx,p,imgs))return;
  if(id==='wind-steps'||id==='wind-slab'||id==='wind-pipe'){
   ctx.drawImage(im,b.x,b.y,b.width,b.height);
   if(id==='wind-pipe')drawPipeBanks(ctx,p,imgs);
@@ -163,7 +166,7 @@ export function drawWindFixture(ctx:CanvasRenderingContext2D,w:World,p:Placement
    // Front-on axle, with the blade circle foreshortened in the vertical plane.
    ctx.translate(b.x+b.width*.505,b.y+b.height*.35);
    ctx.scale(b.width/550,b.height/788*.93);
-   if(progress?.pump)ctx.rotate(time*.83+.15*Math.sin(time*1.6));
+   if(progress?.pump)ctx.rotate(windRotorAngle(time));
    ctx.drawImage(wheel,-267,-275,534,550);
   }
  }else if(post){

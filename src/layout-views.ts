@@ -22,6 +22,10 @@ export function layoutViews(layout?:WorldLayout):Index{
   const b=placementBounds(p),rects=[b];
   // Include the overhead cable even when the bench is just off camera.
   const cable=p.id==='wind-bench'&&p.assetId===p.id;
+  if(a.id==='wind-steps'&&p.id.startsWith('wind-ridge-')){
+   const half=(p.y> -6600?740:512)*p.scale;
+   rects.push({x:p.x-half,y:p.y-200*p.scale,width:2*half,height:240*p.scale});
+  }
   if(cable)rects.push({x:p.x,y:p.y-500*p.scale,width:626*p.scale,height:500*p.scale});
   if(a.ground){const [x,y,w,h]=a.ground.rect;rects.push({x:b.x+x*b.width,y:b.y+y*b.height,width:w*b.width,height:h*b.height})}
   if(a.roofRect){const [x,y,w,h]=a.roofRect;rects.push({x:b.x+x/a.crop[2]*b.width,y:b.y+y/a.crop[3]*b.height,width:w/a.crop[2]*b.width,height:h/a.crop[3]*b.height})}

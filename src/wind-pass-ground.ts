@@ -59,35 +59,37 @@ function trackDistance(trail:readonly (readonly [number,number])[]){
 const mainDistance=trackDistance(windPassTrail);
 const foldDistance=trackDistance(foldTrail);
 const returnDistance=trackDistance(returnTrail);
+const squaredDistance=(dx:number,dy:number)=>dx*dx+dy*dy;
 
 // Soil disturbance in the existing colour field. Double ruts narrow to
-// foot traffic after the tent. Soft aprons collect around the work sites.
+// foot traffic above the tank. Soft aprons collect around the work sites.
 export function windPassWear(x:number,y:number){
  if(y>-3400||y< -13360||x< -3750||x> -160)return 0;
  const u=x+14*Math.sin(.019*y+.008*x)+9*Math.cos(.049*x-.031*y);
  const v=y+19*Math.sin(.013*x-.021*y)+8*Math.sin(.027*x+.045*y);
  const grit=.5+.25*Math.sin(x*.029-y*.023)+.25*Math.cos(x*.061+y*.034);
  const rut=mainDistance(u,v);
- const foot=Math.min(1,Math.max(0,(-y-10400)/570));
+ const foot=Math.min(1,Math.max(0,(-y-8740)/870));
  const terrace=Math.max(0,Math.min(1,(-y-6670)/1080));
- const shoulderWidth=56+24*grit+terrace*(21*grit+16*foot);
+ const shoulderWidth=56+24*grit+21*terrace*(grit+foot);
  const shoulder=Math.max(0,Math.min(1,(shoulderWidth-Math.abs(rut-51*(1-foot)))/(47+terrace*14)));
  const cart=Math.hypot((u+2650)/315,(v+5020)/193);
- let wear=Math.max(shoulder*(.72+.28*grit)*(1-.22*foot),Math.min(.82,(1-cart)*1.3));
+ let wear=Math.max(shoulder*(.72+.28*grit)*(1-.14*foot),Math.min(.82,(1-cart)*1.3));
  if(y< -6400){
   const path=Math.min(foldDistance(u,v),returnDistance(u,v));
   // The wind scours the edge of each clearing along the line of the slope.
   const bank=y< -8450 ? .17*Math.sin(.018*(y+.26*x))+.09*Math.sin(.039*y+.006*x):0;
-  const apron=Math.min(
-   Math.hypot((u+2700)/532,(v+7540)/365),
-   Math.hypot((u+1210)/479,(v+6930)/271),
-   Math.hypot((u+921)/315,(v+6940)/365),
-   Math.hypot((u+2200)/393,(v+9075)/328),
-   Math.hypot((u+2950)/497,(v+10520)/314),
-   Math.hypot((u+2145)/364,(v+11770)/262),
-   Math.hypot((u+2770)/392,(v+12738)/312),
-  );
-  wear=Math.max(wear,Math.min(1,(101-path)/76)*(.54+.24*grit),Math.min(.81,(1-apron)*(2.04+bank*2.4))+.18*grit);
+  // Only take a square root for the closest clearing on cold entry.
+  const apron=Math.sqrt(Math.min(
+   squaredDistance((u+2700)/532,(v+7540)/365),
+   squaredDistance((u+1210)/479,(v+6930)/271),
+   squaredDistance((u+921)/315,(v+6940)/365),
+   squaredDistance((u+2200)/393,(v+9075)/328),
+   squaredDistance((u+2950)/497,(v+10520)/314),
+   squaredDistance((u+2145)/364,(v+11770)/262),
+   squaredDistance((u+2770)/392,(v+12738)/312),
+  ));
+  wear=Math.max(wear,Math.min(1,(101-path)/76)*(.45+.32*grit),Math.min(.81,(1-apron)*(2.04+bank*3.4))+.18*grit);
  }
  return wear;
 }

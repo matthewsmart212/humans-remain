@@ -1,3 +1,5 @@
+import {drawWindRange} from './wind-range';
+import {windContacts} from './wind-contacts';
 import {drawWindValley,windFooting,windCover} from './wind-landscape';
 import {drawBuckleFlash} from './wind-line';
 import {windReveal} from './wind-moment';
@@ -184,6 +186,11 @@ export function placedDrawables(ctx:CanvasRenderingContext2D,imgs:Record<string,
    for(const part of fishingPierForegroundDrawables(ctx,im,p))add(part);
    continue;
   }
+  const animate=viewport&&!w.scene&&!restoration&&!w.weather?.reducedMotion;
+  if(p.id.startsWith('wind-')){
+   const contact=windContacts(ctx,p,imgs,b,w,animate?timeOf(w):0);
+   if(contact)add({layer:a.id==='wind-pipe'||a.id==='wind-slab'?-6.5:-5.5,y:p.y,draw:contact},true);
+  }
   if(a.id.startsWith('wind-')||p.id.startsWith('wind-')&&(a.id==='art_scenery_hollow_birch_log'||a.id==='smallholding-kindling')){
    const support=windFooting(ctx,p,imgs,b);
    if(support)add({layer:-7,y:p.y,draw:support},true);
@@ -253,7 +260,6 @@ export function placedDrawables(ctx:CanvasRenderingContext2D,imgs:Record<string,
   const animatePlant=!!a.foliage&&(viewport?.scale??1)>=.42&&!!w.foliageMotions?.[p.id];
   const sheet=imgs[assetImageKey(WOODEN_LOOT_SHEET)]||(a.id===WOODEN_LOOT_ID?imgs.depotCacheSheet:undefined);
   const scenery=imgs[assetImageKey(CAMP_SCENERY)];
-  const animate=viewport&&!w.scene&&!restoration&&!w.weather?.reducedMotion;
   const drawBase=()=>{
    if(a.id==='wind-pools')return drawPuddle(ctx,im,w,p,a);
    if(a.id.startsWith('wind-'))return drawWindFixture(ctx,w,p,b,im,imgs,animate?timeOf(w):0);
@@ -356,7 +362,8 @@ export function placedDrawables(ctx:CanvasRenderingContext2D,imgs:Record<string,
   for(let i=first;i<out.length;i++){
    out[i].layer??=p.layer??0;
   }
-  const grade=!w.scene&&!a.id.startsWith('wind-')&&(rock||isFoliageAsset(a))
+  const grade=!w.scene&&!a.id.startsWith('wind-')&&
+   (rock||isFoliageAsset(a)||a.id==='art_puddle_lobed'&&p.y< -9400&&p.id.startsWith('wind-'))
    ?(w.layout?.windPassVersion&&p.y< -5370&&p.x< -310?alpineVergeGrade(p.x,p.y,!!rock):
     depotEnabled(w.layout)?yardVergeGrade(p,p.x/EAST_TERRAIN_SCALE+HOME_TERRAIN.border,p.y/EAST_TERRAIN_SCALE+HOME_TERRAIN.border,!!rock):undefined)
    :undefined;
@@ -447,6 +454,7 @@ export function drawWorldEditor(ctx:CanvasRenderingContext2D,atlas:Atlas,imgs:Re
  clearTerrainViewport(ctx);if(w.scene){ctx.fillStyle=w.scene.background;ctx.fillRect(0,0,ctx.canvas.width,ctx.canvas.height)}ctx.save();ctx.scale(c.scale,c.scale);ctx.translate(-c.x,-c.y);if(w.combatTest&&!w.weather?.reducedMotion){const t=timeOf(w),amount=Math.min(1,Math.max(0,(w.shakeUntil-t)/.12));if(amount)ctx.translate(Math.sin(t*139)*2*amount/c.scale,Math.cos(t*113)*1.5*amount/c.scale)}if(w.scene)drawSceneTerrain(ctx,imgs,w.scene,viewport);else{
   const valley=!!w.layout?.windPassVersion&&drawWindValley(ctx,imgs,viewport);
   drawHomeTerrain(ctx,imgs,w.layout?.terrainImage,w.layout?.terrainBorder,viewport,depotOpaqueAreas(imgs,w.layout),valley);
+  if(w.layout?.windPassVersion)drawWindRange(ctx,imgs,viewport,view.playing?w.player:undefined);
  }
  drawDepotGround(ctx,imgs,w,viewport);
  drawFishingSiteGround(ctx,imgs,w,viewport);

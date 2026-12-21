@@ -202,6 +202,31 @@ function windMapInk():PlayerMapPath[]{
   layer('wash-'+i,wash,colour);
  }
  const shade=batch(),lit=batch(),lee=batch(),ice=batch(),hatch=batch(),ink=batch(),scree=batch();
+ // Join the individual peaks with shadow on the inside of each ridge.
+ // Draw into existing ink batches so opening the atlas needs no new tile
+ // workers. Short downhill strokes break off at saddles and the garden.
+ function escarpment(edge:number,sign:number,spurs:number[][]){
+  const foot=spurs.map(([y,w])=>({x:edge+w*sign,y}));
+  addShape(shade,[{x:edge,y:foot[0].y},...foot,{x:edge,y:foot[foot.length-1].y}]);
+  addShape(scree,foot,false);
+  for(let i=1;i<foot.length;i++){
+   const a=foot[i-1],b=foot[i],length=b.y-a.y;
+   if(length<230||sign*(a.x-edge)<130)continue;
+   const x=a.x-sign*(i%2?105:74);
+   addShape(scree,[{x,y:a.y+26},{x:x+sign*26,y:a.y+88},{x:a.x-sign*42,y:a.y+155}],false);
+  }
+ }
+ escarpment(-3860,1,[
+  [-13406,396],[-12960,632],[-12780,504],[-12240,328],[-11904,515],
+  [-11450,724],[-11240,566],[-10840,494],[-10460,652],[-10090,349],
+  [-9710,572],[-9300,696],[-8815,366],[-8140,552],[-7660,742],[-7160,433],[-6630,124],
+ ]);
+ escarpment(-1328,-1,[
+  [-13406,682],[-12952,972],[-12830,569],[-12503,387],[-12170,261],
+  [-11777,163],[-11250,417],[-10902,194],[-10517,358],[-10023,420],
+  [-9555,245],[-8960,145],[-8730,302],
+ ]);
+ escarpment(-162,-1,[[-8730,1170],[-8410,971],[-8266,465],[-7730,223],[-7420,351],[-6750,106]]);
  // Each profile has a broken skyline and asymmetric buttresses. Keep the
  // bright face west, even where the crest leans into the pass.
  function fell(x:number,y:number,w:number,h:number,bend:number,spur:-1|0|1){

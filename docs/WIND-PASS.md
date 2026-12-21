@@ -18,6 +18,12 @@ The lower ruts turn east around the berry patch. Exposed pipe collars rise from 
 
 Below the cistern, water spills through a low rock shelf. The six stepping stones stay dry. Walking through the shallows makes ripples, and running kicks up spray. Snow sits on the uphill shoulders above the tank. Six mountain profiles follow the painted skyline when Hunter moves behind them. The blue cliff face stays fixed to the ledge while the far valley moves with the camera.
 
+The mountain paintings sit behind the six kinds of nearby rock. The darker sides of the valley grow into snow-covered peaks, with a separate distant ridge behind the bell. Their positions are in world units. The nearest faces fade locally when the survivor leaves the trail. The atlas uses the same saddles to break up the ink along both rims.
+
+Twelve stair placements share a sheet of moss, slate and snow cuts. The wide shoulders extend beyond the original interaction bounds. The renderer queries them early and falls back to the editable steps until the sheet arrives. The first two flights sit in the woods, with scree and flowers at the edges. Above them, the terrain colour field puts light on the uphill lip and shadow below the tread. The scene uses the original ground tiles and movement rules.
+
+Firs and spruces share the canopy silhouettes of two camp pines. Projected shadows follow the pump sail and fade as fog or night closes in. The footprints of the cart, tent pegs, posts, pipes and stored gear remain visible by lantern light. These details are drawn with the fixtures, so editing their positions also moves the ground marks.
+
 On the descent, look for two low lanterns, one beside the orchard and one inside the garden gate. The rescue posts, trees and pump fade locally when they would hide the survivor.
 
 ## Quest journal
@@ -36,13 +42,15 @@ The first migration moves untouched stock fixtures on the upper trail. The next 
 
 Version 5 opens the notch above the pump, the tent approach, the crossing and the final saddle. The ascent and eastern return fit within the existing map. The stock layout repositions 118 objects, replaces 14 crag paintings and adds one nonblocking pool. Some moved crags also change artwork. Upgrades match the original placement and geometry before moving anything. A shifted tree, ore deposit or crag that would cover an occupant keeps its old position and ID. Both panels at the garden gate move together.
 
+The mountain painting and stair update keeps version 5. It adds no saved placements, colliders or quest fields. The four new WebP files stream with nearby art on web and travel in the native bundle.
+
 A previously fitted harness gains the new capacity on load. Prior owners can still ring for the answer. A run saved during delivery resumes with the harness already waiting. The wire, reply and bench work per expedition. Another survivor’s bell does not unlock your gear.
 
 ## Verification
 
 - Run `node scripts/check-wind-walk.mjs`, `node scripts/check-wind-pacing.mjs`, `node scripts/check-quest-time.mjs` and `node scripts/check-wind-stream.mjs`. For a published world export, pass the filename to the walk and stream tests and use `--world <export>` for pacing and timing. The stream model separates hot local visits from a full trip beyond the texture retention interval.
 - Run `node scripts/check-wind-pass.mjs` with and without `--world <export>` for interactions, upgrades, co-op poses, reverse order, rewards and persistence. Run `node scripts/check-wind-audio.mjs` for first-use sounds, muting and repeat behavior.
-- Run `node scripts/check-wind-peaks.mjs` for crag sight lines, the six dry stones, puddle transforms and boot contacts. Run `node scripts/check-wind-rim.mjs` for terrain coverage at exposed tile overlaps.
+- Run `node scripts/check-wind-peaks.mjs` for crag sight lines, the six dry stones, puddle transforms, boot contacts, stair alignment, mountain cutaways and rotor shadows. Run `node scripts/check-wind-rim.mjs` for terrain coverage at exposed tile overlaps.
 - Check timber, mineable rock faces, forage, regrowth, footprints, inventory and shader seams with the `check-wind-resources`, `check-wind-spindrift`, `check-rescue-harness`, `check-world-ground` and `check-shader-fields` scripts in `scripts/`.
 - Walk the trail on a narrow screen. Check both records, marks and page turning with touch and keyboard. Open the journal before dusk, then close it and check that time advances again. Test returning along both paths.
 - Run `WIND_PASS_QA_ONLY=1 node scripts/check-native-authored-world.mjs` and use `tools/environment/wind-pass.capture.json` for day and night review. CanvasKit checks do not measure device frame times.

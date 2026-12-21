@@ -56,9 +56,9 @@ const mountainRock=(ridge:boolean)=>groundSamples+`
  // Pine needles and greenish lichen give way to blue granite.
  float moss=(1.0-frost)*(.64-.58*field.r);
  rock=mix(rock,paint*float3(.98,1.04,.68)+float3(.05,.064,.033),moss);
- float3 track=float3(.377,.338,.289)+float3(.037,.082,.138)*frost+grain*1.31+grit*.45;
+ float3 track=float3(.388,.363,.327)+float3(.027,.076,.14)*frost+grain*1.25+grit*.56;
  rock=mix(rock,track,smoothstep(.08,.83,wear+grit*.55));
- rock+=light*float3(.267,.198,.108);
+ rock+=light*float3(.35,.307,.216);
 `;
 
 // The lower row blends out of the woods, the higher rows collect snow.
@@ -72,8 +72,8 @@ export const WIND_APPROACH_GROUND_COLOUR_SHADER=mountainRock(false)+lowland+`
 
 export const WIND_GROUND_COLOUR_SHADER=mountainRock(true)+`
  float depth=field.g+grain*.59+grit*.4;
- float3 ice=float3(.456,.546,.676)+(grain*.83+light*.187);
- float3 snow=float3(.734,.786,.862)+grain*.73+light*float3(.493,.364,.183);
+ float3 ice=float3(.456,.546,.676)+(grain*.87+light*.25);
+ float3 snow=float3(.734,.786,.862)+grain*.73+light*float3(.58,.448,.269);
  float3 drift=mix(ice,snow,smoothstep(.37,.68,depth));
  float bank=smoothstep(.24,.60,depth)*smoothstep(8050.0,8880.0,-xy.y);
  float3 colour=mix(rock,drift,bank);

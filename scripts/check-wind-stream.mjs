@@ -10,7 +10,8 @@ import sharp from 'sharp';
 const read=file=>JSON.parse(readFileSync(file,'utf8'));
 const source=read(process.argv[2]??'native/assets/world-snapshot.json');
 const modules=['authored-world','depot-space','editor-image-sources','gameplay-artwork','imported-art',
- 'placed-world-renderer','studio-play','wind-art','wind-pass-ground','outdoor-terrain','world-assets'];
+ 'placed-world-renderer','studio-play','wind-art','wind-pass-ground','wind-range','outdoor-terrain',
+ 'world-assets','world-layout','layout-views'];
 const {outputFiles}=await build({stdin:{contents:modules.map(id=>"export * from './src/"+id+"';").join('\n'),resolveDir:process.cwd()},
  write:false,bundle:true,platform:'node',format:'esm',logLevel:'error'});
 const game=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].text).toString('base64'));
@@ -38,6 +39,8 @@ const ridgeUrls=new Set(['tooth','rampart','scarp','spruce','fir','steps'].map(i
 ridgeUrls.add(harness);
 const additions=[game.WIND_GORGE,game.WIND_ACCENTS];
 const basinUrls=new Set([game.WIND_VERGE,game.WIND_WALL,game.ASSET_BY_ID.get('wind-pools').image]);
+const relief=[game.WIND_MASSIF,game.WIND_SPUR,game.WIND_CUTS,game.WIND_DIVIDE];
+assert.equal(new Set(relief).size,4,'The two mountain faces, trail cuts and divide have distinct textures');
 // Each new outcrop replaces a painted face, preserving the corresponding
 // footprint even for an editor's mirrored version.
 for(const [rock,variant] of [['tooth','fell'],['rampart','buttress'],['scarp','crown']]){
@@ -48,7 +51,7 @@ for(const [rock,variant] of [['tooth','fell'],['rampart','buttress'],['scarp','c
  basinUrls.add(next.image);
 }
 assert.equal(basinUrls.size,6);
-const windUrls=new Set([...basinUrls,...additions,...game.windAssets.map(a=>a.image),game.WIND_ROTOR,game.WIND_LAMP,harness]);
+const windUrls=new Set([...basinUrls,...additions,...relief,...game.windAssets.map(a=>a.image),game.WIND_ROTOR,game.WIND_LAMP,harness]);
 const summitIds=new Set(['wind-bench','wind-bell']);
 for(const id of summitIds)assert.equal(game.requiredImages([id])[game.assetImageKey(harness)],harness,id+' streams the harness');
 assert(!Object.values(game.requiredImages(layout.items.map(p=>p.assetId).filter(id=>!summitIds.has(id)))).includes(harness),
@@ -74,10 +77,13 @@ function totals(urls){
 }
 const all=l=>Object.values(game.requiredImages(l.items.map(p=>p.assetId),l.terrainImage));
 const oldUrls=new Set(all(before)),added=[...new Set(all(layout))].filter(url=>!oldUrls.has(url));
-for(const url of [...ridgeUrls,...basinUrls,...additions])assert(windUrls.has(url)&&added.includes(url),url+' must be placed and registered');
+for(const url of [...ridgeUrls,...basinUrls,...additions,...relief])assert(windUrls.has(url)&&added.includes(url),url+' must be placed and registered');
 await Promise.all([...new Set([...added,...windUrls])].map(measure));
-const original=totals([...windUrls].filter(url=>!ridgeUrls.has(url)&&!additions.includes(url)&&!basinUrls.has(url))),ridge=totals([...ridgeUrls]);
+const original=totals([...windUrls].filter(url=>!ridgeUrls.has(url)&&!additions.includes(url)&&!basinUrls.has(url)&&!relief.includes(url))),ridge=totals([...ridgeUrls]);
 const MiB=1024*1024;
+const mountains=totals(relief);
+assert(mountains.encoded<=600*1024&&mountains.rgba<=5.25*MiB,'Mountain faces, trail cuts and divide exceed their texture budget');
+console.log('Mountain faces, trail cuts and divide',mountains);
 const basin=totals([...basinUrls]);
 assert(basin.encoded<=540*1024&&basin.rgba<=4.5*MiB,'V5 crags, verge and spring exceed their streaming budget');
 console.log('V5 crags, verge and spring',basin);
@@ -93,6 +99,18 @@ for(const set of [game.EDITOR_ENTRY_IMAGES,game.EDITOR_IMAGE_SOURCES,game.PLAYER
  assert(Object.values(set).every(url=>!windUrls.has(url)),'No Wind Pass images pinned globally');
 }
 const portrait={width:390,height:844,zoom:1},landscape={width:844,height:390,zoom:1};
+// The cut shoulders protrude beyond the step sprite. A narrow camera
+// entering from either side should see them before reaching the treads.
+const cuts=game.requiredImages(['wind-steps']);
+const stairs=layout.items.filter(p=>p.assetId==='wind-steps'&&p.id.startsWith('wind-ridge-'));
+assert(stairs.length>0);
+for(const p of stairs){
+ assert(game.hasWindCut(p,cuts),'Missing cut on '+p.id);
+ for(const dx of [-480,480]){
+  const [x,y]=game.placementPoint(p,p.x+dx*p.scale,p.y-30*p.scale);
+  assert(game.visiblePlacements(layout,{x,y,width:1,height:1}).includes(p),'Cut shoulder clipped on '+p.id);
+ }
+}
 function sources(l,x,y,{width,height,zoom}){
  const w={...world,layout:l,player:{...world.player,x,y}};
  const view=game.editorCamera(width,height,w,{follow:true,playing:true,zoom},1,0);
@@ -101,9 +119,19 @@ function sources(l,x,y,{width,height,zoom}){
 const yard=[[716,1170],[716,1013],[745,825],[747,685],[747,520],[760,245],[1365,735],[1620,1038]].map(([x,y])=>{
  const p=game.yardPoint(x,y);return [p.x,p.y];
 });
-for(const camera of [portrait,landscape,{...landscape,zoom:.7}]){
+for(const camera of [portrait,landscape,{...landscape,zoom:.7},{...portrait,zoom:.7}]){
  for(const [x,y] of [[1620,1050],[-1510,6410],[6950,7490],[-5460,-3000],...yard])
   assert.deepEqual(sources(layout,x,y,camera),sources(before,x,y,camera),'Existing placement requests changed at '+[x,y]);
+ // A save can resume on either edge without streaming the approach first.
+ // Check the current camera request alone, independent of recently held art.
+ for(const [x,y] of [...main,...outer,...garden,[-1080,-8080],[-3120,-10230],visit('bell')]){
+  if(y> -5600)continue;
+  const visible=new Set(Object.values(sources(layout,x,y,camera)));
+  assert(visible.has(game.WIND_SPUR),'Missing mountain spur at '+[x,y]);
+  if(y<=-6400)assert(visible.has(game.WIND_MASSIF),'Missing mountain face at '+[x,y]);
+  if(y<=-11600)assert(visible.has(game.WIND_DIVIDE),'Missing summit divide at '+[x,y]);
+  if(visible.has(game.ASSET_BY_ID.get('wind-steps').image))assert(visible.has(game.WIND_CUTS),'Missing trail cut at '+[x,y]);
+ }
 }
 const approach=[[-500,-2500],[-1440,-3470],[-1480,-4070],[-2130,-4470],visit('cart'),visit('lunch'),[-2440,-6400]];
 // Walk the actual ruts north, detouring to the interaction points, then

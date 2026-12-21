@@ -13,6 +13,12 @@ for(const species of ['oak','birch']){
  if(frame!==undefined&&!treeShadeFrames.has(yard))treeShadeFrames.set(yard,frame);
 }
 
+// The high pass uses the existing bent and upright pine silhouettes.
+for(const [tree,source] of [['fir','tree-variants-v1/pine-bent'],['spruce','trees-v2/pine']]){
+ const frame=treeShadeFrames.get('/survival/'+source+'.webp');
+ if(frame!==undefined)treeShadeFrames.set('/survival/wind-pass-v1/'+tree+'.webp',frame);
+}
+
 /** Project each crown onto the soil at its own root. The sun direction stays in
  * world space when an editor flips a tree, and the shade fades with a falling crown. */
 export function drawTreeShade(ctx:CanvasRenderingContext2D,sheet:HTMLImageElement,w:World,p:Placement,frame:number,daylight:number){

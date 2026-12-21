@@ -28,6 +28,31 @@ try{
  // queue, Picture recorder, shaders, draw function and stream budgets run here.
  const {JsiSkApi}=require(path.join(temp,'model.cjs'));
  const api=JsiSkApi(kit);globalThis.__testSkia={...api,Data:{fromBytes:bytes=>api.Data.fromBytes(bytes),fromURI:async uri=>{decoded.push(uri);return api.Data.fromBytes(fs.readFileSync(uri))}},Surface:{...api.Surface,Make:(w,h)=>api.Surface.Make(w,h),MakeOffscreen:(w,h)=>api.Surface.Make(w,h)}};
+ // Track the original module through SkData and SkImage to a recorded
+ // picture. The renderer's 1x1 startup warm-up draws are on a different canvas.
+ const drawn=new Set();
+ if(process.env.WIND_PASS_QA_ONLY){
+  const skia=globalThis.__testSkia,files=new WeakMap(),fromURI=skia.Data.fromURI;
+  skia.Data.fromURI=async uri=>{const data=await fromURI(uri);files.set(data,uri);return data};
+  skia.Image=Object.create(api.Image);
+  skia.Image.MakeImageFromEncoded=data=>{
+   const image=api.Image.MakeImageFromEncoded(data);
+   if(image&&files.has(data))files.set(image,files.get(data));
+   return image;
+  };
+  skia.PictureRecorder=()=>{
+   const recorder=api.PictureRecorder(),begin=recorder.beginRecording.bind(recorder);
+   recorder.beginRecording=(...args)=>{
+    const canvas=begin(...args);
+    for(const method of ['drawImageRectOptions','drawImageRectCubic']){
+     const draw=canvas[method].bind(canvas);
+     canvas[method]=(image,...rest)=>{if(files.has(image))drawn.add(files.get(image));return draw(image,...rest)};
+    }
+    return canvas;
+   };
+   return recorder;
+  };
+ }
  // Reload after the native Skia import receives the initialized API.
  delete require.cache[require.resolve(path.join(temp,'model.cjs'))];const m=require(path.join(temp,'model.cjs'));
  globalThis.requestAnimationFrame=fn=>setImmediate(()=>fn(performance.now()));
@@ -55,15 +80,21 @@ try{
  if(process.env.WIND_PASS_QA_ONLY){
   const root='/survival/wind-pass-v1/',folder='.qa/native-wind';
   const files=fs.readdirSync('public'+root).filter(name=>name.endsWith('.webp'));
+  const bootImages=decoded.length;
+  let windBytes=0;
   for(const name of files){
    const file=bundled[root+name];
-   assert(file&&decoded.includes(file),'Native boot decoded '+name+' through the production registry');
+   assert.equal(file,path.resolve('public'+root+name),'Native registration for '+name);
+   assert.equal(decoded.filter(uri=>uri===file).length,1,'Native boot decodes '+name+' once');
+   const [w,h]=m.imageDimensions[root+name];
+   windBytes+=w*h*4;
   }
   const terrain=new m.OutdoorTerrainStream(renderer.warmImages,renderer.releaseImages);
   const width=1024,height=720;
   view.zoom=.7;
   fs.mkdirSync(folder,{recursive:true});
   for(const [name,x,y] of [
+   ['notch',-2880,-8340],['east',-1080,-8080],
    ['pump',-2510,-7750],['fold',-2950,-10495],['pools',-2300,-11640],
    ['spring',-2160,-11775],['bell',-2770,-12905],['orchard',-1790,-10650],
   ]){
@@ -82,9 +113,12 @@ try{
    fs.writeFileSync(path.join(folder,name+'.png'),bytes);
    image.dispose();surface.dispose();picture.dispose();
   }
+  for(const name of ['massif','spur','cuts','divide']){
+   assert(drawn.has(bundled[root+name+'.webp']),'Native pictures must draw '+name);
+  }
   assert.equal(requests,0);
   terrain.dispose();renderer.dispose();
-  console.log(JSON.stringify({passed:true,renderer:'Native Skia through CanvasKit',files,folder,requests,physicalIPhoneTested:false}));
+  console.log(JSON.stringify({passed:true,renderer:'Native Skia through CanvasKit',files,folder,requests,bootImages,windBytes,physicalIPhoneTested:false}));
  }else{
  // Actual production world rendering of the campfire loop in both orientations.
  const fireWorld=m.createCampPlaySession(saved.layout);fireWorld.enemies=[];fireWorld.animals=[];fireWorld.loot=[];fireWorld.noticeUntil=0;fireWorld.stationPanel='fire';

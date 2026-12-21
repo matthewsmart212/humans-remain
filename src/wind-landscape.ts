@@ -1,3 +1,4 @@
+import {hasWindCut} from './wind-range';
 import {windCrag,windSkyline} from './wind-peaks';
 import {WIND_GORGE,WIND_WALL,WIND_VERGE,WIND_ACCENTS} from './wind-art';
 import {WIND_PASS_GROUND_BOUNDS as pass,WIND_RIDGE_GROUND_BOUNDS as ridge} from './world-ground';
@@ -112,6 +113,7 @@ function rockFan(ctx:Brush,p:Placement,img:HTMLImageElement,size:number){
 // same transform as the parent placement carries the aprons in the editor.
 export function windFooting(ctx:Brush,p:Placement,imgs:Record<string,HTMLImageElement>,b:Box){
  const id=p.assetId,bank=imgs[verge];
+ if(id==='wind-steps'&&hasWindCut(p,imgs))return;
  if(windCrag(id))return bank&&rockFan(ctx,p,bank,b.width);
  if(id==='art_scenery_hollow_birch_log'){
   return ()=>{
