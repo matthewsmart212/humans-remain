@@ -11,6 +11,10 @@ const layout=camp.layout;
 assert.equal(layout.windPassVersion,m.WIND_PASS_VERSION);
 assert.equal(m.placeWindPass(layout),layout);
 const at=site=>layout.items.find(p=>p.id==='wind-'+site);
+const pools=at('basin-pools');
+assert.equal(pools.assetId,'wind-pools');
+assert(!pools.solid&&pools.layer<0,'Spring terraces are walkable ground');
+assert.deepEqual(m.placementBodies(pools),[]);
 // Test visibility behind the hub as well as access from the front.
 const pump=at('pump'),pumpBox=m.placementBounds(pump);
 assert(m.windCover(pump,pumpBox,{x:pump.x,y:pump.y-433})<.3);
@@ -219,7 +223,7 @@ const birch={id:'wind-grove-2434-12218',assetId:'art_tree_birch_bent',x:-2434,y:
  scale:.97,flipX:true,solid:true,role:'prop',roof:'auto'};
 v3.layout.windPassVersion=3;
 v3.layout.items=v3.layout.items
- .filter(p=>p.id!==removed.id&&!p.id.startsWith('wind-bank-'))
+ .filter(p=>p.id!==removed.id&&p.id!==pools.id&&!p.id.startsWith('wind-bank-'))
  .map(p=>p.id===bank.id?bank:p.id===birch.id?birch:p);
 const imported=m.validateLayout(v3.layout);
 assert.deepEqual(imported.errors,[]);
@@ -262,20 +266,23 @@ for(const occupant of ['player','loot']){
  assert(!m.worldBlocked(loaded,x,y,19));
 }
 
-// Load a compact v3 layout and ensure the next save publishes its upgraded
-// copy in the alternate slot, leaving the original bytes alone.
-const slots=new Map();
-const compact=new m.NativeRunSaveStore({getItem:async k=>slots.get(k)??null,setItem:async (k,v)=>slots.set(k,v)});
-const resources={pin(){},prepare:async()=>{},ready:()=>true};
-await compact.save(compact.prepare(new m.SceneTravel(v3,resources)));
-const originalSlot=slots.get(m.NATIVE_LAYOUT_SAVE_KEYS.a);
-assert.equal(JSON.parse(originalSlot).layouts[0].windPassVersion,3);
-const compactCamp=(await compact.load()).worlds[0][1];
-assert.deepEqual(compactCamp.layout.items,projected.items);
-await compact.save(compact.prepare(new m.SceneTravel(compactCamp,resources)));
-assert.equal(compact.error,'');
-assert.equal(slots.get(m.NATIVE_LAYOUT_SAVE_KEYS.a),originalSlot);
-assert.equal(JSON.parse(slots.get(m.NATIVE_LAYOUT_SAVE_KEYS.b)).layouts[0].windPassVersion,m.WIND_PASS_VERSION);
+// A compact upgrade writes the alternate slot, leaving the old bytes alone.
+async function checkCompactUpgrade(source,expected){
+ const version=source.layout.windPassVersion;
+ const slots=new Map();
+ const compact=new m.NativeRunSaveStore({getItem:async k=>slots.get(k)??null,setItem:async (k,v)=>slots.set(k,v)});
+ const resources={pin(){},prepare:async()=>{},ready:()=>true};
+ await compact.save(compact.prepare(new m.SceneTravel(source,resources)));
+ const originalSlot=slots.get(m.NATIVE_LAYOUT_SAVE_KEYS.a);
+ assert.equal(JSON.parse(originalSlot).layouts[0].windPassVersion,version);
+ const compactCamp=(await compact.load()).worlds[0][1];
+ assert.deepEqual(compactCamp.layout.items,expected.items);
+ await compact.save(compact.prepare(new m.SceneTravel(compactCamp,resources)));
+ assert.equal(compact.error,'');
+ assert.equal(slots.get(m.NATIVE_LAYOUT_SAVE_KEYS.a),originalSlot);
+ assert.equal(JSON.parse(slots.get(m.NATIVE_LAYOUT_SAVE_KEYS.b)).layouts[0].windPassVersion,m.WIND_PASS_VERSION);
+}
+await checkCompactUpgrade(v3,projected);
 for(const edit of [{locked:true},{x:bank.x+30},{rotation:15},{layer:-2},{allowTransparency:false}]){
  const custom={...bank,...edit};
  const items=v3.layout.items.map(p=>p.id===bank.id?custom:p);
@@ -288,6 +295,85 @@ for(const invalid of [0,'3',null,m.WIND_PASS_VERSION+1]){
  v3.layout.windPassVersion=invalid;
  assert.match(m.validateLayout(v3.layout).errors[0],/Wind Pass version/);
  assert.throws(()=>reload(alpine),/Wind Pass version/);
+}
+
+// Restore stock v4 placements and a deleted orchard light. A traveller
+// halfway through the water line must keep the old landing and their loot.
+const basin=save(),v4=basin.worlds[0][1];
+const fir={id:'wind-ridge-2665-6495',assetId:'wind-fir',x:-2665,y:-6495,scale:.76,solid:true,role:'prop',roof:'auto'};
+const peak={id:'wind-ridge-3160-5655',assetId:'wind-tooth',x:-3160,y:-5655,scale:.74,solid:true,role:'prop',roof:'auto'};
+const pine={id:'wind-grove-2738-6814',assetId:'art_tree_pine_bent',x:-2738,y:-6814,scale:1.05,solid:true,role:'prop',roof:'auto'};
+const fence=[{...at('rail-fold'),x:-1425},{...at('rail-fold-end'),x:-1235}];
+const priorFixtures=new Map([fir,peak,pine,...fence].map(p=>[p.id,p]));
+v4.layout.windPassVersion=4;
+v4.layout.items=v4.layout.items.filter(p=>p.id!==pools.id&&p.id!==post.id)
+ .map(p=>priorFixtures.get(p.id)??p);
+const v4Text=JSON.stringify(v4.layout);
+const upgradedBasin=m.placeWindPass(v4.layout);
+assert.equal(JSON.stringify(v4.layout),v4Text);
+assert.equal(upgradedBasin.windPassVersion,5);
+assert.equal(upgradedBasin.items.length,v4.layout.items.length+1);
+assert.equal(m.placeWindPass(upgradedBasin),upgradedBasin);
+assert.deepEqual(m.validateLayout(upgradedBasin).errors,[]);
+assert(!upgradedBasin.items.some(p=>p.id===post.id));
+assert.deepEqual(upgradedBasin.items.filter(p=>p.id===pools.id),[pools]);
+const basinReload=reload(basin);
+assert.deepEqual(basinReload.layout.items,upgradedBasin.items);
+assert.deepEqual(basinReload.progression.windPass,state());
+assert.deepEqual(basinReload.waypoint,pinned);
+assert.equal(m.lootChestRemaining(basinReload,m.placedLootContainerId(at('supply'))),0);
+await checkCompactUpgrade(v4,upgradedBasin);
+// The two rails share a post, including on a save beside the end panel.
+const garden=structuredClone(basin),besideFence={x:-1112,y:-7173};
+Object.assign(garden.worlds[0][1].player,besideFence);
+assert(!m.layoutBlocked(v4.layout,besideFence.x,besideFence.y,19));
+assert(m.layoutBlocked(upgradedBasin,besideFence.x,besideFence.y,19));
+for(const result of [reload(garden).layout,m.placeWindPass({...v4.layout,spawn:besideFence})]){
+ for(const panel of fence)assert.deepEqual(result.items.find(p=>p.id===panel.id),panel);
+}
+// A legal 19-unit save can touch the 22-unit safety margin of the old
+// trunk. The damaged tree must survive rollback in its original position.
+const edge=structuredClone(basin),nearPine=edge.worlds[0][1];
+const foot={x:-2772.75,y:-6862.07};
+Object.assign(nearPine.player,foot);
+nearPine.treeChops={[pine.id]:{hp:20,hitAt:0,direction:1}};
+assert(!m.worldBlocked(nearPine,foot.x,foot.y,19));
+assert(m.layoutBlocked(v4.layout,foot.x,foot.y,22));
+assert(m.layoutBlocked(upgradedBasin,foot.x,foot.y,19));
+const atEdge=reload(edge);
+assert.deepEqual(atEdge.layout.items.filter(p=>p.id===pine.id),[pine]);
+assert.deepEqual(atEdge.treeChops,nearPine.treeChops);
+assert.deepEqual([atEdge.player.x,atEdge.player.y],[foot.x,foot.y]);
+assert(!m.worldBlocked(atEdge,foot.x,foot.y,19));
+for(const old of [fir,peak]){
+ const next=layout.items.find(p=>p.id===old.id);
+ assert.notEqual(next.x,old.x);
+ assert.deepEqual(upgradedBasin.items.find(p=>p.id===old.id),next);
+ const {x,y}=m.placementBodies(next)[0];
+ assert(!m.layoutBlocked(v4.layout,x,y,22)&&m.layoutBlocked(upgradedBasin,x,y,19));
+ const atSpawn=m.placeWindPass({...v4.layout,spawn:{x,y}});
+ assert.deepEqual(atSpawn.items.find(p=>p.id===old.id),old,'Keep the custom spawn clear');
+ const site=v4.layout.items.map(p=>p.id==='wind-tent'?{...p,x,y:y-45}:p);
+ const tent=m.placeWindPass({...v4.layout,items:site});
+ assert.deepEqual(tent.items.find(p=>p.id===old.id),old,'Keep the tent entrance clear');
+ const trip=structuredClone(basin),w=trip.worlds[0][1];
+ Object.assign(w.player,{x,y});
+ w.treeChops={[fir.id]:{hp:20,hitAt:0,direction:1}};
+ const migrated=reload(trip);
+ assert.deepEqual([migrated.player.x,migrated.player.y],[x,y]);
+ assert(!m.worldBlocked(migrated,x,y,19));
+ assert.deepEqual(migrated.layout.items.filter(p=>p.id===old.id),[old]);
+ assert.deepEqual(migrated.treeChops,w.treeChops);
+ for(const patch of [{locked:true},{x:old.x+2},{rotation:5},{flipX:true},{allowTransparency:false},{frame:m.placementFrame(old)},null]){
+  const custom=patch?{...old,...patch}:null;
+  const items=v4.layout.items.flatMap(p=>p.id===old.id?(custom?[custom]:[]):[p]);
+  const result=m.placeWindPass({...v4.layout,items});
+  assert.deepEqual(result.items.filter(p=>p.id===old.id),custom?[custom]:[]);
+ }
+}
+for(const spring of [null,{...at('spring'),x:at('spring').x+90}]){
+ const items=v4.layout.items.flatMap(p=>p.id==='wind-spring'?(spring?[spring]:[]):[p]);
+ assert(!m.placeWindPass({...v4.layout,items}).items.some(p=>p.id===pools.id),'No detached pools after an editor change');
 }
 
 contact('bell');
@@ -422,4 +508,4 @@ const restoredNative=(await store.load()).worlds[0][1];
 assert.deepEqual(restoredNative.progression.windPass,state());
 assert.equal(m.packCapacity(restoredNative),32);
 checkLayout();
-console.log('PASS Wind Pass fresh and legacy v1/v2/v3 saves, editor changes, quest ledger, collision, loot, water, signal, delivery, harness, web + native save formats and co-op poses');
+console.log('PASS Wind Pass fresh and legacy v1/v2/v3/v4 saves, editor changes, quest ledger, collision, loot, water, signal, delivery, harness, web + native save formats and co-op poses');

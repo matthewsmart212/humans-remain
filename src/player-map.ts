@@ -316,7 +316,13 @@ export function playerMapFeatures(layout?:WorldLayout,scene?:World['scene']):Pla
    const x=p.x,y=p.y,w=b.width*.18,h=b.height*.14;
    addShape(batches.foliage,transformed(p,[{x:x-w,y},{x:x-w*.6,y:y-h*.85},{x:x-w*.2,y:y-h*.2},{x:x+w*.08,y:y-h},{x:x+w*.3,y:y-h*.18},{x:x+w*.75,y:y-h*.7},{x:x+w,y}]));continue;
   }
-  if(a.puddle){addShape(batches.puddles,transformed(p,a.puddle.water.map(([x,y])=>({x:b.x+x*b.width,y:b.y+y*b.height}))));continue;}
+  if(a.puddle){
+   // Use the same opposing winding as the shallow water on foot.
+   const contour=(path:number[][])=>addShape(batches.puddles,transformed(p,path.map(([x,y])=>({x:b.x+x*b.width,y:b.y+y*b.height}))));
+   contour(a.puddle.water);
+   a.puddle.islands?.forEach(contour);
+   continue;
+  }
   if(a.groundDetail)continue;
   const wall=!!a.perimeter||/\bwall\b|stockade|palisade/i.test(a.name);
   const rock=/^art_rock_|boulder|\brock\b/i.test(a.id+' '+a.name);

@@ -13,6 +13,21 @@ const game=await import('data:text/javascript;base64,'+Buffer.from(bundle.output
 game.installImportedArt(source.records);
 const prepared=game.prepareAuthoredWorld(source.layout);
 assert.equal(prepared.windPassVersion,game.WIND_PASS_VERSION);
+// Reserve turning room around each stop. Sample a 360-unit neighbourhood
+// with 100 units of clearance (Hunter's 19 plus space to sidestep).
+for(const [name,x,y,minimum] of [
+ ['notch',-2880,-8420,.65],['spring',-2210,-11780,.65],
+ ['upper steps',-2800,-12200,.50],['bench',-2770,-12670,.45],['bell',-2770,-12970,.36],
+]){
+ let clear=0,total=0;
+ for(let dy=-360;dy<=360;dy+=24)for(let dx=-360;dx<=360;dx+=24){
+  if(Math.hypot(dx,dy)>360)continue;
+  total++;
+  const hits=game.layoutColliderHits(prepared,x+dx,y+dy,100);
+  if(hits!==true&&!hits.length)clear++;
+ }
+ assert(clear/total>=minimum,name+' lost turning room ('+clear+'/'+total+')');
+}
 const ready=new Set(game.OUTDOOR_TILES.map(t=>t.key));
 const travel=layout=>new game.SceneTravel(game.createCampPlaySession(layout,undefined,'survival'),{ready:()=>true,pin(){},prepare:async()=>{}});
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);

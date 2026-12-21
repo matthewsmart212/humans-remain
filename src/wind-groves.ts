@@ -177,6 +177,20 @@ const north:readonly Pin[]=[
 const patches:readonly (readonly Kind[])[]=[
  ['grass','heath','tussock'],['pebbles','scree','sage'],['fern','ivy','sword'],
 ];
+function grovePin(kind:Kind,x:number,y:number,scale:number,flipX=false):Placement{
+ const assetId='art_'+art[kind],asset=ASSET_BY_ID.get(assetId)!;
+ const id='wind-grove-'+(-x)+'-'+(-y);
+ const p:Placement={id,assetId,x,y,scale,solid:asset.solid,role:'prop',roof:'auto'};
+ if(flipX)p.flipX=true;
+ if(asset.groundDetail){p.layer=-6;p.allowTransparency=false}
+ return p;
+}
+
+// Used only as original transforms for identifying untouched editor placements.
+export function stockWindGrovePins(){
+ return [...pins,...north].map(pin=>grovePin(...pin));
+}
+
 export function windGroves(layout:WorldLayout,upper=false):Placement[]{
  const seen=new Set(layout.items.map(p=>p.id));
  // Scope the temporary collision index to the pass. Include distant owner
@@ -191,16 +205,12 @@ export function windGroves(layout:WorldLayout,upper=false):Placement[]{
  const local={...layout,items:nearby};
  const result:Placement[]=[];
  function place(kind:Kind,x:number,y:number,scale:number,flipX=false){
-  const assetId='art_'+art[kind],asset=ASSET_BY_ID.get(assetId)!;
-  const id='wind-grove-'+(-x)+'-'+(-y);
+  const p=grovePin(kind,x,y,scale,flipX),asset=ASSET_BY_ID.get(p.assetId)!,id=p.id;
   if(seen.has(id))return;
   const spacing=asset.solid?Math.max(70,asset.width*scale*.44):42;
   if(Math.hypot(x-layout.spawn.x,y-layout.spawn.y)<spacing+42||
      nearby.some(p=>Math.abs(x-p.x)<spacing&&Math.abs(y-p.y)<spacing*.77)||
      asset.solid&&layoutBlocked(local,x,y,spacing))return;
-  const p:Placement={id,assetId,x,y,scale,solid:asset.solid,role:'prop',roof:'auto'};
-  if(flipX)p.flipX=true;
-  if(asset.groundDetail){p.layer=-6;p.allowTransparency=false}
   seen.add(id);result.push(p);
   return p;
  }

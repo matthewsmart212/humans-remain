@@ -1,3 +1,4 @@
+import {untouched,widenWindPass} from './wind-basin';
 import {dressWindPass} from './wind-dressing';
 import {ridgePlacements} from './wind-ridge';
 import {windGroves} from './wind-groves';
@@ -92,27 +93,20 @@ function siteItems(previous=false){
  return items;
 }
 
-// Honour editor changes to an existing fixture and never recreate a deletion.
-// Extra fields such as a custom collision path or rotated footprint are edits.
-function untouched(p:Placement,old:Placement){
- return p.assetId===old.assetId&&p.x===old.x&&p.y===old.y&&p.scale===old.scale&&
-  (p.rotation??0)===(old.rotation??0)&&p.solid===old.solid&&p.role===old.role&&
-  (p.layer??0)===(old.layer??0)&&p.roof===old.roof&&p.allowTransparency===old.allowTransparency&&
-  !(p.flipX||p.flipY||p.locked||p.frame||p.tierPositions||p.collision||p.footprint);
-}
-
 /** Shared by Play, offline bundles, editor drafts and inactive saved camps. */
 export function placeWindPass(layout:WorldLayout):WorldLayout{
  if(layout.windPassVersion===WIND_PASS_VERSION||!usesPaintedHomeTerrain(layout.terrainImage)||
     !layout.eastRelayVersion)return layout;
+ const site=siteItems();
+ if(layout.windPassVersion===4)return widenWindPass(layout,site);
  // Never regenerate the ridge on v3 layouts. Missing outcrops or trees
  // may be editor deletions or have yielded to a saved occupant.
  const previous=layout.windPassVersion===2||layout.windPassVersion===3?layout:placeWaterLine(layout);
  if(previous.windPassVersion!==2&&previous.windPassVersion!==3)return layout;
  const ridge=previous.windPassVersion===3?previous.items:ridgePlacements(previous);
- const items=dressWindPass(ridge,previous.spawn,siteItems());
+ const items=dressWindPass(ridge,previous.spawn,site);
  if(items.length>MAX_LAYOUT_ITEMS)return layout;
- return {...previous,windPassVersion:WIND_PASS_VERSION,items};
+ return widenWindPass({...previous,windPassVersion:4,items},site);
 }
 
 function placeWaterLine(layout:WorldLayout):WorldLayout{

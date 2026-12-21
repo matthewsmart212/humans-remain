@@ -184,8 +184,8 @@ export function placedDrawables(ctx:CanvasRenderingContext2D,imgs:Record<string,
    for(const part of fishingPierForegroundDrawables(ctx,im,p))add(part);
    continue;
   }
-  if(a.id.startsWith('wind-')){
-   const support=windFooting(ctx,p,imgs);
+  if(a.id.startsWith('wind-')||p.id.startsWith('wind-')&&(a.id==='art_scenery_hollow_birch_log'||a.id==='smallholding-kindling')){
+   const support=windFooting(ctx,p,imgs,b);
    if(support)add({layer:-7,y:p.y,draw:support},true);
   }
   const rock=rockMaterials.get(a.id);
@@ -255,6 +255,7 @@ export function placedDrawables(ctx:CanvasRenderingContext2D,imgs:Record<string,
   const scenery=imgs[assetImageKey(CAMP_SCENERY)];
   const animate=viewport&&!w.scene&&!restoration&&!w.weather?.reducedMotion;
   const drawBase=()=>{
+   if(a.id==='wind-pools')return drawPuddle(ctx,im,w,p,a);
    if(a.id.startsWith('wind-'))return drawWindFixture(ctx,w,p,b,im,imgs,animate?timeOf(w):0);
    if(landmark){
     ctx.drawImage(landmark.image,...landmark.crop,b.x,b.y,b.width,b.height);

@@ -1,4 +1,5 @@
-import {WIND_GORGE,WIND_ACCENTS} from './wind-art';
+import {windCrag,windSkyline} from './wind-peaks';
+import {WIND_GORGE,WIND_WALL,WIND_VERGE,WIND_ACCENTS} from './wind-art';
 import {WIND_PASS_GROUND_BOUNDS as pass,WIND_RIDGE_GROUND_BOUNDS as ridge} from './world-ground';
 import {EAST_TERRAIN_SCALE as scale} from './east-approach';
 import {HOME_TERRAIN} from './terrain-art';
@@ -9,8 +10,29 @@ type Brush=CanvasRenderingContext2D;
 const left=(pass.x-HOME_TERRAIN.border)*scale,right=left+ridge.width*scale;
 const top=(ridge.y-HOME_TERRAIN.border)*scale,shoulder=(pass.y-HOME_TERRAIN.border)*scale;
 const outside=left+pass.width*scale;
+const cliff='placed:'+WIND_WALL,verge='placed:'+WIND_VERGE;
 const gorge='placed:'+WIND_GORGE,stone='placed:'+WIND_ACCENTS;
 const clamp=(v:number)=>Math.max(0,Math.min(v,1));
+
+// Painted strata hang from the terrain in world space. The broken ends
+// overlap under the individual crags. Leave the bell's distant vista open.
+const westWall=[
+ [-330,1100,354], [496,860,259], [1124,1210,327], [2070,841,302],
+ [2620,1124,377], [3486,996,294], [4260,1308,324], [5318,1024,282], [6140,838,332],
+];
+const eastWall=[
+ [-394,1200,373], [572,1136,294], [1428,818,279], [2030,1377,369],
+ [3142,946,293], [3908,903,338],
+];
+function ledge(ctx:Brush,image:HTMLImageElement,v:TerrainView,edge:number,sign:number,panels:number[][]){
+ if(v.x>edge+420||v.x+v.width<edge-420)return;
+ ctx.save();ctx.translate(edge,top);ctx.scale(sign,1);
+ for(const [offset,h,w] of panels){
+  if(top+offset+h<v.y||top+offset>v.y+v.height)continue;
+  ctx.drawImage(image,-102,offset,w+42,h);
+ }
+ ctx.restore();
+}
 
 // Far below the walkable shelf. The camera crosses the valley much more
 // slowly than the near crags. Leave enough image for the entire bell pan.
@@ -45,14 +67,70 @@ export function drawWindValley(ctx:Brush,imgs:Record<string,HTMLImageElement>,v:
  ctx.closePath();ctx.clip();
  ctx.globalAlpha*=amount;
  ctx.drawImage(image,cx-width*.5-dx,cy-height*.5-dy,width,height);
+ const wall=imgs[cliff];
+ if(wall){
+  ctx.globalAlpha*=.95;
+  ledge(ctx,wall,v,left,-1,westWall);
+  ledge(ctx,wall,v,right,1,eastWall);
+ }
  ctx.restore();
  return true;
 }
 
+// Use a unit gradient for both kinds of ground contact. Only the transform
+// changes, so all placements can share a cached paint.
+function contact(ctx:Brush,x:number,y:number,rx:number,ry:number){
+ ctx.save();ctx.translate(x,y);ctx.scale(rx,ry);
+ const shade=ctx.createRadialGradient(0,0,0,0,0,1);
+ shade.addColorStop(0,'#121a22cd');shade.addColorStop(.62,'#121a2259');shade.addColorStop(1,'#121a2200');
+ ctx.fillStyle=shade;ctx.fillRect(-1,-1,2,2);ctx.restore();
+}
+
+// Loose rock fans run under the toes of the solid crags. Draw these with
+// the terrain so walking behind a peak never makes its footprint disappear.
+function rockFan(ctx:Brush,p:Placement,img:HTMLImageElement,size:number){
+ const snow=p.y< -8550,large=size>500*p.scale,turn=(Math.abs(p.y)%9-4)*.028;
+ // The outboard edge drops into the gorge. Keep the snow on the shelf.
+ const west=p.x-size*.55<left,east=p.x+size*.55>right&&p.y<shoulder;
+ const inward=west?1:east?-1:0;
+ const mirror=inward!==0&&((inward===1)!==!!p.flipX);
+ return ()=>{
+  ctx.save();ctx.translate(p.x,p.y);ctx.scale(size,size);
+  contact(ctx,.025,-.083,.666,.257);
+  if(mirror)ctx.scale(-1,1);
+  ctx.rotate(turn);
+  ctx.drawImage(img,snow?416:0,0,416,160,-.57,-.202,large?.82:.91,.288);
+  if(large&&!inward){
+   ctx.scale(-1,1);ctx.rotate(turn-.13);
+   ctx.drawImage(img,snow?416:0,0,416,160,-.584,-.218,.62,.248);
+  }
+  ctx.restore();
+ };
+}
+
 // A single atlas of low stonework, sorted below walkers and gear. The
 // same transform as the parent placement carries the aprons in the editor.
-export function windFooting(ctx:Brush,p:Placement,imgs:Record<string,HTMLImageElement>){
- const id=p.assetId;
+export function windFooting(ctx:Brush,p:Placement,imgs:Record<string,HTMLImageElement>,b:Box){
+ const id=p.assetId,bank=imgs[verge];
+ if(windCrag(id))return bank&&rockFan(ctx,p,bank,b.width);
+ if(id==='art_scenery_hollow_birch_log'){
+  return ()=>{
+   ctx.save();ctx.translate(b.x+b.width*.51,b.y+b.height*.73);
+   ctx.rotate(.426);
+   contact(ctx,0,0,b.width*.59,b.height*.235);
+   ctx.restore();
+  };
+ }
+ if(id==='smallholding-kindling')return ()=>contact(ctx,p.x,p.y-b.height*.08,b.width*.6,b.height*.31);
+ if(id==='wind-pools'){
+  if(!bank)return;
+  return ()=>{
+   ctx.save();ctx.translate(p.x,p.y);ctx.scale(p.scale,p.scale);
+   ctx.drawImage(bank,832,0,192,80,-294,-96,129,54);
+   ctx.drawImage(bank,832,80,192,80,162,-255,103,43);
+   ctx.restore();
+  };
+ }
  if(id!=='wind-steps'&&id!=='wind-post'&&id!=='wind-tent'&&
     id!=='wind-bell'&&id!=='wind-bench'&&id!=='wind-spring')return;
  const im=imgs[stone];
@@ -70,6 +148,9 @@ export function windFooting(ctx:Brush,p:Placement,imgs:Record<string,HTMLImageEl
    ctx.drawImage(im,u,v,240,h,-120,-h*.59,240,h);
    ctx.restore();
   };
+  const flowers=(x:number,y:number,w:number,purple=false)=>{
+   if(bank)ctx.drawImage(bank,832,purple?0:80,192,80,x-w/2,y-w*.27,w,w*80/192);
+  };
   switch(id){
    case 'wind-steps':{
     const wide=p.y> -8000||p.id==='wind-ridge-2971-12461';
@@ -77,6 +158,8 @@ export function windFooting(ctx:Brush,p:Placement,imgs:Record<string,HTMLImageEl
     stamp(snow,-121,-64,reverse ? .7 : .91,5);
     stamp(snow,121,-85,reverse ? .86 : .68,-3,true);
     if(wide)stamp('kerb',0,-120,1.12);
+    if(!high&&p.y> -7000)flowers(reverse?142:-145,-36,112);
+    if(p.id==='wind-ridge-2451-11015')flowers(164,-102,136,true);
     break;
    }
    case 'wind-post':stamp(snow,4,-1,.44,2,reverse);break;
@@ -84,10 +167,12 @@ export function windFooting(ctx:Brush,p:Placement,imgs:Record<string,HTMLImageEl
     stamp('kerb',0,21,1.26);
     stamp('scree',-198,5,.78);
     stamp('kerb',227,14,.66,-6);
+    flowers(208,17,140,true);flowers(-219,-26,86);
     break;
    case 'wind-bell':
     stamp('kerb',0,4,1.93);
     stamp('pavers',0,27,1.1);
+    flowers(208,-14,116,true);
     stamp('thaw',-164,6,.85);stamp('thaw',162,7,.78,0,true);
     break;
    case 'wind-bench':
@@ -144,8 +229,9 @@ export function windCover(p:Placement,b:Box,player:Point){
   const pole=p.flipX?2*b.x+b.width-p.x:p.x;
   return 1-.68*ease((56-Math.abs(player.x-pole))/30)*ease(-dy/28)*ease((dy+b.height-20)/60);
  }
- const mountain=id==='wind-tooth'||id==='wind-rampart'||id==='wind-scarp';
- const near=ease((-dy-(mountain?b.height*.048:0))/48)*ease((dy+b.height+24)/82);
+ const mountain=windCrag(id);
+ const crest=mountain?b.y+b.height*windSkyline(p,.5+dx/b.width):p.y-b.height;
+ const near=ease((-dy-(mountain?b.height*.035:0))/48)*ease((player.y-crest+24)/82);
  const side=ease((b.width*.52+18-Math.abs(dx))/(b.width*.15+24));
  return 1-.72*side*near;
 }

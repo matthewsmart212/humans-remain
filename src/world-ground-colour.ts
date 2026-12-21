@@ -45,37 +45,36 @@ export const WORLD_GROUND_COLOUR_SHADER=groundSamples+lowland+finishGround;
 // On the pass alone, expose blue slate through the needles. Snow collects
 // in the lee of each shelf, broken at walking scale by the painted grain.
 // Keep the third sampler and all three painted textures shared with camp.
-const mountainRock=groundSamples+`
+const mountainRock=(ridge:boolean)=>groundSamples+`
  float wear=clamp(ash/.36,0.0,1.0);
  float3 paint=mix(float3(ground.rgb),bare,field.r);
  float grain=dot(paint,float3(.34,.53,.13))-.28;
- float light=field.b-.5;
- float3 rock=float3(.247,.30,.354)+grain;
- rock+=light*float3(.195,.179,.151);
- // Some traces of the rust and ochre of the lowland remain until the tank.
- float frost=smoothstep(7550.0,10280.0,-xy.y);
- rock=mix(rock,paint,(1.0-frost)*.245+.112);
  float grit=dot(ground.rgb,half3(.35,.53,.12))-.28;
- float3 track=paint*float3(.5,.58,.74)+float3(.206,.197,.192)+(grain*.75+grit*.46+light*.19);
- rock=mix(rock,track,smoothstep(.06,.86,wear+grit*.57+light*.1));
+ float light=field.b-.5;
+ float frost=${ridge?'smoothstep(7820.0,11120.0,-xy.y)':'0.0'};
+ float3 rock=float3(.248,.299,.357)+grain*.99;
+ // Pine needles and greenish lichen give way to blue granite.
+ float moss=(1.0-frost)*(.64-.58*field.r);
+ rock=mix(rock,paint*float3(.98,1.04,.68)+float3(.05,.064,.033),moss);
+ float3 track=float3(.377,.338,.289)+float3(.037,.082,.138)*frost+grain*1.31+grit*.45;
+ rock=mix(rock,track,smoothstep(.08,.83,wear+grit*.55));
+ rock+=light*float3(.267,.198,.108);
 `;
 
 // The lower row blends out of the woods, the higher rows collect snow.
 // Both give bare rock in the shared strip (-7578..-7390). Specialising
-// here keeps Skia's software path from running both grades on every pixel.
-export const WIND_APPROACH_GROUND_COLOUR_SHADER=mountainRock+lowland+`
+// here also skips frost entirely in the approach row, below its onset at -7820.
+export const WIND_APPROACH_GROUND_COLOUR_SHADER=mountainRock(false)+lowland+`
  float shelter=550.0*smoothstep(-2020.0,-1100.0,xy.x);
  float rise=smoothstep(6440.0+shelter,7375.0,-xy.y);
  colour=mix(colour,rock,rise);
 `+finishGround;
 
-export const WIND_GROUND_COLOUR_SHADER=mountainRock+`
- float depth=field.g+grain*.69+grit*.46;
- float3 ice=float3(.47,.57,.68)+(grain*.82+light*.133);
- float3 snow=float3(.739,.781,.831)+grain*.61+light*float3(.393,.335,.24);
- float3 drift=mix(ice,snow,smoothstep(.41,.72,depth));
- // Start with compacted ice. A broad softer edge leaves some exposed
- // gravel between the dark slate and the pale crest of a snow bank.
- float bank=smoothstep(.26,.62,depth)*smoothstep(8050.0,8880.0,-xy.y);
+export const WIND_GROUND_COLOUR_SHADER=mountainRock(true)+`
+ float depth=field.g+grain*.59+grit*.4;
+ float3 ice=float3(.456,.546,.676)+(grain*.83+light*.187);
+ float3 snow=float3(.734,.786,.862)+grain*.73+light*float3(.493,.364,.183);
+ float3 drift=mix(ice,snow,smoothstep(.37,.68,depth));
+ float bank=smoothstep(.24,.60,depth)*smoothstep(8050.0,8880.0,-xy.y);
  float3 colour=mix(rock,drift,bank);
 `+finishGround;

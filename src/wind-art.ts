@@ -5,6 +5,8 @@ import type {CollisionPoint} from './asset-collision';
 export const isLootBackpack=(id:string)=>id===EVACUATION_BACKPACK_ID||id==='wind-satchel';
 export const WIND_HARNESS='/survival/equipment/rescue-harness-v1.webp';
 const url=(part:string)=>'/survival/wind-pass-v1/'+part+'.webp';
+export const WIND_VERGE=url('verge');
+export const WIND_WALL=url('wall');
 export const WIND_ACCENTS=url('accents'),WIND_GORGE=url('gorge');
 export const WIND_ROTOR=url('rotor'),WIND_LAMP=url('lamp');
 
@@ -35,7 +37,25 @@ function timber(a:WorldAsset,x:number,y:number,hp:number){
   ]};
 }
 export const windTrees=[timber(spruce,146,261,120),timber(fir,111,277,90)];
+// A single walkable ford. Trace the wet edge clockwise and the projecting
+// stones counter-clockwise, so the same contours cut dry holes in Skia.
+const poolPoints=(points:number[][])=>points.map(([x,y])=>[x/640,y/300]);
+const pools={...part('pools','Mineral shallows',640,300,640,[]),groundDetail:true,puddle:{
+ water:poolPoints([[30,270],[81,215],[67,184],[74,158],[46,141],[66,123],[91,113],[113,87],[184,79],[225,111],[258,126],[297,123],[321,116],[357,128],[379,125],[411,105],[436,79],[481,58],[536,68],[552,108],[533,136],[504,148],[414,175],[428,197],[378,211],[327,255],[250,239],[214,229],[117,233]]),
+ islands:[
+  [[109,212],[135,222],[178,208],[167,196],[137,195]],
+  [[166,181],[199,196],[243,181],[226,161],[194,161]],
+  [[231,163],[249,171],[265,163],[251,157]],
+  [[249,147],[286,163],[319,149],[301,135],[268,135]],
+  [[326,166],[358,180],[393,185],[411,177],[404,151],[353,148]],
+  [[482,119],[503,126],[536,107],[524,102]],
+ ].map(poolPoints),
+}};
 export const windAssets=[
+ crag('fell','Mossy fell',318,640,468,706),
+ crag('buttress','Granite buttress',346,660,574,740),
+ crag('crown','Glacial crown',360,666,535,685),
+ pools,
  crag('tooth','Granite teeth',318,729,468,706),
  crag('rampart','Striated ridge',374,722,574,740),
  crag('scarp','Snow shelf',360,669,535,685),

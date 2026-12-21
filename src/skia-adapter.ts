@@ -15,7 +15,7 @@ import type {WeatherState} from './weather-model';
 import {createNightLighting} from './night-lighting-skia';
 import type {CampLight,LightViewport} from './lighting-model';
 import {terrainColourPixels,TERRAIN_COLOUR_FIELD_SIZE} from './terrain-colour-field';
-import {WORLD_GROUND_BOUNDS,WORLD_GROUND_TEXTURE_SPAN,WORLD_GROUND_OVERLAP,ORIGINAL_GROUND_BOUNDS} from './world-ground';
+import {WORLD_GROUND_BOUNDS,WORLD_GROUND_TEXTURE_SPAN,WORLD_GROUND_OVERLAP,WORLD_GROUND_TILES,ORIGINAL_GROUND_BOUNDS} from './world-ground';
 import {HOME_TERRAIN} from './terrain-art';
 import type {TerrainView} from './outdoor-terrain';
 import {WORLD_GROUND_COLOUR_SHADER,WIND_GROUND_COLOUR_SHADER,WIND_APPROACH_GROUND_COLOUR_SHADER} from './world-ground-colour';
@@ -34,6 +34,19 @@ import type {WaterfallSampling} from './waterfalls';
 import {PaintStyle,BlendMode,TileMode,FilterMode,MipmapMode,VertexMode,ClipOp,AlphaType,ColorType,StrokeCap,StrokeJoin} from '@shopify/react-native-skia/lib/module/skia/types';
 import type {SkCanvas,SkImage,SkShader,SkSurface,SkFont,SkPaint,SkData,Skia as SkiaApi} from '@shopify/react-native-skia';
 import type {GamePerformanceRecorder} from './performance-recording';
+// Across a shared translucent rim, the next tile contributes a*t over this
+// one. Leave exactly a*(1-t) visible underneath, preserving the valley's
+// original (1-a) share. The opaque interior stays opaque even where t=1.
+const WIND_RIM_SHADER=`
+uniform shader ground;
+uniform float4 edge;
+uniform float4 joinAxis;
+half4 main(float2 xy){
+ float a=clamp(dot(xy-edge.xy,edge.zw),0.0,1.0);
+ float t=clamp(dot(xy-joinAxis.xy,joinAxis.zw),0.0,1.0);
+ float coverage=1.0-(1.0-a)/max(1.0-a*t,0.0001);
+ return ground.eval(xy)*half(coverage);
+}`;
 const open=<T,>(name:string,run:()=>T):T=>{try{return run()}catch(e){const error=e instanceof Error?e:Error(String(e));error.message=`${name}: ${error.message}`;throw error}};
 /** The existing HUD uses Barlow Condensed Black. Longer dialogue uses the
  * game's Barlow Medium so counters and punctuation are clear at phone size. */
@@ -49,8 +62,7 @@ let scanRelief:ReturnType<typeof Skia.RuntimeEffect.Make>;
 // Compile each climate only on first approach. Camp and yard keep the
 // original terrain effect and allocate no mountain effects.
 const mountainEffects=new Map<string,NonNullable<ReturnType<typeof Skia.RuntimeEffect.Make>>>();
-function mountainEffect(top:number){
- const source=top< -8050?WIND_GROUND_COLOUR_SHADER:WIND_APPROACH_GROUND_COLOUR_SHADER;
+function mountainEffect(source:string){
  const cached=mountainEffects.get(source);
  if(cached)return cached;
  const effect=Skia.RuntimeEffect.Make(source);
@@ -466,7 +478,7 @@ class SkiaContext extends DrawingState{
   }
  }
  // Blend terrain contacts directly on the scene surface.
- drawTerrainTile(image:SkImage,t:TerrainView&{valley?:boolean;fadeTop:number;fadeBottom:number;fadeRight:number;fadeLeft:number;paintTop:number;paintLeft?:number;paintWidth:number;paintHeight:number;texturePhase?:readonly [number,number];maskBounds?:TerrainView;groundMaterials?:{brown:SkImage;clear:SkImage;scale:number}}){
+ drawTerrainTile(image:SkImage,t:TerrainView&{key?:string;valley?:boolean;fadeTop:number;fadeBottom:number;fadeRight:number;fadeLeft:number;paintTop:number;paintLeft?:number;paintWidth:number;paintHeight:number;texturePhase?:readonly [number,number];maskBounds?:TerrainView;groundMaterials?:{brown:SkImage;clear:SkImage;scale:number}}){
   const dependencies=t.groundMaterials?[image,t.groundMaterials.brown,t.groundMaterials.clear]:[image];
   const {groundMaterials,...geometry}=t;
   const mountain=!!groundMaterials&&t.x<0&&t.y<(ORIGINAL_GROUND_BOUNDS.y-HOME_TERRAIN.border)*groundMaterials.scale;
@@ -483,7 +495,7 @@ class SkiaContext extends DrawingState{
      const brownMask=keep(Skia.Shader.MakeRadialGradient({x:1800*s,y:1800*s},12000*s,[0,0,.8].map(a=>new Float32Array([1,1,1,a])),[0,.27,1],TileMode.Clamp));
      const woodland=keep(Skia.Shader.MakeBlend(BlendMode.DstIn,sample(brown),brownMask));
      const terrain=keep(Skia.Shader.MakeBlend(BlendMode.SrcOver,shader,woodland));
-     const effect=mountain?mountainEffect(t.y):groundColour;
+     const effect=mountain?mountainEffect(t.y< -8050?WIND_GROUND_COLOUR_SHADER:WIND_APPROACH_GROUND_COLOUR_SHADER):groundColour;
      shader=keep(effect.makeShaderWithChildren([],[terrain,sample(clear),colourSampler(s)]));
     }
     const fade=(x:number,y:number,ex:number,ey:number)=>{
@@ -496,10 +508,19 @@ class SkiaContext extends DrawingState{
     // leaves a bright rectangular step at the summit and ridge edges.
     const overlap=mountain?WORLD_GROUND_OVERLAP*groundMaterials.scale:0;
     const rimTop=t.fadeTop>0&&t.fadeTop<overlap,rimLeft=t.fadeLeft>0&&t.fadeLeft<overlap;
-    if(t.fadeTop&&(!mountain||rimTop))fade(b.x,b.y,b.x,b.y+t.fadeTop);
-    if(rimLeft)fade(b.x,b.y,b.x+t.fadeLeft,b.y);
+    // Only outgoing contacts that share the same exposed edge need the
+    // correction. In particular the pass widens below the east ridge.
+    const rimKey=mountain&&t.valley?t.key:undefined;
+    if(rimKey&&rimTop&&WORLD_GROUND_TILES.some(n=>n.westKey===rimKey&&!n.northBlendKey)){
+     shader=keep(mountainEffect(WIND_RIM_SHADER).makeShaderWithChildren([b.x,b.y,0,1/t.fadeTop,b.x+b.width-overlap,b.y,1/overlap,0],[shader]));
+    }else if(t.fadeTop&&(!mountain||rimTop))fade(b.x,b.y,b.x,b.y+t.fadeTop);
+    const sharedSide=rimKey&&(rimLeft||t.fadeRight)&&WORLD_GROUND_TILES.some(n=>n.northBlendKey===rimKey&&(rimLeft?!n.westKey:n.fadeRight));
+    if(sharedSide){
+     const x=rimLeft?b.x:b.x+b.width,dx=rimLeft?1/t.fadeLeft:-1/t.fadeRight;
+     shader=keep(mountainEffect(WIND_RIM_SHADER).makeShaderWithChildren([x,b.y,dx,0,b.x,b.y+b.height-overlap,0,1/overlap],[shader]));
+    }else if(rimLeft)fade(b.x,b.y,b.x+t.fadeLeft,b.y);
     if(t.fadeBottom)fade(b.x,b.y+b.height,b.x,b.y+b.height-t.fadeBottom);
-    if(t.fadeRight)fade(b.x+b.width,b.y,b.x+b.width-t.fadeRight,b.y);
+    if(t.fadeRight&&!sharedSide)fade(b.x+b.width,b.y,b.x+b.width-t.fadeRight,b.y);
     // The pass can also have an actual backdrop under the outer feather.
     if(!t.valley&&(rimTop||rimLeft||(mountain&&t.fadeRight))){
      const outside=keep(Skia.Shader.MakeColor(Skia.Color(HOME_TERRAIN.outsideColor)));

@@ -1,3 +1,4 @@
+import {windCrag} from './wind-peaks';
 import {windCover,drawPipeBanks} from './wind-landscape';
 import {drawTree} from './tree-chopping';
 import {answerLamp,drawRescueLine} from './wind-line';
@@ -118,7 +119,7 @@ export function drawWindFixture(ctx:CanvasRenderingContext2D,w:World,p:Placement
   if(id==='wind-pipe')drawPipeBanks(ctx,p,imgs);
   return;
  }
- const mountain=id==='wind-rampart'||id==='wind-tooth'||id==='wind-scarp';
+ const mountain=windCrag(id);
  if(mountain||id==='wind-spruce'||id==='wind-fir'){
   const width=b.width;
   ctx.save();
@@ -149,7 +150,7 @@ export function drawWindFixture(ctx:CanvasRenderingContext2D,w:World,p:Placement
   ctx.moveTo(150,53);ctx.lineTo(168,46);ctx.moveTo(153,61);ctx.lineTo(171,54);ctx.stroke();
   ctx.restore();
  }
- if(id==='wind-bench'&&p.id===id)drawRescueLine(ctx,w,p.x,p.y,p.scale,imgs[assetImageKey(WIND_HARNESS)]);
+ if(id==='wind-bench'&&p.id===id)drawRescueLine(ctx,w,p,imgs[assetImageKey(WIND_HARNESS)]);
  if(id==='wind-bench'&&(progress?.answered||progress?.harness))enamelCup(ctx,b,.135,.57,b.width/186,!!progress?.tank);
  if(id==='wind-spring'){
   if(!progress?.cup)enamelCup(ctx,b,.20,.592,b.width/252,!!progress?.tank,true);

@@ -11,7 +11,7 @@ function waterPlacements(layout:WorldLayout){let list=puddles.get(layout);if(!li
 
 /** The same water outline is used for foot contact and ripple clipping. */
 export function pointInPuddle(p:Placement,x:number,y:number){
- const water=ASSET_BY_ID.get(p.assetId)?.puddle?.water;if(!water)return false;
+ const pool=ASSET_BY_ID.get(p.assetId)?.puddle;if(!pool)return false;
  const b=placementBounds(p);
  // Reject distant feet before inverse-rotating into each puddle. This bound
  // encloses all four corners at any angle, including off-centre anchors.
@@ -19,6 +19,11 @@ export function pointInPuddle(p:Placement,x:number,y:number){
  if(Math.abs(x-p.x)>extent||Math.abs(y-p.y)>extent)return false;
  const [lx,ly]=placementPoint(p,x,y,true),u=(lx-b.x)/b.width,v=(ly-b.y)/b.height;
  if(u<0||u>1||v<0||v>1)return false;
+ if(!insideContour(pool.water,u,v))return false;
+ if(pool.islands)for(const rock of pool.islands)if(insideContour(rock,u,v))return false;
+ return true;
+}
+function insideContour(water:number[][],u:number,v:number){
  let inside=false;for(let i=0,j=water.length-1;i<water.length;j=i++){
   const [ax,ay]=water[i],[bx,by]=water[j];if((ay>v)!==(by>v)&&u<(bx-ax)*(v-ay)/(by-ay)+ax)inside=!inside;
  }return inside;

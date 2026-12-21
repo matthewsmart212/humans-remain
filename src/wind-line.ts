@@ -1,3 +1,4 @@
+import {placementPoint,type Placement} from './world-layout';
 import type {World} from './survival-engine';
 import {answerAge,LINE_SECONDS} from './wind-bell';
 import {windTurn} from './wind-moment';
@@ -23,7 +24,8 @@ function wheel(c:Brush,x:number,y:number,r:number){
 }
 // The same quadratic is used for the wire and its travelling snatch block.
 // Positions are in the bench's local frame, with the upper end on the scarp.
-export function drawRescueLine(c:Brush,w:World,x:number,y:number,scale:number,kit?:HTMLImageElement){
+export function drawRescueLine(c:Brush,w:World,socket:Placement,kit?:HTMLImageElement){
+ const {x,y,scale}=socket;
  const age=answerAge(w),q=w.progression?.windPass;
  const reduced=w.weather?.reducedMotion;
  c.save();c.translate(x,y);c.scale(scale,scale);
@@ -58,6 +60,13 @@ export function drawRescueLine(c:Brush,w:World,x:number,y:number,scale:number,ki
   const t=reduced?1:clamp((age-3.61)/(LINE_SECONDS-3.61));
   const v=1-t*t*(3-2*t);
   const u=1-v,dx=a*u+X*v,dy=b*u*u+2*midY*u*v+Y*v*v;
+  // Keep the survivor readable when they step right under the delivered kit.
+  if(t===1){
+   const [cx,cy]=placementPoint(socket,x+dx*scale,y+(dy+85)*scale);
+   const d=Math.hypot(w.player.x-cx,w.player.y-60-cy);
+   const f=clamp((120-d)/73);
+   c.globalAlpha*=1-.76*f*f*(3-2*f);
+  }
   c.translate(dx,dy-7);
   wheel(c,0,0,10);
   const tail=Math.max(0,age-LINE_SECONDS);

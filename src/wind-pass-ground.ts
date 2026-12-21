@@ -31,13 +31,14 @@ export const returnTrail=[
  [-2400,-12420],[-2530,-12590],[-2780,-12615],
 ] as const;
 
-// The colour field is generated on cold entry. At most 131 world units
+// The colour field is generated on cold entry. At most 152 world units
 // either side of a track can affect it, so clip segments by row in advance.
 function trackDistance(trail:readonly (readonly [number,number])[]){
+ const reach=152; // widest shoulder (56+24+21) + wheel offset (51)
  const rows=new Map<number,[number,number,number,number,number][]>();
  for(let i=1;i<trail.length;i++){
   const [a,b]=trail[i-1],dx=trail[i][0]-a,dy=trail[i][1]-b;
-  const start=Math.floor((Math.min(b,b+dy)-135)/256),end=Math.floor((Math.max(b,b+dy)+135)/256);
+  const start=Math.floor((Math.min(b,b+dy)-reach)/256),end=Math.floor((Math.max(b,b+dy)+reach)/256);
   for(let j=start;j<=end;j++){
    const segments=rows.get(j)??[];
    segments.push([a,b,dx,dy,dx*dx+dy*dy]);
@@ -68,9 +69,11 @@ export function windPassWear(x:number,y:number){
  const grit=.5+.25*Math.sin(x*.029-y*.023)+.25*Math.cos(x*.061+y*.034);
  const rut=mainDistance(u,v);
  const foot=Math.min(1,Math.max(0,(-y-10400)/570));
- const shoulder=Math.max(0,Math.min(1,(56+24*grit-Math.abs(rut-51*(1-foot)))/47));
+ const terrace=Math.max(0,Math.min(1,(-y-6670)/1080));
+ const shoulderWidth=56+24*grit+terrace*(21*grit+16*foot);
+ const shoulder=Math.max(0,Math.min(1,(shoulderWidth-Math.abs(rut-51*(1-foot)))/(47+terrace*14)));
  const cart=Math.hypot((u+2650)/315,(v+5020)/193);
- let wear=Math.max(shoulder*(.72+.28*grit)*(1-.3*foot),Math.min(.82,(1-cart)*1.3));
+ let wear=Math.max(shoulder*(.72+.28*grit)*(1-.22*foot),Math.min(.82,(1-cart)*1.3));
  if(y< -6400){
   const path=Math.min(foldDistance(u,v),returnDistance(u,v));
   // The wind scours the edge of each clearing along the line of the slope.
@@ -80,11 +83,11 @@ export function windPassWear(x:number,y:number){
    Math.hypot((u+1210)/479,(v+6930)/271),
    Math.hypot((u+921)/315,(v+6940)/365),
    Math.hypot((u+2200)/393,(v+9075)/328),
-   Math.hypot((u+2950)/503,(v+10520)/338),
-   Math.hypot((u+2150)/321,(v+11770)/282),
-   Math.hypot((u+2770)/308,(v+12738)/317),
+   Math.hypot((u+2950)/497,(v+10520)/314),
+   Math.hypot((u+2145)/364,(v+11770)/262),
+   Math.hypot((u+2770)/392,(v+12738)/312),
   );
-  wear=Math.max(wear,Math.min(1,(87-path)/62)*(.44+.38*grit),Math.min(.81,(1-apron)*(2.04+bank*2.4))+.18*grit);
+  wear=Math.max(wear,Math.min(1,(101-path)/76)*(.54+.24*grit),Math.min(.81,(1-apron)*(2.04+bank*2.4))+.18*grit);
  }
  return wear;
 }

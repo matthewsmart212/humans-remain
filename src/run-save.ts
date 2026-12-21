@@ -1,5 +1,6 @@
 import {placeEastRelay} from './east-relay';
 import {placeWindPass} from './wind-pass';
+import {keepWindFenceTogether} from './wind-basin';
 import {validWindPassVersion} from './wind-pass-version';
 import {validWindPass} from './wind-pass-quest';
 import {terraceCycle,terracePeriod,trainBlocked} from './terrace-cycle';
@@ -188,14 +189,16 @@ function migrateWindPass(w:World,landings:SavedPoint[]){
  for(const p of next.items){
   const old=existing.get(p.id);
   if(p.solid&&p.id.startsWith('wind-')&&(!old||old.x!==p.x||old.y!==p.y)&&coversOccupant(p)){
-   // A moved tree or boulder may already be partly harvested. Keep its
-   // original position and ID whenever that footprint is still free.
-   if(old&&p.id.startsWith('wind-grove-')&&!coversOccupant(old))items.push(old);
+   // Revert scenery to the saved position, retaining harvest and mining IDs.
+   // The 22-unit safety margin is only for a proposed move. A player can
+   // legally be 19 units from the old trunk, with Patch or loot even closer.
+   if(old&&(p.id.startsWith('wind-grove-')||p.id.startsWith('wind-ridge-')||p.id.startsWith('wind-rail-')))items.push(old);
    else if(p.id===p.assetId||p.id==='wind-supply')items.push({...p,solid:false}); // retain interactions
    continue;
   }
   items.push(p);
  }
+ keepWindFenceTogether(layout.items,items);
  w.layout={...next,items};
 }
 

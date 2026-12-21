@@ -28,21 +28,24 @@ function noise(x:number,y:number){
 // Wind cuts across the face of the pass. Long soft banks follow the folds
 // of the hillside, interrupted by small fans of exposed scree.
 function windSlope(x:number,y:number,wear:number){
- const spur=noise(x/405+4,y/339+7)-.5;
- const fold=noise(x/271+spur,y/94)-.5;
- const u=x+88*spur+35*fold,v=y+.257*x+111*spur+42*fold;
- // Both the height and the downslope derivative come from one strip
- // of rock. Preserve a long sun-facing shelf and the shadow beneath it.
- const col=u/358,row=v/104,c=Math.floor(col),r=Math.floor(row);
+ const spur=noise(x/410+4,y/390+7)-.5;
+ const fold=noise(x/271+spur,y/119)-.5;
+ const u=x+138*spur+75*fold,v=y+.29*x+149*spur+35*fold;
+ // Orient the beds obliquely across the climb. Their high and low
+ // sides share a sample so the warm edge always meets a cool trough.
+ const col=u/446,row=v/120,c=Math.floor(col),r=Math.floor(row);
  const z=smooth(0,1,col-c),t=row-r;
  const near=hash(c,r)*(1-z)+hash(c+1,r)*z;
  const far=hash(c,r+1)*(1-z)+hash(c+1,r+1)*z;
  const ribs=near+(far-near)*t*t*(3-2*t)-.5;
  const lift=4*t*(1-t)*(far-near);
- const chip=noise(u/143,v/39)-.5;
- const crest=clamp(.52+1.13*lift+.29*ribs+.62*chip+.34*fold);
- const altitude=smooth(6600,13900,-y);
- let drift=.086+.745*altitude+.25*spur+.28*fold+.47*ribs+.35*chip-.78*wear;
+ const chip=noise(u/170,v/41)-.5;
+ const altitude=smooth(6890,13800,-y);
+ // The flanks fall into shade while open shelves catch the sun.
+ const openSky=1-smooth(262,1100,Math.abs(x+2460+288*spur));
+ const sun=smooth(-.35,.16,ribs+.6*spur+.34*fold+.16*chip);
+ const crest=clamp(.15+.36*sun+.27*openSky+.51*lift+.47*chip+.08*fold+.05*wear);
+ let drift=.129+.69*altitude+.15*spur+.20*fold+.32*ribs+.25*chip-.79*wear;
  // The wind fills both exposed saddles. Leave enough powder across each
  // turn for several boot strikes before the ruts emerge on the far side.
  if(y< -10400){
@@ -52,14 +55,14 @@ function windSlope(x:number,y:number,wear:number){
   const driftLine=1-smooth(.06,1,saddle);
   drift=Math.max(drift,(.73+.2*chip+.14*ribs)*driftLine);
  }
- return [Math.max(wear,clamp(.44+.7*fold+.5*spur-.45*ribs+.94*chip)),clamp(drift),crest,wear*.36] as const;
+ return [Math.max(wear,clamp(.46+.91*fold+.72*spur-.63*ribs+.71*chip)),clamp(drift),crest,wear*.36] as const;
 }
 
 /** Coarse world-space snow for footsteps, before fine painted flecks. */
 export function windSnowCover(x:number,y:number){
  if(y> -8050||x>0||x< -3900||y< -13450)return 0;
  const drift=windSlope(x,y,windPassWear(x,y))[1];
- return smooth(.26,.62,drift)*smooth(8050,8880,-y);
+ return smooth(.24,.60,drift)*smooth(8050,8880,-y);
 }
 export function terrainColourAt(x:number,y:number){
  const wx=(x-HOME_TERRAIN.border)*EAST_TERRAIN_SCALE,wy=(y-HOME_TERRAIN.border)*EAST_TERRAIN_SCALE;
