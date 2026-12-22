@@ -37,13 +37,33 @@ try{
   skia.Image=Object.create(api.Image);
   skia.Image.MakeImageFromEncoded=data=>{
    const image=api.Image.MakeImageFromEncoded(data);
-   if(image&&files.has(data))files.set(image,files.get(data));
+   if(image&&files.has(data)){
+    files.set(image,files.get(data));
+    // Feathered stair banks use an image shader on a textured mesh.
+    const make=image.makeShaderOptions.bind(image);
+    image.makeShaderOptions=(...args)=>{
+     const shader=make(...args);files.set(shader,files.get(image));return shader;
+    };
+   }
    return image;
+  };
+  skia.Paint=()=>{
+   const paint=api.Paint(),set=paint.setShader.bind(paint);
+   paint.setShader=shader=>{
+    if(files.has(shader))files.set(paint,files.get(shader));else files.delete(paint);
+    set(shader);
+   };
+   return paint;
   };
   skia.PictureRecorder=()=>{
    const recorder=api.PictureRecorder(),begin=recorder.beginRecording.bind(recorder);
    recorder.beginRecording=(...args)=>{
     const canvas=begin(...args);
+    const drawVertices=canvas.drawVertices.bind(canvas);
+    canvas.drawVertices=(vertices,mode,paint)=>{
+     if(files.has(paint))drawn.add(files.get(paint));
+     return drawVertices(vertices,mode,paint);
+    };
     for(const method of ['drawImageRectOptions','drawImageRectCubic']){
      const draw=canvas[method].bind(canvas);
      canvas[method]=(image,...rest)=>{if(files.has(image))drawn.add(files.get(image));return draw(image,...rest)};

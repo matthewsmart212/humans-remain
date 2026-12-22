@@ -1,11 +1,11 @@
-import {WIND_MASSIF,WIND_SPUR,WIND_DIVIDE,WIND_CUTS,WIND_VERGE} from './wind-art';
+import {WIND_MASSIF,WIND_SPUR,WIND_DIVIDE,WIND_CUTS,WIND_VERGE,WIND_ACCENTS} from './wind-art';
 import type {TerrainView} from './outdoor-terrain';
 import type {Placement} from './world-layout';
 
 type Brush=CanvasRenderingContext2D;
 type Images=Record<string,HTMLImageElement>;
 const granite='placed:'+WIND_SPUR,ice='placed:'+WIND_MASSIF,sky='placed:'+WIND_DIVIDE;
-const cuts='placed:'+WIND_CUTS,verge='placed:'+WIND_VERGE;
+const cuts='placed:'+WIND_CUTS,verge='placed:'+WIND_VERGE,accents='placed:'+WIND_ACCENTS;
 
 // Faces behind the near, climbable shelf, painted north to south. Each row
 // gives the western toe, foot elevation, signed width (mirror) and rise.
@@ -92,29 +92,92 @@ const flights:Record<string,[number,number,number]>={
 export function hasWindCut(p:Placement,imgs:Images){
  return !!imgs[cuts]&&Object.hasOwn(flights,p.id);
 }
-// The first two steps sit on woodland, below the snow shader. Their
-// roots disappear into old moss and loose slabs sloping off each end.
-function grassyEnds(ctx:Brush,bank:HTMLImageElement,w:number,first:boolean){
- wash(ctx,0,-24,w*.84,121);
- ctx.save();ctx.translate(w*.418,-60);ctx.rotate(first?.12:-.245);
- ctx.drawImage(bank,0,0,416,160,-74,-74,first?283:341,first?109:124);
- if(!first)ctx.drawImage(bank,832,80,192,80,102,-34,132,55);
+// The sheet has a straight lower edge. Bend its ends back into the hill
+// and let the ground show through between the outcrops. Keep the worn
+// treads (around column 362) sharp right down to the path.
+function cutMesh(row:number,rake:number){
+ const positions:Point[]=[],uv:Point[]=[],colors:Float32Array[]=[],indices:number[]=[];
+ const cols=32,rows=10;
+ for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
+  const u=i/cols,v=j/rows,x=u-.435,side=Math.abs(x);
+  const bank=ease((side-.07)/.12);
+  const end=ease((side-.14)/.36);
+  const fault=.06*Math.sin(31*u+row)+.042*Math.cos(57*u-row);
+  const lip=.145+bank*(.10+fault)+.17*end;
+  const foot=.93-bank*(.13+fault)-.13*end;
+  const opacity=ease((v-lip+.08)/.25)*ease((foot-v+.05)/.23)*(1-.96*end);
+  // Level the treads across the path while the shoulders follow the ridge.
+  const rise=rake*x*(1-ease((side-.075)/.21));
+  positions.push({x,y:v-.88+bank*fault*.65-end*.26-rise});
+  uv.push({x:u*832,y:(row+v)*172});
+  colors.push(new Float32Array([1,1,1,opacity]));
+  if(i&&j){
+   const k=positions.length-1;
+   indices.push(k-cols-2,k-cols-1,k,k-cols-2,k,k-1);
+  }
+ }
+ return {positions,uv,colors,indices,immutable:true,rake};
+}
+const meshes=new Map<string,ReturnType<typeof cutMesh>>();
+type CutBrush=Brush&{drawTexturedMesh?:(im:HTMLImageElement,mesh:ReturnType<typeof cutMesh>)=>void};
+
+// Overlap the seam with loose material on the downhill side. The scree
+// thins towards the path and gives way to drifts above Lantern Fold.
+function bank(ctx:Brush,imgs:Images,w:number,h:number,side:number,snow:boolean,large:boolean){
+ ctx.save();
+ ctx.scale(side,1);
+ const extent=w*(side<0?.38:.47);
+ ctx.save();
+ ctx.globalAlpha*=.38;
+ wash(ctx,extent*.61,-h*.14,extent*.67,h*.46);
  ctx.restore();
- ctx.save();ctx.translate(-w*.348,-54);ctx.scale(-1,1);ctx.rotate(first?-.22:.17);
- ctx.drawImage(bank,0,0,416,160,-58,-55,first?318:264,first?129:91);
- if(first)ctx.drawImage(bank,832,0,192,80,21,-6,165,69);
+ const rubble=imgs[verge];
+ if(rubble){
+  ctx.save();ctx.translate(extent*(large?.71:.82),-h*(large?.64:.45));
+  ctx.rotate(large?.11:-.19);
+  const span=large?383:265;
+  if(snow)ctx.scale(-1,1);
+  ctx.globalAlpha*=large?.78:.63;
+  ctx.drawImage(rubble,snow?416:0,0,416,160,-span*.38,-span*.21,span,span*.36);
+  ctx.restore();
+ }
  ctx.restore();
 }
-export function drawWindCut(ctx:Brush,p:Placement,imgs:Images){
+function scree(ctx:Brush,imgs:Images,w:number,h:number,side:number,snow:boolean,large:boolean){
+ const rubble=imgs[verge],chips=imgs[accents];
+ ctx.save();ctx.scale(side,1);
+ if(rubble&&!snow&&large){
+  ctx.drawImage(rubble,832,side<0?0:80,192,80,w*.298,-h*.43,146,61);
+ }
+ if(chips){
+  const size=large?204:158;
+  ctx.translate(w*.085,-h*(large?.084:.14));ctx.rotate(large?-.13:.07);
+  ctx.globalAlpha*=large?.93:.77;
+  ctx.drawImage(chips,snow?240:0,0,240,snow?82:86,0,-size*.17,size,size*.34);
+ }
+ ctx.restore();
+}
+export function drawWindCut(ctx:CutBrush,p:Placement,imgs:Images){
  if(!hasWindCut(p,imgs))return false;
  const [row,width,h]=flights[p.id],w=Math.abs(width);
- const a=((p.rotation??0)+540)%360-180;
- ctx.save();ctx.translate(p.x,p.y);ctx.rotate(-a*.3*Math.PI/180);
+ const a=(((p.rotation??0)+540)%360-180)*Math.PI/180;
+ ctx.save();ctx.translate(p.x,p.y);ctx.rotate(-a*.3);
  ctx.scale(width<0?-p.scale:p.scale,p.scale);
- if(row===0&&p.y> -6600&&imgs[verge])grassyEnds(ctx,imgs[verge],w,p.y> -5900);
- wash(ctx,w*.036,-h*.222,w*.51,h*.402);
- wash(ctx,0,-h*.07,w*.204,h*.24);
- ctx.drawImage(imgs[cuts],0,row*172,832,172,-w*.435,-h*.88,w,h);
+ const snow=p.y< -9300,largeLeft=a>0;
+ bank(ctx,imgs,w,h,-1,snow,largeLeft);
+ bank(ctx,imgs,w,h,1,snow,!largeLeft);
+ if(ctx.drawTexturedMesh){
+  ctx.save();ctx.scale(w,h);
+  const rake=Math.sin(a*.7)*width/h*.65;
+  let mesh=meshes.get(p.id);
+  if(mesh?.rake!==rake){
+   mesh=cutMesh(row,rake);
+   meshes.set(p.id,mesh);
+  }
+  ctx.drawTexturedMesh(imgs[cuts],mesh);ctx.restore();
+ }else ctx.drawImage(imgs[cuts],0,row*172,832,172,-w*.435,-h*.88,w,h);
+ scree(ctx,imgs,w,h,-1,snow,largeLeft);
+ scree(ctx,imgs,w,h,1,snow,!largeLeft);
  ctx.restore();
  return true;
 }

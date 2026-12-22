@@ -89,7 +89,7 @@ const colourSampler=(scale:number)=>{
  const b=WORLD_GROUND_BOUNDS,matrix=Skia.Matrix().translate((b.x-600)*scale,(b.y-600)*scale).scale(b.width*scale/fieldSize,b.height*scale/fieldSize);
  shader=colourImage.makeShaderOptions(TileMode.Clamp,TileMode.Clamp,FilterMode.Linear,MipmapMode.None,matrix);matrix.dispose();colourSamplers.set(scale,shader);return shader;
 };
-type SpriteMesh={positions:{x:number;y:number}[];uv:{x:number;y:number}[];indices:number[];readonly immutable?:boolean};
+type SpriteMesh={colors?:Float32Array[];positions:{x:number;y:number}[];uv:{x:number;y:number}[];indices:number[];readonly immutable?:boolean};
 const staticSpriteMeshes=new Map<SpriteMesh,ReturnType<typeof Skia.MakeVertices>>();
 const depotMeshes=new Map<DepotGroundMesh,ReturnType<typeof Skia.MakeVertices>>();
 const roadMeshes=new Map<WorldRoad,(ReturnType<typeof Skia.MakeVertices>|null)[]>();
@@ -362,7 +362,7 @@ class SkiaContext extends DrawingState{
  drawTexturedMesh(image:SkImage,mesh:SpriteMesh){
   let verts=mesh.immutable?staticSpriteMeshes.get(mesh):undefined;
   if(!verts){
-   verts=Skia.MakeVertices(VertexMode.Triangles,mesh.positions,mesh.uv,undefined,mesh.indices,true);
+   verts=Skia.MakeVertices(VertexMode.Triangles,mesh.positions,mesh.uv,mesh.colors,mesh.indices,true);
    if(mesh.immutable){
     staticSpriteMeshes.set(mesh,verts);
     if(staticSpriteMeshes.size>128){
@@ -377,7 +377,7 @@ class SkiaContext extends DrawingState{
    if(grade!==undefined)paint.setColorFilter(keep(Skia.ColorFilter.MakeMatrix(vergeGrades[grade].matrix)));
    paint.setShader(keep(image.makeShaderOptions(TileMode.Clamp,TileMode.Clamp,FilterMode.Linear,MipmapMode.None)));return paint;
   });paint.setAlphaf(this.globalAlpha);
-  this.c.drawVertices(verts,BlendMode.SrcOver,paint);
+  this.c.drawVertices(verts,mesh.colors?BlendMode.Modulate:BlendMode.SrcOver,paint);
  }
  drawFishingPierSurface(image:SkImage,crop:readonly number[],b:RockBounds,wet:readonly [number,number]){
   const paint=cachedPaint('fishing-pier',[image],[crop,wet],keep=>{

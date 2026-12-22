@@ -28,30 +28,45 @@ function noise(x:number,y:number){
 // Each change of grade is a shelf in the mountain's exposed rock. Anchor
 // the light on its top lip, then run the cast shadow down across the path.
 // Each row gives the step foot in world x and y, half width and slope (dy/dx).
-const shelves=[
- [-2240,-6990,660,-.17],[-2450,-7860,715,-.23],[-2880,-8390,720,.04],
- [-2570,-8810,565,.27],[-2820,-9545,684,-.34],[-2874,-9750,570,.14],
- [-2605,-10663,687,.01],[-2518,-10972,634,.37],[-2290,-11360,595,-.16],
+type Shelf=readonly [x:number,y:number,halfWidth:number,slope:number];
+const woodlandSteps:readonly Shelf[]=[[-2162,-5624,704,-.123],[-2460,-6308,785,.135]];
+const alpineSteps:readonly Shelf[]=[
+ [-2448,-7859,715,-.23],[-2881,-8394,720,.04],
+ [-2820,-9545,684,-.30],[-2874,-9750,570,.16],
+ [-2605,-10663,687,0],[-2518,-10972,634,.45],
  [-2455,-11949,764,-.18],[-2890,-12231,617,-.35],[-2975,-12410,592,.07],
- [-2482,-12777,639,-.26],
+ [-2528,-12746,639,-.26],
+];
+const uncutShelves:readonly Shelf[]=[
+ [-2240,-6990,660,-.17],[-2570,-8810,565,.27],[-2290,-11360,595,-.16],
  // Short ledges visible on the flanks of the eastern return.
  [-1290,-7580,570,.26],[-1700,-9070,457,-.23],[-1470,-9908,608,.25],
  [-1770,-10575,350,-.12],[-1550,-11835,484,.36],[-2110,-12344,412,.16],
-] as const;
-function stepLight(x:number,y:number,warp:number){
+];
+function stepLight(x:number,y:number,warp:number,beds:readonly Shelf[]){
  let value=0;
- for(const shelf of shelves){
+ for(const shelf of beds){
   const dy=y-shelf[1];
   // Even at maximum tilt and warp, the lip fades within this row range.
-  if(Math.abs(dy)>565)continue;
+  if(Math.abs(dy)>685)continue;
   const dx=x-shelf[0],u=Math.abs(dx)/shelf[2];
   if(u>=1)continue;
-  // A slight uphill bow helps the steps read as cuts into the slope.
-  const d=dy+48-dx*shelf[3]+warp+u*u*42;
-  const shoulder=1-smooth(.47,1,u);
-  const lit=1-smooth(0,75,Math.abs(d+64));
-  const shadow=1-smooth(0,132,Math.abs(d-27));
-  value+=shoulder*(.43*lit-.44*shadow);
+  // Uncut shelves cast a continuous shadow.
+  if(beds===uncutShelves){
+   const d=dy+48-dx*shelf[3]+warp+u*u*42;
+   const lit=1-smooth(0,75,Math.abs(d+64));
+   const shadow=1-smooth(0,132,Math.abs(d-27));
+   value+=(1-smooth(.47,1,u))*(.43*lit-.44*shadow);
+   continue;
+  }
+  // Keep the foot at the landing, with broken strata carrying on past
+  // the painted stone. Leave an opening in the shadow for the approach.
+  const side=smooth(52,188,Math.abs(dx));
+  const d=dy-dx*shelf[3]+warp*(.22+.88*side)+u*u*64;
+  const shoulder=1-smooth(.52,1,u);
+  const lit=1-smooth(0,128,Math.abs(d+134));
+  const shadow=1-smooth(0,124,Math.abs(d-3));
+  value+=shoulder*((.23+.32*side)*lit-(.1+.41*side)*shadow);
  }
  return value;
 }
@@ -72,7 +87,8 @@ function windSlope(x:number,y:number,wear:number){
  const lift=4*t*(1-t)*(far-near);
  const chip=noise(u/170,v/41)-.5;
  const altitude=smooth(6890,13800,-y);
- const ledge=stepLight(x,y,42*spur+44*fold+26*chip);
+ const warp=42*spur+44*fold+26*chip;
+ const ledge=stepLight(x,y,warp,alpineSteps)+stepLight(x,y,warp,uncutShelves);
  // The western ridge throws a long blue shadow. Snow gathers in the
  // opposing wall's lee but thins where wind scours the steeper faces.
  const west=1-smooth(-3510,-2760,u+95*spur-214*ribs);
@@ -122,11 +138,16 @@ export function terrainColourAt(x:number,y:number){
   return [Math.max(smooth(.44,.61,field),wear)*(1-alpine)+clear*alpine,
    brown*(1-wear)*(1-alpine)+drift*alpine,dark*(1-wear)*(1-alpine)+crest*alpine,wear*.36] as const;
  }
- if(wear>0){
+ // The wooded steps straddle two ground tiles. Cut the same shelf into
+ // both using the existing earth and worn-flint channels below the snow.
+ const relief=wy< -5310&&wy> -6440&&wx> -3300&&wx< -1400
+  ?stepLight(wx,wy,62*(noise(wx/107,wy/65)-.5),woodlandSteps)*(1-smooth(6360,6440,-wy)):0;
+ if(wear>0||relief!==0){
   // Scuffed flint shows in the two cart ruts. Let the forest
   // grade return both south of the cart and under the alpine overlap.
   const ruts=smooth(3940,4990,-wy)*smooth(-6440,-5920,wy);
-  return [Math.max(smooth(.44,.61,field),wear),brown*(1-wear),dark*(1-wear),wear*(.36+.30*ruts*wear)] as const;
+  return [clamp(Math.max(smooth(.44,.61,field),wear)+Math.abs(relief)*1.5),clamp(brown*(1-wear)-relief),
+   clamp(dark*(1-wear)-relief*1.8),clamp(wear*(.36+.30*ruts*wear)+Math.max(0,relief)*.83)] as const;
  }
  return [Math.max(smooth(.44,.61,field),trail),brown,dark*(1-trail*.95),ash] as const;
 }
