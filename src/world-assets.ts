@@ -1,5 +1,5 @@
 import {windCrag} from './wind-peaks';
-import {WIND_MASSIF,WIND_SPUR,WIND_DIVIDE,WIND_CUTS,WIND_WALL,WIND_VERGE,windAssets,windTrees,WIND_ROTOR,WIND_LAMP,WIND_HARNESS,WIND_ACCENTS,WIND_GORGE} from './wind-art';
+import {WIND_MASSIF,WIND_SPUR,WIND_DIVIDE,WIND_CUTS,WIND_WALL,WIND_VERGE,windAssets,windTrees,WIND_ROTOR,WIND_LAMP,WIND_HARNESS,WIND_ACCENTS,WIND_GORGE,WIND_SLAB} from './wind-art';
 import {YARD_FIXTURE_ART,yardFixtureAtlasSize,yardFixtureAssets} from './railworks-yard-fixture-art';
 import {SURVEY_FOLIAGE_IMAGE,surveyPlants,surveyPlantByAsset,surveyAtlasSize} from './railworks-foliage';
 import {railworksSprite,railworksArtScale} from './railworks-terrain';
@@ -275,8 +275,10 @@ export function requiredImages(assetIds:string[],terrain?:{url:string},options:{
   // cropped motion sheets and charcoal base are needed once optional animation warms.
   const frames=options.animationFrames===false||hearth?[a.frames?.[0],a.openFrames?.[0]]:[...(a.frames||[]),...(a.openFrames||[])];
   for(const url of [...restorationImages(id),a.image,a.roof,a.unlit,a.ground?.image,...(a.image===HQ_SOUTH_INTERIOR?HQ_FOUNDATION_DRESSING.map(d=>d.image):[]),a.gate?.leaf,a.gate?.post,a.gate?.states?.closed,a.gate?.states?.open,...frames])if(url)out[assetImageKey(url)]=url;
-  if(windCrag(id)||id==='wind-steps'||id==='wind-tent'||id==='wind-spring'||id==='wind-bell'||id==='wind-pools')out[assetImageKey(WIND_VERGE)]=WIND_VERGE;
+  if(windCrag(id)||id==='wind-steps'||id==='wind-tent'||id==='wind-spring'||id==='wind-bell'||id==='wind-pools'||
+     id==='wind-pipe'||id==='wind-post'||id==='wind-bench'||id==='wind-tank'||id==='wind-cairn')out[assetImageKey(WIND_VERGE)]=WIND_VERGE;
   if(id==='wind-steps')out[assetImageKey(WIND_CUTS)]=WIND_CUTS;
+  if(id==='wind-steps'||id==='wind-cart'||id==='wind-post'||id==='wind-cairn')out[assetImageKey(WIND_SLAB)]=WIND_SLAB;
   if(id==='wind-bench'||id==='wind-bell')out[assetImageKey(WIND_DIVIDE)]=WIND_DIVIDE;
   const high=id==='wind-buttress'||id==='wind-rampart'||id==='wind-crown';
   if(high)out[assetImageKey(WIND_MASSIF)]=WIND_MASSIF;

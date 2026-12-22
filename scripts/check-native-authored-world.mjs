@@ -83,7 +83,7 @@ try{
  // Compare every field against the same authored projection used for web Play.
  const expected=m.prepareAuthoredWorld(structuredClone(snapshot.layout));
  assert.deepEqual(saved.layout,expected);
- assert.equal(saved.layout.windPassVersion,5);
+ assert.equal(saved.layout.windPassVersion,6);
  assert(saved.layout.items.some(p=>p.id==='wind-pump'));
  assert.equal(m.prepareAuthoredWorld(saved.layout),saved.layout,'Approved upgrades are idempotent');
  assert.equal(requests,0,'Native startup has no dependency on editor APIs');

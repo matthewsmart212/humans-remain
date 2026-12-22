@@ -119,6 +119,31 @@ function roots(ctx:Brush,p:Placement,imgs:Images,b:Box,w:World){
  ctx.restore();
 }
 
+// Small drifts cross the toes of the uprights. Keep the centre open for
+// the crank, camp entrance, water bucket and passage under the bell.
+// Signed widths turn the painted tufts towards the sheltered side.
+const toes:Record<string,[number,number,number][]>={
+ 'wind-bell':[[-174,-1,108],[145,-2,-84]],
+ 'wind-tent':[[-186,-5,84],[182,-3,-115]],
+ 'wind-cart':[[-83,-78,55],[83,-45,-41]],
+ 'wind-pump':[[-140,3,116],[136,4,-91]],
+ 'wind-tank':[[-112,1,76],[127,-4,-111]],
+ 'wind-bench':[[-79,2,47],[85,2,-39],[151,-5,66]],
+ 'wind-spring':[[-75,-8,108],[108,-18,-48]],
+};
+export function drawWindFootingEdges(ctx:Brush,p:Placement,imgs:Images){
+ const im=imgs[stone],points=toes[p.assetId];
+ if(!im||!points)return;
+ ctx.save();ctx.translate(p.x,p.y);ctx.scale(p.scale,p.scale);
+ const snow=p.y< -9050;
+ for(const [x,y,width] of points){
+  ctx.save();ctx.translate(x,y);ctx.scale(width,Math.abs(width));
+  ctx.drawImage(im,snow?240:0,0,240,snow?82:86,-.5,-.17,1,.26);
+  ctx.restore();
+ }
+ ctx.restore();
+}
+
 /** Sorted above the stone aprons but below all actors. The caller applies
  * the placement's rotation, mirroring and any canopy transparency. */
 export function windContacts(ctx:Brush,p:Placement,imgs:Images,b:Box,w:World,time:number){
@@ -144,11 +169,11 @@ export function windContacts(ctx:Brush,p:Placement,imgs:Images,b:Box,w:World,tim
   const width=b.width/p.scale;
   switch(id){
    case 'wind-pipe':
-    shade(ctx,4,-20,226,39,.83);
-    shade(ctx,3,-14,172,15,.58);
+    shade(ctx,4,-31,226,44,.74);
+    shade(ctx,3,-21,172,15,.66);
     break;
    case 'wind-slab':
-    shade(ctx,8,-40,302,83,.52);
+    shade(ctx,8,-44,278,71,.4);
     break;
    case 'wind-cart':
     wheelRuts(ctx);
@@ -185,10 +210,22 @@ export function windContacts(ctx:Brush,p:Placement,imgs:Images,b:Box,w:World,tim
     shade(ctx,73,0,38,13,.99);
     if(p.id===id)shade(ctx,151,-7,39,12,.94);
     break;
+   case 'art_hq_field_shelf':{
+    const footing=imgs[stone];
+    if(footing)ctx.drawImage(footing,240,90,240,80,-86,-23,183,58);
+    shade(ctx,1,-5,width*.65,18,.83);
+    break;
+   }
    case 'smallholding-fence-back':case 'smallholding-fence-side':
    case 'smallholding-fence-front':case 'smallholding-fence-gate':case 'smallholding-fence-shoulder':{
     // The fence sprites have 17 units of side padding and 98 above/below.
     const dx=width-34,dy=b.height/p.scale-98;
+    const footing=imgs[stone],snow=p.y< -9350;
+    if(footing){
+     ctx.drawImage(footing,snow?240:0,0,240,snow?82:86,-dx*.5-32,-dy*.5-14,63,21);
+     if(id!=='smallholding-fence-back'||p.x%3===0)
+      ctx.drawImage(footing,snow?240:0,0,240,snow?82:86,dx*.5-27,dy*.5-10,50,16);
+    }
     shade(ctx,6,7,Math.hypot(dx,dy)*.67,22,.34,Math.atan2(dy,dx));
     shade(ctx,-dx*.5,-dy*.5,26,10,.72);
     shade(ctx,dx*.5,dy*.5,26,10,.72);

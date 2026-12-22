@@ -1,6 +1,7 @@
 import {drawWindCut} from './wind-range';
-import {windRotorAngle} from './wind-contacts';
-import {windCrag} from './wind-peaks';
+import {windRotorAngle,drawWindFootingEdges} from './wind-contacts';
+import {windCrag,drawWindCrag} from './wind-peaks';
+import {drawWindBed,drawWindFrost} from './wind-weathering';
 import {windCover,drawPipeBanks} from './wind-landscape';
 import {drawTree} from './tree-chopping';
 import {answerLamp,drawRescueLine} from './wind-line';
@@ -8,7 +9,7 @@ import {answerAge,windBellStrike} from './wind-bell';
 import {drawActorGroundShadow} from './actor-ground-shadow';
 import type {LightViewport,CampLight} from './lighting-model';
 import type {World} from './survival-engine';
-import {WIND_ROTOR,WIND_LAMP,WIND_HARNESS} from './wind-art';
+import {WIND_ROTOR,WIND_LAMP,WIND_HARNESS,WIND_VERGE} from './wind-art';
 import {assetImageKey} from './world-assets';
 import {placementPoint,placementArtPoint,type Placement,type WorldLayout} from './world-layout';
 
@@ -132,6 +133,8 @@ export function drawWindFixture(ctx:CanvasRenderingContext2D,w:World,p:Placement
  if(w.weather?.reducedMotion)time=0;
  if(id==='wind-bell'){
   drawSchoolBell(ctx,w,b,im);
+  drawWindFrost(ctx,p,b,imgs,time);
+  drawWindFootingEdges(ctx,p,imgs);
   const age=answerAge(w),q=w.progression?.windPass;
   const frozen=!q?.answered&&!q?.harness;
   if(frozen||age<.68&&!w.weather?.reducedMotion){
@@ -141,10 +144,15 @@ export function drawWindFixture(ctx:CanvasRenderingContext2D,w:World,p:Placement
    if(t)ctx.translate(21*Math.sin(6*t)*(1-t),-11*Math.sin(Math.PI*t));
    ctx.globalAlpha*=1-t*t;
    for(let i=-3;i<4;i++){
-    const x=i*12*(1+t*1.08),y=10-Math.abs(i)*1.5+t*t*(92+7*(i+3));
-    ctx.beginPath();ctx.moveTo(x-9,y-4);ctx.lineTo(x-6,y+4);ctx.lineTo(x-1,y+16+11*Math.cos(3*i));ctx.lineTo(x+8,y-7);
-    ctx.closePath();ctx.fillStyle='#9bdbf0cc';ctx.fill();
-    ctx.lineWidth=1.8;ctx.strokeStyle='#e6f9ff';ctx.stroke();
+    const x=i*12*(1+t*1.08),y=7-Math.abs(i)*1.7+t*t*(92+7*(i+3));
+    const h=[9,21,14,29,10,6,17][i+3],tip=x+2*Math.sin(i*19);
+    ctx.beginPath();ctx.moveTo(x-8,y-2);ctx.lineTo(x-4,y+5);ctx.lineTo(tip,y+h);
+    ctx.lineTo(x+4,y+4);ctx.lineTo(x+8,y-3);ctx.lineTo(x-1,y-5);
+    ctx.closePath();ctx.fillStyle='#5688a3c9';ctx.fill();
+    ctx.beginPath();ctx.moveTo(x-7,y-1);ctx.lineTo(x-2,y+3);ctx.lineTo(tip,y+h);
+    ctx.lineTo(x+1,y+1);ctx.lineTo(x+7,y-2);
+    ctx.fillStyle='#bae2efde';ctx.fill();
+    ctx.lineWidth=1.2;ctx.strokeStyle='#e6f9ff';ctx.stroke();
    }
    ctx.restore();
   }
@@ -152,8 +160,12 @@ export function drawWindFixture(ctx:CanvasRenderingContext2D,w:World,p:Placement
  }
  if(id==='wind-steps'&&drawWindCut(ctx,p,imgs))return;
  if(id==='wind-steps'||id==='wind-slab'||id==='wind-pipe'){
-  ctx.drawImage(im,b.x,b.y,b.width,b.height);
-  if(id==='wind-pipe')drawPipeBanks(ctx,p,imgs);
+  if(id==='wind-steps')ctx.drawImage(im,b.x,b.y,b.width,b.height);
+  else drawWindBed(ctx,p,b,im);
+  if(id==='wind-pipe'){
+   drawWindFrost(ctx,p,b,imgs,time);
+   drawPipeBanks(ctx,p,imgs);
+  }
   return;
  }
  const mountain=windCrag(id);
@@ -166,7 +178,7 @@ export function drawWindFixture(ctx:CanvasRenderingContext2D,w:World,p:Placement
    ctx.restore();
   }
   ctx.globalAlpha*=windCover(p,b,w.player);
-  if(mountain)ctx.drawImage(im,b.x,b.y,b.width,b.height);
+  if(mountain)drawWindCrag(ctx,im,p,b,time);
   else drawTree(ctx,im,w,p);
   ctx.restore();
   return;
@@ -176,6 +188,7 @@ export function drawWindFixture(ctx:CanvasRenderingContext2D,w:World,p:Placement
  if(id!=='wind-cairn')drawActorGroundShadow(ctx,p.x,p.y-width*.05,width*.62,width*.16);
  if(post||id==='wind-cairn')drawPennant(ctx,im,b,post,time);
  else ctx.drawImage(im,b.x,b.y,b.width,b.height);
+ drawWindFrost(ctx,p,b,imgs,time);
  if(id==='wind-satchel'){
   // A matching strip of the school scarf, knotted around the handle.
   ctx.save();ctx.translate(b.x,b.y);ctx.scale(b.width/192,b.height/192);
@@ -188,7 +201,8 @@ export function drawWindFixture(ctx:CanvasRenderingContext2D,w:World,p:Placement
   ctx.moveTo(150,53);ctx.lineTo(168,46);ctx.moveTo(153,61);ctx.lineTo(171,54);ctx.stroke();
   ctx.restore();
  }
- if(id==='wind-bench'&&p.id===id)drawRescueLine(ctx,w,p,imgs[assetImageKey(WIND_HARNESS)],im);
+ if(id==='wind-bench'&&p.id===id)drawRescueLine(ctx,w,p,imgs[assetImageKey(WIND_HARNESS)],im,imgs[assetImageKey(WIND_VERGE)]);
+ drawWindFootingEdges(ctx,p,imgs);
  if(id==='wind-bench'&&(progress?.answered||progress?.harness))enamelCup(ctx,b,.135,.57,b.width/186,!!progress?.tank);
  if(id==='wind-spring'){
   if(!progress?.cup)enamelCup(ctx,b,.20,.592,b.width/252,!!progress?.tank,true);
@@ -224,11 +238,12 @@ export function drawWindFixture(ctx:CanvasRenderingContext2D,w:World,p:Placement
    const drop=(time*2.1+i/3)%1;
    ctx.fillStyle='#ecfffd';ctx.fillRect(-2*drop-1,2+drop*20,1.8,4);
   }
+  const drift=20+12*Math.sin(.95*time-p.x*.002+p.y*.0013);
   for(let i=0;i<6;i++){
-   const f=(time*.37+i/6)%1;
-   ctx.strokeStyle='rgba(241,251,255,'+(.42*Math.sin(Math.PI*f))+')';ctx.lineWidth=3.6;
-   const sx=i*15-36+Math.sin(f*5+i)*6,sy=32-100*f;
-   ctx.beginPath();ctx.moveTo(sx,sy);ctx.quadraticCurveTo(sx-13,sy-11,sx+3,sy-26);ctx.stroke();
+   const f=(time*(.33+.065*Math.sin(3.7*i))+i/6)%1;
+   const curl=9*Math.sin(4*f+i),sx=i*15-36+curl+f*f*drift,sy=32-f*(77+15*Math.cos(i));
+   ctx.strokeStyle='rgba(241,251,255,'+(.32*Math.sin(Math.PI*f))+')';ctx.lineWidth=2.3+3*f;
+   ctx.beginPath();ctx.moveTo(sx,sy);ctx.quadraticCurveTo(sx-9+curl,sy-8,sx+drift*f*.6,sy-13-15*f);ctx.stroke();
   }
   for(let i=0;i<3;i++){
    const t=(time*1.5+i/3)%1;

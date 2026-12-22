@@ -8,13 +8,13 @@ import {placementBounds,placementPoint,type Placement,type WorldLayout} from './
 import type {FoliageViewport} from './foliage-renderer';
 type Bound={p:Placement;r:number;order:number;foliage:boolean;bottom?:number};
 type Query={x:number;y:number;width:number;height:number;placements:Placement[];ground:Placement[]};
-type Index={all:Placement[];plain:Placement[];ground:Placement[];shelters:Placement[];stepOn:Placement[];chests:Placement[];lootCamps:Placement[];gates:Placement[];cells:Map<string,Bound[]>;queries:Query[]};
+type Index={all:Placement[];plain:Placement[];ground:Placement[];shelters:Placement[];stepOn:Placement[];windSteps:Placement[];chests:Placement[];lootCamps:Placement[];gates:Placement[];cells:Map<string,Bound[]>;queries:Query[]};
 let cache=new WeakMap<WorldLayout,Index>();
 export function invalidateLayoutViews(){cache=new WeakMap();invalidateFishingSiteGeometry()}
 export function layoutViews(layout?:WorldLayout):Index{
- if(!layout)return{all:[],plain:[],ground:[],shelters:[],stepOn:[],chests:[],lootCamps:[],gates:[],cells:new Map(),queries:[]};
+ if(!layout)return{all:[],plain:[],ground:[],shelters:[],stepOn:[],windSteps:[],chests:[],lootCamps:[],gates:[],cells:new Map(),queries:[]};
  let index=cache.get(layout);if(index)return index;
- index={all:layout.items,plain:[],ground:[],shelters:[],stepOn:[],chests:[],lootCamps:[],gates:[],cells:new Map(),queries:[]};
+ index={all:layout.items,plain:[],ground:[],shelters:[],stepOn:[],windSteps:[],chests:[],lootCamps:[],gates:[],cells:new Map(),queries:[]};
  for(const [order,p] of index.all.entries()){const a=ASSET_BY_ID.get(p.assetId);if(!a)continue;
   if(a.gate)index.gates.push(p);if(a.ground)index.ground.push(p);if(a.interior)index.shelters.push(p);if(a.animationMode==='step-on'&&a.frames?.length)index.stepOn.push(p);
   if(a.id===ABANDONED_CAMP_ID||a.id===WOODEN_LOOT_ID||a.id===EVACUATION_VAN_ID||isLootBackpack(a.id))index.lootCamps.push(p);else if(a.openFrames?.length)index.chests.push(p);
@@ -23,8 +23,9 @@ export function layoutViews(layout?:WorldLayout):Index{
   // Include the overhead cable even when the bench is just off camera.
   const cable=p.id==='wind-bench'&&p.assetId===p.id;
   if(a.id==='wind-steps'&&p.id.startsWith('wind-ridge-')){
-   const half=(p.y> -6600?740:512)*p.scale;
-   rects.push({x:p.x-half,y:p.y-200*p.scale,width:2*half,height:240*p.scale});
+   index.windSteps.push(p);
+   const half=(p.y> -6600?890:780)*p.scale;
+   rects.push({x:p.x-half,y:p.y-360*p.scale,width:2*half,height:460*p.scale});
   }
   if(cable)rects.push({x:p.x,y:p.y-500*p.scale,width:626*p.scale,height:500*p.scale});
   if(a.ground){const [x,y,w,h]=a.ground.rect;rects.push({x:b.x+x*b.width,y:b.y+y*b.height,width:w*b.width,height:h*b.height})}

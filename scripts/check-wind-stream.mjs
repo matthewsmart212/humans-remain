@@ -17,7 +17,7 @@ const {outputFiles}=await build({stdin:{contents:modules.map(id=>"export * from 
 const game=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].text).toString('base64'));
 game.installImportedArt(source.records);
 const layout=game.prepareAuthoredWorld(source.layout);
-assert.equal(layout.windPassVersion,5);
+assert.equal(layout.windPassVersion,6);
 const before={...layout,windPassVersion:undefined,items:layout.items.filter(p=>!p.id.startsWith('wind-'))};
 const world=game.createCampPlaySession(layout,undefined,'survival');
 const main=game.windPassTrail,outer=game.returnTrail,garden=game.foldTrail;
@@ -144,13 +144,17 @@ const north=main.filter(([,y])=>y<approach.at(-1)[1]).flatMap((at,i,route)=>{
  if(site===stops[0])return [at,site,visit('supply'),at];
  return site?[at,site,at]:[at];
 });
-const summit=[main.at(-1),[-2540,-12630],[-2540,-12880],visit('bell')];
+// The marked trail now includes the last flight. Retrace that section
+// to the return fork instead of doing a second bench-to-bell detour.
+const fork=main.findIndex(([x,y])=>x===outer.at(-1)[0]&&y===outer.at(-1)[1]);
+assert(fork>0&&fork<main.length-1);
+const summit=[...main.slice(fork),visit('bell')];
 const gardenFork=garden.findIndex(([x,y])=>x===outer[0][0]&&y===outer[0][1]);
 assert(gardenFork>0);
-const trip=[...approach,...north,...summit,...reverse(summit),...reverse(outer),...reverse(garden.slice(0,gardenFork+1)),...reverse(approach)];
+const trip=[...approach,...north,visit('bell'),...reverse(summit),...reverse(outer),...reverse(garden.slice(0,gardenFork+1)),...reverse(approach)];
 assert(stops.every(at=>trip.includes(at)),'Full excursion reaches every interaction');
 const pumpRun=main.filter(([,y])=>y<=-5670&&y>=-7510);
-const benchRun=[...main.filter(([,y])=>y<=-11010),...summit];
+const benchRun=[...main.filter(([,y])=>y<=-11010),visit('bell')];
 async function sample(camera,l){
  const held=new Map();
  let loads=[],now=0;
@@ -210,7 +214,7 @@ async function sample(camera,l){
   }
   // Stand clear for two seconds, longer than the ordinary 1.5s grace.
   const hot=await pass([...reverse(route),...Array(8).fill(route[0]),...route]);
-  assert.equal(hot.windLoads.length,0,'Nearby loop must reuse new artwork at '+parts.join(', '));
+  assert.equal(hot.windLoads.length,0,'Nearby loop must reuse new artwork at '+parts.join(', ')+' reloaded '+hot.windLoads.join(', '));
   return hot;
  }
  await pass([...approach.slice(0,-1),pumpRun[0]]);

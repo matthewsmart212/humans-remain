@@ -150,5 +150,26 @@ export function widenWindPass(layout:WorldLayout,site:Placement[]):WorldLayout{
   items.push({id:'wind-basin-pools',assetId:'wind-pools',x:-2280,y:-11538,scale:1,solid:false,
    layer:-5,allowTransparency:false,role:'prop',roof:'auto'});
  }
+ return realignWindMarkers({...layout,items,windPassVersion:5},originals);
+}
+
+// The header cairn shared a fence post. The workbench light stood behind
+// a birch on the return path. Keep the old sockets as fingerprints for v5.
+const markers=new Map<string,[string,number,number,number,number,number]>([
+ ['wind-stone-spout',['wind-cairn',-2010,-9312,.83,-2645,-9124]],
+ ['wind-post-bench',['wind-post',-2410,-12602,.9,-3100,-12763]],
+]);
+export function realignWindMarkers(layout:WorldLayout,originals?:ReadonlySet<string>):WorldLayout{
+ const items=layout.items.map(p=>{
+  const marker=markers.get(p.id);
+  // A v4 edit can happen to match a later stock location.
+  if(!marker||originals&&!originals.has(p.id))return p;
+  const [assetId,oldX,oldY,scale,x,y]=marker;
+  if(!untouched(p,{id:p.id,assetId,x:oldX,y:oldY,scale,solid:false,role:'prop',roof:'auto'}))return p;
+  // An editor may have filled the new site with a prop or a larger building.
+  if(Math.hypot(layout.spawn.x-x,layout.spawn.y-y)<100||layout.items.some(q=>q!==p&&(
+   Math.hypot(q.x-x,q.y-y)<95||q.solid&&placementBodies(q).some(c=>hitCollider(c,x,y,60)))))return p;
+  return {...p,x,y};
+ });
  return {...layout,items,windPassVersion:WIND_PASS_VERSION};
 }

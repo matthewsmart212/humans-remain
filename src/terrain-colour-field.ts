@@ -29,13 +29,13 @@ function noise(x:number,y:number){
 // the light on its top lip, then run the cast shadow down across the path.
 // Each row gives the step foot in world x and y, half width and slope (dy/dx).
 type Shelf=readonly [x:number,y:number,halfWidth:number,slope:number];
-const woodlandSteps:readonly Shelf[]=[[-2162,-5624,704,-.123],[-2460,-6308,785,.135]];
+const woodlandSteps:readonly Shelf[]=[[-2162,-5624,851,-.123],[-2460,-6308,806,.135]];
 const alpineSteps:readonly Shelf[]=[
  [-2448,-7859,715,-.23],[-2881,-8394,720,.04],
  [-2820,-9545,684,-.30],[-2874,-9750,570,.16],
  [-2605,-10663,687,0],[-2518,-10972,634,.45],
  [-2455,-11949,764,-.18],[-2890,-12231,617,-.35],[-2975,-12410,592,.07],
- [-2528,-12746,639,-.26],
+ [-2482,-12777,499,-.26],
 ];
 const uncutShelves:readonly Shelf[]=[
  [-2240,-6990,660,-.17],[-2570,-8810,565,.27],[-2290,-11360,595,-.16],
@@ -62,11 +62,14 @@ function stepLight(x:number,y:number,warp:number,beds:readonly Shelf[]){
   // Keep the foot at the landing, with broken strata carrying on past
   // the painted stone. Leave an opening in the shadow for the approach.
   const side=smooth(52,188,Math.abs(dx));
-  const d=dy-dx*shelf[3]+warp*(.22+.88*side)+u*u*64;
-  const shoulder=1-smooth(.52,1,u);
-  const lit=1-smooth(0,128,Math.abs(d+134));
-  const shadow=1-smooth(0,124,Math.abs(d-3));
-  value+=shoulder*((.23+.32*side)*lit-(.1+.41*side)*shadow);
+  const d=dy-dx*shelf[3]+warp*(.22+.88*side)+u*u*84;
+  const shoulder=1-smooth(.59,1,u);
+  const lit=1-smooth(0,134,Math.abs(d+142));
+  const shadow=1-smooth(0,118,Math.abs(d-11));
+  // A narrow undercut rolls into a wider band of shaded ground. Let
+  // the path out of the shadow sooner than the undisturbed banks.
+  const toe=1-smooth(0,234,Math.abs(d-32));
+  value+=shoulder*((.25+.35*side)*lit-(.11+.39*side)*shadow-.24*toe*side);
  }
  return value;
 }
@@ -140,12 +143,12 @@ export function terrainColourAt(x:number,y:number){
  }
  // The wooded steps straddle two ground tiles. Cut the same shelf into
  // both using the existing earth and worn-flint channels below the snow.
- const relief=wy< -5310&&wy> -6440&&wx> -3300&&wx< -1400
+ const relief=wy< -5180&&wy> -6440&&wx> -3300&&wx< -1300
   ?stepLight(wx,wy,62*(noise(wx/107,wy/65)-.5),woodlandSteps)*(1-smooth(6360,6440,-wy)):0;
  if(wear>0||relief!==0){
   // Scuffed flint shows in the two cart ruts. Let the forest
   // grade return both south of the cart and under the alpine overlap.
-  const ruts=smooth(3940,4990,-wy)*smooth(-6440,-5920,wy);
+  const ruts=smooth(3830,4620,-wy)*smooth(-6440,-6060,wy);
   return [clamp(Math.max(smooth(.44,.61,field),wear)+Math.abs(relief)*1.5),clamp(brown*(1-wear)-relief),
    clamp(dark*(1-wear)-relief*1.8),clamp(wear*(.36+.30*ruts*wear)+Math.max(0,relief)*.83)] as const;
  }

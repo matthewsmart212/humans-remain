@@ -187,6 +187,7 @@ oldCamp.patchQuest.noteRead=true;
 const resumed=reload(v1);
 assert.deepEqual(resumed.progression.windPass,state());
 assert.equal(resumed.layout.windPassVersion,m.WIND_PASS_VERSION);
+assert.equal(m.placeWindPass(resumed.layout),resumed.layout);
 assert.deepEqual([resumed.player.x,resumed.player.y],[-2280,-7755]);
 assert(!m.worldBlocked(resumed,resumed.player.x,resumed.player.y,19));
 assert.deepEqual(ids(m.questLedger(resumed)),['patch','wind']);
@@ -212,6 +213,7 @@ const oldTrip=new m.SceneTravel(owner,{pin(){},prepare:async()=>{},ready:()=>tru
 const oldReload=reload(JSON.parse(m.encodeRun(oldTrip)));
 assert(school(oldReload).complete&&oldReload.progression.windPass.answered);
 assert.equal(oldReload.layout.windPassVersion,m.WIND_PASS_VERSION);
+assert.equal(m.placeWindPass(oldReload.layout),oldReload.layout);
 
 // An alpine save already owns its ridge. Recover the old bank pennant
 // without resurrecting a removed crag or duplicating an editor's decorations.
@@ -311,7 +313,7 @@ v4.layout.items=v4.layout.items.filter(p=>p.id!==pools.id&&p.id!==post.id)
 const v4Text=JSON.stringify(v4.layout);
 const upgradedBasin=m.placeWindPass(v4.layout);
 assert.equal(JSON.stringify(v4.layout),v4Text);
-assert.equal(upgradedBasin.windPassVersion,5);
+assert.equal(upgradedBasin.windPassVersion,6);
 assert.equal(upgradedBasin.items.length,v4.layout.items.length+1);
 assert.equal(m.placeWindPass(upgradedBasin),upgradedBasin);
 assert.deepEqual(m.validateLayout(upgradedBasin).errors,[]);
@@ -323,6 +325,58 @@ assert.deepEqual(basinReload.progression.windPass,state());
 assert.deepEqual(basinReload.waypoint,pinned);
 assert.equal(m.lootChestRemaining(basinReload,m.placedLootContainerId(at('supply'))),0);
 await checkCompactUpgrade(v4,upgradedBasin);
+
+// V5 already has the basin and the complete ridge. Only move the two
+// original markers and keep their IDs, even on a halfway save.
+const markerSave=save(),v5=markerSave.worlds[0][1];
+const markers=[
+ ['stone-spout',-2010,-9312,-2645,-9124],
+ ['post-bench',-2410,-12602,-3100,-12763],
+];
+v5.layout.windPassVersion=5;
+for(const [site,oldX,oldY,x,y] of markers){
+ const current=at(site);
+ assert.deepEqual([current.x,current.y,current.solid],[x,y,false]);
+ assert.deepEqual(m.placementBodies(current),[]);
+ assert(!m.layoutBlocked(layout,x,y,60),'Marker should clear adjacent fixtures');
+ Object.assign(v5.layout.items.find(p=>p.id===current.id),{x:oldX,y:oldY});
+}
+const v5Text=JSON.stringify(v5.layout);
+assert.deepEqual(m.validateLayout(v5.layout).errors,[]);
+const aligned=m.placeWindPass(v5.layout);
+assert.equal(JSON.stringify(v5.layout),v5Text);
+assert.equal(aligned.windPassVersion,6);
+assert.equal(m.placeWindPass(aligned),aligned);
+assert.deepEqual(aligned.items,layout.items);
+const markerReload=reload(markerSave);
+assert.deepEqual(markerReload.layout.items,aligned.items);
+assert.deepEqual(markerReload.progression.windPass,state());
+assert.deepEqual(markerReload.waypoint,pinned);
+assert.deepEqual(markerReload.lootChests,v5.lootChests);
+assert.deepEqual([markerReload.player.x,markerReload.player.y],[v5.player.x,v5.player.y]);
+await checkCompactUpgrade(v5,aligned);
+const customSave=structuredClone(markerSave),customV5=customSave.worlds[0][1].layout;
+customV5.items=customV5.items.filter(p=>p.id!=='wind-stone-spout');
+customV5.items.find(p=>p.id==='wind-post-bench').rotation=18;
+assert.deepEqual(reload(customSave).layout.items,customV5.items);
+const v5Lamp=v5.layout.items.find(p=>p.id==='wind-post-bench');
+const earlyEdit={...v4.layout,items:v4.layout.items.map(p=>p.id===v5Lamp.id?v5Lamp:p)};
+assert.deepEqual(m.placeWindPass(earlyEdit).items.find(p=>p.id===v5Lamp.id),v5Lamp);
+for(const [site,,,x,y] of markers){
+ const id=at(site).id,stock=v5.layout.items.find(p=>p.id===id);
+ for(const edit of [{rotation:17},{x:stock.x+1},{scale:.74},{flipX:true},{locked:true},{layer:2},{solid:true},{allowTransparency:false}]){
+  const custom={...stock,...edit};
+  const copy={...v5.layout,items:v5.layout.items.map(p=>p.id===id?custom:p)};
+  const result=m.placeWindPass(copy);
+  assert.deepEqual(result.items,layout.items.map(p=>p.id===id?custom:p));
+  assert.equal(m.placeWindPass(result),result);
+ }
+ const deleted={...v5.layout,items:v5.layout.items.filter(p=>p.id!==id)};
+ assert.deepEqual(m.placeWindPass(deleted).items,layout.items.filter(p=>p.id!==id));
+ const occupied={...v5.layout,items:[...v5.layout.items,{...stock,id:'editor-marker',x,y}]};
+ for(const result of [m.placeWindPass(occupied),m.placeWindPass({...v5.layout,spawn:{x,y}})])
+  assert.deepEqual(result.items.find(p=>p.id===id),stock,'Keep the old position if the new site is occupied');
+}
 // The two rails share a post, including on a save beside the end panel.
 const garden=structuredClone(basin),besideFence={x:-1112,y:-7173};
 Object.assign(garden.worlds[0][1].player,besideFence);
@@ -508,4 +562,4 @@ const restoredNative=(await store.load()).worlds[0][1];
 assert.deepEqual(restoredNative.progression.windPass,state());
 assert.equal(m.packCapacity(restoredNative),32);
 checkLayout();
-console.log('PASS Wind Pass fresh and legacy v1/v2/v3/v4 saves, editor changes, quest ledger, collision, loot, water, signal, delivery, harness, web + native save formats and co-op poses');
+console.log('PASS Wind Pass fresh and legacy v1/v2/v3/v4/v5 saves, editor changes, quest ledger, collision, loot, water, signal, delivery, harness, web + native save formats and co-op poses');

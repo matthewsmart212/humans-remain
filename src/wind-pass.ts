@@ -1,4 +1,4 @@
-import {untouched,widenWindPass} from './wind-basin';
+import {realignWindMarkers,untouched,widenWindPass} from './wind-basin';
 import {dressWindPass} from './wind-dressing';
 import {ridgePlacements} from './wind-ridge';
 import {windGroves} from './wind-groves';
@@ -97,6 +97,7 @@ function siteItems(previous=false){
 export function placeWindPass(layout:WorldLayout):WorldLayout{
  if(layout.windPassVersion===WIND_PASS_VERSION||!usesPaintedHomeTerrain(layout.terrainImage)||
     !layout.eastRelayVersion)return layout;
+ if(layout.windPassVersion===5)return realignWindMarkers(layout);
  const site=siteItems();
  if(layout.windPassVersion===4)return widenWindPass(layout,site);
  // Never regenerate the ridge on v3 layouts. Missing outcrops or trees

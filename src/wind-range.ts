@@ -1,4 +1,6 @@
+import {drawTerrace} from './wind-terraces';
 import {drawSummit} from './wind-summit';
+import {drawWindStone} from './wind-peaks';
 import {WIND_MASSIF,WIND_SPUR,WIND_DIVIDE,WIND_CUTS,WIND_VERGE,WIND_ACCENTS,WIND_GORGE} from './wind-art';
 import type {TerrainView} from './outdoor-terrain';
 import type {Placement} from './world-layout';
@@ -10,38 +12,40 @@ const cuts='placed:'+WIND_CUTS,verge='placed:'+WIND_VERGE,accents='placed:'+WIND
 
 // Faces behind the near, climbable shelf, painted north to south. Each row
 // gives the western toe, foot elevation, signed width (mirror) and rise.
+// Let the far faces recede behind the iron pockets and the two corners
+// of the switchback. The climbable ore and tree roots need level ground.
 const range:[string,number,number,number,number][]=[
 
- [ice,-4270,-12804,1010,1410],
- [ice,-1980,-12926,-880,1350],
- [granite,-3990,-12276,-818,1252],
- [ice,-1638,-11938,-820,1485],
- [ice,-4050,-11480,894,1560],
- [granite,-1678,-11340,823,1210],
- [granite,-4280,-11010,-650,1350],
- [ice,-1552,-10570,-812,1272],
- [ice,-4130,-10220,653,1290],
- [granite,-4230,-9722,-838,1266],
- [granite,-1436,-9950,586,1046],
- [ice,-3890,-9184,737,1256],
- [ice,-1694,-9310,-1120,1534],
+ [ice,-4498,-12804,720,1370],
+ [ice,-1508,-12926,-880,1350],
+ [granite,-4306,-12276,-623,1120],
+ [ice,-1420,-11938,-820,1485],
+ [ice,-4330,-11480,682,1290],
+ [granite,-1338,-11340,812,1210],
+ [granite,-4440,-11010,-584,1080],
+ [ice,-1305,-10570,-682,1122],
+ [ice,-4405,-10220,639,1130],
+ [granite,-4405,-9722,-665,1216],
+ [granite,-1270,-9950,586,1046],
+ [ice,-4162,-9184,737,1256],
+ [ice,-1384,-9310,-1010,1444],
  [ice,-1225,-8510,-1010,1280],
- [granite,-1780,-8729,782,1330],
- [granite,-4204,-8630,-774,1232],
- [ice,-4255,-7870,658,1230],
- [granite,-626,-7800,690,1180],
- [granite,-4196,-7230,-918,1334],
- [granite,-565,-6860,653,1140],
- [granite,-3810,-6679,-712,986],
- [granite,-1880,-5938,594,624],
- [granite,-3816,-6000,-780,1100],
+ [granite,-1360,-8729,712,1130],
+ [granite,-4385,-8630,-642,1160],
+ [ice,-4410,-7870,650,1230],
+ [granite,-246,-7800,534,983],
+ [granite,-4365,-7230,-658,1180],
+ [granite,-285,-6860,-593,970],
+ [granite,-4280,-6679,529,986],
+ [granite,-236,-5938,412,736],
+ [granite,-4240,-6000,-630,960],
 ];
 type Point={x:number;y:number};
 function wash(ctx:Brush,x:number,y:number,rx:number,ry:number,fog=false){
  ctx.save();ctx.translate(x,y);ctx.scale(rx,ry);
  const g=ctx.createRadialGradient(0,0,0,0,0,1);
- g.addColorStop(0,fog?'#cee2edf9':'#101824cd');
- g.addColorStop(.52,fog?'#acc9e4aa':'#10182468');
+ g.addColorStop(0,fog?'#cee2edf9':'#101824bf');
+ g.addColorStop(.52,fog?'#acc9e4aa':'#10182455');
  g.addColorStop(1,fog?'#95b8d600':'#10182400');
  ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore();
 }
@@ -67,9 +71,10 @@ export function drawWindRange(ctx:Brush,imgs:Images,v:TerrainView,player?:Point,
   if(!im||v.y>y+h*.05||v.x>x+w*1.08||v.y+v.height<y-h||v.x+v.width<x-w*.08)continue;
   ctx.save();
   if(player)ctx.globalAlpha*=cover(player,x,y,w,h);
-  wash(ctx,x+w*.5,y-h*.143,w*.58,h*.192);
+  wash(ctx,x+w*.5,y-h*.165,w*.55,h*.19);
+  ctx.globalAlpha*=.962-.09*storm;
   if(width<0){ctx.translate(x+w,0);ctx.scale(-1,1)}
-  ctx.drawImage(im,width<0?0:x,y-h,w,h);
+  drawWindStone(ctx,im,art===ice?'massif':'spur',y,width<0?0:x,y-h,w,h);
   ctx.restore();
  }
 }
@@ -92,6 +97,27 @@ const flights:Record<string,[number,number,number]>={
 };
 export function hasWindCut(p:Placement,imgs:Images){
  return !!imgs[cuts]&&Object.hasOwn(flights,p.id);
+}
+// Centre and pitch of the painted steps in each climate row. Ease the
+// actor and its shadow onto each flat and across each riser. Position
+// drives the phase in both directions, even when the player stops.
+const treads=[[85,21],[95,23],[88,23]];
+export function windTreadOffset(steps:Placement[],imgs:Images,player:Point){
+ for(const p of steps){
+  const dx=(player.x-p.x)/p.scale,dy=(player.y-p.y)/p.scale;
+  if(Math.abs(dx)>210||Math.abs(dy)>210||p.flipY||!hasWindCut(p,imgs))continue;
+  const [row,width,h]=flights[p.id];
+  const angle=(((p.rotation??0)+540)%360-180)*.7*Math.PI/180;
+  const cos=Math.cos(angle),sin=Math.sin(angle);
+  const across=dx*cos+dy*sin;
+  const v=.88+(dy*cos-dx*sin+sin*across*.65)/h;
+  const weight=ease((.086-Math.abs(across/width))/.04)*ease((v-.19)/.13)*ease((.92-v)/.12);
+  if(!weight)continue;
+  const [middle,pitch]=treads[row];
+  const phase=(v*172-middle)*Math.PI*2/pitch;
+  return -Math.sin(phase)*weight*p.scale*h/172*pitch/(2*Math.PI);
+ }
+ return 0;
 }
 // The sheet has a straight lower edge. Bend its ends back into the hill
 // and let the ground show through between the outcrops. Keep the worn
@@ -117,10 +143,10 @@ function cutMesh(row:number,rake:number){
    indices.push(k-cols-2,k-cols-1,k,k-cols-2,k,k-1);
   }
  }
- return {positions,uv,colors,indices,immutable:true,rake};
+ return {positions,uv,colors,indices,immutable:true as const,rake};
 }
 const meshes=new Map<string,ReturnType<typeof cutMesh>>();
-type CutBrush=Brush&{drawTexturedMesh?:(im:HTMLImageElement,mesh:ReturnType<typeof cutMesh>)=>void};
+type CutBrush=Brush&{drawTexturedMesh?:(im:HTMLImageElement,mesh:Omit<ReturnType<typeof cutMesh>,'rake'>)=>void};
 
 // Overlap the seam with loose material on the downhill side. The scree
 // thins towards the path and gives way to drifts above Lantern Fold.
@@ -163,6 +189,7 @@ export function drawWindCut(ctx:CutBrush,p:Placement,imgs:Images){
  const [row,width,h]=flights[p.id],w=Math.abs(width);
  const a=(((p.rotation??0)+540)%360-180)*Math.PI/180;
  ctx.save();ctx.translate(p.x,p.y);ctx.rotate(-a*.3);
+ drawTerrace(ctx,p,imgs,row,h);
  ctx.scale(width<0?-p.scale:p.scale,p.scale);
  const snow=p.y< -9300,largeLeft=a>0;
  bank(ctx,imgs,w,h,-1,snow,largeLeft);

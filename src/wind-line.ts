@@ -2,6 +2,7 @@ import {placementPoint,type Placement} from './world-layout';
 import type {World} from './survival-engine';
 import {answerAge,LINE_SECONDS} from './wind-bell';
 import {windTurn} from './wind-moment';
+import {drawWindStone} from './wind-peaks';
 
 export const answerLamp={x:545,y:-455,at:2.89};
 type Brush=CanvasRenderingContext2D;
@@ -34,7 +35,13 @@ function timber(c:Brush,wood:HTMLImageElement|undefined,x:number,y:number,X:numb
 }
 function wheel(c:Brush,x:number,y:number,r:number){
  for(const [s,col] of [[1,'#211411'],[.84,'#b2834b'],[.64,'#50301e'],[.26,'#f6c678']] as const)disc(c,x,y,s*r,col);
- disc(c,x-r*.45,y-r*.55,r*.12,'#ffdfa3');
+ if(r>8){
+  c.lineWidth=r*.12;c.beginPath();c.arc(x,y,r*.73,2.96,4.94);
+  c.strokeStyle='#ffe7a8';c.stroke();
+  c.beginPath();c.arc(x,y,r*.73,.12,1.74);c.strokeStyle='#723920';c.stroke();
+  disc(c,x,y,r*.13,'#442818');
+ }
+ disc(c,x-r*.45,y-r*.55,r*.1,'#ffdfa3');
 }
 function halo(c:Brush,x:number,y:number,r:number,opacity:number){
  c.save();c.translate(x,y);c.scale(r,r);c.globalAlpha*=opacity;
@@ -61,7 +68,7 @@ function pennant(c:Brush,x:number,y:number,time:number){
 }
 // The same quadratic is used for the wire and its travelling snatch block.
 // Positions are in the bench's local frame, with the upper end on the scarp.
-export function drawRescueLine(c:Brush,w:World,socket:Placement,kit?:HTMLImageElement,wood?:HTMLImageElement){
+export function drawRescueLine(c:Brush,w:World,socket:Placement,kit?:HTMLImageElement,wood?:HTMLImageElement,bank?:HTMLImageElement){
  const {x,y,scale}=socket;
  const age=answerAge(w),q=w.progression?.windPass;
  const reduced=w.weather?.reducedMotion;
@@ -78,7 +85,11 @@ export function drawRescueLine(c:Brush,w:World,socket:Placement,kit?:HTMLImageEl
  timber(c,wood,78,-176,159,-176,14);
  for(let i=0;i<3;i++)beam(c,120,-162+i*5,139,-164+i*5,4,i===1?'#55351d':'#bc995b');
  wheel(c,131,-175,6);
+ // Set the far end into a projecting shelf. Split the drift at the
+ // upright so its foot disappears into the same snow as the ridge.
+ if(bank)drawWindStone(c,bank,'drift',socket.y,X-64,Y+4,218,82);
  timber(c,wood,X+8,Y+61,X,Y-28,10);
+ if(bank)drawWindStone(c,bank,'drift',socket.y,X-23,Y+42,73,28);
  timber(c,wood,X-33,Y-18,X+23,Y-22,9);
  for(const [width,offset,colour] of [[5,1,'#251917'],[2,-1,'#c39660'],[2,-13,'#34211b']] as const){
   c.strokeStyle=colour;c.lineWidth=width;c.beginPath();c.moveTo(a,b+offset);

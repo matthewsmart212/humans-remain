@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {build} from 'esbuild';
 
-const modules=['authored-world','imported-art','world-assets','world-layout','wind-peaks','wind-landscape','wind-art','wind-contacts','wind-range','wind-renderer','wind-summit','wind-line','wind-bell','puddle-motion','puddle-renderer'];
+const modules=['authored-world','imported-art','world-assets','world-layout','wind-peaks','wind-landscape','wind-art','wind-contacts','wind-range','wind-renderer','wind-summit','wind-line','wind-bell','wind-ascent','wind-pass-ground','puddle-motion','puddle-renderer'];
 const {outputFiles}=await build({stdin:{contents:modules.map(id=>"export * from './src/"+id+"';").join('\n'),resolveDir:process.cwd()},
  bundle:true,write:false,platform:'node',format:'esm',logLevel:'silent'});
 const g=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].text).toString('base64'));
@@ -80,7 +80,27 @@ assert(range(-3610,-9560).some(d=>d.opacity<.3),'Reveal the near western shelf')
 const rows=new Set(),steps=layout.items.filter(p=>p.assetId==='wind-steps'&&p.id.startsWith('wind-ridge-'));
 assert.equal(steps.length,12);
 const skia={...brush,drawTexturedMesh(url,mesh){seen.push({url,mesh})}};
+// Sample the middle of every cut, taking its placement and rake into account.
+function trailDistance(x,y){
+ let distance=Infinity;
+ for(let i=1;i<g.windPassTrail.length;i++){
+  const [a,b]=g.windPassTrail[i-1],dx=g.windPassTrail[i][0]-a,dy=g.windPassTrail[i][1]-b;
+  const t=Math.max(0,Math.min(1,((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy)));
+  distance=Math.min(distance,Math.hypot(a+dx*t-x,b+dy*t-y));
+ }
+ return distance;
+}
 for(const p of steps){
+ const angle=(((p.rotation??0)+540)%360-180)*.7*Math.PI/180;
+ const d=trailDistance(p.x+61*p.scale*Math.sin(angle),p.y-61*p.scale*Math.cos(angle));
+ const offsets=Array.from({length:181},(_,i)=>g.windTreadOffset([p],imgs,{
+  x:p.x+i*p.scale*Math.sin(angle),y:p.y-i*p.scale*Math.cos(angle),
+ }));
+ assert(offsets.some(d=>d>1)&&offsets.some(d=>d< -1),'Rise and settle on each flight');
+ assert(offsets.every((d,i)=>Math.abs(d)<4&&(!i||Math.abs(d-offsets[i-1])<1.4)),'Smooth stair traversal');
+ assert.equal(g.windTreadOffset([p],imgs,{x:p.x+300,y:p.y}),0);
+ assert.equal(g.windTreadOffset([p],{},{x:p.x,y:p.y-68}),0);
+ assert(d<22,'Trail misses '+p.id+' by '+d);
  seen.length=0;
  assert(!g.hasWindCut({...p,id:'editor-copy'},imgs));
  assert(!g.drawWindCut(brush,p,{}),'Use original art until the sheet arrives');
@@ -93,7 +113,14 @@ for(const p of steps){
  assert(x<0&&y<0&&x+w>0&&y+h>0,'Steps cross their placement anchor');
  seen.length=0;
  assert(g.drawWindCut(skia,p,imgs));
- const cut=seen.findIndex(d=>d.url===g.WIND_CUTS);
+ const strata=seen.filter(d=>d.url===g.WIND_CUTS);
+ assert.equal(strata.length,2,'Bedrock beneath the treads');
+ const bed=strata[0].mesh;
+ assert(bed.uv.every(({x,y})=>(x<=264||x>=482)&&y>=sy&&y<=sy+sh),'Use the two flanks, never duplicate a tread');
+ assert(bed.indices.every(i=>i>=0&&i<bed.positions.length));
+ assert(bed.positions.every(({x})=>Math.abs(x)>70),'Leave a gap through the shelf');
+ for(const sign of [-1,1])assert(bed.positions.some(({x},i)=>x*sign>300&&bed.colors[i][3]>.1),'Carry stone beyond both banks');
+ const cut=seen.indexOf(strata[1]);
  assert.equal(seen.slice(0,cut).filter(d=>d.url===g.WIND_VERGE).length,2,'Uphill banks');
  assert.equal(seen.slice(cut+1).filter(d=>d.url===g.WIND_ACCENTS).length,2,'Downhill scree');
  const {mesh}=seen[cut];
@@ -104,11 +131,36 @@ for(const p of steps){
  assert(mesh.positions.every(({x,y},i)=>Math.abs(x)<.2||y<-.05||alpha[i]<.3),'Bury the lower edge');
  seen.length=0;
  g.drawWindCut(skia,p,imgs);
+ assert.equal(seen.find(d=>d.url===g.WIND_CUTS).mesh,bed);
  assert.equal(seen[cut].mesh,mesh,'Reuse the same mesh across frames');
  assert.equal(stack.length,0);
  assert.equal(skia.globalAlpha,1);
 }
 assert.deepEqual([...rows].sort((a,b)=>a-b),[0,172,344]);
+const climb={x:-3540,y:-13340,width:3100,height:9980,scale:1};
+seen.length=0;
+g.drawWindAscent(skia,imgs,{...climb,y:0});
+assert.equal(seen.length,0,'No mountain paths in camp');
+g.drawWindAscent(skia,imgs,climb);
+const beds=seen.splice(0);
+assert(beds.length>=14);
+for(const {mesh,url} of beds){
+ assert.equal(url,g.WIND_SLAB);
+ assert(mesh.immutable&&mesh.uv.every(({x,y})=>x>=0&&x<=650&&y>=0&&y<=153));
+ assert(mesh.indices.every(i=>i>=0&&i<mesh.positions.length));
+ assert(mesh.colors.every(c=>c[3]>=0&&c[3]<1),'Let the ground show through');
+}
+g.drawWindAscent(skia,imgs,climb);
+for(const [i,bed] of beds.entries())assert.equal(seen[i].mesh,bed.mesh,'Reuse paving across frames');
+assert.equal(stack.length,0);
+const bell=layout.items.find(p=>p.id==='wind-bell');
+assert(trailDistance(bell.x,bell.y+45*bell.scale)<8,'Finish at the bell');
+assert.equal(g.windLookAhead(bell.x,bell.y),0);
+assert.equal(g.windLookAhead(0,-8650),0);
+for(const [x,y] of g.windPassTrail){
+ assert(Math.abs(g.windLookAhead(x,y))<84,'Keep trail bends in frame');
+ assert(Math.abs(g.windLookAhead(x,y-1)-g.windLookAhead(x,y+1))<2,'Continuous camera on the bends');
+}
 const pump=layout.items.find(p=>p.id==='wind-pump');
 function shadow(phase,running){
  seen.length=0;rotations.length=0;
@@ -133,7 +185,8 @@ const scenery={...skia,beginPath(){},arc(){},moveTo(){},lineTo(){},quadraticCurv
 };
 function summit(time,night=0,dx=0){
  seen.length=0;rotations.length=0;
- g.drawWindRange(scenery,imgs,{x:-3670+dx,y:-13411,width:1800,height:840,scale:1},{x:-2770+dx,y:-12905},time,night);
+ g.drawSummit(scenery,g.WIND_DIVIDE,{x:-3670+dx,y:-13411,width:1800,height:840,scale:1},time,night,0,
+  {massif:g.WIND_MASSIF,spur:g.WIND_SPUR,gorge:g.WIND_GORGE});
  assert.equal(stack.length,0);
  assert.equal(scenery.globalAlpha,1);
  const layers=seen.filter(d=>d.mesh);

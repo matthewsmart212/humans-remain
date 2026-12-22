@@ -5,6 +5,7 @@ import type {CollisionPoint} from './asset-collision';
 export const isLootBackpack=(id:string)=>id===EVACUATION_BACKPACK_ID||id==='wind-satchel';
 export const WIND_HARNESS='/survival/equipment/rescue-harness-v1.webp';
 const url=(part:string)=>'/survival/wind-pass-v1/'+part+'.webp';
+export const WIND_SLAB=url('slab');
 export const WIND_MASSIF=url('massif'),WIND_SPUR=url('spur'),WIND_DIVIDE=url('divide'),WIND_CUTS=url('cuts');
 export const WIND_VERGE=url('verge');
 export const WIND_WALL=url('wall');

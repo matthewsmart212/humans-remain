@@ -6,7 +6,7 @@ export const windPassTrail=[
  [-2165,-5670],[-2260,-5900],[-2490,-6150],[-2440,-6400],[-2310,-6610],
  [-2160,-6790],[-2210,-6970],[-2420,-7140],[-2640,-7270],[-2750,-7510],
  // Veer round the pump, then thread the gap between the two basalt shelves.
- [-2555,-7550],[-2450,-7755],[-2500,-7925],[-2750,-8100],[-2880,-8300],
+ [-2555,-7550],[-2450,-7755],[-2448,-7859],[-2470,-7953],[-2750,-8100],[-2880,-8300],
  [-2890,-8540],[-2760,-8700],[-2560,-8805],[-2350,-8960],[-2210,-9030],
  // The header tank stands on the outside of the bend. Follow the exposed
  // pipe northwest to a sheltered hollow full of birch and bedrolls.
@@ -15,8 +15,11 @@ export const windPassTrail=[
  [-2720,-10490],[-2600,-10630],[-2615,-10830],[-2520,-11010],[-2370,-11180],
  [-2270,-11380],[-2020,-11545],[-2050,-11635],[-2200,-11700],
  // Carry the clean water through the last stand of pines.
- [-2350,-11830],[-2400,-12020],[-2570,-12140],[-2860,-12235],[-2980,-12430],
+ [-2350,-11830],[-2455,-11949],[-2471,-12042],[-2570,-12140],[-2860,-12235],[-2980,-12430],
  [-2920,-12570],[-2780,-12615],
+ // The workbench sits between the last two landings. Climb to its
+ // right, then swing west across the terrace to the bell.
+ [-2610,-12642],[-2508,-12702],[-2482,-12777],[-2506,-12870],[-2640,-12900],[-2770,-12905],
 ] as const;
 export const foldTrail=[
  [-2160,-6790],[-1940,-6710],[-1740,-6715],[-1490,-6820],[-1220,-6850],
@@ -69,12 +72,14 @@ export function windPassWear(x:number,y:number){
  const v=y+19*Math.sin(.013*x-.021*y)+8*Math.sin(.027*x+.045*y);
  const grit=.5+.25*Math.sin(x*.029-y*.023)+.25*Math.cos(x*.061+y*.034);
  const rut=mainDistance(u,v);
- const foot=Math.min(1,Math.max(0,(-y-8740)/870));
+ // The cart ends in the birch stand. Its ruts converge as the path
+ // squeezes through the first two rock cuts.
+ const foot=Math.min(1,Math.max(0,(-y-5020)/660));
  const terrace=Math.max(0,Math.min(1,(-y-6670)/1080));
- const shoulderWidth=56+24*grit+21*terrace*(grit+foot);
- const shoulder=Math.max(0,Math.min(1,(shoulderWidth-Math.abs(rut-51*(1-foot)))/(47+terrace*14)));
+ const shoulderWidth=56+24*grit+18*foot+14*terrace*grit;
+ const shoulder=Math.max(0,Math.min(1,(shoulderWidth-Math.abs(rut-51*(1-foot)))/(54+terrace*17)));
  const cart=Math.hypot((u+2650)/315,(v+5020)/193);
- let wear=Math.max(shoulder*(.72+.28*grit)*(1-.14*foot),Math.min(.82,(1-cart)*1.3));
+ let wear=Math.max(shoulder*(.77+.23*grit),Math.min(.82,(1-cart)*1.3));
  if(y< -6400){
   const path=Math.min(foldDistance(u,v),returnDistance(u,v));
   // The wind scours the edge of each clearing along the line of the slope.
@@ -89,7 +94,7 @@ export function windPassWear(x:number,y:number){
    squaredDistance((u+2145)/364,(v+11770)/262),
    squaredDistance((u+2770)/392,(v+12738)/312),
   ));
-  wear=Math.max(wear,Math.min(1,(101-path)/76)*(.45+.32*grit),Math.min(.81,(1-apron)*(2.04+bank*3.4))+.18*grit);
+  wear=Math.max(wear,Math.min(1,(101-path)/76)*(.59+.29*grit),Math.min(.81,(1-apron)*(2.04+bank*3.4))+.18*grit);
  }
  return wear;
 }

@@ -1,4 +1,5 @@
-import {drawWindRange} from './wind-range';
+import {drawWindRange,windTreadOffset} from './wind-range';
+import {drawWindAscent,windLookAhead} from './wind-ascent';
 import {windContacts} from './wind-contacts';
 import {drawWindValley,windFooting,windCover} from './wind-landscape';
 import {drawBuckleFlash} from './wind-line';
@@ -74,7 +75,7 @@ import {WIND_PASS_GROUND_BOUNDS,WIND_RIDGE_GROUND_BOUNDS,WORLD_GROUND_OVERLAP,YA
 import {worldBounds} from './world-bounds';
 import {drawCampContact,drawCampGroundContact,hasCampGroundContact} from './camp-contact-renderer';
 import {drawPuddle} from './puddle-renderer';
-import {visibleGroundPlacements,visiblePlacements} from './layout-views';
+import {layoutViews,visibleGroundPlacements,visiblePlacements} from './layout-views';
 import {groundLightning,type GroundStrike} from './ground-lightning';
 import {combatDrawables,drawCombatGround,drawCombatFeedback,drawCombatScreenFeedback,drawWalkerEmissives} from './combat-renderer';
 import {weatherShelters} from './weather-shelters';
@@ -400,6 +401,13 @@ export function editorCamera(width:number,height:number,w:World,view:EditorView,
  const {scale,focusX}=editorCameraFraming(width,height,w,zoom,followPlay);
  const vw=width/scale,vh=height/scale;
  let x=view.follow?focusX-vw/2:view.x-vw/2,y=view.follow?w.player.y-vh*.53:view.y-vh/2;
+ if(followPlay&&!w.scene&&w.layout?.windPassVersion&&w.player.y< -4180&&w.player.x<0&&!w.weather?.reducedMotion){
+  const altitude=Math.min(1,(-w.player.y-4180)/4400);
+  const fade=Math.min(1,Math.max(0,(w.player.y+12770)/620));
+  const side=Math.min(1,Math.max(0,Math.min(w.player.x+3850,-w.player.x-440)/560));
+  x+=windLookAhead(w.player.x,w.player.y);
+  y-=Math.min(68,vh*.069)*altitude*fade*side;
+ }
  // Clamp the ordinary camera first. Menu framing may reveal the map's faded
  // edge behind the panel so the player is still visible at world boundaries.
  if(view.follow){const b=worldBounds(w);x=vw>b.width?b.left+(b.width-vw)/2:Math.max(b.left,Math.min(b.right-vw,x));y=vh>b.height?b.top+(b.height-vh)/2:Math.max(b.top,Math.min(b.bottom-vh,y))}
@@ -434,11 +442,15 @@ export function editorCamera(width:number,height:number,w:World,view:EditorView,
  return {...shot,scale:shot.scale*pixelRatio};
 }
 function drawGroundedWorker(ctx:CanvasRenderingContext2D,imgs:Record<string,HTMLImageElement>,w:World,atlas:Atlas,snowTracks=false){
+ const rise=!w.scene&&w.layout?.windPassVersion&&!w.weather?.reducedMotion&&w.player.y< -5050
+  ?windTreadOffset(layoutViews(w.layout).windSteps,imgs,w.player):0;
+ if(rise){ctx.save();ctx.translate(0,rise)}
  if(!snowTracks)drawFootfalls(ctx,w);
  // Keep the footprint at the ground point, outside gait, held-sprite and outline transforms.
  const yard=!w.scene&&depotEnabled(w.layout)&&yardOverlaps({x:w.player.x,y:w.player.y,width:1,height:1},yardBounds,650);
  if(fieldAnimationAvailable(w,imgs)||w.survivorRole==='hunter'||yard)drawActorGroundShadow(ctx,w.player.x,w.player.y+2,26,7.5);
  drawWorker(ctx,imgs,w,atlas);
+ if(rise)ctx.restore();
 }
 /** Peers send movement and role only. Share the scene and its clock but
  * never the local player's injuries, gestures or transient inventory effects. */
@@ -460,6 +472,7 @@ export function drawWorldEditor(ctx:CanvasRenderingContext2D,atlas:Atlas,imgs:Re
   drawHomeTerrain(ctx,imgs,w.layout?.terrainImage,w.layout?.terrainBorder,viewport,depotOpaqueAreas(imgs,w.layout),valley);
   if(w.layout?.windPassVersion)drawWindRange(ctx,imgs,viewport,view.playing?w.player:undefined,
    view.playing&&!w.weather?.reducedMotion?timeOf(w):0,nightStrength(w),Math.max(w.weather?.rain??0,w.weather?.fog??0));
+  if(w.layout?.windPassVersion)drawWindAscent(ctx,imgs,viewport);
  }
  drawDepotGround(ctx,imgs,w,viewport);
  drawFishingSiteGround(ctx,imgs,w,viewport);
@@ -493,7 +506,7 @@ export function drawWorldEditor(ctx:CanvasRenderingContext2D,atlas:Atlas,imgs:Re
    if(Math.abs(chest.x-w.player.x)<160&&Math.abs(chest.y-w.player.y)<250)outline.addCover({y:chest.y,draw:chest.mask},{x:chest.x-90,y:chest.y-150,width:180,height:170});
   }
  }
- const draws:WorldDraw[]=[...patchDrawables(ctx,imgs,w,viewport,!view.playing),...groundLoot,...predatorDrawables(ctx,imgs,w,viewport),...placed,...chests,...bonfireFoodDrawables(ctx,imgs,w),...combatDrawables(ctx,imgs,w,outline),...chickenDrawables(ctx,imgs,w,viewport),...deerDrawables(ctx,imgs,w,viewport),...rabbitDrawables(ctx,imgs,w,viewport)];if(!brutePlayerCarried(w))draws.push({y:w.player.y,draw:()=>drawGroundedWorker(ctx,imgs,legacyScanner?{...w,player:{...w.player,equipped:null}}:w,atlas)});
+ const draws:WorldDraw[]=[...patchDrawables(ctx,imgs,w,viewport,!view.playing),...groundLoot,...predatorDrawables(ctx,imgs,w,viewport),...placed,...chests,...bonfireFoodDrawables(ctx,imgs,w),...combatDrawables(ctx,imgs,w,outline),...chickenDrawables(ctx,imgs,w,viewport),...deerDrawables(ctx,imgs,w,viewport),...rabbitDrawables(ctx,imgs,w,viewport)];if(!brutePlayerCarried(w))draws.push({y:w.player.y,draw:()=>drawGroundedWorker(ctx,imgs,legacyScanner?{...w,player:{...w.player,equipped:null}}:w,atlas,snowTracks)});
  draws.push(...bowArrowDrawables(ctx,imgs,w));
  // Co-op phase 1: visual peers only. No peer is inserted into the local simulation.
  for(const peer of peers){

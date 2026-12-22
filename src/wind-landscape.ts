@@ -1,5 +1,5 @@
 import {hasWindCut} from './wind-range';
-import {windCrag,windSkyline} from './wind-peaks';
+import {drawWindStone,windCrag,windSkyline} from './wind-peaks';
 import {WIND_GORGE,WIND_WALL,WIND_VERGE,WIND_ACCENTS} from './wind-art';
 import {WIND_PASS_GROUND_BOUNDS as pass,WIND_RIDGE_GROUND_BOUNDS as ridge} from './world-ground';
 import {EAST_TERRAIN_SCALE as scale} from './east-approach';
@@ -25,12 +25,14 @@ const eastWall=[
  [-394,1200,373], [572,1136,294], [1428,818,279], [2030,1377,369],
  [3142,946,293], [3908,903,338],
 ];
+// The ore pocket opens onto a second, lower shelf further east.
+const lowerWall=[[4640,1120,345],[5540,820,278],[6160,942,302]];
 function ledge(ctx:Brush,image:HTMLImageElement,v:TerrainView,edge:number,sign:number,panels:number[][]){
  if(v.x>edge+420||v.x+v.width<edge-420)return;
  ctx.save();ctx.translate(edge,top);ctx.scale(sign,1);
  for(const [offset,h,w] of panels){
   if(top+offset+h<v.y||top+offset>v.y+v.height)continue;
-  ctx.drawImage(image,-102,offset,w+42,h);
+  drawWindStone(ctx,image,'wall',top+offset+h,-102,offset,w+42,h);
  }
  ctx.restore();
 }
@@ -73,6 +75,7 @@ export function drawWindValley(ctx:Brush,imgs:Record<string,HTMLImageElement>,v:
   ctx.globalAlpha*=.95;
   ledge(ctx,wall,v,left,-1,westWall);
   ledge(ctx,wall,v,right,1,eastWall);
+  ledge(ctx,wall,v,outside,1,lowerWall);
  }
  ctx.restore();
  return true;
@@ -90,20 +93,22 @@ function contact(ctx:Brush,x:number,y:number,rx:number,ry:number){
 // Loose rock fans run under the toes of the solid crags. Draw these with
 // the terrain so walking behind a peak never makes its footprint disappear.
 function rockFan(ctx:Brush,p:Placement,img:HTMLImageElement,size:number){
- const snow=p.y< -8550,large=size>500*p.scale,turn=(Math.abs(p.y)%9-4)*.028;
+ const fan=p.y< -8910?'drift':'fan',large=size>500*p.scale,turn=(Math.abs(p.y)%9-4)*.028;
  // The outboard edge drops into the gorge. Keep the snow on the shelf.
  const west=p.x-size*.55<left,east=p.x+size*.55>right&&p.y<shoulder;
  const inward=west?1:east?-1:0;
  const mirror=inward!==0&&((inward===1)!==!!p.flipX);
+ const ledgeSpace=west?(p.x-left)/size:east?(right-p.x)/size:1;
+ const width=Math.min(large?.84:.94,.56+Math.max(0,ledgeSpace));
  return ()=>{
   ctx.save();ctx.translate(p.x,p.y);ctx.scale(size,size);
-  contact(ctx,.025,-.083,.666,.257);
   if(mirror)ctx.scale(-1,1);
+  contact(ctx,inward?-.15:.025,-.083,inward?.5:.666,.257);
   ctx.rotate(turn);
-  ctx.drawImage(img,snow?416:0,0,416,160,-.57,-.202,large?.82:.91,.288);
+  drawWindStone(ctx,img,fan,p.y,-.59,-.157,width,.252);
   if(large&&!inward){
    ctx.scale(-1,1);ctx.rotate(turn-.13);
-   ctx.drawImage(img,snow?416:0,0,416,160,-.584,-.218,.62,.248);
+   drawWindStone(ctx,img,fan,p.y,-.61,-.164,.62,.224);
   }
   ctx.restore();
  };
@@ -170,7 +175,10 @@ export function windFooting(ctx:Brush,p:Placement,imgs:Record<string,HTMLImageEl
    // Rest the uneven bases on broken stone, keeping the entrance
    // to the spring and the open ground between the pump legs clear.
    case 'wind-cairn':stamp(snow,reverse?12:-10,-2,high?.53:.43,reverse?6:-4,reverse);break;
-   case 'wind-cart':stamp('scree',-71,-52,.56,19,true);break;
+   case 'wind-cart':
+    stamp('scree',-84,-69,.51,16,true);
+    stamp('scree',82,-45,.28,-22);
+    break;
    case 'wind-tank':
     stamp('kerb',-5,0,1.21);
     stamp('thaw',118,-3,.58,-9,true);
@@ -180,11 +188,13 @@ export function windFooting(ctx:Brush,p:Placement,imgs:Record<string,HTMLImageEl
     stamp('scree',-168,-7,.71,7);
     stamp('scree',156,-12,.62,-5,true);
     break;
-   case 'wind-post':stamp(snow,4,-1,.44,2,reverse);break;
+   case 'wind-post':
+    stamp(snow,reverse?-15:7,-1,.34+Math.abs(p.y%7)*.037,reverse?6:-3,reverse);
+    break;
    case 'wind-tent':
-    stamp('kerb',0,21,1.26);
+    stamp('kerb',-26,8,1.15);
     stamp('thaw',-198,5,.78);
-    stamp('kerb',227,14,.66,-6);
+    stamp('kerb',198,12,.53,-6);
     stamp('thaw',211,-12,.55,-12,true);
     flowers(-219,-26,86);
     break;
@@ -197,13 +207,13 @@ export function windFooting(ctx:Brush,p:Placement,imgs:Record<string,HTMLImageEl
     stamp('thaw',-164,6,.85);stamp('thaw',162,7,.78,0,true);
     break;
    case 'wind-bench':
-    stamp('pavers',14,4,1.28);
-    stamp('thaw',152,-5,.67);
+    stamp('pavers',-9,4,1.25);
+    stamp('thaw',144,-5,.72);
     stamp('thaw',-79,3,.50,-12);
     break;
    case 'wind-spring':
-    stamp('kerb',45,20,1.29);
-    stamp('thaw',-115,0,.64);stamp('thaw',149,-5,.78,0,true);
+    stamp('pavers',6,7,1.1);
+    stamp('thaw',-123,4,.64);stamp('thaw',137,-5,.71,0,true);
   }
   ctx.restore();
  };
@@ -220,10 +230,10 @@ export function drawPipeBanks(ctx:Brush,p:Placement,imgs:Record<string,HTMLImage
  ctx.save();ctx.translate(p.x,p.y);ctx.scale(p.scale,p.scale);
  for(const side of [-1,1]){
   ctx.save();
-  const size=((p.x+side*5)%7===0 ? .77 : .65)+(side===1 ? .09 : 0);
-  ctx.translate(165*side,-21);
+  const size=.53+Math.abs((p.x+side*5)%7)*.036;
+  ctx.translate((148+Math.abs(p.y+side*6)%18)*side,-32);
   // Face each fan down the slope regardless of the bearing of the pipe.
-  ctx.rotate(-(p.rotation??0)*Math.PI/180+.095*side);
+  ctx.rotate(-(p.rotation??0)*Math.PI/180+.16*side);
   ctx.scale(side*size,size);
   ctx.drawImage(im,u,v,240,h,-100,-h*.52,240,h);
   ctx.restore();
