@@ -139,7 +139,7 @@ export function windContacts(ctx:Brush,p:Placement,imgs:Images,b:Box,w:World,tim
  const fixture=fixtures.has(id);
  if(!fixture&&!props.has(id)&&!id.startsWith('smallholding-fence-'))return;
  return ()=>{
-  if(fixture)cast(ctx,p,b,w,imgs,time);
+  if(fixture)cast(ctx,p,b,w,imgs,w.weather?.reducedMotion?0:time);
   ctx.save();ctx.translate(p.x,p.y);ctx.scale(p.scale,p.scale);
   const width=b.width/p.scale;
   switch(id){

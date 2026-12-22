@@ -422,6 +422,10 @@ export function editorCamera(width:number,height:number,w:World,view:EditorView,
    const side=ease(1+Math.min(w.player.x-left,right-w.player.x)/240);
    x+=shift*ease((join-w.player.y+360)/480)*side;
    if(y<top)y+=(top-y)*shoulder;
+   // Let the skyline rise into view on the last flight without passing
+   // the painted northern boundary or hiding the walk back to the bench.
+   const summit=ease((-w.player.y-12400)/430)*ease((820-Math.abs(w.player.x+2770))/450);
+   if(summit)y=Math.max((ridge.y-HOME_TERRAIN.border)*s,y-summit*vh*.157);
   }
  }
  const pan=stationMenuPan(w,lw,lh,{x,y,scale:scale/pixelRatio},followPlay,now);
@@ -454,7 +458,8 @@ export function drawWorldEditor(ctx:CanvasRenderingContext2D,atlas:Atlas,imgs:Re
  clearTerrainViewport(ctx);if(w.scene){ctx.fillStyle=w.scene.background;ctx.fillRect(0,0,ctx.canvas.width,ctx.canvas.height)}ctx.save();ctx.scale(c.scale,c.scale);ctx.translate(-c.x,-c.y);if(w.combatTest&&!w.weather?.reducedMotion){const t=timeOf(w),amount=Math.min(1,Math.max(0,(w.shakeUntil-t)/.12));if(amount)ctx.translate(Math.sin(t*139)*2*amount/c.scale,Math.cos(t*113)*1.5*amount/c.scale)}if(w.scene)drawSceneTerrain(ctx,imgs,w.scene,viewport);else{
   const valley=!!w.layout?.windPassVersion&&drawWindValley(ctx,imgs,viewport);
   drawHomeTerrain(ctx,imgs,w.layout?.terrainImage,w.layout?.terrainBorder,viewport,depotOpaqueAreas(imgs,w.layout),valley);
-  if(w.layout?.windPassVersion)drawWindRange(ctx,imgs,viewport,view.playing?w.player:undefined);
+  if(w.layout?.windPassVersion)drawWindRange(ctx,imgs,viewport,view.playing?w.player:undefined,
+   view.playing&&!w.weather?.reducedMotion?timeOf(w):0,nightStrength(w),Math.max(w.weather?.rain??0,w.weather?.fog??0));
  }
  drawDepotGround(ctx,imgs,w,viewport);
  drawFishingSiteGround(ctx,imgs,w,viewport);

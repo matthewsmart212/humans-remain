@@ -13,76 +13,119 @@ function disc(c:Brush,x:number,y:number,r:number,color:string){
 function beam(c:Brush,x:number,y:number,X:number,Y:number,width:number,paint:string){
  c.strokeStyle=paint;c.lineWidth=width;c.beginPath();c.moveTo(x,y);c.lineTo(X,Y);c.stroke();
 }
-function timber(c:Brush,x:number,y:number,X:number,Y:number,size:number){
- beam(c,x,y,X,Y,size+4,'#2a1a16');
- beam(c,x,y,X,Y,size,'#70422a');
- beam(c,x-2,y-1,X-2,Y-1,size*.46,'#99613a');
- beam(c,x-4,y-2,X-4,Y-2,2,'#dfa25e');
+// Match the supports to the bench's weathered backboard. Snow collects
+// on the horizontal members, leaving the running cable clear.
+function timber(c:Brush,wood:HTMLImageElement|undefined,x:number,y:number,X:number,Y:number,size:number){
+ const span=Math.hypot(X-x,Y-y);
+ c.save();c.translate(x,y);c.rotate(Math.atan2(Y-y,X-x));
+ c.fillStyle='#2a1a16';c.fillRect(-2,-size*.5-2,span+4,size+4);
+ if(wood)c.drawImage(wood,30,17,154,27,0,-size*.5,span,size);
+ else beam(c,0,0,span,0,size,'#70422a');
+ beam(c,0,-size*.39,span,-size*.39,1.5,'#efb9719e');
+ if(Math.abs(Y-y)<size){
+  c.translate(0,-size*.5);
+  c.fillStyle='#a1b8cf';c.beginPath();c.moveTo(-2,1);
+  c.quadraticCurveTo(span*.23,-11,span*.62,-4);
+  c.quadraticCurveTo(span*.83,-6,span+1,0);c.fill();
+  c.fillStyle='#f6f9ff';c.beginPath();c.moveTo(-1,-1);
+  c.quadraticCurveTo(span*.2,-11,span*.64,-4);c.fill();
+ }
+ c.restore();
 }
 function wheel(c:Brush,x:number,y:number,r:number){
  for(const [s,col] of [[1,'#211411'],[.84,'#b2834b'],[.64,'#50301e'],[.26,'#f6c678']] as const)disc(c,x,y,s*r,col);
+ disc(c,x-r*.45,y-r*.55,r*.12,'#ffdfa3');
+}
+function halo(c:Brush,x:number,y:number,r:number,opacity:number){
+ c.save();c.translate(x,y);c.scale(r,r);c.globalAlpha*=opacity;
+ const glow=c.createRadialGradient(0,0,0,0,0,1);
+ glow.addColorStop(0,'#fff7c8');glow.addColorStop(.26,'#ffce64b8');
+ glow.addColorStop(.55,'#ffa03165');glow.addColorStop(1,'#fb822800');
+ c.fillStyle=glow;c.fillRect(-1,-1,2,2);c.restore();
+}
+function glint(c:Brush,x:number,y:number,r:number){
+ if(r<1)return;
+ beam(c,x-r,y,x+r,y,1.6,'#ffdc8d');
+ beam(c,x,y-r*1.3,x,y+r*1.3,1.6,'#fff6d4');
+ disc(c,x,y,r*.24,'#fffdeb');
+}
+function pennant(c:Brush,x:number,y:number,time:number){
+ const fold=5*Math.sin(time*4.1),tip=7*Math.sin(time*4.1-1.9)+3*Math.sin(time*7.8);
+ c.save();c.translate(x,y);
+ c.beginPath();c.moveTo(0,0);c.quadraticCurveTo(21,fold,45,8+tip);
+ c.lineTo(32,13+tip);c.lineTo(42,23+tip);c.quadraticCurveTo(19,17+fold,0,15);
+ c.closePath();c.fillStyle='#ac3827';c.fill();
+ c.lineWidth=1.5;c.strokeStyle='#571d16';c.stroke();
+ c.beginPath();c.moveTo(0,5);c.quadraticCurveTo(17,5+fold,34,11+tip);
+ c.strokeStyle='#eca365';c.stroke();c.restore();
 }
 // The same quadratic is used for the wire and its travelling snatch block.
 // Positions are in the bench's local frame, with the upper end on the scarp.
-export function drawRescueLine(c:Brush,w:World,socket:Placement,kit?:HTMLImageElement){
+export function drawRescueLine(c:Brush,w:World,socket:Placement,kit?:HTMLImageElement,wood?:HTMLImageElement){
  const {x,y,scale}=socket;
  const age=answerAge(w),q=w.progression?.windPass;
  const reduced=w.weather?.reducedMotion;
  c.save();c.translate(x,y);c.scale(scale,scale);
  c.lineCap='round';
  const a=106,b=-176,X=answerLamp.x+26,Y=answerLamp.y-1;
- const midX=(a+X)*.5,midY=-226;
+ const carrying=q?.answered&&!q.harness&&age>=3.61;
+ const t=carrying&&!reduced?clamp((age-3.61)/(LINE_SECONDS-3.61)):1;
+ const u=t*t*(3-2*t),v=1-u;
+ // Both ends stay pinned as the sling loads the middle of the span.
+ const midX=(a+X)*.5,midY=-226+64*u*v;
  // A-frame, bracing and retaining pins.
- timber(c,149,-8,128,-184,17);timber(c,133,-126,90,-174,10);
- timber(c,78,-176,159,-176,14);
+ timber(c,wood,149,-8,128,-184,17);timber(c,wood,133,-126,90,-174,10);
+ timber(c,wood,78,-176,159,-176,14);
  for(let i=0;i<3;i++)beam(c,120,-162+i*5,139,-164+i*5,4,i===1?'#55351d':'#bc995b');
  wheel(c,131,-175,6);
- timber(c,X+8,Y+61,X,Y-28,10);
- timber(c,X-33,Y-18,X+23,Y-22,9);
+ timber(c,wood,X+8,Y+61,X,Y-28,10);
+ timber(c,wood,X-33,Y-18,X+23,Y-22,9);
  for(const [width,offset,colour] of [[5,1,'#251917'],[2,-1,'#c39660'],[2,-13,'#34211b']] as const){
   c.strokeStyle=colour;c.lineWidth=width;c.beginPath();c.moveTo(a,b+offset);
   c.quadraticCurveTo(midX,midY+offset,X,Y+offset);c.stroke();
  }
  wheel(c,a,b,14);wheel(c,X,Y,9);
- // A little torn red pennant at the far socket.
- c.fillStyle='#a73022';c.beginPath();c.moveTo(X+8,Y-25);c.lineTo(X+52,Y-11);
- c.lineTo(X+38,Y-9);c.lineTo(X+43,Y+1);c.lineTo(X+8,Y-10);c.fill();
+ pennant(c,X+8,Y-25,reduced?0:w.tick/60);
  const lx=X-26,ly=Y+1;
  beam(c,lx,Y-17,lx,ly,3,'#271a13');
- c.fillStyle='#372317';c.fillRect(lx-10,ly-11,20,26);
- c.fillStyle='#975224';c.fillRect(lx-6,ly-7,12,17);
- if(q?.answered&&age>=answerLamp.at){
-  const glow=reduced?0:Math.max(0,1-Math.min(Math.abs(age-2.93),Math.abs(age-3.68))*2.1);
-  for(const [r,colour] of [[55,'#ff9e3233'],[30,'#ffad2a6b'],[14,'#ffe08d'],[8,'#fffbe0']] as const)
-   disc(c,lx,ly,r*(1+glow),colour);
+ disc(c,lx,ly-7,10,'#43261b');
+ c.fillStyle='#372317';c.fillRect(lx-10,ly-8,20,23);
+ c.fillStyle='#975224';c.fillRect(lx-7,ly-7,14,17);
+ beam(c,lx-9,ly-8,lx+9,ly-8,3,'#cc9053');
+ beam(c,lx-10,ly+12,lx+10,ly+12,3,'#ad713a');
+ const lit=q?.answered&&age>=answerLamp.at;
+ if(lit){
+  // Each answering note catches in the glass, then the lamp burns steadily.
+  const beat=reduced?0:clamp(1-Math.min(Math.abs(age-2.97),Math.abs(age-3.71))/.34);
+  const flash=beat*beat*(3-2*beat);
+  halo(c,lx,ly,58+flash*86,.66+.29*flash);
+  disc(c,lx,ly,6.8,'#fff2a1');
+  glint(c,lx,ly,flash*27);
  }
- if(q?.answered&&!q.harness&&kit&&age>=3.61){
-  const t=reduced?1:clamp((age-3.61)/(LINE_SECONDS-3.61));
-  const v=1-t*t*(3-2*t);
-  const u=1-v,dx=a*u+X*v,dy=b*u*u+2*midY*u*v+Y*v*v;
+ if(carrying&&kit){
+  const dx=a*u+X*v,dy=b*u*u+2*midY*u*v+Y*v*v;
   // Keep the survivor readable when they step right under the delivered kit.
-  if(t===1){
+  if(t>.8){
    const [cx,cy]=placementPoint(socket,x+dx*scale,y+(dy+85)*scale);
    const d=Math.hypot(w.player.x-cx,w.player.y-60-cy);
    const f=clamp((120-d)/73);
-   c.globalAlpha*=1-.76*f*f*(3-2*f);
+   c.globalAlpha*=1-.76*f*f*(3-2*f)*clamp((t-.8)*5);
   }
   c.translate(dx,dy-7);
   wheel(c,0,0,10);
   const tail=Math.max(0,age-LINE_SECONDS);
-  if(!reduced&&tail<3)c.rotate(t<1?Math.sin(t*Math.PI*1.6)*.28:-.266*Math.exp(-tail*3)*Math.cos(tail*10));
+  // The stop and the damped swing meet at the same angle and zero angular speed.
+  if(!reduced&&tail<3)c.rotate(t<1?.27*Math.sin(t*Math.PI*1.5):
+   -.27*Math.exp(-tail*3)*(Math.cos(tail*10)+.3*Math.sin(tail*10)));
   const size=1-v*.54;
   c.scale(size,size);
   beam(c,0,0,0,33,5,'#462717');beam(c,-1,3,-1,31,2,'#edbb6c');
-  beam(c,0,29,-28,41,4,'#41231b');beam(c,0,29,28,41,4,'#41231b');
-  const pulse=reduced?0:Math.sin(Math.min(6,age-LINE_SECONDS)*Math.PI);
-  disc(c,0,92,74+pulse*4,'#ffad3644');disc(c,0,92,60,'#ffd78399');
+  beam(c,0,29,-27,49,4,'#41231b');beam(c,0,29,27,49,4,'#41231b');
+  const pulse=reduced?0:clamp(1-Math.abs(age-LINE_SECONDS-.08)/.46);
+  halo(c,0,92,103+25*pulse,.72+.28*pulse);
   c.drawImage(kit,-64,29,128,134);
-  for(let i=0;i<4;i++){
-   const sx=i%2?52:-48,sy=44+i*31;
-   const len=3+(1+pulse*(i%2?1:-1))*3;
-   beam(c,sx-len,sy,sx+len,sy,2,'#fff1ad');beam(c,sx,sy-len*1.25,sx,sy+len*1.25,2,'#fff6d4');
-  }
+  glint(c,8,74,16*pulse);
+  if(!reduced)glint(c,-24,59,10*clamp(1-Math.abs(tail-.48)/.29));
   wheel(c,0,29,6);
  }
  c.restore();

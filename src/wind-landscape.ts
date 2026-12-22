@@ -114,6 +114,8 @@ function rockFan(ctx:Brush,p:Placement,img:HTMLImageElement,size:number){
 export function windFooting(ctx:Brush,p:Placement,imgs:Record<string,HTMLImageElement>,b:Box){
  const id=p.assetId,bank=imgs[verge];
  if(id==='wind-steps'&&hasWindCut(p,imgs))return;
+ // Loose stones on the highest shelf must stay on the landward face.
+ if(windCrag(id)&&p.y< -13200)return;
  if(windCrag(id))return bank&&rockFan(ctx,p,bank,b.width);
  if(id==='art_scenery_hollow_birch_log'){
   return ()=>{
@@ -133,7 +135,8 @@ export function windFooting(ctx:Brush,p:Placement,imgs:Record<string,HTMLImageEl
    ctx.restore();
   };
  }
- if(id!=='wind-steps'&&id!=='wind-post'&&id!=='wind-tent'&&
+ if(id!=='wind-steps'&&id!=='wind-post'&&id!=='wind-tent'&&id!=='wind-cairn'&&
+    id!=='wind-cart'&&id!=='wind-tank'&&id!=='wind-pump'&&
     id!=='wind-bell'&&id!=='wind-bench'&&id!=='wind-spring')return;
  const im=imgs[stone];
  if(!im)return;
@@ -164,14 +167,30 @@ export function windFooting(ctx:Brush,p:Placement,imgs:Record<string,HTMLImageEl
     if(p.id==='wind-ridge-2451-11015')flowers(164,-102,136,true);
     break;
    }
+   // Rest the uneven bases on broken stone, keeping the entrance
+   // to the spring and the open ground between the pump legs clear.
+   case 'wind-cairn':stamp(snow,reverse?12:-10,-2,high?.53:.43,reverse?6:-4,reverse);break;
+   case 'wind-cart':stamp('scree',-71,-52,.56,19,true);break;
+   case 'wind-tank':
+    stamp('kerb',-5,0,1.21);
+    stamp('thaw',118,-3,.58,-9,true);
+    stamp('scree',-99,3,.46);
+    break;
+   case 'wind-pump':
+    stamp('scree',-168,-7,.71,7);
+    stamp('scree',156,-12,.62,-5,true);
+    break;
    case 'wind-post':stamp(snow,4,-1,.44,2,reverse);break;
    case 'wind-tent':
     stamp('kerb',0,21,1.26);
-    stamp('scree',-198,5,.78);
+    stamp('thaw',-198,5,.78);
     stamp('kerb',227,14,.66,-6);
-    flowers(208,17,140,true);flowers(-219,-26,86);
+    stamp('thaw',211,-12,.55,-12,true);
+    flowers(-219,-26,86);
     break;
    case 'wind-bell':
+    stamp('thaw',-217,-17,1.04,-12,true);
+    stamp('thaw',206,-14,1.2,9);
     stamp('kerb',0,4,1.93);
     stamp('pavers',0,27,1.1);
     flowers(208,-14,116,true);
@@ -179,7 +198,8 @@ export function windFooting(ctx:Brush,p:Placement,imgs:Record<string,HTMLImageEl
     break;
    case 'wind-bench':
     stamp('pavers',14,4,1.28);
-    stamp('thaw',152,-16,.67);
+    stamp('thaw',152,-5,.67);
+    stamp('thaw',-79,3,.50,-12);
     break;
    case 'wind-spring':
     stamp('kerb',45,20,1.29);
@@ -200,8 +220,8 @@ export function drawPipeBanks(ctx:Brush,p:Placement,imgs:Record<string,HTMLImage
  ctx.save();ctx.translate(p.x,p.y);ctx.scale(p.scale,p.scale);
  for(const side of [-1,1]){
   ctx.save();
-  const size=((p.x+side*5)%7===0 ? .72 : .59)+(side===1 ? .09 : 0);
-  ctx.translate(171*side,-21);
+  const size=((p.x+side*5)%7===0 ? .77 : .65)+(side===1 ? .09 : 0);
+  ctx.translate(165*side,-21);
   // Face each fan down the slope regardless of the bearing of the pipe.
   ctx.rotate(-(p.rotation??0)*Math.PI/180+.095*side);
   ctx.scale(side*size,size);

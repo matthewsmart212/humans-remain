@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {build} from 'esbuild';
 
-const modules=['authored-world','imported-art','world-assets','world-layout','wind-peaks','wind-landscape','wind-art','wind-contacts','wind-range','puddle-motion','puddle-renderer'];
+const modules=['authored-world','imported-art','world-assets','world-layout','wind-peaks','wind-landscape','wind-art','wind-contacts','wind-range','wind-renderer','wind-summit','wind-line','wind-bell','puddle-motion','puddle-renderer'];
 const {outputFiles}=await build({stdin:{contents:modules.map(id=>"export * from './src/"+id+"';").join('\n'),resolveDir:process.cwd()},
  bundle:true,write:false,platform:'node',format:'esm',logLevel:'silent'});
 const g=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].text).toString('base64'));
@@ -123,3 +123,54 @@ shadow('day',false);
 assert(!rotations.length);
 assert(!shadow('night',true).length);
 console.log('PASS mountain visibility, all twelve stair crossings and day/night sail contact');
+
+// Check the summit under both light treatments and keep all mesh samples
+// on the painted sky, including the fade above the top row of pixels.
+const scenery={...skia,beginPath(){},arc(){},moveTo(){},lineTo(){},quadraticCurveTo(){},closePath(){},fill(){},stroke(){}};
+function summit(night){
+ seen.length=0;
+ g.drawSummit(scenery,imgs[g.assetImageKey(g.WIND_DIVIDE)],{x:-3670,y:-13411,width:1800,height:840,scale:1},12,night,0);
+ assert.equal(stack.length,0);
+ assert.equal(scenery.globalAlpha,1);
+ return seen.map(d=>d.mesh);
+}
+const day=summit(0),moon=summit(1);
+assert.equal(day.length,1);assert.equal(moon.length,2);
+assert.equal(day[0],moon[0]);
+assert.equal(summit(1)[1],moon[1]);
+for(const mesh of moon){
+ assert(mesh.uv.every(({x,y})=>x>=0&&x<=768&&y>=0&&y<=288));
+ assert(mesh.indices.every(i=>i>=0&&i<mesh.positions.length));
+ assert(mesh.colors.some(c=>c[3]===1));
+ assert(mesh.positions.every(({y},i)=>y<602||mesh.colors[i][3]<.05),'Blend the cloud bank into the snow');
+}
+const cairn=layout.items.find(p=>p.assetId==='wind-cairn');
+function pennant(time,reducedMotion=false){
+ seen.length=0;
+ g.drawWindFixture(skia,{weather:{reducedMotion}},cairn,g.placementBounds(cairn),'flag',imgs,time);
+ assert.equal(stack.length,0);
+ return seen[0];
+}
+const cloth=pennant(1).mesh,flutter=pennant(2).mesh;
+assert.notDeepEqual(cloth.positions,flutter.positions);
+assert.deepEqual(cloth.uv,flutter.uv);
+assert(cloth.indices.every(i=>i>=0&&i<cloth.positions.length));
+for(const [i,{x,y}] of cloth.uv.entries()){
+ if(x<=.58*190||y>=.55*163)assert.deepEqual(cloth.positions[i],flutter.positions[i],'Keep cairn and pole anchored');
+}
+assert.deepEqual(pennant(1,true),pennant(2,true));
+const socket=layout.items.find(p=>p.id==='wind-bench');
+const signal={tick:0,fire:{},player:{x:0,y:0},weather:{},progression:{windPass:{answered:true}}};
+g.ringWindBell(signal,true);
+function delivery(t,reducedMotion=false){
+ seen.length=0;rotations.length=0;
+ signal.tick=t*60;signal.weather.reducedMotion=reducedMotion;
+ g.drawRescueLine(scenery,signal,socket,'kit','wood');
+ assert.equal(stack.length,0);
+ return {carrying:seen.some(d=>d.url==='kit'),angles:rotations.slice()};
+}
+assert(!delivery(3.5).carrying);
+assert(delivery(4.3).carrying);
+assert(Math.abs(delivery(g.LINE_SECONDS-.001).angles.at(-1)-delivery(g.LINE_SECONDS+.001).angles.at(-1))<.001,'Smooth arrival at the bench');
+assert.deepEqual(delivery(4.3,true),delivery(6,true));
+console.log('PASS summit day and night, pinned pennants, sling arrival and reduced motion');

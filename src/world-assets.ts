@@ -243,7 +243,7 @@ imageDimensions[WIND_HARNESS]=[256,268];
 imageDimensions[WIND_VERGE]=[1024,160];
 imageDimensions[WIND_MASSIF]=[520,780];
 imageDimensions[WIND_SPUR]=[456,684];
-imageDimensions[WIND_DIVIDE]=[768,256];
+imageDimensions[WIND_DIVIDE]=[768,288];
 imageDimensions[WIND_CUTS]=[832,516];
 imageDimensions[WIND_WALL]=[224,648];
 imageDimensions[WIND_ACCENTS]=[480,170];
@@ -283,7 +283,8 @@ export function requiredImages(assetIds:string[],terrain?:{url:string},options:{
   if(high||id==='wind-scarp')out[assetImageKey(WIND_SPUR)]=WIND_SPUR;
   if(windCrag(id))out[assetImageKey(WIND_WALL)]=WIND_WALL;
   if(windCrag(id)||id==='wind-bell')out[assetImageKey(WIND_GORGE)]=WIND_GORGE;
-  if(id==='wind-steps'||id==='wind-pipe'||id==='wind-post'||id==='wind-tent'||id==='wind-spring'||id==='wind-bell'||id==='wind-bench')out[assetImageKey(WIND_ACCENTS)]=WIND_ACCENTS;
+  if(id==='wind-steps'||id==='wind-pipe'||id==='wind-post'||id==='wind-tent'||id==='wind-spring'||id==='wind-bell'||id==='wind-bench'||
+     id==='wind-cairn'||id==='wind-cart'||id==='wind-tank'||id==='wind-pump')out[assetImageKey(WIND_ACCENTS)]=WIND_ACCENTS;
   if(id==='wind-bench'||id==='wind-bell')out[assetImageKey(WIND_HARNESS)]=WIND_HARNESS;
   if(id==='wind-pump'||id==='wind-tent'||id==='wind-tank')out[assetImageKey(WIND_LAMP)]=WIND_LAMP;
   if(id==='wind-pump')out[assetImageKey(WIND_ROTOR)]=WIND_ROTOR;

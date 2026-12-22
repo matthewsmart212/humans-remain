@@ -25,6 +25,9 @@ export function windLights(layout:WorldLayout,view:LightViewport,w?:World):CampL
   posts.set(layout,lamps);
  }
  const out:CampLight[]=[];
+ // Moonlight on the exposed summit, above the reachable terrace.
+ if(view.y< -12910&&view.x< -2010&&view.x+view.width> -2960)
+  out.push({x:-2470,y:-13404,radius:490,strength:.78});
  for(const p of lamps){
   if(p.assetId==='wind-bench'){
    // Enable the far pool once, then leave it steady so the two answering
@@ -75,6 +78,34 @@ function enamelCup(ctx:CanvasRenderingContext2D,b:Box,u:number,v:number,size:num
  if(full)ctx.fillRect(-3,-17,5,1.5);
  ctx.restore();
 }
+type FlagBrush=CanvasRenderingContext2D&{drawTexturedMesh?:(im:HTMLImageElement,mesh:{
+ positions:{x:number;y:number}[];uv:{x:number;y:number}[];indices:number[]
+})=>void};
+// Pin the lantern, pole and rock pile. Only the fabric beyond the
+// lashing can flex. Nearby pennants catch the same passing gust.
+function drawPennant(ctx:FlagBrush,im:HTMLImageElement,b:Box,post:boolean,t:number){
+ if(!ctx.drawTexturedMesh||!t){ctx.drawImage(im,b.x,b.y,b.width,b.height);return}
+ const phase=t*4.5-b.x*.007+b.y*.003;
+ const gust=.61+.31*Math.sin(t*1.67-b.x*.004)+.08*Math.cos(t*3.9);
+ const positions=[],uv=[],indices=[];
+ const xs=post?[0,.36,.55,.7,.85,1]:[0,.58,.7,.8,.9,1];
+ const ys=post?[0,.20,.26,.55,1]:[0,.26,.42,.55,1];
+ for(let j=0;j<ys.length;j++)for(let i=0;i<xs.length;i++){
+  const u=xs[i],v=ys[j],loose=Math.max(0,(u-xs[1])/(1-xs[1]));
+  const fabric=post?j===2||j===3:j<3;
+  const flex=fabric?loose*gust:0;
+  const wave=phase-5.1*loose;
+  positions.push({x:b.x+b.width*(u+flex*.025*Math.cos(wave)),
+   y:b.y+b.height*(v+flex*(.047*Math.sin(wave)+.017*Math.cos(1.83*wave)))});
+  uv.push({x:u*(post?256:190),y:v*(post?335:163)});
+  if(i&&j){
+   const k=positions.length-1;
+   const above=k-xs.length;
+   indices.push(above-1,above,k,above-1,k,k-1);
+  }
+ }
+ ctx.drawTexturedMesh(im,{positions,uv,indices});
+}
 // During a strike, separate the suspended bronze from the fixed timber and
 // rope in the same texture. Idle and reduced-motion use a single draw.
 function drawSchoolBell(ctx:CanvasRenderingContext2D,w:World,b:Box,im:HTMLImageElement){
@@ -98,6 +129,7 @@ function drawSchoolBell(ctx:CanvasRenderingContext2D,w:World,b:Box,im:HTMLImageE
 export function drawWindFixture(ctx:CanvasRenderingContext2D,w:World,p:Placement,b:Box,im:HTMLImageElement,
  imgs:Record<string,HTMLImageElement>,time:number){
  const id=p.assetId,post=id==='wind-post',pump=id==='wind-pump';
+ if(w.weather?.reducedMotion)time=0;
  if(id==='wind-bell'){
   drawSchoolBell(ctx,w,b,im);
   const age=answerAge(w),q=w.progression?.windPass;
@@ -105,9 +137,11 @@ export function drawWindFixture(ctx:CanvasRenderingContext2D,w:World,p:Placement
   if(frozen||age<.68&&!w.weather?.reducedMotion){
    ctx.save();ctx.translate(b.x+.495*b.width,b.y+.535*b.height);ctx.scale(p.scale,p.scale);
    const t=frozen?0:age/.68;
-   ctx.globalAlpha*=1-t;
+   // Hold the ice to the lip until the first swing fractures it.
+   if(t)ctx.translate(21*Math.sin(6*t)*(1-t),-11*Math.sin(Math.PI*t));
+   ctx.globalAlpha*=1-t*t;
    for(let i=-3;i<4;i++){
-    const x=i*12*(1+t*.62),y=10-Math.abs(i)*1.5+t*t*(45+7*(i+3));
+    const x=i*12*(1+t*1.08),y=10-Math.abs(i)*1.5+t*t*(92+7*(i+3));
     ctx.beginPath();ctx.moveTo(x-9,y-4);ctx.lineTo(x-6,y+4);ctx.lineTo(x-1,y+16+11*Math.cos(3*i));ctx.lineTo(x+8,y-7);
     ctx.closePath();ctx.fillStyle='#9bdbf0cc';ctx.fill();
     ctx.lineWidth=1.8;ctx.strokeStyle='#e6f9ff';ctx.stroke();
@@ -139,8 +173,9 @@ export function drawWindFixture(ctx:CanvasRenderingContext2D,w:World,p:Placement
  }
  const width=b.width*(pump ? .61 : post ? .48 : 1);
  const progress=w.progression?.windPass;
- drawActorGroundShadow(ctx,p.x,p.y-width*.05,width*.62,width*.16);
- ctx.drawImage(im,b.x,b.y,b.width,b.height);
+ if(id!=='wind-cairn')drawActorGroundShadow(ctx,p.x,p.y-width*.05,width*.62,width*.16);
+ if(post||id==='wind-cairn')drawPennant(ctx,im,b,post,time);
+ else ctx.drawImage(im,b.x,b.y,b.width,b.height);
  if(id==='wind-satchel'){
   // A matching strip of the school scarf, knotted around the handle.
   ctx.save();ctx.translate(b.x,b.y);ctx.scale(b.width/192,b.height/192);
@@ -153,7 +188,7 @@ export function drawWindFixture(ctx:CanvasRenderingContext2D,w:World,p:Placement
   ctx.moveTo(150,53);ctx.lineTo(168,46);ctx.moveTo(153,61);ctx.lineTo(171,54);ctx.stroke();
   ctx.restore();
  }
- if(id==='wind-bench'&&p.id===id)drawRescueLine(ctx,w,p,imgs[assetImageKey(WIND_HARNESS)]);
+ if(id==='wind-bench'&&p.id===id)drawRescueLine(ctx,w,p,imgs[assetImageKey(WIND_HARNESS)],im);
  if(id==='wind-bench'&&(progress?.answered||progress?.harness))enamelCup(ctx,b,.135,.57,b.width/186,!!progress?.tank);
  if(id==='wind-spring'){
   if(!progress?.cup)enamelCup(ctx,b,.20,.592,b.width/252,!!progress?.tank,true);
@@ -183,15 +218,21 @@ export function drawWindFixture(ctx:CanvasRenderingContext2D,w:World,p:Placement
    ctx.lineWidth=weight;ctx.strokeStyle=color;
    ctx.beginPath();ctx.moveTo(0,1);ctx.quadraticCurveTo(-3,8,-2,26);ctx.stroke();
   }
+  // Short highlights travel with the water. The mist lifts and
+  // disperses instead of appearing at full opacity on every loop.
+  for(let i=0;i<3;i++){
+   const drop=(time*2.1+i/3)%1;
+   ctx.fillStyle='#ecfffd';ctx.fillRect(-2*drop-1,2+drop*20,1.8,4);
+  }
   for(let i=0;i<6;i++){
    const f=(time*.37+i/6)%1;
-   ctx.strokeStyle='rgba(241,251,255,'+(.55*(1-f))+')';ctx.lineWidth=3.6;
+   ctx.strokeStyle='rgba(241,251,255,'+(.42*Math.sin(Math.PI*f))+')';ctx.lineWidth=3.6;
    const sx=i*15-36+Math.sin(f*5+i)*6,sy=32-100*f;
    ctx.beginPath();ctx.moveTo(sx,sy);ctx.quadraticCurveTo(sx-13,sy-11,sx+3,sy-26);ctx.stroke();
   }
   for(let i=0;i<3;i++){
    const t=(time*1.5+i/3)%1;
-   ctx.strokeStyle='rgba(205,247,226,'+(.88*(1-t))+')';ctx.lineWidth=1.5;
+   ctx.strokeStyle='rgba(205,247,226,'+(.72*Math.sin(Math.PI*t))+')';ctx.lineWidth=1.5;
    ctx.beginPath();ctx.ellipse(-2,27,3+t*24,2+t*6,0,0,Math.PI*2);ctx.stroke();
   }
  }

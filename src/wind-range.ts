@@ -1,3 +1,4 @@
+import {drawSummit} from './wind-summit';
 import {WIND_MASSIF,WIND_SPUR,WIND_DIVIDE,WIND_CUTS,WIND_VERGE,WIND_ACCENTS} from './wind-art';
 import type {TerrainView} from './outdoor-terrain';
 import type {Placement} from './world-layout';
@@ -11,8 +12,8 @@ const cuts='placed:'+WIND_CUTS,verge='placed:'+WIND_VERGE,accents='placed:'+WIND
 // gives the western toe, foot elevation, signed width (mirror) and rise.
 const range:[string,number,number,number,number][]=[
 
- [ice,-3950,-12974,1010,1410],
- [ice,-1620,-12692,-790,1320],
+ [ice,-4270,-12804,1010,1410],
+ [ice,-1980,-12926,-880,1350],
  [granite,-3990,-12276,-818,1252],
  [ice,-1638,-11938,-820,1485],
  [ice,-4050,-11480,894,1560],
@@ -52,13 +53,13 @@ function cover(player:Point,x:number,y:number,w:number,h:number){
  const end=Math.min(y-player.y,player.y+h-y);
  return 1-.88*ease((Math.min(side,end)+22)/125);
 }
-export function drawWindRange(ctx:Brush,imgs:Images,v:TerrainView,player?:Point){
+export function drawWindRange(ctx:Brush,imgs:Images,v:TerrainView,player?:Point,time=0,night=0,storm=0){
  if(v.y> -5900||v.x>340||v.x+v.width< -4500)return;
  if(imgs[sky]&&v.y< -12889&&v.y+v.height> -14200){
   ctx.save();
   if(player)ctx.globalAlpha*=1-.86*ease((-player.y-12995)/246);
   wash(ctx,-2640,-13433,1830,478,true);
-  ctx.drawImage(imgs[sky],-3830,-13412,2180,518);
+  drawSummit(ctx,imgs[sky],v,time,night,storm);
   ctx.restore();
  }
  for(const [art,x,y,width,h] of range){
