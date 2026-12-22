@@ -124,25 +124,40 @@ assert(!rotations.length);
 assert(!shadow('night',true).length);
 console.log('PASS mountain visibility, all twelve stair crossings and day/night sail contact');
 
-// Check the summit under both light treatments and keep all mesh samples
-// on the painted sky, including the fade above the top row of pixels.
-const scenery={...skia,beginPath(){},arc(){},moveTo(){},lineTo(){},quadraticCurveTo(){},closePath(){},fill(){},stroke(){}};
-function summit(night){
- seen.length=0;
- g.drawSummit(scenery,imgs[g.assetImageKey(g.WIND_DIVIDE)],{x:-3670,y:-13411,width:1800,height:840,scale:1},12,night,0);
+// Trace each layer at the summit. Only airborne snow, fog and birds
+// move while standing still. Walking reveals the gap behind the spurs.
+let origin;
+const scenery={...skia,beginPath(){},arc(){},moveTo(){},lineTo(){},quadraticCurveTo(){},closePath(){},fill(){},stroke(){},
+ translate(x,y){origin=[x,y]},
+ drawTexturedMesh(url,mesh){seen.push({url,mesh,origin,opacity:this.globalAlpha})}
+};
+function summit(time,night=0,dx=0){
+ seen.length=0;rotations.length=0;
+ g.drawWindRange(scenery,imgs,{x:-3670+dx,y:-13411,width:1800,height:840,scale:1},{x:-2770+dx,y:-12905},time,night);
  assert.equal(stack.length,0);
  assert.equal(scenery.globalAlpha,1);
- return seen.map(d=>d.mesh);
+ const layers=seen.filter(d=>d.mesh);
+ return {layers,angles:rotations.slice(),
+  rocks:layers.filter(d=>d.url!==g.WIND_DIVIDE),
+  mist:layers.filter(d=>d.url===g.WIND_DIVIDE&&d.mesh.uv[0].x>0).map(d=>d.origin)};
 }
-const day=summit(0),moon=summit(1);
-assert.equal(day.length,1);assert.equal(moon.length,2);
-assert.equal(day[0],moon[0]);
-assert.equal(summit(1)[1],moon[1]);
-for(const mesh of moon){
- assert(mesh.uv.every(({x,y})=>x>=0&&x<=768&&y>=0&&y<=288));
+const day=summit(19),later=summit(20),moon=summit(19,1),moved=summit(19,0,100);
+assert.deepEqual(day.rocks.map(d=>d.url),[g.WIND_GORGE,g.WIND_SPUR,g.WIND_MASSIF]);
+assert.deepEqual(day.rocks,later.rocks);
+assert(day.mist.length>=10);
+assert.notDeepEqual(day.mist,later.mist);
+assert.notDeepEqual(day.angles,later.angles);
+assert(moon.mist.length>=10&&moon.mist.length===day.mist.length);
+assert.deepEqual(summit(0),summit(0),'A frozen animation clock must reproduce the same scene');
+const travel=i=>moved.rocks[i].origin[0]-day.rocks[i].origin[0];
+assert(travel(0)>travel(2)&&travel(2)>0,'Different parallax on the valley and the near summit');
+for(const {url,mesh,opacity} of day.layers){
+ const [w,h]=g.imageDimensions[url];
+ assert(mesh.uv.every(({x,y})=>x>=0&&x<=w&&y>=0&&y<=h));
  assert(mesh.indices.every(i=>i>=0&&i<mesh.positions.length));
- assert(mesh.colors.some(c=>c[3]===1));
- assert(mesh.positions.every(({y},i)=>y<602||mesh.colors[i][3]<.05),'Blend the cloud bank into the snow');
+ assert(opacity>0&&opacity<=1);
+ assert(mesh.positions.every(({y},i)=>y<1||mesh.colors[i][3]<.05),'Blend the lower edge into the shelf');
+ assert(later.layers.some(d=>d.mesh===mesh),'Reuse immutable summit meshes');
 }
 const cairn=layout.items.find(p=>p.assetId==='wind-cairn');
 function pennant(time,reducedMotion=false){
@@ -173,4 +188,4 @@ assert(!delivery(3.5).carrying);
 assert(delivery(4.3).carrying);
 assert(Math.abs(delivery(g.LINE_SECONDS-.001).angles.at(-1)-delivery(g.LINE_SECONDS+.001).angles.at(-1))<.001,'Smooth arrival at the bench');
 assert.deepEqual(delivery(4.3,true),delivery(6,true));
-console.log('PASS summit day and night, pinned pennants, sling arrival and reduced motion');
+console.log('PASS layered summit, drifting mist, ravens, parallax, pinned pennants, sling arrival and reduced motion');

@@ -1,11 +1,11 @@
 import {drawSummit} from './wind-summit';
-import {WIND_MASSIF,WIND_SPUR,WIND_DIVIDE,WIND_CUTS,WIND_VERGE,WIND_ACCENTS} from './wind-art';
+import {WIND_MASSIF,WIND_SPUR,WIND_DIVIDE,WIND_CUTS,WIND_VERGE,WIND_ACCENTS,WIND_GORGE} from './wind-art';
 import type {TerrainView} from './outdoor-terrain';
 import type {Placement} from './world-layout';
 
 type Brush=CanvasRenderingContext2D;
 type Images=Record<string,HTMLImageElement>;
-const granite='placed:'+WIND_SPUR,ice='placed:'+WIND_MASSIF,sky='placed:'+WIND_DIVIDE;
+const granite='placed:'+WIND_SPUR,ice='placed:'+WIND_MASSIF,sky='placed:'+WIND_DIVIDE,gorge='placed:'+WIND_GORGE;
 const cuts='placed:'+WIND_CUTS,verge='placed:'+WIND_VERGE,accents='placed:'+WIND_ACCENTS;
 
 // Faces behind the near, climbable shelf, painted north to south. Each row
@@ -59,7 +59,7 @@ export function drawWindRange(ctx:Brush,imgs:Images,v:TerrainView,player?:Point,
   ctx.save();
   if(player)ctx.globalAlpha*=1-.86*ease((-player.y-12995)/246);
   wash(ctx,-2640,-13433,1830,478,true);
-  drawSummit(ctx,imgs[sky],v,time,night,storm);
+  drawSummit(ctx,imgs[sky],v,time,night,storm,{massif:imgs[ice],spur:imgs[granite],gorge:imgs[gorge]});
   ctx.restore();
  }
  for(const [art,x,y,width,h] of range){
