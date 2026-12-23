@@ -205,11 +205,16 @@ try{
    const loaded=await m.loadPublishedGameWorld();
    assert.equal(loaded.source,'Cached published world');assert.equal(loaded.layout.name,offlineOwner.layout.name);
    const beforeRoute=offlineOwner.layout.items.length+approvedPatchSite.length;
-   assert.deepEqual(loaded.layout.items.slice(0,beforeRoute),[...expectedPublishedCampItems(m,offlineOwner.layout),...approvedPatchSite],
+   // Wind Pass 7 moved one original berry bush off the woodland trail.
+   // Compare every other field and every owner socket, including the pier.
+   const expectedItems=expectedPublishedCampItems(m,offlineOwner.layout).map(p=>
+    p.id==='forage-v1-berry-41'&&p.x===-2259.3751724207355&&p.y===-5493.421430867167
+     ?{...p,x:-2156,y:-5456}:p);
+   assert.deepEqual(loaded.layout.items.slice(0,beforeRoute),[...expectedItems,...approvedPatchSite],
     'Offline loading preserves every owner placement including its active pier');
    const prePass=m.placeEastRelay(m.plantYardWorldStyle(m.placeRailworks(offlineOwner.layout)));
    const pass=m.placeWindPass(prePass).items.slice(prePass.items.length);
-   assert.equal(loaded.layout.windPassVersion,6);
+   assert.equal(loaded.layout.windPassVersion,7);
    assert(pass.some(p=>p.id==='wind-pump'));
    assert.deepEqual(loaded.layout.items.slice(-pass.length),pass,'The frontier follows the relay without replacing owner items');
    const newItems=loaded.layout.items.slice(beforeRoute,-pass.length);

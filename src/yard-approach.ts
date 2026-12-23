@@ -76,6 +76,17 @@ export function alpineVergeGrade(x:number,y:number,rock:boolean){
  const height=smooth((-y-5200+patch*365)/5050);
  return vergeGrades[alpineStart-1+Math.max(1,Math.round(height*(rock?9:11)+patch*.65))];
 }
+// Match the weathered oak at the camp workshop. Temper the strong reds
+// in stained boards and canvas, retaining the gold in lamp and brass
+// highlights. Equal row sums keep the ironwork neutral. Share one paint
+// across the fixed buildings, moving sails and swinging bell.
+export const windTimberFilter='saturate(0.79) brightness(0.96) sepia(0.08)';
+vergeGrades.push({filter:windTimberFilter,matrix:[
+ .78,.29,-.11,0,.007,
+ .16,.69,.11,0,.007,
+ .015,.02,.925,0,.007,
+ 0,0,0,1,0,
+]});
 export const vergeGradeIndex=new Map(vergeGrades.map((grade,i)=>[grade.filter,i]));
 
 type Root={assetId:string};

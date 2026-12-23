@@ -17,7 +17,7 @@ const {outputFiles}=await build({stdin:{contents:modules.map(id=>"export * from 
 const game=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].text).toString('base64'));
 game.installImportedArt(source.records);
 const layout=game.prepareAuthoredWorld(source.layout);
-assert.equal(layout.windPassVersion,6);
+assert.equal(layout.windPassVersion,7);
 const before={...layout,windPassVersion:undefined,items:layout.items.filter(p=>!p.id.startsWith('wind-'))};
 const world=game.createCampPlaySession(layout,undefined,'survival');
 const main=game.windPassTrail,outer=game.returnTrail,garden=game.foldTrail;

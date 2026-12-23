@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {build} from 'esbuild';
 
-const modules=['authored-world','imported-art','world-assets','world-layout','wind-peaks','wind-landscape','wind-art','wind-contacts','wind-range','wind-renderer','wind-summit','wind-line','wind-bell','wind-ascent','wind-pass-ground','puddle-motion','puddle-renderer'];
+const modules=['authored-world','imported-art','world-assets','world-layout','wind-peaks','wind-landscape','wind-art','wind-contacts','wind-range','wind-renderer','wind-summit','wind-line','wind-bell','wind-ascent','wind-pass-ground','yard-approach','puddle-motion','puddle-renderer'];
 const {outputFiles}=await build({stdin:{contents:modules.map(id=>"export * from './src/"+id+"';").join('\n'),resolveDir:process.cwd()},
  bundle:true,write:false,platform:'node',format:'esm',logLevel:'silent'});
 const g=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].text).toString('base64'));
@@ -242,3 +242,28 @@ assert(delivery(4.3).carrying);
 assert(Math.abs(delivery(g.LINE_SECONDS-.001).angles.at(-1)-delivery(g.LINE_SECONDS+.001).angles.at(-1))<.001,'Smooth arrival at the bench');
 assert.deepEqual(delivery(4.3,true),delivery(6,true));
 console.log('PASS layered summit, drifting mist, ravens, parallax, pinned pennants, sling arrival and reduced motion');
+
+// The shelter, pump and bell are layered paintings. Tint only the timber
+// and its moving parts. Frost, lamps and the cable load keep their colour.
+const finishes=[],tints=[];
+const materials={...scenery,filter:'none',ellipse(){},
+ save(){tints.push(this.filter);brush.save.call(this)},
+ restore(){this.filter=tints.pop();brush.restore.call(this)},
+ drawImage(url){finishes.push([url,this.filter])},
+ drawTexturedMesh(url){finishes.push([url,this.filter])},
+};
+const oak=g.windTimberFilter;
+assert(g.vergeGradeIndex.has(oak),'Register the timber filter for Skia');
+signal.weather.reducedMotion=false;
+Object.assign(signal.progression.windPass,{pump:true,tank:true});
+for(const p of [pump,bell,socket,...['tent','tank','spring'].map(id=>layout.items.find(p=>p.id==='wind-'+id))]){
+ finishes.length=0;
+ const image=g.ASSET_BY_ID.get(p.assetId).image;
+ g.drawWindFixture(materials,signal,p,g.placementBounds(p),image,imgs,2);
+ assert(finishes.some(([url])=>url===image),'Missing painting for '+p.id);
+ if(p===pump)assert(finishes.some(([url])=>url===g.WIND_ROTOR));
+ for(const [url,filter] of finishes)assert.equal(filter,url===image||url===g.WIND_ROTOR?oak:'none',p.id+' '+url);
+ assert.equal(materials.filter,'none');
+ assert.equal(stack.length,0);
+}
+console.log('PASS weathered timbers, moving pump sails and untinted overlays');

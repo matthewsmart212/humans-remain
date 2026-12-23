@@ -2,6 +2,7 @@ import {drawWindCut} from './wind-range';
 import {windRotorAngle,drawWindFootingEdges} from './wind-contacts';
 import {windCrag,drawWindCrag} from './wind-peaks';
 import {drawWindBed,drawWindFrost} from './wind-weathering';
+import {windTimberFilter} from './yard-approach';
 import {windCover,drawPipeBanks} from './wind-landscape';
 import {drawTree} from './tree-chopping';
 import {answerLamp,drawRescueLine} from './wind-line';
@@ -132,7 +133,9 @@ export function drawWindFixture(ctx:CanvasRenderingContext2D,w:World,p:Placement
  const id=p.assetId,post=id==='wind-post',pump=id==='wind-pump';
  if(w.weather?.reducedMotion)time=0;
  if(id==='wind-bell'){
+  ctx.save();ctx.filter=windTimberFilter;
   drawSchoolBell(ctx,w,b,im);
+  ctx.restore();
   drawWindFrost(ctx,p,b,imgs,time);
   drawWindFootingEdges(ctx,p,imgs);
   const age=answerAge(w),q=w.progression?.windPass;
@@ -187,7 +190,14 @@ export function drawWindFixture(ctx:CanvasRenderingContext2D,w:World,p:Placement
  const progress=w.progression?.windPass;
  if(id!=='wind-cairn')drawActorGroundShadow(ctx,p.x,p.y-width*.05,width*.62,width*.16);
  if(post||id==='wind-cairn')drawPennant(ctx,im,b,post,time);
- else ctx.drawImage(im,b.x,b.y,b.width,b.height);
+ else{
+  // Keep the grade on the painted surfaces. Snow, water, lamp and
+  // rescue-line details above them have their own colours.
+  const timber=pump||id==='wind-tank'||id==='wind-tent'||id==='wind-spring'||id==='wind-bench';
+  if(timber){ctx.save();ctx.filter=windTimberFilter}
+  ctx.drawImage(im,b.x,b.y,b.width,b.height);
+  if(timber)ctx.restore();
+ }
  drawWindFrost(ctx,p,b,imgs,time);
  if(id==='wind-satchel'){
   // A matching strip of the school scarf, knotted around the handle.
@@ -216,6 +226,7 @@ export function drawWindFixture(ctx:CanvasRenderingContext2D,w:World,p:Placement
    ctx.translate(b.x+b.width*.505,b.y+b.height*.35);
    ctx.scale(b.width/550,b.height/788*.93);
    if(progress?.pump)ctx.rotate(windRotorAngle(time));
+   ctx.filter=windTimberFilter;
    ctx.drawImage(wheel,-267,-275,534,550);
   }
  }else if(post){

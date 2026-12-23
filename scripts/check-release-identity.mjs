@@ -18,7 +18,7 @@ async function read(path,method){
  const response=await request(path,method);
  assert.equal(response.status,200,path);
  assert.equal(response.headers.get('X-Humans-Remain-Commit'),commit,path);
- assert.equal(response.headers.get('X-Wind-Pass-Version'),'6',path);
+ assert.equal(response.headers.get('X-Wind-Pass-Version'),'7',path);
  return response;
 }
 const html=await (await read('/')).text();

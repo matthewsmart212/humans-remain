@@ -1,4 +1,4 @@
-import {realignWindMarkers,untouched,widenWindPass} from './wind-basin';
+import {clearWindTrail,realignWindMarkers,untouched,widenWindPass} from './wind-basin';
 import {dressWindPass} from './wind-dressing';
 import {ridgePlacements} from './wind-ridge';
 import {windGroves} from './wind-groves';
@@ -97,6 +97,7 @@ function siteItems(previous=false){
 export function placeWindPass(layout:WorldLayout):WorldLayout{
  if(layout.windPassVersion===WIND_PASS_VERSION||!usesPaintedHomeTerrain(layout.terrainImage)||
     !layout.eastRelayVersion)return layout;
+ if(layout.windPassVersion===6)return clearWindTrail(layout);
  if(layout.windPassVersion===5)return realignWindMarkers(layout);
  const site=siteItems();
  if(layout.windPassVersion===4)return widenWindPass(layout,site);

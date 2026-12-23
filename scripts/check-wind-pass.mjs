@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {startSoloRoute} from './solo-route.mjs';
 
 const {m,camp,ctrl,travel,tap,wait,checkpoint,checkLayout}=await startSoloRoute({
- extraModules:['survival-needs','expedition-inventory','backpack','wind-bell','wind-pass-version','wind-story-data','wind-moment','quest-reading','wind-pass','wind-pass-quest','wind-renderer','wind-landscape','world-layout','world-assets','patch-evidence','quest-ledger','coop-protocol','field-work','../native/run-save-store'],
+ extraModules:['survival-needs','expedition-inventory','backpack','wind-bell','wind-pass-version','wind-pass-ground','wind-story-data','wind-moment','quest-reading','wind-pass','wind-pass-quest','wind-renderer','wind-landscape','world-layout','world-assets','patch-evidence','quest-ledger','coop-protocol','field-work','../native/run-save-store'],
 });
 const layout=camp.layout;
 assert.equal(layout.windPassVersion,m.WIND_PASS_VERSION);
@@ -313,7 +313,7 @@ v4.layout.items=v4.layout.items.filter(p=>p.id!==pools.id&&p.id!==post.id)
 const v4Text=JSON.stringify(v4.layout);
 const upgradedBasin=m.placeWindPass(v4.layout);
 assert.equal(JSON.stringify(v4.layout),v4Text);
-assert.equal(upgradedBasin.windPassVersion,6);
+assert.equal(upgradedBasin.windPassVersion,7);
 assert.equal(upgradedBasin.items.length,v4.layout.items.length+1);
 assert.equal(m.placeWindPass(upgradedBasin),upgradedBasin);
 assert.deepEqual(m.validateLayout(upgradedBasin).errors,[]);
@@ -345,7 +345,7 @@ const v5Text=JSON.stringify(v5.layout);
 assert.deepEqual(m.validateLayout(v5.layout).errors,[]);
 const aligned=m.placeWindPass(v5.layout);
 assert.equal(JSON.stringify(v5.layout),v5Text);
-assert.equal(aligned.windPassVersion,6);
+assert.equal(aligned.windPassVersion,7);
 assert.equal(m.placeWindPass(aligned),aligned);
 assert.deepEqual(aligned.items,layout.items);
 const markerReload=reload(markerSave);
@@ -376,6 +376,56 @@ for(const [site,,,x,y] of markers){
  const occupied={...v5.layout,items:[...v5.layout.items,{...stock,id:'editor-marker',x,y}]};
  for(const result of [m.placeWindPass(occupied),m.placeWindPass({...v5.layout,spawn:{x,y}})])
   assert.deepEqual(result.items.find(p=>p.id===id),stock,'Keep the old position if the new site is occupied');
+}
+// V6 woodland berries, verge plants and pennants must keep their IDs,
+// locks and harvest history on the way to the new sockets.
+const vergeSave=save(),v6=vergeSave.worlds[0][1];
+const vergeSockets=[
+ ['forage-v1-berry-41',-2259.3751724207355,-5493.421430867167,-2156,-5456],
+ ['wind-bank-orchard',-1696,-10124,-1710,-10203],
+ ['wind-grove-2502-12125',-2502,-12125,-2502,-12235],
+ // The spring post and the flowers at its elbow migrate together.
+ ['wind-post-tap',-1963,-11935,-2078,-12031],
+ ['wind-grove-1979-12028',-1979,-12028,-1999,-12025],
+];
+v6.layout.windPassVersion=6;
+v6.forage={'forage-v1-berry-41':{remaining:2,pickedAt:0,picked:2,to:{x:-2250,y:-5500}}};
+for(const [id,oldX,oldY,x,y] of vergeSockets){
+ const p=v6.layout.items.find(p=>p.id===id);
+ assert.deepEqual([p.x,p.y,p.solid],[x,y,false]);
+ assert.equal(!!p.locked,id==='forage-v1-berry-41');
+ Object.assign(p,{x:oldX,y:oldY});
+}
+const v6Lamp=v6.layout.items.find(p=>p.id==='wind-post-tap');
+const tapEdit={...v4.layout,items:v4.layout.items.map(p=>p.id===v6Lamp.id?v6Lamp:p)};
+assert.deepEqual(m.placeWindPass(tapEdit).items.find(p=>p.id===v6Lamp.id),v6Lamp);
+const v6Text=JSON.stringify(v6.layout),cleared=m.placeWindPass(v6.layout);
+assert.equal(JSON.stringify(v6.layout),v6Text);
+assert.deepEqual(cleared.items,layout.items);
+assert.equal(m.placeWindPass(cleared),cleared);
+const vergeReload=reload(vergeSave);
+assert.deepEqual(vergeReload.layout.items,cleared.items);
+assert.deepEqual(vergeReload.forage,v6.forage);
+await checkCompactUpgrade(v6,cleared);
+for(const [id,,,x,y] of vergeSockets){
+ const stock=v6.layout.items.find(p=>p.id===id);
+ for(const edit of [{x:stock.x+1},{locked:!stock.locked},{flipX:!stock.flipX},{rotation:5}]){
+  const changed={...stock,...edit};
+  const custom={...v6.layout,items:v6.layout.items.map(p=>p===stock?changed:p)};
+  assert.deepEqual(m.placeWindPass(custom).items.find(p=>p.id===id),changed);
+ }
+ const deleted={...v6.layout,items:v6.layout.items.filter(p=>p!==stock)};
+ assert(!m.placeWindPass(deleted).items.some(p=>p.id===id));
+ const occupied={...v6.layout,items:[...v6.layout.items,{...stock,id:'editor-flower',x,y}]};
+ assert.deepEqual(m.placeWindPass(occupied).items.find(p=>p.id===id),stock);
+}
+for(const p of layout.items){
+ if(!(p.id.startsWith('wind-grove-')&&p.assetId.startsWith('art_foliage_')||p.id==='forage-v1-berry-41'))continue;
+ for(const trail of [m.windPassTrail,m.foldTrail,m.returnTrail])for(let i=1;i<trail.length;i++){
+  const [x,y]=trail[i-1],dx=trail[i][0]-x,dy=trail[i][1]-y;
+  const t=Math.max(0,Math.min(1,((p.x-x)*dx+(p.y-y)*dy)/(dx*dx+dy*dy)));
+  assert(Math.hypot(p.x-x-t*dx,p.y-y-t*dy)>75,'Clear the walking line at '+p.id);
+ }
 }
 // The two rails share a post, including on a save beside the end panel.
 const garden=structuredClone(basin),besideFence={x:-1112,y:-7173};
@@ -562,4 +612,4 @@ const restoredNative=(await store.load()).worlds[0][1];
 assert.deepEqual(restoredNative.progression.windPass,state());
 assert.equal(m.packCapacity(restoredNative),32);
 checkLayout();
-console.log('PASS Wind Pass fresh and legacy v1/v2/v3/v4/v5 saves, editor changes, quest ledger, collision, loot, water, signal, delivery, harness, web + native save formats and co-op poses');
+console.log('PASS Wind Pass fresh and legacy v1/v2/v3/v4/v5/v6 saves, editor changes, quest ledger, collision, loot, water, signal, delivery, harness, web + native save formats and co-op poses');

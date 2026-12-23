@@ -5,7 +5,7 @@ import {stockWindGrovePins} from './wind-groves';
 import {WIND_PASS_VERSION} from './wind-pass-version';
 import {windFaceFor} from './wind-peaks';
 import {ridgePlacements} from './wind-ridge';
-import {placementBodies,type Placement,type WorldLayout} from './world-layout';
+import {layoutBlocked,placementBodies,type Placement,type WorldLayout} from './world-layout';
 
 // Honour editor changes to an existing fixture and never recreate a deletion.
 // Extra fields such as a custom collision path or rotated footprint are edits.
@@ -13,7 +13,7 @@ export function untouched(p:Placement,old:Placement){
  return p.assetId===old.assetId&&p.x===old.x&&p.y===old.y&&p.scale===old.scale&&
   (p.rotation??0)===(old.rotation??0)&&p.solid===old.solid&&p.role===old.role&&
   (p.layer??0)===(old.layer??0)&&p.roof===old.roof&&p.allowTransparency===old.allowTransparency&&
-  !!p.flipX===!!old.flipX&&!(p.flipY||p.locked||p.frame||p.tierPositions||p.collision||p.footprint);
+  !!p.flipX===!!old.flipX&&!!p.locked===!!old.locked&&!(p.flipY||p.frame||p.tierPositions||p.collision||p.footprint);
 }
 
 // Original IDs carry harvest and mining state. Keep the travel line and
@@ -169,6 +169,59 @@ export function realignWindMarkers(layout:WorldLayout,originals?:ReadonlySet<str
   // An editor may have filled the new site with a prop or a larger building.
   if(Math.hypot(layout.spawn.x-x,layout.spawn.y-y)<100||layout.items.some(q=>q!==p&&(
    Math.hypot(q.x-x,q.y-y)<95||q.solid&&placementBodies(q).some(c=>hitCollider(c,x,y,60)))))return p;
+  return {...p,x,y};
+ });
+ return clearWindTrail({...layout,items,windPassVersion:6},originals);
+}
+
+// Shift the original undergrowth onto the verges. These are the exact
+// v6 sockets, including the generated scales of the little grass patches.
+// Keep the same objects and harvest IDs, even on the woodland approach.
+type VergeMove=[asset:string,oldX:number,oldY:number,scale:number,x:number,y:number,flipX?:boolean,locked?:boolean];
+const vergeMoves=new Map<string,VergeMove>([
+ ['forage-v1-berry-41',['art_forage_berry_bush',-2259.3751724207355,-5493.421430867167,0.8988665909320116,-2156,-5456,true,true]],
+ ['wind-grove-2186-5812',['art_foliage_fern',-2186,-5812,0.89,-2117,-5852]],
+ ['wind-grove-2705-6176',['art_foliage_world_dusky_heather',-2705,-6176,0.82,-2715,-6204]],
+ ['wind-grove-766-6667',['art_foliage_fern',-766,-6667,0.74,-745,-6611]],
+ ['wind-bank-garden',['wind-post',-878,-6880,0.89,-763,-6976]],
+ ['wind-grove-1562-7683',['art_foliage_world_dusky_heather',-1562,-7683,0.8400000000000001,-1553,-7634,true]],
+ ['wind-grove-2115-7783',['art_foliage_ochre_meadow_grass',-2115,-7783,0.87,-2202,-7733]],
+ ['wind-grove-2527-7876',['art_foliage_world_silver_sage',-2527,-7876,0.67,-2565,-7862]],
+ ['wind-grove-1992-7998',['art_foliage_ochre_meadow_grass',-1992,-7998,0.93,-1945,-7981,true]],
+ ['wind-grove-2081-8063',['art_foliage_world_dusky_heather',-2081,-8063,0.95,-2160,-8077]],
+ ['wind-grove-1880-8915',['art_foliage_world_golden_tussock',-1880,-8915,0.84,-1923,-8940]],
+ ['wind-grove-1965-9160',['art_foliage_world_dusky_heather',-1965,-9160,0.69,-1930,-9099]],
+ ['wind-grove-2476-9277',['art_foliage_ochre_meadow_grass',-2476,-9277,0.5700000000000001,-2589,-9212]],
+ ['wind-grove-2656-9793',['art_foliage_world_dusky_heather',-2656,-9793,0.82,-2629,-9718]],
+ ['wind-grove-2592-10060',['art_foliage_fern',-2592,-10060,0.93,-2540,-10090]],
+ ['wind-bank-orchard',['wind-post',-1696,-10124,0.87,-1710,-10203,true]],
+ ['wind-grove-2856-10315',['art_foliage_ochre_meadow_grass',-2856,-10315,0.73,-2880,-10249]],
+ ['wind-grove-1855-10335',['art_foliage_world_ground_ivy',-1855,-10335,0.87,-1786,-10347]],
+ ['wind-grove-3226-10445',['art_foliage_world_blue_sword_fern',-3226,-10445,0.76,-3226,-10345]],
+ ['wind-grove-1935-10455',['art_foliage_fern',-1935,-10455,0.89,-1982,-10472]],
+ ['wind-grove-2886-10777',['art_foliage_world_ground_ivy',-2886,-10777,1.04,-2764,-10821]],
+ ['wind-grove-2455-11297',['art_foliage_world_ground_ivy',-2455,-11297,0.67,-2434,-11353,true]],
+ ['wind-grove-1894-11800',['art_foliage_world_blue_sword_fern',-1894,-11800,0.63,-1920,-11831]],
+ ['wind-grove-2345-11933',['art_foliage_world_ground_ivy',-2345,-11933,0.89,-2320,-11976]],
+ ['wind-post-tap',['wind-post',-1963,-11935,0.85,-2078,-12031]],
+ ['wind-grove-1979-12028',['art_foliage_world_bluebell_patch',-1979,-12028,0.85,-1999,-12025]],
+ ['wind-grove-2502-12125',['art_foliage_world_ground_ivy',-2502,-12125,0.65,-2502,-12235]],
+ ['wind-grove-2212-12215',['art_foliage_ochre_meadow_grass',-2212,-12215,0.68,-2261,-12224,true]],
+ ['wind-grove-3090-12345',['art_foliage_ochre_meadow_grass',-3090,-12345,0.97,-3087,-12365]],
+]);
+export function clearWindTrail(layout:WorldLayout,originals?:ReadonlySet<string>):WorldLayout{
+ const items=layout.items.map(p=>{
+  const move=vergeMoves.get(p.id);
+  // The spring lamp also moved in v5. Keep a v4 edit that happened
+  // to coincide with its later socket.
+  if(!move||p.id==='wind-post-tap'&&originals&&!originals.has(p.id))return p;
+  const [assetId,oldX,oldY,scale,x,y,flipX,locked]=move;
+  // The woodland berry bush ships locked. Match that state as part
+  // of its fingerprint, then carry the lock to the new position.
+  if(!untouched(p,{id:p.id,assetId,x:oldX,y:oldY,scale,flipX,locked,solid:false,role:'prop',roof:'auto'}))return p;
+  const clearance=assetId==='wind-post'?95:locked?122:78;
+  if(Math.hypot(layout.spawn.x-x,layout.spawn.y-y)<100||layoutBlocked(layout,x,y,37)||
+     layout.items.some(q=>q!==p&&Math.hypot(q.x-x,q.y-y)<clearance))return p;
   return {...p,x,y};
  });
  return {...layout,items,windPassVersion:WIND_PASS_VERSION};

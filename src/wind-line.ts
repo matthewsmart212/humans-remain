@@ -3,6 +3,7 @@ import type {World} from './survival-engine';
 import {answerAge,LINE_SECONDS} from './wind-bell';
 import {windTurn} from './wind-moment';
 import {drawWindStone} from './wind-peaks';
+import {windTimberFilter} from './yard-approach';
 
 export const answerLamp={x:545,y:-455,at:2.89};
 type Brush=CanvasRenderingContext2D;
@@ -20,7 +21,11 @@ function timber(c:Brush,wood:HTMLImageElement|undefined,x:number,y:number,X:numb
  const span=Math.hypot(X-x,Y-y);
  c.save();c.translate(x,y);c.rotate(Math.atan2(Y-y,X-x));
  c.fillStyle='#2a1a16';c.fillRect(-2,-size*.5-2,span+4,size+4);
- if(wood)c.drawImage(wood,30,17,154,27,0,-size*.5,span,size);
+ if(wood){
+  c.save();c.filter=windTimberFilter;
+  c.drawImage(wood,30,17,154,27,0,-size*.5,span,size);
+  c.restore();
+ }
  else beam(c,0,0,span,0,size,'#70422a');
  beam(c,0,-size*.39,span,-size*.39,1.5,'#efb9719e');
  if(Math.abs(Y-y)<size){

@@ -1,6 +1,6 @@
 /** Authored content applied on the client, independent of the owner's D1 revision. */
-export const WIND_PASS_VERSION=6;
-const supported=[1,2,3,4,5,WIND_PASS_VERSION] as const;
+export const WIND_PASS_VERSION=7;
+const supported=[1,2,3,4,5,6,WIND_PASS_VERSION] as const;
 export type WindPassVersion=typeof supported[number];
 
 /** Layout imports and saved expeditions must recognise the same previous versions. */
